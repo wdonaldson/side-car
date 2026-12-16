@@ -4,6 +4,7 @@
     { "path": "packages/core" },
     { "path": "packages/contracts" },
     { "path": "packages/shared" },
+    { "path": "mocks/github" },
     { "path": "server" },
     { "path": "web" }
   ]
