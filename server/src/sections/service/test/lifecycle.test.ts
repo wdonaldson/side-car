@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ActivityData, Lease, Principal, Ulid } from '@prdash/contracts';
 import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackgroundGate } from '../background-gate.js';
+import { createFakeGate } from '../../settings/index.js';
 import { AnotherInstanceError } from '../lock.js';
 import { setPaused } from '../pause.js';
 import type { ProcessOps } from '../processes.js';
@@ -226,30 +226,34 @@ describe('sleep and wake: missed ticks coalesce', () => {
 
 describe('active hours: the background gate (owner decision on #152)', () => {
   const closedUntil = T0 + 3 * HOUR;
-  const gate = (open: () => boolean): BackgroundGate => ({ allow: (now) => (open() ? { allowed: true, nextChangeAt: null } : { allowed: false, nextChangeAt: closedUntil > now ? closedUntil : null }) });
 
-  it('does nothing outside the window: the unattended job is deferred with a reason until the window opens', async () => {
-    let open = false;
+  it('does nothing outside the window: the unattended job is deferred with a reason until the window opens, then runs once', async () => {
+    const gate = createFakeGate('closed');
+    gate.close(closedUntil);
     const ran: string[] = [];
-    const sync: WorkerHandler = { ...immediate('sync.source', ran), gate: () => ({ source: 'gh' }) };
-    const r = await rig({ gate: gate(() => open) }, [sync]);
+    const sync: WorkerHandler = { ...immediate('sync.source', ran), gate: () => ({ level: 'source', key: 'gh' }) };
+    const r = await rig({ gate }, [sync]);
     const job = await r.queue.enqueue('sync.source', 1, {}, who);
     await r.worker.poll(); await r.worker.idle();
     expect(ran).toEqual([]);
     expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/outside active hours/i), notBefore: closedUntil });
 
-    r.clock.now = closedUntil; open = true; // the window opens after the gap: one catch-up run
+    gate.open();
+    r.clock.now = closedUntil; // the window opens after the gap: one catch-up run
     await r.worker.poll(); await r.worker.idle();
     expect(ran).toEqual([job.id]);
+    await r.worker.poll(); await r.worker.idle();
+    expect(ran).toEqual([job.id]);
+    expect(r.dest.entries().some((e) => e['evt'] === 'gate.catch-up')).toBe(true);
   });
 
-  it('never gates a manual job (the handler returns no gate scope for it), and never stops a run that already started', async () => {
-    let open = true;
-    const h = holding('review.run', { gate: (job) => ((job.payload as { manual?: boolean }).manual ? null : { repo: 'contoso/web-app' }) });
-    const r = await rig({ gate: gate(() => open), concurrency: 4 }, [h.handler]);
+  it('never gates a manual job (the handler returns no scope for it), and never stops a run that already started', async () => {
+    const gate = createFakeGate('open');
+    const h = holding('review.run', { gate: (job) => ((job.payload as { manual?: boolean }).manual ? null : { level: 'repo', key: 'contoso/web-app' }) });
+    const r = await rig({ gate, concurrency: 4 }, [h.handler]);
     const running = await r.queue.enqueue('review.run', 1, {}, who);
     await r.worker.poll();
-    open = false; // the window closes mid-run
+    gate.close(closedUntil); // the window closes mid-run
     const manual = await r.queue.enqueue('review.run', 1, { manual: true }, who);
     const auto = await r.queue.enqueue('review.run', 1, {}, who);
     await r.worker.poll();
@@ -260,15 +264,16 @@ describe('active hours: the background gate (owner decision on #152)', () => {
     expect((await r.queue.get(running.id))?.state).toBe('succeeded');
   });
 
-  it('asks the gate with the job scope and the current time, and defaults to always open', async () => {
-    const asked: unknown[] = [];
-    const sync: WorkerHandler = { ...immediate('sync.source'), gate: () => ({ source: 'gh', repo: 'contoso/web-app' }) };
-    const r = await rig({ gate: { allow: (now, scope) => { asked.push([now, scope]); return { allowed: true, nextChangeAt: null }; } } }, [sync]);
+  it('asks the gate once per scope, with the scope and the current time, and defaults to always open', async () => {
+    const gate = createFakeGate('open');
+    const sync: WorkerHandler = { ...immediate('sync.source'), gate: () => ({ level: 'source', key: 'gh' }) };
+    const r = await rig({ gate }, [sync]);
+    await r.queue.enqueue('sync.source', 1, {}, who);
     await r.queue.enqueue('sync.source', 1, {}, who);
     await r.worker.poll(); await r.worker.idle();
-    expect(asked).toEqual([[T0, { source: 'gh', repo: 'contoso/web-app' }]]);
+    expect(gate.calls).toEqual([{ now: T0, scope: { level: 'source', key: 'gh' } }]);
 
-    const plain = await rig({}, [{ ...immediate('sync.source'), gate: () => ({ source: 'gh' }) }]);
+    const plain = await rig({}, [{ ...immediate('sync.source'), gate: () => ({ level: 'source', key: 'gh' }) }]);
     const job = await plain.queue.enqueue('sync.source', 1, {}, who);
     await plain.worker.poll(); await plain.worker.idle();
     expect((await plain.queue.get(job.id))?.state).toBe('succeeded');

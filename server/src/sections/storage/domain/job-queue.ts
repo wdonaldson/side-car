@@ -57,6 +57,8 @@ export interface JobQueueAdmin extends JobQueue {
   listChildren(): Promise<ChildProcessRecord[]>;
   /** A credential (or power, or network) is back: jobs waiting on it are due now. Returns how many. */
   wakeWaiting(reason: 'credential' | 'power' | 'network' | 'paused'): Promise<number>;
+  /** The jobs that would be leased next, in order, without leasing them: lets the worker ask the active-hours gate first. */
+  peekReady(kinds: readonly string[], limit: number): Promise<JobRecord[]>;
   /** Jobs per state, for `prdash status`. */
   depth(): Promise<Partial<Record<JobState, number>>>;
 }
@@ -251,6 +253,8 @@ export function createJobQueue(deps: JobQueueDeps): JobQueueAdmin {
           return due.length;
         }),
       ),
+
+    peekReady: (kinds, limit) => asPromise(() => store.read((tx) => tx.readyList(kinds, now(), limit).map(record))),
 
     depth: () =>
       asPromise(() =>

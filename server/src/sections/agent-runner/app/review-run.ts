@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AbsPath, CostEstimate, JobAdmission, JobHandler, JobRecord, Lease, ReviewEngine, RunLimits, RunOutcome, Trigger } from '@prdash/contracts';
+import type { AbsPath, CostEstimate, JobAdmission, JobHandler, JobRecord, Lease, ReviewEngine, RunLimits, RunOutcome, ScopeRef, Trigger } from '@prdash/contracts';
 import type { Registry } from '@prdash/core';
 import type { CostLedger, RunRequest } from '../domain/cost.js';
 
@@ -32,7 +32,7 @@ export interface ReviewRunPayload {
 /** The handler plus the admission and gate hooks the worker looks for. Structurally a `WorkerHandler` of the service section. */
 export interface ReviewRunHandler extends JobHandler<ReviewRunPayload> {
   admit(job: JobRecord): JobAdmission;
-  gate(job: JobRecord): { source: string; project?: string; repo: string } | null;
+  gate(job: JobRecord): ScopeRef | null;
   pausable: true;
 }
 
@@ -80,10 +80,13 @@ export function createReviewRunHandler(deps: ReviewRunDeps): ReviewRunHandler {
     payloadVersions: [REVIEW_RUN_PAYLOAD_VERSION],
     pausable: true,
 
-    /** Unattended runs respect active hours; a click (`manual`) never goes through the gate. */
+    /**
+     * Unattended runs respect active hours at the narrowest scope they belong to, the repo; a click (`manual`) never goes
+     * through the gate. The key is the repo path today; it becomes the scope tree's natural key when sync lands.
+     */
     gate(job) {
       const p = job.payload as ReviewRunPayload;
-      return p.trigger === 'manual' ? null : { source: p.source, ...(p.project === undefined ? {} : { project: p.project }), repo: p.repo };
+      return p.trigger === 'manual' ? null : { level: 'repo', key: p.repo };
     },
 
     /** Runs inside the lease transaction: reserve the P90, or say why the run is held back. */

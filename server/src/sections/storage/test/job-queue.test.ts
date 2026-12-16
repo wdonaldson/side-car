@@ -359,6 +359,19 @@ describe.each(Object.entries(stores))('job queue over the %s store', (_name, mak
       expect(await queue.lease(['k'], 'w', 60 * SECOND)).toBeNull();
     });
 
+    it('lists what would be leased next, in order and without leasing it, so the gate can be asked first', async () => {
+      const { queue, clock } = make(makeStore());
+      const late = await queue.enqueue('k', 1, {}, who, { priority: 5 });
+      const urgent = await queue.enqueue('k', 1, {}, who, { priority: 1 });
+      await queue.enqueue('k', 1, {}, who, { notBefore: T0 + HOUR });
+      await queue.enqueue('other', 1, {}, who);
+      expect((await queue.peekReady(['k'], 10)).map((j) => j.id)).toEqual([urgent.id, late.id]);
+      expect((await queue.peekReady(['k'], 1)).map((j) => j.id)).toEqual([urgent.id]);
+      expect((await queue.get(urgent.id))?.state).toBe('queued');
+      clock.now += HOUR;
+      expect(await queue.peekReady(['k'], 10)).toHaveLength(3);
+    });
+
     it('counts jobs by state for `prdash status`', async () => {
       const { queue } = make(makeStore());
       await queue.enqueue('k', 1, {}, who);

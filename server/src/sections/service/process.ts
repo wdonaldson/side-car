@@ -2,12 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
-import type { ActivityData, JobAdmission, JobHandler, JobRecord, Lease, Principal, Ulid } from '@prdash/contracts';
+import type { ActivityData, BackgroundGate, GateDecision, JobAdmission, JobHandler, JobRecord, Lease, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AddressInfo } from 'node:net';
 import { buildApp } from '../../app.js';
 import { CancelRequestedError, LeaseLostError, MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, dispatchLease, openStorage, readPrincipalId, type Db, type JobQueueAdmin } from '../storage/index.js';
-import { alwaysAllow, type BackgroundGate, type GateScope } from './background-gate.js';
+import { alwaysOpen } from './background-gate.js';
 import { startupCleanup, type CleanupReport } from './cleanup.js';
 import { runDir, serviceInfoPath } from './data-dir.js';
 import { acquireLock } from './lock.js';
@@ -24,7 +24,7 @@ export interface WorkerHandler extends JobHandler {
    * The gate scope when this job is unattended work that must respect active hours (sync, an auto-review), or null for
    * a manual action, which never goes through the gate (owner decision on #152).
    */
-  gate?(job: JobRecord): GateScope | null;
+  gate?(job: JobRecord): ScopeRef | null;
   /** The cost admission for a job about to start: reserve in the ledger, or defer or skip it with a reason. Runs in the lease transaction. */
   admit?(job: JobRecord): JobAdmission;
   /** False for work that continues while everything is paused (sync, by setting). Default true: pause cancels it. */
@@ -85,7 +85,7 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   const processes = deps.processes ?? realProcessOps;
   const pid = deps.pid ?? process.pid;
   const schedule = deps.schedule ?? everyReal;
-  const gate = deps.gate ?? alwaysAllow;
+  const gate = deps.gate ?? alwaysOpen;
   const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS;
   const leaseMs = deps.leaseMs ?? DEFAULT_LEASE_MS;
   const concurrency = Math.max(1, Math.min(deps.concurrency ?? 1, MAX_CONCURRENCY));
@@ -147,14 +147,31 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   };
   const cancelBeat = schedule(beat, heartbeatMs);
 
+  /**
+   * The gate's answers for this pass, by scope key. The gate is asked (async) before the lease, for the jobs that are next
+   * in line; the lease transaction itself is synchronous and only reads the answers.
+   */
+  let decisions = new Map<string, GateDecision>();
+  async function askGate(kinds: readonly string[]): Promise<void> {
+    decisions = new Map();
+    for (const job of await queue.peekReady(kinds, 25)) {
+      const scope = byKind(job.kind)?.gate?.(job);
+      if (!scope || decisions.has(scope.key)) continue;
+      const decision = await gate.allow(now(), scope);
+      decisions.set(scope.key, decision);
+      if (decision.allowed && decision.catchUp) log.info('gate.catch-up', { scope: scope.key });
+    }
+  }
+
   /** Gate first (active hours), then the handler's own admission (cost). Both run inside the lease transaction. */
   const admit = (job: JobRecord): JobAdmission => {
     const handler = byKind(job.kind);
     if (!handler) return { run: false, action: 'skip', reason: `no handler for ${job.kind}` };
     const scope = handler.gate?.(job);
     if (scope) {
-      const decision = gate.allow(now(), scope);
-      if (!decision.allowed) return { run: false, action: 'defer', reason: 'outside active hours', notBefore: decision.nextChangeAt ?? now() + HOUR_MS };
+      const decision = decisions.get(scope.key);
+      if (decision === undefined) return { run: false, action: 'defer', reason: 'checking active hours', notBefore: now() + 1000 }; // queued since the gate was asked
+      if (!decision.allowed) return { run: false, action: 'defer', reason: 'outside active hours', notBefore: decision.until ?? now() + HOUR_MS };
     }
     return handler.admit?.(job) ?? { run: true };
   };
@@ -207,6 +224,7 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
     if (stopped || heartbeat.isDraining(instanceId)) return;
     const kinds = handlers.filter((h) => !paused || h.pausable === false).map((h) => h.kind);
     if (kinds.length === 0) return;
+    await askGate(kinds);
     while (active.size < concurrency) {
       const lease = await queue.lease(kinds, `worker-${instanceId}`, leaseMs, admit);
       if (!lease) break;

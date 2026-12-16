@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { alwaysAllow } from '../background-gate.js';
+import { alwaysOpen } from '../background-gate.js';
 import { isPaused, pausePath, setPaused } from '../pause.js';
 
 // @AC-F00-9.4: the user can pause everything from the command line: one file, checked before every lease.
@@ -40,7 +40,7 @@ describe('the pause file', () => {
 });
 
 describe('the background gate default', () => {
-  it('allows everything until the settings section supplies the active-hours window', () => {
-    expect(alwaysAllow.allow(Date.now(), { source: 'gh' })).toEqual({ allowed: true, nextChangeAt: null });
+  it('allows everything until the composition root passes the settings section\'s gate', async () => {
+    await expect(alwaysOpen.allow(Date.now(), { level: 'source', key: 'gh' })).resolves.toEqual({ allowed: true, catchUp: false });
   });
 });

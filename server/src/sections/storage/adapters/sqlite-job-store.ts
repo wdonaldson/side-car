@@ -64,15 +64,17 @@ export function createSqliteJobStore(db: Database.Database): JobStore {
       const r = byDedupe.get(key, ...OPEN_STATES) as Raw | undefined;
       return r && toRow(r);
     },
-    nextReady(kinds, now) {
-      if (kinds.length === 0) return undefined;
-      const r = db
-        .prepare(
-          `SELECT * FROM job WHERE state IN (${marks(READY_STATES)}) AND not_before <= ? AND kind IN (${marks(kinds)})
-           ORDER BY priority, not_before, created_at, id LIMIT 1`,
-        )
-        .get(...READY_STATES, now, ...kinds) as Raw | undefined;
-      return r && toRow(r);
+    nextReady: (kinds, now) => tx.readyList(kinds, now, 1)[0],
+    readyList(kinds, now, limit) {
+      if (kinds.length === 0) return [];
+      return (
+        db
+          .prepare(
+            `SELECT * FROM job WHERE state IN (${marks(READY_STATES)}) AND not_before <= ? AND kind IN (${marks(kinds)})
+             ORDER BY priority, not_before, created_at, id LIMIT ?`,
+          )
+          .all(...READY_STATES, now, ...kinds, limit) as Raw[]
+      ).map(toRow);
     },
     expiredLeases: (now) => (expired.all(...HELD_STATES, now) as Raw[]).map(toRow),
     held: () => (db.prepare(`SELECT * FROM job WHERE state IN (${marks(HELD_STATES)}) ORDER BY created_at, id`).all(...HELD_STATES) as Raw[]).map(toRow),
