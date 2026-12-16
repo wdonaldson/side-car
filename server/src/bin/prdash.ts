@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage } from '../sections/storage/index.js';
+import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage, pendingMigrations } from '../sections/storage/index.js';
 import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
+import { drainBeforeMigrate } from '../sections/service/drain.js';
+import { resumeAutoReview } from '../sections/service/auto-review.js';
 import { isPaused, setPaused } from '../sections/service/pause.js';
 import { formatStatus, readStatus } from '../sections/service/status.js';
 import { APP_VERSION } from '../version.js';
@@ -45,7 +47,27 @@ async function running(): Promise<string[]> {
   return list.filter((p) => p.pm2_env?.status === 'online' && APPS.includes(p.name as never)).map((p) => p.name as string);
 }
 
-async function start(): Promise<void> {
+const DEFAULT_DRAIN_SECONDS = 120;
+
+async function start(args: string[]): Promise<void> {
+  const at = args.indexOf('--drain-timeout');
+  const seconds = at < 0 ? DEFAULT_DRAIN_SECONDS : Number(args[at + 1]);
+  if (!Number.isFinite(seconds) || seconds < 0) return fail('--drain-timeout takes a number of seconds, for example `prdash start --drain-timeout 600`.');
+
+  // A running worker is asked to drain before the database changes under it (ADR-0009): it stops taking work and the
+  // reviews it is running finish. If they do not finish in time nothing is touched, and the worker carries on.
+  let drained = false;
+  if (pendingMigrations(join(dataDir, 'review-queue.db'), MIGRATIONS) > 0) {
+    const result = await drainBeforeMigrate({ dataDir, now: Date.now, timeoutMs: seconds * 1000, say: out });
+    if (result.kind === 'timeout') {
+      return fail(
+        `${result.running} review${result.running === 1 ? ' is' : 's are'} still running after ${Math.round(result.waitedMs / 1000)} s, so the database was not upgraded and nothing was changed; the worker carries on. ` +
+          `Wait for ${result.running === 1 ? 'it' : 'them'} to finish and run \`prdash start\` again, allow longer with \`prdash start --drain-timeout 600\`, or run \`prdash stop\` first (a stopped review is recovered the next time it starts).`,
+      );
+    }
+    drained = result.kind === 'drained';
+  }
+
   // Migrate first, here and only here: a failed migration is restored from its backup and reported before any
   // process starts (ADR-0010). The service and the worker refuse a database that is not current.
   try {
@@ -59,6 +81,8 @@ async function start(): Promise<void> {
 
   await connect();
   try {
+    // The worker that drained is the old one, still waiting; start both afresh on the upgraded database.
+    if (drained) for (const name of APPS) await call((cb) => pm2.delete(name, cb as never)).catch(() => undefined);
     if ((await running()).length === APPS.length && readInfo()) {
       out(`PR Review Dash is already running: ${readInfo()?.url}`);
       return;
@@ -141,6 +165,13 @@ function pauseAll(paused: boolean): void {
   }
 }
 
+/** Resume also closes the cost breaker, if it had stopped automatic review: `prdash resume` is the one "carry on" command. */
+async function resume(): Promise<void> {
+  pauseAll(false);
+  const result = await resumeAutoReview({ dataDir, now: Date.now });
+  if (result.wasOpen) out(`Automatic reviews resumed. They had stopped: ${result.reason}.`);
+}
+
 function status(): void {
   out(formatStatus(readStatus({ dataDir, now: Date.now })));
 }
@@ -148,7 +179,7 @@ function status(): void {
 const [command, ...rest] = process.argv.slice(2);
 switch (command) {
   case 'start':
-    await start();
+    await start(rest);
     break;
   case 'stop':
     await stop();
@@ -160,12 +191,12 @@ switch (command) {
     pauseAll(true);
     break;
   case 'resume':
-    pauseAll(false);
+    await resume();
     break;
   case 'status':
     status();
     break;
   default:
-    fail('Usage: prdash <start|stop|status|pause|resume|logs [-n N] [-f]>');
+    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|status|pause|resume|logs [-n N] [-f]>');
 }
 process.exit(0);

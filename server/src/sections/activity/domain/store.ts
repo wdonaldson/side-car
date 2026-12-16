@@ -1,47 +1,8 @@
-// The Activity store port, and the table it persists to. See ADR-0017 and data-model.md (`activity_entry`).
-// Storage (agent A) writes the SQLite adapter and the migration against ACTIVITY_SCHEMA; this section ships only the
-// in-memory adapter (adapters/memory-store.ts). Nothing here imports a database.
+// The Activity store port and the table behind it. See ADR-0017 and data-model.md (`activity_entry`).
+// The port types live in @prdash/contracts (activity-store.ts), so the SQLite adapter in `storage` can implement them;
+// this section ships the table definition and the in-memory adapter (adapters/memory-store.ts). Nothing here imports a database.
 
-import type { ActivityKind } from '@prdash/contracts';
-
-/**
- * One row of `activity_entry`, in camelCase. The SQLite adapter maps each field to the column in ACTIVITY_COLUMNS.
- * `correlation` and `data` are JSON text, already redacted by the service: an adapter stores them as given.
- */
-export interface ActivityRow {
-  id: string;
-  ownerId: string;
-  kind: ActivityKind;
-  at: number;
-  subject: string | null;
-  summary: string;
-  why: string | null;
-  /** For posts: the click that authorized it. */
-  actionId: string | null;
-  runId: string | null;
-  costMicros: number | null;
-  durationMs: number | null;
-  correlation: string;
-  data: string;
-}
-
-export interface ActivityFilter {
-  ownerId: string;
-  kinds?: readonly ActivityKind[];
-  /** A PR key, scope ref or source id, matched exactly. */
-  subject?: string;
-  /** Inclusive lower and exclusive upper bound, UTC ms. */
-  from?: number;
-  to?: number;
-  limit: number;
-}
-
-/** Append-only: nothing edits an entry. Retention (F13, AC-F13-4.4) adds a prune method with its own slice. */
-export interface ActivityStore {
-  append(row: ActivityRow): Promise<void>;
-  /** Newest first (`at` descending, then insertion order descending), at most `limit` rows, only this owner's. */
-  query(filter: ActivityFilter): Promise<ActivityRow[]>;
-}
+export type { ActivityCutoffs, ActivityFilter, ActivityRow, ActivityStore } from '@prdash/contracts';
 
 /** Column names of `activity_entry`, one per ActivityRow field in the same order (a test keeps them in step). */
 export const ACTIVITY_COLUMNS = [

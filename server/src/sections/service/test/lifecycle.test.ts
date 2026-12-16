@@ -43,7 +43,8 @@ async function rig(over: Partial<WorkerDeps> = {}, handlers: WorkerHandler[] = [
       dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }), handlers,
       schedule: (fn, ms) => { const t = { fn, ms, live: true }; tasks.push(t); return () => { t.live = false; }; },
       processes: deadOps, worktreeRoot: join(dir, 'worktrees'), registeredWorktrees: () => [],
-      activity: (d) => { activity.push(d); return Promise.resolve(); },
+      // A rig given `compose` takes its Activity writer from there, as the real worker does.
+      ...('compose' in over || 'compose' in extra ? {} : { activity: (d: ActivityData) => { activity.push(d); return Promise.resolve(); } }),
       ...over, ...extra,
     });
     workers.push(w);
@@ -335,5 +336,67 @@ describe('start-up', () => {
   it('records nothing when there was nothing to clean', async () => {
     const r = await rig({}, []);
     expect(r.activity).toEqual([]);
+  });
+});
+
+describe('the composition root hands the worker its parts (#159, #179)', () => {
+  it('uses the gate, the Activity writer and the handlers that compose() builds from the worker\'s own database', async () => {
+    const gate = createFakeGate('closed');
+    gate.close(T0 + HOUR);
+    const ran: string[] = [];
+    const seen: Parameters<NonNullable<WorkerDeps['compose']>>[0][] = [];
+    const written: ActivityData[] = [];
+    const r = await rig({
+      compose: (ctx) => {
+        seen.push(ctx);
+        return { handlers: [{ ...immediate('sync.source', ran), gate: () => ({ level: 'source', key: 'gh' }) }], gate, activity: (d) => { written.push(d); return Promise.resolve(); } };
+      },
+    }, []);
+    expect(seen).toHaveLength(1);
+    expect(typeof seen[0]?.db.prepare).toBe('function');
+    expect(seen[0]?.principal.kind).toBe('local');
+    const job = await r.queue.enqueue('sync.source', 1, {}, who);
+    await r.worker.poll(); await r.worker.idle();
+    expect(ran).toEqual([]);
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/outside active hours/i) });
+    setPaused(r.dir, true);
+    await r.worker.poll();
+    expect(written).toEqual([expect.objectContaining({ kind: 'system', event: 'paused' })]);
+  });
+
+  it('ensures its recurring jobs once, and a restart keeps the one row and its schedule', async () => {
+    const parts = { handlers: [], recurring: [{ kind: 'activity.prune', payloadVersion: 1, payload: {}, everyMs: 24 * HOUR }] };
+    const r = await rig({ compose: () => parts }, []);
+    const [first] = await r.queue.list({ kind: 'activity.prune' });
+    expect(first).toMatchObject({ state: 'queued', notBefore: T0 + 24 * HOUR });
+    await r.worker.stop({ graceMs: 0 });
+    r.clock.now = T0 + HOUR;
+    const again = await r.start({ compose: () => parts });
+    const rows = await again.queue.list({ kind: 'activity.prune' });
+    expect(rows.map((j) => [j.id, j.notBefore])).toEqual([[first?.id, T0 + 24 * HOUR]]);
+  });
+
+  it('calls a handler\'s prepare with the jobs about to be leased, before it admits them, and admits on what prepare found', async () => {
+    const order: string[] = [];
+    const cache = new Set<string>();
+    const handler: WorkerHandler = {
+      ...immediate('review.run'),
+      prepare: async (jobs) => { order.push(`prepare ${jobs.length}`); await Promise.resolve(); for (const j of jobs) cache.add(j.id); },
+      admit: (job) => { order.push(`admit ${cache.has(job.id)}`); return { run: true }; },
+    };
+    const r = await rig({}, [handler]);
+    await r.queue.enqueue('review.run', 1, {}, who);
+    await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll(); await r.worker.idle();
+    expect(order).toEqual(['prepare 2', 'admit true']);
+  });
+
+  it('survives a prepare that throws: the pass logs it and the handler\'s own admit decides', async () => {
+    const handler: WorkerHandler = { ...immediate('review.run'), prepare: () => Promise.reject(new Error('settings are down')), admit: () => ({ run: false, action: 'defer', reason: 'caps unknown', notBefore: T0 + SEC }) };
+    const r = await rig({}, [handler]);
+    const job = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll(); await r.worker.idle();
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: 'caps unknown' });
+    expect(r.dest.entries().some((e) => e['evt'] === 'worker.prepare-failed')).toBe(true);
   });
 });

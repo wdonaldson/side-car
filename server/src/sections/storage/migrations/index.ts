@@ -75,7 +75,41 @@ CREATE INDEX cost_ledger_day_scope ON cost_ledger(local_day, scope_path);
 CREATE INDEX cost_ledger_run ON cost_ledger(run_id);
 `;
 
+/**
+ * `activity_entry` (activity, ADR-0017): the Activity log. The text is the activity section's ACTIVITY_SCHEMA, copied here
+ * because storage (tier 1) cannot import another section; a test in the activity section keeps the two equal.
+ */
+export const ACTIVITY_V3 = `CREATE TABLE activity_entry (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL,
+  kind TEXT NOT NULL,           -- sync, agent-run, post, settings, criteria, credentials, notify, system
+  at INTEGER NOT NULL,
+  subject TEXT,                 -- pr_key, scope ref or source id
+  summary TEXT NOT NULL,        -- rendered from data; never PR text beyond the stored title
+  why TEXT,                     -- rule ids, criterion id@version, trigger event, or the click
+  action_id TEXT,               -- for posts: the click that authorized it
+  run_id TEXT, cost_micros INTEGER, duration_ms INTEGER,
+  correlation TEXT NOT NULL,    -- JSON: reqId, cycleId, eventId, jobId, runId, actionId
+  data TEXT NOT NULL            -- kind-specific JSON
+);
+CREATE INDEX activity_by_time ON activity_entry(owner_id, at);
+CREATE INDEX activity_by_subject ON activity_entry(subject, at);`;
+
+/** `setting_override` (settings, ADR-0006): the text is the settings section's SETTING_OVERRIDE_SCHEMA, kept equal by a test there. */
+export const SETTINGS_V4 = `CREATE TABLE setting_override (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL,
+  scope_ref TEXT NOT NULL,      -- natural key of the scope, e.g. gh:github.com/acme/api
+  layer TEXT NOT NULL,          -- global, source, org, repo
+  key TEXT NOT NULL,            -- <section>.<name>
+  item_id TEXT NOT NULL DEFAULT '',  -- merge-by-id collections: the item; '' otherwise
+  value TEXT NOT NULL,          -- JSON
+  updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL,
+  UNIQUE (owner_id, scope_ref, key, item_id)
+);
+CREATE INDEX setting_override_by_key ON setting_override(owner_id, key);`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
+  { version: 3, section: 'activity', up: ACTIVITY_V3 },
+  { version: 4, section: 'settings', up: SETTINGS_V4 },
 ];

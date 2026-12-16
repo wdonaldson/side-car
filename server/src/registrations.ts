@@ -11,6 +11,8 @@ import {
   type SourceConnector,
 } from '@prdash/contracts';
 import { createRegistry, type Registry } from '@prdash/core';
+import { registerActivitySettings } from './sections/activity/index.js';
+import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { createSettingsRegistry, detectEnvironment, registerExtension, registerTimeSettings } from './sections/settings/index.js';
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -29,6 +31,8 @@ export async function createRegistrations(env: Env) {
   // `register`, so its keys are added with it (a key outside the extension's own namespace is refused).
   const settingKeys = createSettingsRegistry();
   registerTimeSettings(settingKeys, detectEnvironment());
+  registerAgentRunnerSettings(settingKeys);
+  registerActivitySettings(settingKeys);
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
   // add(connectors, githubConnector);

@@ -4,7 +4,8 @@ import { createMockEngine } from '@prdash/mock-engine';
 import { describe, expect, it } from 'vitest';
 import { REVIEW_ENGINE_CONTRACT_VERSION } from '@prdash/contracts';
 import { createCostLedger, type CapSet, type CostLedger } from '../domain/cost.js';
-import { createReviewRunHandler, runIdFor, type ReviewRunPayload } from '../app/review-run.js';
+import { createReviewRunHandler, runIdFor, type ReviewRunDeps, type ReviewRunPayload } from '../app/review-run.js';
+import { createBreaker, createMemoryBreakerStore, type Trip } from '../domain/breaker.js';
 import { createJobQueue, createSqliteJobStore, createSqliteLedgerStore, createUlids, dispatchLease, openMemoryStorage } from '../../storage/index.js';
 
 // @AC-F00-9.2: a run that was interrupted is recovered and charged exactly once (here against the mock engine and the
@@ -33,7 +34,7 @@ const payload = (over: Partial<ReviewRunPayload> = {}): ReviewRunPayload => ({
   source: 'github-contoso', repo: 'contoso/web-app', number: 101, trigger: 'unattended', engineId: 'mock', model: 'mock-model', estimate, ...over,
 });
 
-function rig(caps: CapSet = {}, engineOverride?: ReviewEngine | null) {
+function rig(caps: CapSet = {}, engineOverride?: ReviewEngine | null, extra: Partial<ReviewRunDeps> = {}) {
   const clock = { now: T0 };
   const db = openMemoryStorage();
   const ulid = createUlids({ now: () => clock.now });
@@ -45,7 +46,7 @@ function rig(caps: CapSet = {}, engineOverride?: ReviewEngine | null) {
   });
   const engines = createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION });
   if (engineOverride !== null) engines.register(engineOverride ?? createMockEngine({ scenario: scenario(), stepMs: 0 }));
-  const handler = createReviewRunHandler({ engines, ledger, now: () => clock.now });
+  const handler = createReviewRunHandler({ engines, ledger, now: () => clock.now, ...extra });
   const rows = () => ledgerStore.read((tx) => tx.entries());
   const run = async (job: JobRecord, signal = new AbortController().signal): Promise<void> => {
     void job;
@@ -196,5 +197,96 @@ describe('outcomes', () => {
     expect(r.ledger.status(job.id)).toBe('open');
     expect(r.rows().map((x) => x.kind)).toEqual(['reserve']);
     expect((await r.queue.get(job.id))?.state).toBe('running');
+  });
+});
+
+describe('the breaker: auto-review stops, a click does not (ADR-0015, #179)', () => {
+  function breakerRig(maxFailures = 3) {
+    const trips: Trip[] = [];
+    const clock = { now: T0 };
+    const breaker = createBreaker({ store: createMemoryBreakerStore(), now: () => clock.now, maxFailures: () => maxFailures });
+    const r = rig({}, undefined, { breaker, onBreakerTrip: (t) => void trips.push(t) });
+    return { ...r, breaker, trips };
+  }
+
+  it('trips after N failures in a row, records why, and holds the next unattended run with the reason', async () => {
+    const r = breakerRig(2);
+    const a = await r.enqueue(payload({ number: 103 }));
+    await r.run(a);
+    expect(r.breaker.status().open).toBe(false);
+    r.clock.now += 60_000;
+    await r.run(a); // the retry fails too
+    expect(r.trips).toHaveLength(1);
+    expect(r.trips[0]).toMatchObject({ kind: 'failures', reason: '2 runs failed in a row' });
+    expect(r.breaker.status()).toMatchObject({ open: true });
+
+    const next = await r.enqueue(payload({ number: 101 }));
+    await r.run(next);
+    expect(await r.queue.get(next.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/auto-review is stopped.*2 runs failed in a row.*prdash resume/i) });
+    expect(r.rows().filter((x) => x.runId === next.id)).toEqual([]); // nothing reserved, nothing run
+  });
+
+  it('never holds a manual run, and a manual success does not close the breaker', async () => {
+    const r = breakerRig(1);
+    await r.run(await r.enqueue(payload({ number: 103 })));
+    expect(r.breaker.status().open).toBe(true);
+    const manual = await r.enqueue(payload({ number: 101, trigger: 'manual' }));
+    await r.run(manual);
+    expect((await r.queue.get(manual.id))?.state).toBe('succeeded');
+    expect(r.breaker.status().open).toBe(true);
+    expect(r.trips).toHaveLength(1);
+  });
+
+  it('trips on a run that cost more than 3 times its P90, in the same transaction that settles it', async () => {
+    const r = breakerRig();
+    const job = await r.enqueue(payload({ number: 101, estimate: { ...estimate, p90Micros: 40_000 } })); // costs 150,000 > 3 x 40,000
+    await r.run(job);
+    expect((await r.queue.get(job.id))?.state).toBe('succeeded');
+    expect(r.trips).toHaveLength(1);
+    expect(r.trips[0]).toMatchObject({ kind: 'cost-spike', reason: `run ${job.id} cost $0.15, more than 3 times its $0.04 estimate` });
+  });
+
+  it('counts a success as the end of a streak, and a plan-limit wait or a cancel as neither', async () => {
+    const r = breakerRig(2);
+    await r.run(await r.enqueue(payload({ number: 103 }))); // failure 1
+    await r.run(await r.enqueue(payload({ number: 102, estimate: { ...estimate, billing: 'subscription', p90Micros: null, p50Micros: null } }))); // plan limit: neutral
+    expect(r.breaker.status().open).toBe(false);
+    await r.run(await r.enqueue(payload({ number: 101 }))); // success: streak over
+    r.clock.now += 3_600_001;
+    await r.run(await r.enqueue(payload({ number: 103 }))); // failure 1 again
+    expect(r.breaker.status().open).toBe(false);
+  });
+
+  it('does not report a trip if the job’s transaction was lost: the lease went to someone else', async () => {
+    const r = breakerRig(1);
+    await r.enqueue(payload({ number: 103 }));
+    const lease = (await r.queue.lease(['review.run'], 'slow', 60_000, r.handler.admit)) as Lease;
+    r.clock.now += 61_000;
+    await r.queue.recoverExpired('x');
+    await dispatchLease(lease, r.handler, new AbortController().signal, { now: () => r.clock.now });
+    expect(r.trips).toEqual([]);
+    expect(r.breaker.status().open).toBe(false);
+  });
+});
+
+describe('reading the caps ahead of the lease', () => {
+  it('prepares the scopes of the jobs next in line, and holds a run whose caps have not been read, for a second', async () => {
+    const prepared: string[][] = [];
+    const ready = new Set<string>();
+    const readiness = {
+      prepare: (scopes: readonly { source: string; repo: string }[]) => { prepared.push(scopes.map((s) => s.repo)); for (const s of scopes) ready.add(s.repo); return Promise.resolve(); },
+      ready: (s: { repo: string }) => ready.has(s.repo),
+    };
+    const r = rig({}, undefined, { readiness });
+    const job = await r.enqueue();
+    await r.run(job);
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/reading limits/i), notBefore: T0 + 1000 });
+    expect(r.rows()).toEqual([]);
+
+    await r.handler.prepare?.([await r.queue.get(job.id) as JobRecord]);
+    expect(prepared).toEqual([['contoso/web-app']]);
+    r.clock.now += 1000;
+    await r.run(job);
+    expect((await r.queue.get(job.id))?.state).toBe('succeeded');
   });
 });

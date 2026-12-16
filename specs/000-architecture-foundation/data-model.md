@@ -590,6 +590,8 @@ Definitions live in the settings cascade as one collection key, `criteria`, merg
 
 Defaults (Global settings, F13): change events 90 days (metrics keep their samples), Activity 180 days, run folders 30 days or 500 MB, logs 7 days or 100 MB. Run summaries, findings and feedback are kept as long as metrics need them (F14 conflict C9, deferred to the F13 plan).
 
+**Activity** is pruned once a day by a recurring worker job (`activity.prune`), to the Global setting `activity.retentionDays` (30, 90, 180 or 365; 180 by default): entries older than that go, except `post` entries, which are kept for a year or for the setting if it is longer (AC-F13-4.4). **Cost breaker state** (`agent-runner.breaker`: when it tripped, why, and the failure streak) is one JSON value in `meta`, so it survives a restart and is written in the same transaction as the run that tripped it.
+
 ## Check against the epics
 
 Schema v1 read against the acceptance criteria of every epic: F01–F18 (issues #2–#16, #113, #118, #123); #1 is the M0 scaffold and stores nothing. For each epic the question was: can every AC be answered from the entities above, plus derivation and settings? Gaps are recorded here, not fixed here: schema v1 is a design, and the owning section's feature plan adds the column or table through a numbered migration (ADR-0010). Nothing below changes a feature's scope or an AC; where an AC cannot be met without a decision, the gap says so.

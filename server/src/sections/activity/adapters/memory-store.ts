@@ -21,5 +21,11 @@ export function createMemoryActivityStore(): ActivityStore {
         .map(({ row }) => ({ ...row }));
       return Promise.resolve(out);
     },
+    prune(ownerId, cutoffs) {
+      const keep = rows.filter((r) => r.ownerId !== ownerId || r.at >= (r.kind === 'post' ? cutoffs.postsBefore : cutoffs.before));
+      const removed = rows.length - keep.length;
+      rows.splice(0, rows.length, ...keep);
+      return Promise.resolve(removed);
+    },
   };
 }

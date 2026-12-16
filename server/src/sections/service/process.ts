@@ -13,6 +13,7 @@ import { runDir, serviceInfoPath } from './data-dir.js';
 import { acquireLock } from './lock.js';
 import { isPaused } from './pause.js';
 import { realProcessOps, type ProcessOps } from './processes.js';
+import { ensureRecurring, type RecurringSpec } from './recurring.js';
 
 /** The bodies of the two PM2 apps (ADR-0008): `bin/service.ts` and `bin/worker.ts` only read the environment and call these. */
 
@@ -27,8 +28,25 @@ export interface WorkerHandler extends JobHandler {
   gate?(job: JobRecord): ScopeRef | null;
   /** The cost admission for a job about to start: reserve in the ledger, or defer or skip it with a reason. Runs in the lease transaction. */
   admit?(job: JobRecord): JobAdmission;
+  /**
+   * Called once per pass with the jobs of this kind that are next in line, before any of them is admitted. The place for
+   * async lookups that `admit` (synchronous, inside the lease transaction) then reads: the settings resolver for the caps.
+   * A throw is logged; `admit` must cope with an answer it was not given.
+   */
+  prepare?(jobs: readonly JobRecord[]): Promise<void>;
   /** False for work that continues while everything is paused (sync, by setting). Default true: pause cancels it. */
   pausable?: boolean;
+}
+
+/** What the composition root builds from the worker's own database connection. */
+export interface WorkerParts {
+  handlers: WorkerHandler[];
+  /** The active-hours gate. Without one the worker is always open (tests only). */
+  gate?: BackgroundGate;
+  /** Where the worker's Activity entries go. */
+  activity?: (data: ActivityData) => Promise<void>;
+  /** Recurring jobs (the daily prune, a source's poll) to make sure exist; their handlers are in `handlers`. */
+  recurring?: RecurringSpec[];
 }
 
 export interface WorkerDeps {
@@ -39,6 +57,11 @@ export interface WorkerDeps {
   handlers?: WorkerHandler[];
   /** Handlers that need the worker's database (a cost ledger on the same connection as the queue, so settling joins the job's transaction). */
   handlerFactory?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => WorkerHandler[];
+  /**
+   * Builds the handlers, gate, Activity writer and recurring jobs on the worker's own database connection, so a ledger or
+   * an Activity row written in a handler joins the job's transaction. `bin/worker.ts` is the one caller.
+   */
+  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal; logs: LoggerFactory }) => WorkerParts;
   gate?: BackgroundGate;
   /** Jobs run at once. Default 1, at most 4. */
   concurrency?: number;
@@ -85,12 +108,14 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   const processes = deps.processes ?? realProcessOps;
   const pid = deps.pid ?? process.pid;
   const schedule = deps.schedule ?? everyReal;
-  const gate = deps.gate ?? alwaysOpen;
   const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS;
   const leaseMs = deps.leaseMs ?? DEFAULT_LEASE_MS;
   const concurrency = Math.max(1, Math.min(deps.concurrency ?? 1, MAX_CONCURRENCY));
   const now = deps.now;
-  const note = (data: ActivityData): void => void deps.activity?.(data).catch((e: unknown) => log.warn('activity.failed', { error: e instanceof Error ? e.message : String(e) }));
+  // What compose() built; filled in once the database is open, read later by the gate and the Activity writer.
+  const composed: { parts?: WorkerParts } = {};
+  const gate = (): BackgroundGate => deps.gate ?? composed.parts?.gate ?? alwaysOpen;
+  const note = (data: ActivityData): void => void (deps.activity ?? composed.parts?.activity)?.(data).catch((e: unknown) => log.warn('activity.failed', { error: e instanceof Error ? e.message : String(e) }));
 
   // One worker per data dir. A second one throws AnotherInstanceError; the bin exits with EXIT_ANOTHER_INSTANCE.
   mkdirSync(runDir(deps.dataDir), { recursive: true });
@@ -105,7 +130,10 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   }
   const ulid = createUlids({ now });
   const queue = createJobQueue({ store: createSqliteJobStore(db), now, ulid });
-  const handlers = [...(deps.handlers ?? []), ...(deps.handlerFactory?.({ db, ulid, principal: { id: readPrincipalId(db), kind: 'local' } }) ?? [])];
+  const principal: Principal = { id: readPrincipalId(db), kind: 'local' };
+  const parts = deps.compose?.({ db, ulid, principal, logs: deps.logs });
+  if (parts) composed.parts = parts;
+  const handlers = [...(deps.handlers ?? []), ...(deps.handlerFactory?.({ db, ulid, principal }) ?? []), ...(parts?.handlers ?? [])];
 
   // Start-up cleanup, before anything is leased (ADR-0009).
   const cleanup = await startupCleanup({
@@ -123,6 +151,8 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
     cleanup.removedTemp.length > 0 && `${cleanup.removedTemp.length} temp folder${cleanup.removedTemp.length === 1 ? '' : 's'} removed`,
   ].filter((x): x is string => typeof x === 'string');
   if (cleaned.length > 0) note({ kind: 'system', event: 'worker-recovered', detail: cleaned.join(', ') });
+
+  for (const spec of parts?.recurring ?? []) await ensureRecurring(queue, principal, spec, now);
 
   const instanceId = ulid();
   const heartbeat = createHeartbeatWriter(db, now);
@@ -154,10 +184,19 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   let decisions = new Map<string, GateDecision>();
   async function askGate(kinds: readonly string[]): Promise<void> {
     decisions = new Map();
-    for (const job of await queue.peekReady(kinds, 25)) {
+    const next = await queue.peekReady(kinds, 25);
+    const wanted = new Map<WorkerHandler, JobRecord[]>();
+    for (const job of next) {
+      const handler = byKind(job.kind);
+      if (handler?.prepare) wanted.set(handler, [...(wanted.get(handler) ?? []), job]);
+    }
+    for (const [handler, jobs] of wanted) {
+      await handler.prepare?.(jobs).catch((e: unknown) => log.warn('worker.prepare-failed', { kind: handler.kind, error: e instanceof Error ? e.message : String(e) }));
+    }
+    for (const job of next) {
       const scope = byKind(job.kind)?.gate?.(job);
       if (!scope || decisions.has(scope.key)) continue;
-      const decision = await gate.allow(now(), scope);
+      const decision = await gate().allow(now(), scope);
       decisions.set(scope.key, decision);
       if (decision.allowed && decision.catchUp) log.info('gate.catch-up', { scope: scope.key });
     }
