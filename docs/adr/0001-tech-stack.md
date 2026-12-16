@@ -20,7 +20,7 @@ The app is a local service plus a web UI ([ADR-0002](0002-local-first-sqlite.md)
 - **UI:** React with Vite, TanStack Query for server state, a virtualized list and diff view, semantic design tokens as CSS variables. No component framework lock-in.
 - **Component library:** Storybook, with interaction, accessibility and visual tests ([ADR-0022](0022-mock-platforms-engine-and-storybook.md)).
 - **Tests:** Vitest (unit, integration, benchmarks; fast-check for properties), Playwright (end to end and screenshots), a fixture platform server for recorded GitHub and ADO responses ([ADR-0018](0018-testing-by-section-and-ac-traceability.md)).
-- **Checks:** ESLint, stylelint, dependency-cruiser, API Extractor.
+- **Checks:** ESLint, stylelint, dependency-cruiser, and a contract-shape check (`check:contracts`).
 - **Runner:** **PM2**, fork mode, apps `prdash-service` and `prdash-worker`, pinned as a local dependency and driven by the `prdash` launcher; `prdash run` works without it ([ADR-0008](0008-process-model-and-job-queue.md), [ADR-0020](0020-packaging-upgrades-and-versioning.md)).
 - **Packaging:** `npx prdash` / `npm i -g prdash`. A desktop shell (Tauri) later, if users want a tray icon and an app window.
 - **Gate:** `npm run ci` = eslint, `tsc -b`, affected Vitest projects, `check:docs`, `check:skills`, `check:secrets`, `check:deps`, `check:sections`, `check:contracts`, `check:ac`.

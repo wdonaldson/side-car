@@ -13,6 +13,12 @@
         "ref": "check:docs"
       }
     ],
+    "AC-F00-2.4": [
+      {
+        "kind": "check",
+        "ref": "check:contracts"
+      }
+    ],
     "AC-F00-3.1": [
       {
         "kind": "check",
@@ -35,6 +41,10 @@
       {
         "kind": "check",
         "ref": "check:deps"
+      },
+      {
+        "kind": "check",
+        "ref": "check:licences"
       }
     ],
     "AC-F00-5.2": [
@@ -69,10 +79,28 @@
         "ref": "server/src/sections/activity/test/diagnostics.test.ts"
       }
     ],
+    "AC-F00-9.2": [
+      {
+        "kind": "integration",
+        "ref": "server/src/sections/service/test/recovery.test.ts"
+      }
+    ],
     "AC-F00-9.3": [
       {
         "kind": "unit",
-        "ref": "server/src/sections/agent-runner/test/cost.test.ts"
+        "ref": "server/src/sections/agent-runner/test/cost-ledger.test.ts"
+      }
+    ],
+    "AC-F00-9.4": [
+      {
+        "kind": "integration",
+        "ref": "server/src/sections/service/test/background-pm2.test.ts"
+      }
+    ],
+    "AC-F00-9.5": [
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/settings/test/gate.test.ts"
       }
     ]
   }

@@ -1,6 +1,6 @@
 /**
  * prdash/no-raw-setting (AC-F00-5.2, ADR-0006). A setting is read through the settings resolver,
- * `settings.get(key, scope)`, so the scope cascade applies. Two raw reads exist today, and both fail:
+ * `settings.resolver.get(key, scope, who)` (server/src/sections/settings), so the scope cascade applies. Two raw reads exist today, and both fail:
  *   1. `process.env` outside composition roots and config. The environment is deployment config (ADR-0019), read once
  *      in `server/src/config.ts` or a launcher in `server/src/bin/`, never in a section or the web.
  *   2. A string that names the override table, `setting_override`, outside the `settings` and `storage` sections: a
@@ -31,8 +31,8 @@ const rule: Rule.RuleModule = {
     type: 'problem',
     schema: [],
     messages: {
-      env: 'Raw settings read: process.env is deployment config. Read a user setting with settings.get(key, scope) from the settings section; read deployment config in server/src/config.ts, a composition root only.',
-      table: 'Raw settings read: "setting_override" is the settings section\'s table. Read a setting with settings.get(key, scope) so the scope cascade applies; only the settings and storage sections touch the table.',
+      env: 'Raw settings read: process.env is deployment config. Read a user setting with settings.resolver.get(key, scope, who) from server/src/sections/settings; read deployment config in server/src/config.ts, a composition root only.',
+      table: 'Raw settings read: "setting_override" is the settings section\'s table. Read a setting with settings.resolver.get(key, scope, who) from server/src/sections/settings so the scope cascade applies; only the settings and storage sections touch the table.',
     },
   },
   create(context) {

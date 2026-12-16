@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PORT } from '@prdash/shared';
 import { resolveDataDir } from '../sections/service/data-dir.js';
+import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
 import { startService } from '../sections/service/process.js';
 import { APP_VERSION } from '../version.js';
@@ -10,14 +11,22 @@ import { APP_VERSION } from '../version.js';
 const dataDir = resolveDataDir(process.env);
 const rotating = await createRotatingLogs({ dataDir, name: 'prdash-service' });
 const log = rotating.factory.log('prdash:service:process');
-const service = await startService({
-  dataDir,
-  ...(process.env['PRDASH_TOKEN'] ? { token: process.env['PRDASH_TOKEN'] } : {}),
-  port: Number(process.env['PRDASH_PORT'] ?? DEFAULT_PORT),
-  webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)),
-  now: Date.now,
-  logs: rotating.factory,
-});
+let service;
+try {
+  service = await startService({
+    dataDir,
+    ...(process.env['PRDASH_TOKEN'] ? { token: process.env['PRDASH_TOKEN'] } : {}),
+    port: Number(process.env['PRDASH_PORT'] ?? DEFAULT_PORT),
+    webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)),
+    now: Date.now,
+    logs: rotating.factory,
+  });
+} catch (e) {
+  const another = e instanceof AnotherInstanceError;
+  log.error(another ? 'service.another-instance' : 'service.start-failed', { error: e instanceof Error ? e.message : String(e) });
+  await rotating.close();
+  process.exit(another ? EXIT_ANOTHER_INSTANCE : 1);
+}
 log.info('service.ready', { version: APP_VERSION });
 
 let stopping = false;

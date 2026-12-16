@@ -7,7 +7,7 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryJobStore } from '../adapters/memory-job-store.js';
 import { createSqliteJobStore } from '../adapters/sqlite-job-store.js';
-import { CancelRequestedError, LeaseLostError, createJobQueue, defaultBackoff, dispatchLease } from '../domain/job-queue.js';
+import { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, defaultBackoff, dispatchLease } from '../domain/job-queue.js';
 import type { JobStore } from '../domain/job-store.js';
 import { createUlids } from '../domain/ulid.js';
 import { STORAGE_V1 } from '../migrations/index.js';
@@ -273,6 +273,116 @@ describe.each(Object.entries(stores))('job queue over the %s store', (_name, mak
     });
   });
 
+  describe('work in the same transaction as the job (a cost reservation or settlement)', () => {
+    it('runs the extra work with the state change, and drops both when the extra work throws', async () => {
+      const { queue } = make(makeStore());
+      const job = await queue.enqueue('k', 1, {}, who);
+      const l = await lease(queue);
+      const ran: string[] = [];
+      await expect(l.complete(undefined, () => { ran.push('first'); throw new Error('ledger refused'); })).rejects.toThrow('ledger refused');
+      expect((await queue.get(job.id))?.state).toBe('running');
+      await l.complete({ ok: true }, () => { ran.push('second'); });
+      expect(ran).toEqual(['first', 'second']);
+      expect((await queue.get(job.id))?.state).toBe('succeeded');
+    });
+
+    it('does not run the extra work for a lease that was lost', async () => {
+      const { queue, clock } = make(makeStore());
+      await queue.enqueue('k', 1, {}, who);
+      const old = await lease(queue);
+      clock.now += 61 * SECOND;
+      await queue.recoverExpired('w2');
+      let ran = false;
+      await expect(old.fail('x', true, () => { ran = true; })).rejects.toBeInstanceOf(LeaseLostError);
+      expect(ran).toBe(false);
+    });
+
+    it('lets admit decide for each candidate: defer and skip are recorded, the first admitted job is leased', async () => {
+      const { queue } = make(makeStore());
+      const a = await queue.enqueue('k', 1, { n: 'a' }, who, { priority: 1 });
+      const b = await queue.enqueue('k', 1, { n: 'b' }, who, { priority: 2 });
+      const c = await queue.enqueue('k', 1, { n: 'c' }, who, { priority: 3 });
+      const seen: string[] = [];
+      const l = await queue.lease(['k'], 'w', 60 * SECOND, (job) => {
+        seen.push((job.payload as { n: string }).n);
+        if (job.id === a.id) return { run: false, action: 'defer', reason: 'daily run cap reached', notBefore: T0 + HOUR };
+        if (job.id === b.id) return { run: false, action: 'skip', reason: 'over the per-run cap' };
+        return { run: true };
+      });
+      expect(l?.job.id).toBe(c.id);
+      expect(seen).toEqual(['a', 'b', 'c']);
+      expect(await queue.get(a.id)).toMatchObject({ state: 'deferred', reason: 'daily run cap reached', notBefore: T0 + HOUR });
+      expect(await queue.get(b.id)).toMatchObject({ state: 'skipped', reason: 'over the per-run cap' });
+    });
+
+    it('leases nothing, and changes nothing, when admit throws', async () => {
+      const { queue } = make(makeStore());
+      const job = await queue.enqueue('k', 1, {}, who);
+      await expect(queue.lease(['k'], 'w', 60 * SECOND, () => { throw new Error('ledger down'); })).rejects.toThrow('ledger down');
+      expect((await queue.get(job.id))?.state).toBe('queued');
+    });
+  });
+
+  describe('a restarted worker', () => {
+    it('recovers every held lease at once, expired or not, because the single-instance lock proves no other worker is alive', async () => {
+      const { queue } = make(makeStore());
+      const job = await queue.enqueue('k', 1, {}, who);
+      const old = await lease(queue, ['k'], 'dead-worker', 600 * SECOND);
+      const recovered = await queue.recoverHeld();
+      expect(recovered.map((j) => [j.id, j.state, j.attempt])).toEqual([[job.id, 'queued', 1]]);
+      await expect(old.complete()).rejects.toBeInstanceOf(LeaseLostError);
+      await lease(queue);
+      await queue.recoverHeld();
+      expect(await queue.get(job.id)).toMatchObject({ state: 'failed', reason: expect.stringMatching(/poison/) });
+    });
+
+    it('lists the engine processes held jobs started, so orphans can be found before recovery clears them', async () => {
+      const { queue } = make(makeStore());
+      const job = await queue.enqueue('k', 1, {}, who);
+      const l = await lease(queue);
+      await l.attachChild(4242, T0 - 5);
+      expect(await queue.listChildren()).toEqual([{ jobId: job.id, pid: 4242, startedAt: T0 - 5 }]);
+      await queue.recoverHeld();
+      expect(await queue.listChildren()).toEqual([]);
+    });
+
+    it('wakes jobs waiting on a credential when it becomes available, and leaves other waits alone', async () => {
+      const { queue } = make(makeStore());
+      await queue.enqueue('k', 1, {}, who);
+      await queue.enqueue('k', 1, {}, who);
+      const cred = await lease(queue);
+      const net = await lease(queue);
+      await cred.wait('credential', T0 + HOUR);
+      await net.wait('network', T0 + HOUR);
+      expect(await queue.wakeWaiting('credential')).toBe(1);
+      expect((await lease(queue)).job.id).toBe(cred.job.id);
+      expect(await queue.lease(['k'], 'w', 60 * SECOND)).toBeNull();
+    });
+
+    it('lists what would be leased next, in order and without leasing it, so the gate can be asked first', async () => {
+      const { queue, clock } = make(makeStore());
+      const late = await queue.enqueue('k', 1, {}, who, { priority: 5 });
+      const urgent = await queue.enqueue('k', 1, {}, who, { priority: 1 });
+      await queue.enqueue('k', 1, {}, who, { notBefore: T0 + HOUR });
+      await queue.enqueue('other', 1, {}, who);
+      expect((await queue.peekReady(['k'], 10)).map((j) => j.id)).toEqual([urgent.id, late.id]);
+      expect((await queue.peekReady(['k'], 1)).map((j) => j.id)).toEqual([urgent.id]);
+      expect((await queue.get(urgent.id))?.state).toBe('queued');
+      clock.now += HOUR;
+      expect(await queue.peekReady(['k'], 10)).toHaveLength(3);
+    });
+
+    it('counts jobs by state for `prdash status`', async () => {
+      const { queue } = make(makeStore());
+      await queue.enqueue('k', 1, {}, who);
+      await queue.enqueue('k', 1, {}, who);
+      await (await lease(queue)).complete();
+      await lease(queue);
+      await queue.enqueue('k', 1, {}, who);
+      expect(await queue.depth()).toMatchObject({ queued: 1, running: 1, succeeded: 1 });
+    });
+  });
+
   describe('cancel and supersede', () => {
     it('cancels an idle job at once and a running one by request', async () => {
       const { queue } = make(makeStore());
@@ -384,6 +494,39 @@ describe('dispatching a lease to a handler by payload version', () => {
 
     const { lease: lost } = await setup(1);
     await expect(dispatchLease(lost, handler([1], () => Promise.reject(new LeaseLostError('x' as Ulid))), new AbortController().signal)).resolves.toBeUndefined();
+  });
+
+  it('puts a job on hold, not into failure, when the handler cannot get a credential, and says so once', async () => {
+    const { queue, job, lease: l } = await setup(1);
+    const told: string[] = [];
+    const wait = () => handler([1], () => Promise.reject(new JobWaitError('credential', 'the keychain is locked', 120_000)));
+    await dispatchLease(l, wait(), new AbortController().signal, { now: () => T0, onWaiting: (_j, reason, first) => told.push(`${reason}:${first}`) });
+    expect(await queue.get(job.id)).toMatchObject({ state: 'waiting', reason: 'credential', attempt: 0, notBefore: T0 + 120_000 });
+
+    // The next try, after the backoff, finds it still locked: still waiting, and no second entry.
+    const again = await queue.lease(['k'], 'w', 60 * SECOND);
+    expect(again).toBeNull(); // not before the retry time
+    const { queue: q2, lease: l2 } = await setup(1);
+    await l2.wait('credential', T0);
+    const l3 = await lease(q2);
+    expect(l3.job.reason).toBe('credential');
+    await dispatchLease(l3, wait(), new AbortController().signal, { now: () => T0, onWaiting: (_j, reason, first) => told.push(`${reason}:${first}`) });
+    expect(told).toEqual(['credential:true', 'credential:false']);
+    expect((await q2.get(l3.job.id))?.attempt).toBe(0);
+  });
+
+  it('records a cancel as cancelled when the handler stops on the abort signal, and leaves the job held on a plain shutdown', async () => {
+    const stopper = handler([1], () => Promise.resolve());
+    const aborted = new AbortController();
+    aborted.abort();
+    const { queue, lease: l } = await setup(1);
+    await queue.cancel(l.job.id, 'paused');
+    await dispatchLease(l, stopper, aborted.signal);
+    expect(await queue.get(l.job.id)).toMatchObject({ state: 'cancelled', reason: 'paused' });
+
+    const { queue: q2, lease: l2 } = await setup(1);
+    await dispatchLease(l2, stopper, aborted.signal);
+    expect((await q2.get(l2.job.id))?.state).toBe('running'); // shutdown: not settled; recovery requeues it
   });
 
   it('treats a cancel request raised by a heartbeat as a stop, not a failure', async () => {

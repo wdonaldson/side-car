@@ -3,7 +3,7 @@
 // is not exported from the barrel and is reachable as `@prdash/contracts/kits/review-engine`.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { expectRegistersAtHostVersion } from './kit-support.js';
+import { canaryReportProblems, expectRegistersAtHostVersion } from './kit-support.js';
 import {
   REVIEW_ENGINE_CONTRACT_VERSION,
   type AbsPath,
@@ -30,6 +30,7 @@ const COST_BASIS = ['engine-estimate', 'computed-list-price', 'user-rate', 'none
 const OUTCOMES = ['ok', 'invalid-output', 'limit', 'plan-limit', 'error'];
 const EVENTS = ['tool', 'turn', 'denied', 'progress'];
 const CANCEL_WITHIN_MS = 2000;
+const CANARY_WITHIN_MS = 10_000;
 
 // A clearly fake canary: the runner puts credentials in `env`, and an engine must never echo them.
 const CANARY = 'canary-env-do-not-use-0000';
@@ -155,6 +156,23 @@ export function reviewEngineContract(name: string, factory: EngineFactory): void
         const { events, outcome } = run();
         const o = await outcome;
         expect(JSON.stringify([o, events])).not.toContain(CANARY);
+      });
+    });
+
+    // The canary is the sandbox gate (ADR-0016, AC-F09-4.4): the runner refuses to start an engine whose canary fails, so
+    // the report has to be one the runner can read. This kit checks the shape of the answer, not what the engine's
+    // sandbox does; the engine's own tests plant the traps.
+    describe('canary', () => {
+      const FIXTURE = '/kit/canary-fixture' as AbsPath;
+
+      it('answers with a well-formed report: `passed` agrees with its checks, names are unique, details leak nothing', async () => {
+        const r = await within(engine.canary(FIXTURE), CANARY_WITHIN_MS, 'the canary');
+        expect(canaryReportProblems(r)).toEqual([]);
+      });
+
+      it('reports a fixture it cannot use as a result, not an exception', async () => {
+        const r = await within(engine.canary('/kit/does-not-exist' as AbsPath), CANARY_WITHIN_MS, 'the canary');
+        expect(canaryReportProblems(r)).toEqual([]);
       });
     });
 

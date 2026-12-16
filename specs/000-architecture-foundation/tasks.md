@@ -89,7 +89,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
 - [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#103)
-- [ ] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
+- [x] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
 - [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
 - [ ] T034 [US2] Edition capabilities in the connector contract (GitHub Enterprise Server, Azure DevOps Server API versions, HTTPS proxy, custom CA bundle) with kit cases run against both mocks (#145)
@@ -176,17 +176,17 @@ description: "Tasks for F00 Architecture foundation"
 
 - [X] T060 [US9] ecosystem.config.cjs (prdash-service, prdash-worker, restart, pino-roll) and the launcher `start`, `stop`, `logs` in server/src/bin/prdash.ts; proof `@AC-F00-9.1` (#159)
 - [X] T061 [US9] Test first, then the job queue in server/src/sections/storage/ (dedupe key, `not_before`, lease, attempts, payload version) (#159)
-- [ ] T062 [US9] Kill-the-worker proof: a run in progress, the worker killed, PM2 restarts it, the job completes once and is charged once, in e2e/agent-runner/recovery.spec.ts `@AC-F00-9.2` (#159)
+- [X] T062 [US9] Kill-the-worker proof: a run in progress, the worker killed, PM2 restarts it, the job completes once and is charged once, in server/src/sections/service/test/recovery.test.ts, an integration proof declared in ac-proof.json (real PM2, mock engine, no screen) `@AC-F00-9.2` (#159)
 - [X] T063 [US9] Test first, then the cost ledger in server/src/sections/agent-runner/domain/cost.ts: P50/P90 estimate, P90 reservation, settle in micro-USD, caps combine by minimum, subscription run cap; proof `@AC-F00-9.3` (#160)
-- [ ] T064 [US9] Background lifecycle: pause file and `prdash pause`, single-instance lock and heartbeat, coalesced ticks after sleep, waiting on a locked credential, start-up cleanup of leases, processes and worktrees; proof `@AC-F00-9.4` (#159)
+- [X] T064 [US9] Background lifecycle: pause file and `prdash pause`, single-instance lock and heartbeat, coalesced ticks after sleep, waiting on a locked credential, start-up cleanup of leases, processes and worktrees; proof `@AC-F00-9.4` (#159)
 
 ---
 
 ## Phase 11: Polish and cross-cutting
 
-- [ ] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
+- [x] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
 - [ ] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md in scripts/baseline/ (#147)
-- [ ] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
+- [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [ ] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in eval/ (#146)
 - [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
 - [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)

@@ -24,7 +24,7 @@ Decisions are in [research.md](research.md) and ADRs [0007](../../docs/adr/0007-
 - Platform editions: GitHub.com, Enterprise Cloud and Enterprise Server; Azure DevOps Services and Server. Auth: ADO PATs, GitHub SSH keys for git and a token (`gh` login or PAT) for the API; HTTPS proxy and custom CA bundles ([#145](https://github.com/wdonaldson/side-car/issues/145)).
 - Runner: PM2 (fork mode, one instance per app), pinned as a local dependency and driven only by the `prdash` launcher.
 - Ids: ULID.
-- Checks: ESLint, stylelint, dependency-cruiser, API Extractor.
+- Checks: ESLint, stylelint, dependency-cruiser, contract-shape baselines (`check:contracts`).
 
 **Storage**: one SQLite file per user (`~/.prdash/prdash.db`, configurable), WAL mode, `busy_timeout=5000`. Numbered migrations with a backup first ([ADR-0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md)).
 
@@ -65,7 +65,7 @@ Decisions are in [research.md](research.md) and ADRs [0007](../../docs/adr/0007-
 | IV. Nothing posts without a click | Pass | `ConnectorWrites` methods require an `ActionContext`; only `actions` may import the write port (dependency-cruiser). No criterion kind has a post field. Background work never posts ([ADR-0012](../../docs/adr/0012-api-and-click-only-write-path.md), [ADR-0009](../../docs/adr/0009-background-operations-lifecycle.md)). AC-F03-6.6 (away-mode routing) conflicts: owner decision 5. |
 | V. Safe by construction | Pass | Secrets are a `Secret` type, revealed only in client and spawn adapters; three-layer redaction and a canary test. Agent sandbox: no Bash, env allowlist, repo hooks and MCP not loaded, canary gate ([ADR-0016](../../docs/adr/0016-agent-sandbox-hardening.md)). A fitness test fails if the server can bind beyond loopback. |
 | VI. Both platforms | Pass | One `SourceConnector` contract and one contract suite on recorded fixtures for both; capabilities declare gaps so the UI can say so. |
-| VII. Built to grow | Pass, amendment needed | Versioned contracts, one registry file, API Extractor gates version bumps. The criteria engine turns urgency criteria and auto-review rules into data kinds and adds two code extension points (fact providers, operators): a MINOR amendment (owner decision 2). Settings, themes and storage rules unchanged. |
+| VII. Built to grow | Pass, amendment needed | Versioned contracts, one registry file, `check:contracts` gates version bumps. The criteria engine turns urgency criteria and auto-review rules into data kinds and adds two code extension points (fact providers, operators): a MINOR amendment (owner decision 2). Settings, themes and storage rules unchanged. |
 | VIII. Calm by default | Pass | Notification channels opt-in; OS notifications for background results opt-in; breaker trips are the only default desktop alert. Load shown at team level only. |
 | IX. Evidence over assertion | Pass | Every AC has a tagged proof; shots come from the same Playwright runs; `npm run ci` is the gate. |
 | X. Proven by section | Pass, wording needed | 21 sections in `sections.json`; per-section Vitest and e2e projects; affected-section gate. Two backend-only sections (`connectors`, `workspace`) have integration suites, not Playwright. ACs with nothing to drive in a browser declare a `unit` or `check` proof. Constitution X reads as "e2e for every AC": owner decision 3. |
@@ -100,7 +100,7 @@ packages/
   core/                      @prdash/core: ids (ULID), Result, Clock, Ids, logger factory + redaction,
                              Secret, Registry, Explanation, Principal. No I/O.
   contracts/                 @prdash/contracts: extension-point interfaces + VERSION each, contract
-                             test kits, API Extractor reports in api/
+                             test kits, API reports in api/
   shared/                    @prdash/shared: TypeBox API schema, typed client, DTOs, export schemas,
                              pricing tables. No logic.
 server/                      @prdash/server

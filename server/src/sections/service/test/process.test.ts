@@ -6,6 +6,8 @@ import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NeedsMigrationError, createJobQueue, createSqliteJobStore, createUlids, openStorage, readWorkerHeartbeats, MIGRATIONS } from '../../storage/index.js';
 import { serviceInfoPath } from '../data-dir.js';
+import { AnotherInstanceError } from '../lock.js';
+import type { ProcessOps } from '../processes.js';
 import { startService, startWorker } from '../process.js';
 
 // The two processes PM2 runs (ADR-0008): the service and the worker. Their bins are thin; these are the bodies.
@@ -104,6 +106,20 @@ describe('the service', () => {
     await service.stop();
     expect(existsSync(serviceInfoPath(dir))).toBe(false);
     await expect(fetch(`${base}/api/health?token=test-token-0123456789`)).rejects.toThrow();
+  });
+
+  it('does not start a second service on the same data dir, and leaves the first one serving', async () => {
+    const dir = tmp();
+    const logs = createLoggerFactory({ destination: memoryDestination() });
+    const first = await startService({ dataDir: dir, port: 0, webRoot: join(dir, 'no-web'), now: () => T0, logs });
+    stops.push(() => first.stop());
+    const other: ProcessOps = { alive: () => true, startedAt: () => undefined, killGroup: () => undefined };
+    await expect(startService({ dataDir: dir, port: 0, webRoot: join(dir, 'no-web'), now: () => T0, logs, pid: process.pid + 1, processes: other })).rejects.toBeInstanceOf(AnotherInstanceError);
+    const info = JSON.parse(readFileSync(serviceInfoPath(dir), 'utf8')) as { url: string; port: number };
+    expect(info.url).toBe(first.url);
+    await first.stop();
+    const again = await startService({ dataDir: dir, port: 0, webRoot: join(dir, 'no-web'), now: () => T0, logs });
+    stops.push(() => again.stop());
   });
 
   it('makes its own token when none is given', async () => {

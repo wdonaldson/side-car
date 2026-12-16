@@ -14,7 +14,7 @@ Constitution VII and AC-F00-2.1–2.4 require each extension point to have a ver
 - **Code extension points**: source connector, review engine, ranking signal, Focus reason, notification channel, settings key, fact provider, criteria operator, system alert source. **Data extension points** (JSON Schema, versioned): criteria kinds (including urgency criteria and auto-review rules, [ADR-0014](0014-criteria-engine.md)) and theme/brand packs.
 - **Registry** per contract, filled only from `server/src/registrations.ts` with static imports. `register()` rejects a wrong contract name, a duplicate id, a different major, or a minor newer than the host's. It also registers the extension's settings keys.
 - **Built-in only in v1.** No loading from outside the repo; the contracts allow it later with signing and sandboxing.
-- **Version gate (AC-F00-2.4).** API Extractor writes `packages/contracts/api/<contract>.api.md`; CI diffs it against `main`. A changed report with an unchanged version fails; a removed or narrowed member without a major bump fails. Data schemas follow the same rule.
+- **Version gate (AC-F00-2.4).** `scripts/check-contracts.ts` (TypeScript compiler API, no API Extractor: a contract file is one file of types, so a syntactic pass needs no build) writes `packages/contracts/api/<contract>.api.md`; `check:contracts` diffs the source against that baseline and the baseline against `origin/main`. A changed report with an unchanged version fails; a removed or narrowed member without a major bump fails. Data schemas follow the same rule.
 - **Contract suites** run against every registered implementation, including the test-tree fakes (fake platform, fake engine, sample criterion) that prove AC-F00-2.2 and 2.3.
 
 ## Consequences
