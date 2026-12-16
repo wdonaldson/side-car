@@ -86,7 +86,8 @@ describe('npm run dev:mock', () => {
     });
 
     child.kill('SIGTERM');
-    expect(await Promise.race([exited(child), new Promise<'hung'>((r) => setTimeout(() => r('hung'), 10_000))])).toBe(0);
+    // Windows has no SIGTERM: the process is ended outright (no exit code), as ADR-0020 says of signals there.
+    expect(await Promise.race([exited(child), new Promise<'hung'>((r) => setTimeout(() => r('hung'), 10_000))])).toBe(process.platform === 'win32' ? null : 0);
     await expect(fetch(`http://127.0.0.1:${github}/__mock/health`)).rejects.toThrow();
     await expect(fetch(`http://127.0.0.1:${app}/api/health?token=${TOKEN}`)).rejects.toThrow();
   }, 60_000);

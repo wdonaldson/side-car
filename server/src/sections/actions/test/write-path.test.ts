@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
@@ -246,7 +246,7 @@ describe('background code cannot obtain or forge an action id @AC-F00-4.2', () =
           walk(path);
           continue;
         }
-        const rel = relative(root, path);
+        const rel = relative(root, path).split(sep).join('/');
         if (!/\.tsx?$/.test(name) || allowed.some((a) => rel.startsWith(a)) || rel.startsWith('scripts/')) continue;
         const text = readFileSync(path, 'utf8');
         if (/\bConnectorWrites\b|\bActionContext\b|\.writes\b|\bwrites\s*\}\s*=/.test(text)) offenders.push(rel);
