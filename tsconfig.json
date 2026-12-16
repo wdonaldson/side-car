@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/contracts" },
+    { "path": "packages/shared" },
+    { "path": "server" },
+    { "path": "web" }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "prdash",
+  "private": true,
+  "version": "0.0.0",
+  "description": "PR Review Dash: a local review queue for GitHub and Azure DevOps",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @prdash/web && concurrently -k -n web,server -c blue,green \"npm run build:watch -w @prdash/web\" \"npm run dev -w @prdash/server\"",
+    "build": "npm run build -w @prdash/web",
+    "lint": "eslint .",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "ci": "npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

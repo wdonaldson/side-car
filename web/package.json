@@ -1,0 +1,15 @@
+{
+  "name": "@prdash/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "build:watch": "vite build --watch"
+  },
+  "dependencies": {
+    "@prdash/shared": "^0.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
