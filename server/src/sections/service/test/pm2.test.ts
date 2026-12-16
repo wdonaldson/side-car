@@ -41,7 +41,8 @@ afterAll(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-describe('PM2 runs the service and the worker (AC-F00-9.1)', () => {
+// Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
+describe.skipIf(process.platform === 'win32')('PM2 runs the service and the worker (AC-F00-9.1)', () => {
   let servicePid = 0;
   let workerPid = 0;
   beforeAll(async () => {
