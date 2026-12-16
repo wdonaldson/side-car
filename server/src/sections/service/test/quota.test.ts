@@ -1,8 +1,8 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeTrim, dirSize, enforceQuota } from '../quota.js';
+import { describeAgeTrim, describeTrim, dirSize, enforceAge, enforceQuota } from '../quota.js';
 
 // ADR-0009: a disk quota for worktrees and logs, oldest idle first, with a plain Activity entry when it is hit. Removal is
 // confined to direct children of a configured root, never follows a symlink, and never touches what is in use or brand new.
@@ -104,6 +104,98 @@ describe('logs: oldest file first, never the newest of each process', () => {
     const tight = await enforceQuota({ root, maxBytes: 10, now: () => NOW, kind: 'files' });
     expect(tight.removed).toEqual([]);
     expect(tight.stillOver).toBe(true);
+  });
+});
+
+const DAY = 24 * HOUR;
+/** A run folder `<root>/<day>/<runId>/` of `bytes` bytes, last touched `ageHours` ago. */
+function run(root: string, day: string, id: string, bytes: number, ageHours: number): string {
+  mkdirSync(join(root, day), { recursive: true });
+  return folder(join(root, day), id, bytes, ageHours);
+}
+
+describe('run folders: <day>/<runId>, oldest first', () => {
+  it('removes the oldest runs until under the limit, and the day folder that empties', async () => {
+    const root = tmp();
+    run(root, '2026-02-01', '01HOLD', 400, 30 * 24);
+    run(root, '2026-02-20', '01HMID', 400, 10 * 24);
+    run(root, '2026-02-20', '01HMID2', 400, 9 * 24);
+    run(root, '2026-03-02', '01HNEW', 400, 3);
+    const r = await enforceQuota({ root, maxBytes: 900, now: () => NOW, kind: 'runs' });
+    expect(r.before).toBe(1600);
+    expect(r.removed.map((x) => x.name)).toEqual(['2026-02-01/01HOLD', '2026-02-20/01HMID']);
+    expect(existsSync(join(root, '2026-02-01'))).toBe(false);
+    expect(readdirSync(join(root, '2026-02-20'))).toEqual(['01HMID2']);
+    expect(r.stillOver).toBe(false);
+  });
+
+  it('leaves a run that is under an hour old, and one that is in use', async () => {
+    const root = tmp();
+    run(root, '2026-03-02', '01HLIVE', 400, 0.2);
+    const busy = run(root, '2026-03-01', '01HBUSY', 400, 40);
+    run(root, '2026-03-01', '01HIDLE', 400, 30);
+    const r = await enforceQuota({ root, maxBytes: 100, now: () => NOW, kind: 'runs', inUse: () => [busy] });
+    expect(r.removed.map((x) => x.name)).toEqual(['2026-03-01/01HIDLE']);
+    expect(r.stillOver).toBe(true);
+    expect(r.kept.map((x) => x.name).sort()).toEqual(['2026-03-01/01HBUSY', '2026-03-02/01HLIVE']);
+  });
+
+  it('never follows a link: a day folder or a run that is a symlink is left, and what it points at is untouched', async () => {
+    const root = tmp();
+    const outside = tmp();
+    writeFileSync(join(outside, 'precious.txt'), 'keep me');
+    symlinkSync(outside, join(root, '2026-01-01'));
+    mkdirSync(join(root, '2026-01-02'));
+    symlinkSync(outside, join(root, '2026-01-02', '01HLINK'));
+    run(root, '2026-01-03', '01HREAL', 400, 40 * 24);
+    const r = await enforceQuota({ root, maxBytes: 1, now: () => NOW, kind: 'runs' });
+    expect(r.removed.map((x) => x.name)).toEqual(['2026-01-03/01HREAL']);
+    expect(existsSync(join(outside, 'precious.txt'))).toBe(true);
+    const aged = await enforceAge({ root, maxAgeMs: DAY, now: () => NOW, kind: 'runs' });
+    expect(aged.removed).toEqual([]);
+    expect(existsSync(join(outside, 'precious.txt'))).toBe(true);
+  });
+});
+
+describe('trimming by age', () => {
+  it('removes run folders older than the limit, whatever the total, and not the ones inside it', async () => {
+    const root = tmp();
+    run(root, '2026-01-10', '01HANCIENT', 10, 52 * 24);
+    run(root, '2026-01-30', '01HJUSTOVER', 10, 31 * 24);
+    run(root, '2026-02-10', '01HJUSTINSIDE', 10, 29 * 24);
+    const r = await enforceAge({ root, maxAgeMs: 30 * DAY, now: () => NOW, kind: 'runs' });
+    expect(r.removed.map((x) => x.name).sort()).toEqual(['2026-01-10/01HANCIENT', '2026-01-30/01HJUSTOVER']);
+    expect(existsSync(join(root, '2026-01-10'))).toBe(false);
+    expect(readdirSync(join(root, '2026-02-10'))).toEqual(['01HJUSTINSIDE']);
+  });
+
+  it('removes logs older than the limit, but never the newest file of each process', async () => {
+    const root = tmp();
+    file(root, 'prdash-worker.2026-02-10.1.log', 10, 20 * 24);
+    file(root, 'prdash-worker.2026-02-20.1.log', 10, 10 * 24);
+    file(root, 'prdash-worker.2026-02-28.1.log', 10, 2 * 24);
+    file(root, 'prdash-service.2026-02-01.1.log', 10, 28 * 24);
+    const r = await enforceAge({ root, maxAgeMs: 7 * DAY, now: () => NOW, kind: 'files' });
+    expect(r.removed.map((x) => x.name).sort()).toEqual(['prdash-worker.2026-02-10.1.log', 'prdash-worker.2026-02-20.1.log']);
+    // The service has been down for 28 days: its last log is still the one to read.
+    expect(existsSync(join(root, 'prdash-service.2026-02-01.1.log'))).toBe(true);
+  });
+
+  it('leaves a folder that is in use however old it is, and does nothing for a missing root', async () => {
+    const root = tmp();
+    const busy = run(root, '2026-01-01', '01HBUSY', 10, 60 * 24);
+    expect((await enforceAge({ root, maxAgeMs: DAY, now: () => NOW, kind: 'runs', inUse: () => [busy] })).removed).toEqual([]);
+    expect(await enforceAge({ root: join(root, 'nope'), maxAgeMs: DAY, now: () => NOW, kind: 'runs' })).toMatchObject({ removed: [] });
+  });
+
+  it('refuses a root that is the home folder, like the size quota', async () => {
+    const home = tmp();
+    await expect(enforceAge({ root: home, maxAgeMs: DAY, now: () => NOW, kind: 'runs', homeDir: home })).rejects.toThrow(/Refusing/);
+  });
+
+  it('says it in plain words', () => {
+    expect(describeAgeTrim('Run folders', 30, [{ name: 'a', bytes: 340 * 1024 ** 2 }, { name: 'b', bytes: 1024 ** 2 }])).toBe('Run folders older than 30 days were removed: 2 items, freeing 341 MB.');
+    expect(describeAgeTrim('Run folders', 1, [{ name: 'a', bytes: 2048 }])).toBe('Run folders older than 1 day were removed: 1 item, freeing 2 KB.');
   });
 });
 

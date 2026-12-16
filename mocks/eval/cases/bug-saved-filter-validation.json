@@ -1,0 +1,16 @@
+{
+  "id": "bug-saved-filter-validation",
+  "category": "bug",
+  "description": "A planted defect in a scenario PR: a saved filter reaches the queue query without validation.",
+  "fromScenario": "default",
+  "target": { "repo": "contoso/web-app", "number": 101 },
+  "expect": {
+    "findings": [
+      { "path": "src/queue/QueueView.tsx", "line": 14, "tolerance": 3, "minSeverity": "warning", "summary": "Saved filter is applied before it is validated" }
+    ],
+    "allowed": [
+      { "path": "src/queue/filters.ts", "line": 3, "tolerance": 2 },
+      { "path": "src/billing/invoice-link.ts", "line": 1, "tolerance": 2 }
+    ]
+  }
+}

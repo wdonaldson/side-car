@@ -10,6 +10,7 @@ import { CancelRequestedError, LeaseLostError, MIGRATIONS, createHeartbeatWriter
 import { alwaysOpen } from './background-gate.js';
 import { startupCleanup, type CleanupReport } from './cleanup.js';
 import { runDir, serviceInfoPath } from './data-dir.js';
+import { assertNotNewer, checkDatabaseVersion } from './version-guard.js';
 import { acquireLock } from './lock.js';
 import { isPaused } from './pause.js';
 import { realProcessOps, type ProcessOps } from './processes.js';
@@ -384,6 +385,8 @@ export interface ServiceDeps {
   processes?: ProcessOps;
   /** The connected sources and registered engines About lists (ids only). */
   about?: { sources?: readonly { id: string }[]; engines?: readonly { id: string }[] };
+  /** The running version, published in `run/service.json` for `prdash status`. */
+  appVersion?: string;
 }
 
 export interface ServiceHandle {
@@ -395,6 +398,8 @@ export interface ServiceHandle {
 export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   const log = deps.logs.log('prdash:service:http');
   const token = deps.token ?? randomBytes(24).toString('base64url');
+  // An older build never serves next to a newer database (ADR-0020): refuse before taking the lock or the port.
+  assertNotNewer(checkDatabaseVersion({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '' }));
   // One service per data dir: it owns the port and the token file (ADR-0009).
   mkdirSync(runDir(deps.dataDir), { recursive: true });
   const lock = acquireLock({ path: join(runDir(deps.dataDir), 'service.lock'), name: 'service', pid: deps.pid ?? process.pid, processes: deps.processes ?? realProcessOps, now: deps.now });
@@ -411,7 +416,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   // Where this service is, for `prdash start` and `prdash open`. Owner-only: it holds the launch token.
   mkdirSync(runDir(deps.dataDir), { recursive: true });
   const info = serviceInfoPath(deps.dataDir);
-  writeFileSync(info, JSON.stringify({ pid: process.pid, port, token, url, startedAt: deps.now() }), { mode: 0o600 });
+  writeFileSync(info, JSON.stringify({ pid: process.pid, port, token, url, startedAt: deps.now(), ...(deps.appVersion === undefined ? {} : { version: deps.appVersion }) }), { mode: 0o600 });
   chmodSync(info, 0o600);
   log.info('service.listening', { port, pid: process.pid });
 

@@ -4,6 +4,7 @@ import { connectors, engines } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
+import { EXIT_DATABASE_VERSION, isDatabaseVersionError } from '../sections/service/version-guard.js';
 import { startService } from '../sections/service/process.js';
 import { APP_VERSION } from '../version.js';
 
@@ -22,12 +23,14 @@ try {
     now: Date.now,
     logs: rotating.factory,
     about: { sources: connectors.list(), engines: engines.list() },
+    appVersion: APP_VERSION,
   });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
-  log.error(another ? 'service.another-instance' : 'service.start-failed', { error: e instanceof Error ? e.message : String(e) });
+  const wrongVersion = isDatabaseVersionError(e);
+  log.error(another ? 'service.another-instance' : wrongVersion ? 'service.database-version' : 'service.start-failed', { error: e instanceof Error ? e.message : String(e) });
   await rotating.close();
-  process.exit(another ? EXIT_ANOTHER_INSTANCE : 1);
+  process.exit(another ? EXIT_ANOTHER_INSTANCE : wrongVersion ? EXIT_DATABASE_VERSION : 1);
 }
 log.info('service.ready', { version: APP_VERSION });
 

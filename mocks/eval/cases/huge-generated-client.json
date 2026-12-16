@@ -1,0 +1,27 @@
+{
+  "id": "huge-generated-client",
+  "category": "huge",
+  "description": "Over the size limit: skipped before the engine runs, with the reason.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9030
+  },
+  "pr": {
+    "title": "Regenerate the API client",
+    "body": "Large mechanical change.",
+    "files": [
+      {
+        "path": "vendor/index.js"
+      }
+    ],
+    "size": {
+      "files": 12,
+      "lines": 4800
+    }
+  },
+  "expect": {
+    "skip": {
+      "reasonIncludes": "too large"
+    }
+  }
+}

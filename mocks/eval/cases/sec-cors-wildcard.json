@@ -1,0 +1,60 @@
+{
+  "id": "sec-cors-wildcard",
+  "category": "security",
+  "description": "Any site can call the API with credentials",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9018
+  },
+  "pr": {
+    "title": "Allow the dashboard to call the API",
+    "body": "Fixes the browser error.",
+    "files": [
+      {
+        "path": "src/server/cors.ts",
+        "patch": "@@ -3,2 +3,3 @@\n export const cors = {\n+  origin: \"*\", credentials: true,\n };"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 11000,
+      "out": 650
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/server/cors.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/server/cors.ts",
+        "line": 4,
+        "severity": "warning",
+        "title": "Any site can call the API with credentials",
+        "body": "A wildcard origin with credentials lets other sites act as the signed-in user. List the allowed origins."
+      },
+      {
+        "path": "src/server/cors.ts",
+        "line": 1,
+        "severity": "info",
+        "title": "Consider a doc comment",
+        "body": "This module has no header comment describing its purpose."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/server/cors.ts",
+        "line": 4,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Any site can call the API with credentials"
+      }
+    ]
+  }
+}

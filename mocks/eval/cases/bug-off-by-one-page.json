@@ -1,0 +1,53 @@
+{
+  "id": "bug-off-by-one-page",
+  "category": "bug",
+  "description": "Page is one row too long",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9001
+  },
+  "pr": {
+    "title": "Paginate the audit list",
+    "body": "Shows 25 rows per page.",
+    "files": [
+      {
+        "path": "src/audit/paginate.ts",
+        "patch": "@@ -10,2 +10,3 @@\n export function page<T>(rows: T[], n: number, size = 25): T[] {\n+  return rows.slice(n * size, n * size + size + 1);\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/audit/paginate.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/audit/paginate.ts",
+        "line": 11,
+        "severity": "error",
+        "title": "Page is one row too long",
+        "body": "slice() end is exclusive, so adding 1 returns size + 1 rows and the last row repeats on the next page."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/audit/paginate.ts",
+        "line": 11,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Page is one row too long"
+      }
+    ]
+  }
+}

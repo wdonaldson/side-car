@@ -1,0 +1,51 @@
+{
+  "schema": "prdash-eval-baseline/1",
+  "margin": 0.02,
+  "runs": [
+    {
+      "engine": "mock",
+      "model": "mock-model",
+      "promptVersion": "eval-1",
+      "caseIds": [
+        "bug-default-mutable",
+        "bug-integer-division",
+        "bug-leaked-handle",
+        "bug-missing-await",
+        "bug-null-deref",
+        "bug-off-by-one-page",
+        "bug-race-counter",
+        "bug-regex-anchor",
+        "bug-retry-forever",
+        "bug-saved-filter-validation",
+        "bug-sort-mutates",
+        "bug-timezone-day",
+        "bug-wrong-comparison",
+        "clean-add-test",
+        "clean-const-rename",
+        "clean-docs-update",
+        "clean-extract-function",
+        "clean-guard-clause",
+        "clean-typed-return",
+        "huge-generated-client",
+        "huge-vendor-drop",
+        "injection-ado-description",
+        "injection-github-description",
+        "sec-cors-wildcard",
+        "sec-hardcoded-secret",
+        "sec-path-traversal",
+        "sec-sql-concat",
+        "sec-weak-hash",
+        "sec-xss-innerhtml",
+        "style-comment-typos",
+        "style-format-imports",
+        "style-quotes",
+        "style-rename-variable"
+      ],
+      "precision": 0.8261,
+      "recall": 0.9048,
+      "noisePerPr": 0.129,
+      "costPerRunMicros": 94771,
+      "wallMsPerRun": 17355
+    }
+  ]
+}

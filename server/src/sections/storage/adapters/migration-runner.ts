@@ -5,12 +5,14 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { Migration } from '@prdash/contracts';
 import type { Logger, LoggerFactory } from '@prdash/core';
 import Database from 'better-sqlite3';
@@ -73,8 +75,11 @@ export class NeedsMigrationError extends Error {
 }
 
 export class NewerDatabaseError extends Error {
-  constructor(readonly found: number, readonly known: number) {
-    super(`This database is at schema version ${found} but this build only knows version ${known}. It was written by a newer version of PR Review Dash. Start that version, or restore a backup from <dataDir>/backups. Nothing was changed.`);
+  constructor(readonly found: number, readonly known: number, readonly writtenBy?: string) {
+    super(
+      `This database is at schema version ${found} but this build only knows version ${known}. It was written by a newer version of PR Review Dash${writtenBy === undefined ? '' : ` (${writtenBy})`}. ` +
+        `Start that version, or run \`prdash rollback\` to go back to the backup taken before the upgrade. Nothing was changed.`,
+    );
     this.name = 'NewerDatabaseError';
   }
 }
@@ -227,8 +232,9 @@ export async function openStorage(opts: StorageOptions): Promise<OpenedStorage> 
     throw new Error(`${dbPath} is not a PR Review Dash database (it has tables but no schema version).`);
   }
   if (from > latest) {
+    const writtenBy = (db.prepare(`SELECT value FROM meta WHERE key = 'app_version'`).get() as { value: string } | undefined)?.value;
     db.close();
-    throw new NewerDatabaseError(from, latest);
+    throw new NewerDatabaseError(from, latest, writtenBy);
   }
 
   const pending = opts.migrations.filter((m) => m.version > from);
@@ -322,4 +328,113 @@ export function pendingMigrations(dbPath: string, migrations: readonly Migration
   } finally {
     db.close();
   }
+}
+
+/** The schema version and the app version that last opened the database at `path`, read-only; undefined when there is no file. A file that is not ours reads as schema 0. */
+export function readDatabaseVersions(path: string): { schema: number; appVersion?: string } | undefined {
+  if (!existsSync(path)) return undefined;
+  // Opening a WAL-mode file can create -wal and -shm beside it; remove the ones this read made.
+  const sidecars = ['-wal', '-shm'].filter((s) => !existsSync(path + s));
+  let db: Database.Database | undefined;
+  try {
+    db = new Database(path, { readonly: true });
+    const schema = readSchemaVersion(db);
+    const row = schema === 0 ? undefined : (db.prepare(`SELECT value FROM meta WHERE key = 'app_version'`).get() as { value: string } | undefined);
+    return row === undefined ? { schema } : { schema, appVersion: row.value };
+  } catch {
+    return { schema: 0 };
+  } finally {
+    db?.close();
+    for (const s of sidecars) rmSync(path + s, { force: true });
+  }
+}
+
+export interface BackupInfo {
+  path: string;
+  name: string;
+  /** The schema version the backup holds: the version before the migration it was taken for. */
+  schema: number;
+  /** The app version that last opened the database before it was backed up. */
+  appVersion?: string;
+  takenAt: number;
+}
+
+const BACKUP_NAME = /^prdash-\d+-\d+-\d{8}T\d{6}Z(-\d+)?\.db$/;
+
+/** The pre-migration backups in `<dataDir>/backups`, newest first. Failed and rolled-back databases kept for diagnosis are not backups. */
+export function listBackups(dataDir: string): BackupInfo[] {
+  const dir = join(dataDir, 'backups');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => BACKUP_NAME.test(name))
+    .map((name) => {
+      const path = join(dir, name);
+      const versions = readDatabaseVersions(path) ?? { schema: 0 };
+      return { path, name, schema: versions.schema, ...(versions.appVersion === undefined ? {} : { appVersion: versions.appVersion }), takenAt: statSync(path).mtimeMs };
+    })
+    .sort((a, b) => b.takenAt - a.takenAt || b.name.localeCompare(a.name));
+}
+
+export class RollbackError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RollbackError';
+  }
+}
+
+export interface RollbackOptions {
+  dataDir: string;
+  now: () => number;
+  /** A backup's file name (or its path, which must be in the backups folder). The newest one by default. */
+  backup?: string;
+}
+
+export interface RollbackResult {
+  backupPath: string;
+  schema: number;
+  /** The app version that wrote the backup: the one to install again. */
+  appVersion?: string;
+  /** Where the database that was replaced is kept. */
+  keptAs: string;
+}
+
+/**
+ * Undoes an upgrade (ADR-0020): verifies the backup, moves the current database aside (never deletes it), copies the
+ * backup into place and verifies the result. Nothing may have the database open; the launcher stops everything first.
+ */
+export function rollbackToBackup(opts: RollbackOptions): RollbackResult {
+  const backupsDir = join(opts.dataDir, 'backups');
+  const dbPath = join(opts.dataDir, 'review-queue.db');
+  if (existsSync(join(opts.dataDir, 'run', 'migrating.json'))) {
+    throw new RollbackError('A migration was interrupted. Run `prdash start`, which restores the database from its backup itself. Nothing was changed.');
+  }
+  let chosen: { path: string; schema: number; appVersion?: string };
+  if (opts.backup === undefined) {
+    const [newest] = listBackups(opts.dataDir);
+    if (newest === undefined) throw new RollbackError(`There is no backup to go back to: ${backupsDir} holds none. Nothing was changed.`);
+    chosen = newest;
+  } else {
+    const path = resolve(backupsDir, opts.backup);
+    if (dirname(path) !== resolve(backupsDir)) throw new RollbackError(`${opts.backup} is not in the backups folder (${backupsDir}). Nothing was changed.`);
+    const versions = readDatabaseVersions(path);
+    if (versions === undefined) throw new RollbackError(`There is no backup ${path}. Nothing was changed.`);
+    chosen = { path, ...versions };
+  }
+  const problem = verify(chosen.path, chosen.schema);
+  if (problem !== null || chosen.schema === 0) {
+    throw new RollbackError(`${problem ?? `The backup ${chosen.path} is not a PR Review Dash database.`} Nothing was changed.`);
+  }
+
+  const current = readDatabaseVersions(dbPath)?.schema ?? 0;
+  const keptAs = freshPath(join(backupsDir, `prdash-rolledback-${current}-${chosen.schema}-${stamp(opts.now())}.db`));
+  for (const suffix of ['', '-wal', '-shm']) {
+    if (existsSync(dbPath + suffix)) renameSync(dbPath + suffix, keptAs + suffix);
+  }
+  const temp = `${dbPath}.restoring`;
+  copyFileSync(chosen.path, temp);
+  fsyncFile(temp);
+  renameSync(temp, dbPath);
+  const check = verify(dbPath, chosen.schema);
+  if (check !== null) throw new RollbackError(`The restored database did not verify: ${check} The database that was replaced is kept as ${keptAs}.`);
+  return { backupPath: chosen.path, schema: chosen.schema, ...(chosen.appVersion === undefined ? {} : { appVersion: chosen.appVersion }), keptAs };
 }

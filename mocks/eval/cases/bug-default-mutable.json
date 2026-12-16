@@ -1,0 +1,45 @@
+{
+  "id": "bug-default-mutable",
+  "category": "bug",
+  "description": "Mutable default argument",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9009
+  },
+  "pr": {
+    "title": "Collect tags per post",
+    "body": "Adds a tags accumulator.",
+    "files": [
+      {
+        "path": "src/posts/tags.py",
+        "patch": "@@ -4,2 +4,3 @@\n+def add_tag(tag, tags=[]):\n     tags.append(tag)\n     return tags"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/posts/tags.py"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/posts/tags.py",
+        "line": 4,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Mutable default argument"
+      }
+    ]
+  }
+}

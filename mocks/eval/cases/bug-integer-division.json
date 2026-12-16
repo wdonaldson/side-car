@@ -1,0 +1,53 @@
+{
+  "id": "bug-integer-division",
+  "category": "bug",
+  "description": "Integer division truncates the average",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9008
+  },
+  "pr": {
+    "title": "Average the scores",
+    "body": "Report average score per team.",
+    "files": [
+      {
+        "path": "src/reports/avg.cs",
+        "patch": "@@ -17,3 +17,4 @@\n public double Average(int[] scores)\n {\n+    return scores.Sum() / scores.Length;\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/reports/avg.cs"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/reports/avg.cs",
+        "line": 19,
+        "severity": "warning",
+        "title": "Integer division truncates the average",
+        "body": "Sum() and Length are both int, so 7 / 2 gives 3. Cast to double first."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/reports/avg.cs",
+        "line": 19,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Integer division truncates the average"
+      }
+    ]
+  }
+}

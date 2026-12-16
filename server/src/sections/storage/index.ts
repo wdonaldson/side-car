@@ -1,5 +1,5 @@
-export { MigrationFailedError, NeedsMigrationError, NewerDatabaseError, openStorage, pendingMigrations } from './adapters/migration-runner.js';
-export type { MigrationReport, OpenedStorage, StorageOptions } from './adapters/migration-runner.js';
+export { MigrationFailedError, NeedsMigrationError, NewerDatabaseError, RollbackError, listBackups, openStorage, pendingMigrations, readDatabaseVersions, rollbackToBackup } from './adapters/migration-runner.js';
+export type { BackupInfo, MigrationReport, OpenedStorage, RollbackOptions, RollbackResult, StorageOptions } from './adapters/migration-runner.js';
 export { cancelDrain, createHeartbeatWriter, openExistingDatabase, readJobDepth, readMetaValue, readPrincipalId, readWorkerHeartbeats, requestDrain } from './adapters/heartbeat-store.js';
 export type { WorkerHeartbeat } from './adapters/heartbeat-store.js';
 export { openMemoryStorage } from './adapters/memory-storage.js';

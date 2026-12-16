@@ -1,0 +1,15 @@
+{
+  "name": "@prdash/mock-eval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@prdash/contracts": "^0.0.0",
+    "@prdash/mock-engine": "^0.0.0",
+    "@prdash/mock-shared": "^0.0.0",
+    "@sinclair/typebox": "^0.34.52"
+  }
+}

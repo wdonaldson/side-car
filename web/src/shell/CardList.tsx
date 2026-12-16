@@ -72,6 +72,9 @@ export function CardList<T>(props: CardListProps<T>) {
     const to = nextIndex(items.length, index, e.key);
     if (to === null) return;
     e.preventDefault();
+    // Handled here: stop the event, so the page-level j/k handler never sees it as well (preventDefault alone does
+    // not hold for an event that is not cancelable, such as a synthetic one).
+    e.stopPropagation();
     select(to, true);
   };
 
