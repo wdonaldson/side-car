@@ -15,3 +15,5 @@ export type { OfflineFault } from './offline.js';
 export { SCENARIO_DIR, loadScenario, readScenario, scenarioFromArg, scenarioNames } from './scenarios.js';
 export { WriteLog, isWrite } from './writes.js';
 export type { WriteEntry } from './writes.js';
+export { RequestLog, authKindOf, graphqlOf } from './requests.js';
+export type { AuthKind, RequestEntry, RequestFilter, RequestInput } from './requests.js';

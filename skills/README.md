@@ -1,6 +1,6 @@
 # Agent skills
 
-One folder per area, in the [Agent Skills](https://agentskills.io) format: a `SKILL.md` whose `description` tells an agent when to load it. [AGENTS.md](../AGENTS.md) routes to them. `npm run check:skills` (an M0 issue) will fail when the AGENTS.md table and this folder disagree, or when a skill names a file or command that no longer exists.
+One folder per area, in the [Agent Skills](https://agentskills.io) format: a `SKILL.md` whose `description` tells an agent when to load it. [AGENTS.md](../AGENTS.md) routes to them. `npm run check:skills` fails when the AGENTS.md table and this folder disagree, or when a skill names a file or command that no longer exists.
 
 | Skill | Load when the agent |
 |---|---|
