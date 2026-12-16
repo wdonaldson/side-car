@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { launcherEnv, prdashCli } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2 } from './pm2-helpers.js';
 
 // `prdash disable` and `prdash uninstall` through the real launcher, on a temp data dir and a temp HOME. Only the paths that
 // cannot reach the real launchd, systemd or Task Scheduler are run here: nothing in this file turns start-at-login on (that is
@@ -15,6 +15,8 @@ const fails = (...args: string[]) => prdashCli(env, ...args).then(() => null, (e
 
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
+serialPm2();
+
 describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
   it('reports start at login as off without changing anything, and refuses an unknown subcommand', async () => {
     mkdirSync(dataDir, { recursive: true });
@@ -25,7 +27,7 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
     const bad = await fails('autostart', 'maybe');
     expect(bad?.code).toBe(1);
     expect(bad?.stderr).toMatch(/Usage: prdash autostart/);
-  }, 60_000);
+  }, scaled(60_000));
 
   it('disable stops everything, takes the login entry away if it is ours, and keeps the data folder', async () => {
     const out = (await prdashCli(env, 'disable')).stdout;
@@ -33,7 +35,7 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
     expect(out).toMatch(['darwin', 'linux', 'win32'].includes(process.platform) ? /Start at login was not on/ : /./);
     expect(out).toMatch(/Your data is untouched in/);
     expect(existsSync(join(dataDir, 'review-queue.db'))).toBe(true);
-  }, 60_000);
+  }, scaled(60_000));
 
   it('uninstall keeps the data folder unless told twice, and says how', async () => {
     const out = (await prdashCli(env, 'uninstall')).stdout;
@@ -45,7 +47,7 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
     expect(half?.code).toBe(1);
     expect(half?.stderr).toMatch(/Add --yes to confirm\. Nothing was changed\./);
     expect(existsSync(join(dataDir, 'review-queue.db'))).toBe(true);
-  }, 90_000);
+  }, scaled(90_000));
 
   it('uninstall --remove-data --yes removes the data folder, and nothing else of the home folder', async () => {
     writeFileSync(join(home, 'keep-me.txt'), 'mine');
@@ -53,5 +55,5 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
     expect(out).toMatch(/Removed /);
     expect(existsSync(dataDir)).toBe(false);
     expect(existsSync(join(home, 'keep-me.txt'))).toBe(true);
-  }, 60_000);
+  }, scaled(60_000));
 });

@@ -14,6 +14,7 @@ import { createRegistry, type Registry } from '@prdash/core';
 import { registerActivitySettings } from './sections/activity/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
+import { registerSyncSettings } from './sections/sync/index.js';
 import { createSettingsRegistry, detectEnvironment, registerExtension, registerTimeSettings } from './sections/settings/index.js';
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -35,6 +36,7 @@ export async function createRegistrations(env: Env) {
   registerAgentRunnerSettings(settingKeys);
   registerActivitySettings(settingKeys);
   registerServiceSettings(settingKeys);
+  registerSyncSettings(settingKeys);
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
   // add(connectors, githubConnector);

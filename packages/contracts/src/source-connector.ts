@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '1.0.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '2.0.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
@@ -21,19 +21,211 @@ export interface ConnectorCapabilities {
 
 export interface SourceRef { sourceId: string; baseUrl: string }
 export interface ScopeNodeDto { level: 'org' | 'repo'; platformId: string; naturalKey: string; name: string; parent?: string }
-export interface PrDto { prKey: PrKey; platformId: string; repo: string; state: string; headSha: string; updatedAt: number; [k: string]: unknown }
-export interface PrDetailDto extends PrDto { threads: unknown[]; votes: unknown[]; checks: unknown[]; policies: unknown[]; revisions: unknown[]; files: unknown[]; workItems: unknown[] }
-export interface IdentityDto { platformUserId: string; login: string; kind: 'person' | 'service' | 'bot' }
-export interface BudgetSnapshot { remaining: number; resetAt: number }
+
+// The platform-neutral PR model (F01 T001). Both connectors map to these and nothing else; feature code never sees a
+// platform shape. Times are UTC milliseconds, taken from the platform, never from the poll. Optional fields are things one
+// platform lacks, and the spec says how the app degrades without them.
+
+export type PrState = 'open' | 'merged' | 'closed';
+export type AccountKind = 'person' | 'service' | 'bot';
+/** Who did something: a platform account, never a display name alone. */
+export interface AccountRef { platformUserId: string; login: string; displayName?: string; kind: AccountKind }
+
+export interface PullRequest {
+  prKey: PrKey;
+  /** The platform's stable id: a rename or a transfer changes `prKey`, not this. */
+  platformId: string;
+  repo: string;
+  number: number;
+  state: PrState;
+  draft: boolean;
+  title: string;
+  /** Untrusted text: stored, never logged, always fenced in prompts. */
+  body: string;
+  author: AccountRef;
+  baseRef: string;
+  headRef: string;
+  headSha: string;
+  createdAt: number;
+  updatedAt: number;
+  closedAt?: number;
+  mergedAt?: number;
+  mergeable?: 'mergeable' | 'conflicting' | 'unknown';
+  labels: readonly string[];
+}
+
+export interface Comment {
+  platformId: string;
+  author: AccountRef;
+  /** Untrusted text. */
+  body: string;
+  createdAt: number;
+  editedAt?: number;
+  inReplyTo?: string;
+}
+
+export interface Thread {
+  platformId: string;
+  /** `review`: on a changed file; `issue`: a PR-level comment thread. */
+  kind: 'review' | 'issue';
+  path?: string;
+  line?: number;
+  side?: 'base' | 'head';
+  /** The revision the thread was written on. */
+  revisionId?: string;
+  resolved: boolean;
+  resolvedBy?: AccountRef;
+  outdated: boolean;
+  comments: readonly Comment[];
+}
+
+/** Someone asked to review: an account, a team (GitHub) or a group (Azure DevOps). */
+export interface Reviewer {
+  reviewerRef: string;
+  kind: 'account' | 'team' | 'group';
+  login: string;
+  required: boolean;
+  requestedAt?: number;
+}
+
+export type VoteValue = 'approved' | 'changes-requested' | 'commented' | 'waiting' | 'rejected' | 'none';
+export interface Vote {
+  reviewerRef: string;
+  value: VoteValue;
+  /** What the platform called it (GitHub `APPROVED`, ADO `10`), for display and keys. */
+  platformValue: string;
+  votedAt: number;
+  revisionId?: string;
+  /** The vote was cast on an older revision than the current head. */
+  stale: boolean;
+}
+
+export type CheckState = 'pending' | 'success' | 'failure' | 'neutral' | 'skipped';
+export interface Check {
+  name: string;
+  state: CheckState;
+  required: boolean;
+  /** The head or iteration it ran on. */
+  revisionId: string;
+  url?: string;
+  startedAt?: number;
+  completedAt?: number;
+}
+
+/** A merge requirement the platform enforces: GitHub branch protection or rulesets, Azure DevOps branch policies. */
+export interface PolicyRequirement {
+  name: string;
+  kind: 'required-reviewers' | 'min-reviewers' | 'build' | 'comments-resolved' | 'work-item' | 'other';
+  state: 'satisfied' | 'pending' | 'failing' | 'not-applicable';
+  blocking: boolean;
+  /** Path filters the requirement applies to (Azure DevOps required reviewers); absent means everywhere. */
+  requiredPaths?: readonly string[];
+}
+
+/** A revision of the PR's code: a head commit (GitHub) or an iteration (Azure DevOps). */
+export interface Iteration {
+  revisionId: string;
+  kind: 'head-sha' | 'iteration';
+  sha: string;
+  pushedAt: number;
+  forcePush: boolean;
+}
+
+export interface ChangedPath {
+  path: string;
+  oldPath?: string;
+  status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
+  additions: number;
+  deletions: number;
+  revisionId: string;
+}
+
+export interface WorkItemLink {
+  ref: string;
+  title: string;
+  state: string;
+  type?: string;
+  priority?: number;
+  tags: readonly string[];
+  url?: string;
+}
+
+export interface PullRequestDetail extends PullRequest {
+  reviewers: readonly Reviewer[];
+  threads: readonly Thread[];
+  votes: readonly Vote[];
+  checks: readonly Check[];
+  policies: readonly PolicyRequirement[];
+  revisions: readonly Iteration[];
+  files: readonly ChangedPath[];
+  workItems: readonly WorkItemLink[];
+}
+
+/** Why a PR is in the user's world: the involvement searches of the Platform notes. */
+export type InvolvementReason = 'review-requested' | 'team-review-requested' | 'author' | 'mentioned' | 'code-owner' | 'involved';
+export interface InvolvementHit { prKey: PrKey; reasons: readonly InvolvementReason[]; updatedAt: number }
+
+export interface IdentityDto {
+  platformUserId: string;
+  login: string;
+  kind: AccountKind;
+  email?: string;
+  /** The platform vouches for the address; only a verified email may link two accounts. */
+  emailVerified?: boolean;
+  displayName?: string;
+  /** False when the credential cannot read team or group membership: the directory says what degrades. */
+  groupsReadable?: boolean;
+}
+
+export interface TeamDto {
+  platformId: string;
+  name: string;
+  kind: 'team' | 'group';
+  parent?: string;
+  /** Logins of the members the credential can read; absent when it cannot. */
+  memberLogins?: readonly string[];
+}
+
+/** One line of CODEOWNERS (last match wins) or one required-reviewer policy with its path filter. */
+export interface OwnershipRule {
+  pattern: string;
+  owners: readonly string[];
+  source: 'codeowners' | 'path-policy';
+  /** Rule order in its file or policy list: for CODEOWNERS, the last matching rule wins. */
+  order: number;
+  required: boolean;
+}
+
+export interface BudgetSnapshot { remaining: number; resetAt: number; limit?: number; used?: number }
+
+/**
+ * What a connector's errors say, whatever the platform. A connector throws an `Error` that carries these fields; sync reads
+ * `code` and never parses a message. `retryAt` (UTC ms) is when a `rate-limited` source may try again.
+ */
+export type ConnectorErrorCode = 'rate-limited' | 'no-access' | 'sso-required' | 'unauthorized' | 'not-found' | 'unreachable' | 'unsupported';
+export interface ConnectorError extends Error {
+  readonly code: ConnectorErrorCode;
+  readonly retryAt?: number;
+  /** The HTTP status, when there was one. */
+  readonly status?: number;
+}
 
 export interface ConnectorReads {
   discover(src: SourceRef): AsyncIterable<ScopeNodeDto>;
+  /**
+   * Hints, not facts: the events it yields are `pr.updated` with `eventKey` `upd:<prKey>:<updatedAt>` and a `prKey`, one per
+   * PR that changed in the scopes since the poller's cursor. Sync fetches the detail and derives the real events itself
+   * (one implementation for both platforms, ADR-0011). Only the scopes it is given are read.
+   */
   changeSource(src: SourceRef, scopes: readonly string[]): ChangeSource;
-  getPrDetail(pr: PrKey): Promise<PrDetailDto>;
+  /** The PRs the user is involved in, with why, found by the platform's own searches. Only the scopes it is given are read. */
+  involvement(src: SourceRef, scopes: readonly string[], signal: AbortSignal): AsyncIterable<InvolvementHit>;
+  /** Rejects with a `ConnectorError` (`not-found`, `no-access`, `rate-limited`, ...). */
+  getPrDetail(pr: PrKey): Promise<PullRequestDetail>;
   getFileContent(repo: string, sha: string, path: string): Promise<Uint8Array>;
-  getOwnershipRules(repo: string, ref: string): Promise<unknown[]>;
+  getOwnershipRules(repo: string, ref: string): Promise<OwnershipRule[]>;
   getIdentity(): Promise<IdentityDto>;                 // who the credential is: may be a service account
-  listTeams(scope: string): AsyncIterable<unknown>;
+  listTeams(scope: string): AsyncIterable<TeamDto>;
   rateBudget(): BudgetSnapshot;
 }
 
