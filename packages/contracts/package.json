@@ -7,7 +7,13 @@
     ".": "./src/index.ts",
     "./kits/source-connector": "./src/source-connector.kit.ts",
     "./kits/source-connector-shapes": "./src/source-connector-shapes.kit.ts",
-    "./kits/review-engine": "./src/review-engine.kit.ts"
+    "./kits/review-engine": "./src/review-engine.kit.ts",
+    "./kits/ranking-and-focus": "./src/ranking-and-focus.kit.ts",
+    "./kits/notification-channel": "./src/notification-channel.kit.ts",
+    "./kits/settings-key": "./src/settings-key.kit.ts",
+    "./kits/theme-pack": "./src/theme-pack.kit.ts",
+    "./kits/criteria": "./src/criteria.kit.ts",
+    "./kits/extension-shapes": "./src/extension-shapes.kit.ts"
   },
   "dependencies": {
     "@prdash/core": "^0.0.0",

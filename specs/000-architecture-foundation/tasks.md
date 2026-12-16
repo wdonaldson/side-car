@@ -82,8 +82,8 @@ description: "Tasks for F00 Architecture foundation"
 
 - [X] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
 - [X] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
-- [ ] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
-- [ ] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
+- [X] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
+- [X] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
 
 ### Implementation
 
@@ -93,7 +93,7 @@ description: "Tasks for F00 Architecture foundation"
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
 - [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
 - [ ] T034 [US2] Edition capabilities in the connector contract (GitHub Enterprise Server, Azure DevOps Server API versions, HTTPS proxy, custom CA bundle) with kit cases run against both mocks (#145)
-- [ ] T035 [US2] Contract kits recorded as `AC-F00-2.1` proofs in ac-proof.json, one per extension point (#104)
+- [X] T035 [US2] Contract kits recorded as `AC-F00-2.1` proofs in ac-proof.json, one per extension point (#104)
 
 **Checkpoint**: US2 complete; fakes register with no other code changed.
 
