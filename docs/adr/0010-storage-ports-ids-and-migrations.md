@@ -19,12 +19,28 @@ ADR-0002 fixes one SQLite file. F00 must set the domain model, schema v1, migrat
 - **Versions.** `meta.schema_version` is an integer. A newer DB than the app refuses to start with a clear message (no downgrade).
 - The model is in [data-model.md](../../specs/000-architecture-foundation/data-model.md).
 
+### A failed migration: backup, verify, restore, report
+
+AC-F13-1.2 and AC-F00-6.1 hold when these four steps run in this order, in `storage`, before the service or worker serves anything. Names below are the `<dataDir>` paths of this ADR.
+
+1. **Backup.** Before applying a pending migration, write `<dataDir>/run/migrating.json` (`from`, `to`, backup path, start time) and take the backup with the SQLite backup API to a temporary name in `<dataDir>/backups/`. Verify it right away: open the copy read-only, `PRAGMA integrity_check` returns `ok`, and `meta.schema_version` equals `from`. Only then rename it to `prdash-<from>-<to>-<time>.db`. A backup that does not verify stops the upgrade before any migration runs, and the live database is untouched.
+2. **Apply.** Run all pending migrations in one transaction. On success, delete `migrating.json` and add the rows to `migration_history`. On an error the transaction rolls back and the next step runs at once.
+3. **Verify, then restore.** Restore also runs on the next start if `migrating.json` is still there (the process died mid-migration). Before touching the live file, verify the backup again (same two checks as step 1). Then, with no other connection open (single instance, [ADR-0009](0009-background-operations-lifecycle.md)):
+   - move the failed database, and its `-wal` and `-shm` files, to `<dataDir>/backups/prdash-failed-<from>-<to>-<time>.db` (kept for diagnosis, never overwritten or deleted by the app);
+   - copy the backup beside the live path under a temporary name, `fsync`, and rename it into place;
+   - open the restored file and check `PRAGMA integrity_check` and that `meta.schema_version` equals `from`; then delete `migrating.json`.
+   If the backup is missing or fails verification, the app restores nothing, leaves every file where it is, and reports that (step 4). It never deletes a backup after a failure.
+4. **Report.** The app refuses to start on the new version and exits non-zero. It names, on the terminal (`prdash start`) and in `prdash logs`: the failing migration (number and owning section), the error, the backup path, the kept failed-database path, and what to do (run the previous version, which opens the restored file; or send a diagnostics bundle, [ADR-0017](0017-logging-correlation-and-activity.md)). It logs at `prdash:storage:migrate` with the error and the paths (no row data), and after a successful restore adds an Activity entry (kind `system`) to the restored database.
+
+Test (AC-F13-1.2, test first): a fixture migration that throws after changing rows restores the pre-migration content (the `.dump` of the restored file hashes equal to the `.dump` taken before), keeps the failed file, and leaves `migration_history` and `meta.schema_version` as they were. Further cases: a killed process (`migrating.json` present), a corrupt backup, and a missing backup. The runner has one code path for all of them.
+
 ## Consequences
 
 - A second adapter (Postgres) would implement the same ports; no caller changes.
 - Exports from several users merge without collisions; renames and transfers keep history.
 - About a day of conventions now; repositories are a little more code than inline SQL.
 - No downgrade path: users restore a backup instead.
+- A failed migration costs one backup file and one kept failed file per attempt, both outside the retention sweep until the user clears them.
 
 ## Alternatives considered
 

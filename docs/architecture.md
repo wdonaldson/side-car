@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **proposed**, from the F00 plan ([specs/000-architecture-foundation/plan.md](../specs/000-architecture-foundation/plan.md)). It becomes binding when the owner accepts [ADR-0001](adr/0001-tech-stack.md) and ADRs [0007–0020](adr/README.md). Open questions: [owner decisions](../specs/000-architecture-foundation/owner-decisions.md).
+Status: **Accepted** (owner, 2026-12-16; see [ADR-0007](adr/0007-sections-and-dependency-rule.md)), from the F00 plan ([specs/000-architecture-foundation/plan.md](../specs/000-architecture-foundation/plan.md)). Binding with [ADR-0001](adr/0001-tech-stack.md) and ADRs [0007–0022](adr/README.md), all Accepted. Open questions: [owner decisions](../specs/000-architecture-foundation/owner-decisions.md).
 
 ## Context
 

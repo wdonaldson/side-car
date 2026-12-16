@@ -22,3 +22,13 @@ A review that sees only the diff misses what the change breaks elsewhere. Most r
 - Reviews see the whole codebase at the PR's head, with no effect on the user's checkout.
 - Disk use grows with open PRs; caps and cleanup are required.
 - Dependency installs are off by default and can be turned on per scope.
+
+## Alternatives considered
+
+| Option | Why it lost |
+|---|---|
+| Run the agent in the user's working copy | It would disturb their branch and uncommitted work (Context) |
+| Review the diff only | Misses what the change breaks elsewhere; kept only as the fallback when there is no local clone |
+| A fresh clone per PR | Slower and heavier on disk and network than `git worktree`, which shares the clone's object store |
+| A local branch per PR | Clutters the user's repository; a detached worktree creates none |
+| Hard-wire one engine | Other engines (API, licensed CLI, local LLM) must plug in behind the same interface ([F09](https://github.com/wdonaldson/side-car/issues/10)); `claude -p` is only the default |

@@ -105,9 +105,9 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: list the ADRs; each is Accepted with alternatives and consequences.
 
-- [ ] T036 [US3] Add an entity diagram (Mermaid `erDiagram`) to specs/000-architecture-foundation/data-model.md and check schema v1 against every epic, recording gaps in the same file (#107)
-- [ ] T037 [US3] State the failed-migration restore steps (backup, verify, restore, report) in docs/adr/0010-storage-ports-ids-and-migrations.md (#107)
-- [ ] T038 [US3] `check` proof for AC-F00-3.1 in scripts/check-adrs.ts: every ADR listed in docs/adr/README.md is Accepted, Superseded or Proposed with a linked decision, and has Alternatives and Consequences sections (#107)
+- [X] T036 [US3] Add an entity diagram (Mermaid `erDiagram`) to specs/000-architecture-foundation/data-model.md and check schema v1 against every epic, recording gaps in the same file (#107)
+- [X] T037 [US3] State the failed-migration restore steps (backup, verify, restore, report) in docs/adr/0010-storage-ports-ids-and-migrations.md (#107)
+- [X] T038 [US3] `check` proof for AC-F00-3.1 in scripts/check-adrs.ts: every ADR listed in docs/adr/README.md is Accepted, Superseded or Proposed with a linked decision, and has Alternatives and Consequences sections (#107)
 
 ---
 

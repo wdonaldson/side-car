@@ -16,3 +16,11 @@ The app never posts a comment, reply, vote, approval, merge, label or nudge to G
 
 - Auto-review can run freely, because its output is private until promoted.
 - The dismiss rate of findings becomes a measurable noise signal ([F14](https://github.com/wdonaldson/side-car/issues/15)).
+
+## Alternatives considered
+
+| Option | Why it lost |
+|---|---|
+| Auto-post findings above a confidence threshold | AI review produces noise and can be steered by the PR it reads; posts under a person's identity are hard to take back (Context) |
+| A setting that turns automatic posting on | A setting can be changed by mistake or by a hostile PR's instructions; the rule has no switch |
+| One approval for a whole bulk action without showing the list | The user must see the exact PRs before confirming (Decision) |

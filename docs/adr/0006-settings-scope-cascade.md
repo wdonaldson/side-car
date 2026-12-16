@@ -20,3 +20,11 @@ Different projects need different models, prompts, raise thresholds, setup comma
 
 - One resolver, tested once, used everywhere.
 - Exported settings include overrides but never secrets ([ADR-0005](0005-secrets-by-reference.md)).
+
+## Alternatives considered
+
+| Option | Why it lost |
+|---|---|
+| Global settings only | Projects need different models, prompts, thresholds, setup commands and credentials (Context) |
+| A config file committed in each repo | Needs write access to every repo, and repository content is untrusted input; the app's own scope tree is under the user's control |
+| A full copy of every setting at each scope | No inheritance: a change at Global would not reach scopes that never meant to differ, and the UI could not show where a value comes from |
