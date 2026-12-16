@@ -164,7 +164,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T056 [US8] Test first, then scripts/check-ac.ts and ac-proof.json: a report of every AC of every pulled feature with its proofs and status, flagging ACs with none; proof `@AC-F00-8.3` (#157)
 - [ ] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#158)
 - [x] T058 [US8] Activity log core: `activity_entry`, the write port and entries for syncs, runs and posts; proof `@AC-F00-8.5` (#156)
-- [ ] T059 [US8] Layout primitives `AppFrame`, `SplitView`, `Sheet` and `CardList` with Storybook stories for each state, in web/src/shell/; proof `@AC-F00-8.6` at three viewports (#148)
+- [x] T059 [US8] Layout primitives `AppFrame`, `SplitView`, `Sheet` and `CardList` with Storybook stories for each state, in web/src/shell/; proof `@AC-F00-8.6` at three viewports (#148)
 
 ---
 

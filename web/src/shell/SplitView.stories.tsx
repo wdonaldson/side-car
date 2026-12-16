@@ -1,0 +1,72 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { AppFrame } from './AppFrame.js';
+import { QueueScreen } from './sample/QueueScreen.js';
+import { LONG_PRS, MANY_PRS, RTL_PRS, SampleTopBar } from './sample/sample.js';
+import { SplitView } from './SplitView.js';
+
+// Stories keep widths for the visit only (storage null) so one story never sets another's panes.
+const meta = {
+  title: 'Shell/SplitView',
+  component: SplitView,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'Wide (1280+): up to three panes with draggable dividers (arrows, Shift+arrows, Home or double-click to reset); the middle pane never goes below 360 px. Medium (768-1279): the right pane is a drawer and only the left divider shows. Narrow (below 768): one pane at a time. Switch with the viewport toolbar.',
+      },
+    },
+  },
+  decorators: [
+    (Story) => (
+      <AppFrame topBar={<SampleTopBar />}>
+        <Story />
+      </AppFrame>
+    ),
+  ],
+  // The stories render a composed screen, not the bare component, so the args are only for the controls table.
+  args: { layoutId: 'story', middle: null, middleLabel: 'Pull requests' },
+} satisfies Meta<typeof SplitView>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ThreePanes: Story = { render: () => <QueueScreen storage={null} /> };
+
+export const LeftAndMiddle: Story = { render: () => <QueueScreen storage={null} panes="left-middle" /> };
+
+export const MiddleAndRight: Story = { render: () => <QueueScreen storage={null} panes="middle-right" /> };
+
+export const Loading: Story = { render: () => <QueueScreen storage={null} loading /> };
+
+export const Empty: Story = { render: () => <QueueScreen storage={null} prs={[]} /> };
+
+export const Overflow: Story = { render: () => <QueueScreen storage={null} prs={MANY_PRS} /> };
+
+export const LongText: Story = { render: () => <QueueScreen storage={null} prs={LONG_PRS} initialSelectedKey="long-1" /> };
+
+export const RightToLeft: Story = {
+  render: () => (
+    <div dir="rtl" style={{ height: '100%' }}>
+      <QueueScreen storage={null} prs={RTL_PRS} />
+    </div>
+  ),
+};
+
+export const Phone: Story = {
+  render: () => <QueueScreen storage={null} />,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
+export const PhoneDetail: Story = {
+  render: () => <QueueScreen storage={null} initialPane="right" initialSelectedKey="1" />,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
+export const TabletDrawerClosed: Story = {
+  render: () => <QueueScreen storage={null} />,
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+};
+
+export const TabletDrawerOpen: Story = {
+  render: () => <QueueScreen storage={null} initialDrawerOpen initialSelectedKey="1" />,
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+};
