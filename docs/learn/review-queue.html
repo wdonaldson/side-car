@@ -47,11 +47,22 @@
   .fwrap{max-width:900px;margin:0 auto;padding:22px 24px 60px}
   .fwrap h1{font-size:22px;margin:0}
   .fwrap .lede{color:var(--muted);margin:4px 0 16px}
-  .fsum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
-  .fsum > div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
-  .fsum > div.on{border-color:var(--selline);box-shadow:0 0 0 1px var(--selline)}
-  .fsum b{display:block;font-size:22px;font-family:var(--mono)}
-  .fsum span{font-size:12px;color:var(--muted)}
+  .fsum{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0 8px}
+  .fsum > div{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--rc,#9aa4b2);border-radius:10px;padding:10px 12px;cursor:pointer;transition:box-shadow .1s}
+  .fsum > div:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .fsum > div.on{background:var(--rbg,#eef4ff);box-shadow:0 0 0 2px var(--rc,var(--selline))}
+  .fsum > div.zero{opacity:.55}
+  .fsum b{display:block;font-size:26px;font-family:var(--mono);line-height:1.1}
+  .fsum span{font-size:13px;font-weight:600;color:var(--ink)}
+  .fsum .k{float:right;font-size:11px;color:var(--faint);font-family:var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+  .fsum .sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .fsum .t-requested{--rc:#3b6fd8;--rbg:#eef4ff} .fsum .t-raised{--rc:#6b4fc8;--rbg:#f1edfc} .fsum .t-owner{--rc:#0a6fc2;--rbg:#e8f3fc}
+  .fsum .t-mention{--rc:#b26a00;--rbg:#fff4e0} .fsum .t-mine{--rc:#2e7d32;--rbg:#e9f6ea}
+  .fhd{display:flex;align-items:baseline;gap:10px;margin:22px 0 2px}
+  .fhd h2{margin:0;font-size:17px}
+  .fhd .n{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .fhd .sp{flex:1}
+  .fhd.crit h2{color:var(--hi)}
   .fsec{margin:22px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:700;display:flex;justify-content:space-between}
   .fcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
   .fcard:hover{border-color:#c5cdd8}
@@ -71,6 +82,35 @@
   .facts .btn{padding:6px 12px}
   .fempty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
   .fdone{opacity:.5}
+  .reason.requested{background:#eef4ff;color:#1f4fb0}
+  .fchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+  .fchips button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 10px;font-size:12px;color:var(--ink)}
+  .fchips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .fchips button b{font-family:var(--mono);margin-right:4px}
+  .fcard.fsel{outline:2px solid var(--selline);outline-offset:-1px}
+  .fmenu{position:relative;display:inline-block}
+  .fmenu .mn{position:absolute;bottom:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px;z-index:5;min-width:250px}
+  .fmenu .mn button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:5px;font-size:12px}
+  .fmenu .mn button:hover{background:var(--sel)}
+  .fmenu .mn .note{margin:4px 8px 2px}
+  details.whyhere{margin-top:8px;font-size:12px;color:var(--muted)}
+  details.whyhere summary{cursor:pointer;color:var(--selline)}
+  details.whyhere ul{margin:6px 0 0;padding-left:18px}
+  .fstat{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0 14px}
+  .fstat b{color:var(--ink)}
+  .awaybar{background:#fff8e1;border:1px solid #f1d58a;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px;display:flex;gap:10px;align-items:center}
+  .aiwarn{font-size:11px;color:var(--med);font-weight:600}
+  .fb{display:inline-flex;gap:4px;margin-left:6px}
+  .fb button{border:1px solid var(--line);background:#fff;border-radius:4px;font-size:11px;padding:1px 6px}
+  .modal{position:fixed;inset:0;background:rgba(20,24,30,.45);display:none;place-items:center;z-index:30}
+  .modal.on{display:grid}
+  .modal .box{background:#fff;border-radius:12px;width:480px;max-width:92vw;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .modal h3{margin:0 0 8px;font-size:16px}
+  .modal .who{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;margin:10px 0}
+  .modal .tacts{justify-content:flex-end;margin-top:12px}
+  .pubnote{font-size:11px;color:var(--muted);margin-top:4px}
+  .toast.act{pointer-events:auto}
+  .toast button{background:none;border:0;color:#9cc0ff;font-weight:600;margin-left:10px;cursor:pointer}
   .fire{background:#fff;border:1px solid #f1b4b4;border-left:4px solid var(--hi);border-radius:12px;margin:0 0 16px;overflow:hidden}
   .fireh{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fdecec;font-size:13px}
   .fireh b{color:var(--hi);font-size:14px}
@@ -78,7 +118,7 @@
   .fireh .sp{flex:1}
   .fireh .pg{display:flex;gap:4px;align-items:center;color:var(--muted);font-size:12px}
   .fireh .pg button{border:1px solid #f1b4b4;background:#fff;border-radius:5px;padding:0 7px;color:var(--hi)}
-  .frow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #f6d6d6;animation:fin .35s ease}
+  .frow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #f6d6d6}
   @keyframes fin{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
   .frow .dot{width:9px;height:9px;border-radius:50%;background:var(--hi)}
   .frow .dot.s2{background:#e0762b} .frow .dot.s3{background:var(--med)}
@@ -417,7 +457,7 @@
 <body>
 
 <div class="top">
-  <div class="brand"><span class="dot"></span>Review Queue <span style="font-weight:400;color:var(--faint)">mock</span></div>
+  <div class="brand"><span class="dot"></span>Review Queue <span style="font-weight:400;color:var(--faint)">walkthrough · sample data</span></div>
   <nav class="tabs">
     <button class="on" data-tab="focus" title="Only what needs you: auto-review flags, code-owner requests, mentions">Focus <span class="tn hot" id="focusN"></span></button>
     <button data-tab="queue" title="Every PR, ranked, with grouping and bulk actions">Full queue <span class="tn" data-count="all"></span></button>
@@ -430,7 +470,7 @@
     <span class="chip" id="agentChip" data-scope="global" data-stab="agent" title="Review agent settings"><span class="spin" style="display:none"></span><i style="background:#a58bff"></i><span>Local agent: idle</span></span>
     <span class="chip sync" data-do="sync" title="Check for new PRs now"><i style="background:#3fb950"></i>Synced 40s ago</span>
   </div>
-  <div class="avatar">WD</div>
+  <div class="avatar" data-do="away" title="Set yourself away" style="cursor:pointer">WD</div>
 </div>
 
 <div class="main">
@@ -467,11 +507,12 @@
   </div>
 
   <section class="health" id="health">
+    <div class="note" style="margin:0 0 12px">Coverage: <b>38 of 41 repos</b> in 5 teams, from platform timestamps (not from when this app was open). Missing: 3 repos in contoso-labs with no token. Times are business hours; p75 is a percentile, the SLA is a target.</div>
     <div class="tiles">
-      <div class="tile"><div class="l">p75 pickup time</div><div class="v">14.2h</div><div class="dd down">▼ 3.1h vs last 4 wks</div></div>
-      <div class="tile"><div class="l">p75 time in review</div><div class="v">26h</div><div class="dd down">▼ 9% vs baseline</div></div>
-      <div class="tile"><div class="l">Open PRs (both platforms)</div><div class="v">143</div><div class="dd up">▲ 18 this week</div></div>
-      <div class="tile"><div class="l">Agent-authored share</div><div class="v">46%</div><div class="dd" style="color:var(--muted)">66 of 143</div></div>
+      <div class="tile"><div class="l">p75 pickup time</div><div class="v">18h</div><div class="dd down">▼ 3.1h vs last 4 wks · n=212</div></div>
+      <div class="tile"><div class="l">p75 time in review</div><div class="v">26h</div><div class="dd down">▼ 36% vs 8-week baseline (40.4h) · n=187</div></div>
+      <div class="tile"><div class="l">Open PRs (both platforms)</div><div class="v">82</div><div class="dd up">▲ 9 this week</div></div>
+      <div class="tile"><div class="l">Agent-authored share</div><div class="v">52%</div><div class="dd" style="color:var(--muted)">43 of 82</div></div>
       <div class="tile"><div class="l">Unowned agent PRs</div><div class="v" style="color:var(--hi)">7</div><div class="dd" style="color:var(--muted)">auto-close in ≤ 3 days</div></div>
       <div class="tile"><div class="l">Merged without human review</div><div class="v">0</div><div class="dd" style="color:var(--muted)">outside fast-path policy</div></div>
     </div>
@@ -508,6 +549,7 @@
 
 <div class="keys" id="keys"></div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 
 <script>
 const ME = 'Wes D.';
@@ -664,7 +706,7 @@ const PRS = [
    checks:'pass', appr:[0,1], conflict:false, ageH:3, slaH:18, aiLow:0, wi:'#402',
    stack:null, team:'Docs', views:['mine','fast','agent','ready'],
    summary:'Updates the rate limit table to match the values in gateway config. Docs only.',
-   why:[['Low-risk fast path eligible',10],['AI clean, checks green',6]],
+   why:[['Low-risk fast path eligible',10],['Checks green',6]],
    diff:[{p:'docs/api/rate-limits.md', st:'chg', h:[{o:12,n:12,t:
 ` | Tier | Requests/min | Burst |
  |------|-------------:|------:|
@@ -678,7 +720,7 @@ const PRS = [
    checks:'pass', appr:[0,1], conflict:false, ageH:6, slaH:18, aiLow:0, wi:'policy: dependency updates',
    stack:null, team:'Billing', views:['mine','fast','agent','ready'],
    summary:'Development dependency bump. Lockfile only.',
-   why:[['Low-risk fast path eligible',10],['AI clean, checks green',6]],
+   why:[['Low-risk fast path eligible',10],['Checks green',6]],
    diff:[{p:'package.json', st:'chg', h:[{o:22,n:22,t:
 `   "devDependencies": {
 -    "eslint-plugin-react": "7.34.1",
@@ -811,7 +853,7 @@ const SET = {
   maxTurns:30, timeout:'10 min', apiKey:'', localUrl:'http://localhost:11434/v1', localModel:'qwen3-coder:30b',
   azureUrl:'', azureDeploy:'', preset:'Default',
   wtRoot:'~/.review-queue/worktrees', cleanup:'When the PR merges or closes', idle:'7 days', disk:'20 GB', setupCmd:false,
-  poll:'2 min', notify:true, digest:true, neverPost:true, concurrency:2, perHour:20, perDay:120, spendCap:'$25 / day', skipOver:'5,000 lines', acOnly:true,
+  poll:'2 min', notify:false, digest:true, neverPost:true, concurrency:2, perHour:20, perDay:120, spendCap:'$25 / day', skipOver:'5,000 lines', acOnly:true,
   scan:['~/code','~/work','~/src'],
   licCmd:'agent review --json --cwd {{worktree}} --prompt-file {{prompt_file}}', licKeySrc:'file',
   licKeyPath:'~/.config/agent/license.key', licEnv:'AGENT_LICENSE_KEY',
@@ -820,9 +862,9 @@ const SET = {
   apiKeyRef:'Keychain: review-queue/anthropic', paFallback:'Run claude -p locally',
   newPlat:'Azure DevOps Services', newApi:'PAT file', newGit:'SSH key',
   // Focus → Immediate action required
-  fireOn_days:true, fireDays:'2 days', fireOn_block:true, fireOn_lastVote:true, fireOn_highRisk:true,
-  fireOn_release:true, fireBranches:'release/*, hotfix/*', fireOn_incident:true, fireOn_escalate:true,
-  fireOn_myBroken:true, fireOn_unowned:false, fireOn_access:true, fireExpiry:'14 days', fireShow:'3', fireRotate:'8 s',
+  fireOn_days:true, fireDays:'3 days', fireOn_block:true, fireOn_lastVote:false, fireOn_highRisk:true,
+  fireOn_release:true, fireBranches:'release/*, hotfix/*', fireOn_incident:true, fireOn_escalate:false,
+  fireOn_myBroken:true, fireOn_unowned:false, fireOn_access:true, fireExpiry:'14 days', fireShow:'3', fireNotify:false,
 };
 // Settings scopes: Global → source (GitHub / ADO org) → GitHub org or ADO project → repo
 const SCOPES = [
@@ -961,6 +1003,15 @@ PRS.forEach(p => { p.own = OWN[p.id]; p.mention = MENTIONS[p.id]; });
 Object.assign(PRS.find(p => p.id === 10), {target:'hotfix/payments-retry'});
 Object.assign(PRS.find(p => p.id === 8), {incident:'Incident INC-2291 · Sev 2 · data missing in March reports'});
 Object.assign(PRS.find(p => p.id === 2), {rerequested:2});
+// fast-path content check: things a path rule can't see
+Object.assign(PRS.find(p => p.id === 6), {flags:['adds a postinstall script in package.json']});
+// AI state is always explicit: this one was skipped by a limit, so it is NOT "no findings"
+PRS.find(p => p.id === 7).aiRun = {state:'skipped', rule:'Low-risk fast path', reason:'over the 20-runs-per-hour limit; queued for 14:00'};
+const sha = p => ((p.id * 2654435761) >>> 0).toString(16).padStart(8, '0').slice(0, 7);
+// things you said you'd do (overloaded reviewer: promise tracking)
+const FOLLOWUPS = [{id:'fu1', pr:4, text:'You replied “I’ll check the plan output tomorrow”', when:'yesterday'}];
+let away = false, fSel = 0, fMenu = null, showAdv = false;
+const WIP_CAP = 5;
 const engLabel = (k = SET.engine) => ({cli:'claude -p', api:'Anthropic API', licensed:'licensed agent', local:'Local LLM', azure:'Azure OpenAI', pragent:'PR-Agent'})[k];
 const repoScope = p => SCOPES.find(s => s.repo === p.repo)?.id || 'global';
 const tierModel = p => { const rs = repoScope(p); return E('engine', rs) === 'local' ? E('localModel', rs) : E('useTiers', rs) ? E('tiers', rs)[p.risk] : E('defaultModel', rs); };
@@ -973,7 +1024,7 @@ const VIEWS = {
   convo:['Replies waiting on me','Every thread across every PR where someone is waiting on your answer. Reply here without opening the PR.'],
   team:['My teams','Requests to any team you belong to'],
   authored:['My PRs needing action','Your PRs with threads, failing checks or conflicts'],
-  fast:['Low-risk fast path','Docs, tests and dev-dependency PRs with green checks and a clean AI review'],
+  fast:['Low-risk fast path','Docs, tests and dev-dependency PRs with green checks. A path rule plus a content check; AI findings never make a PR lower risk.'],
   stale:['Past p75 wait','Waiting longer than the team p75 pickup time (18h)'],
   unowned:['Unowned agent PRs','Agent PRs with no accountable human. Assign or they auto-close.'],
   big:['Over size budget','More than 1,000 changed lines. Ask for a split before review.'],
@@ -983,7 +1034,7 @@ const VIEWS = {
   agent:['Agent-authored','PRs opened by coding agents'],
   all:['All open','Every open PR across both platforms'],
 };
-const GROUPS = {none:'None', plat:'Platform', repo:'Repository', risk:'Risk tier', author:'Author type', team:'Owning team', wi:'Work item', stack:'Stack'};
+const GROUPS = {none:'None', plat:'Platform', repo:'Repository', risk:'Risk tier', author:'Author type', director:'Agent or directing human', team:'Owning team', wi:'Work item', stack:'Stack'};
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);
@@ -1000,7 +1051,12 @@ const aiN = (p, s) => threadsOf(p.id).filter(t => t.kind === 'ai' && t.sev === s
 const isMine = p => p.author.human === ME;
 const owner = p => p.author.human || p.author.by;
 const score = p => Math.max(0, p.why.reduce((s, w) => s + w[1], 0));
-const approveBlock = p => isMine(p) ? 'your own PR' : p.risk !== 'low' ? `${p.risk} risk: review the diff first` : p.checks !== 'pass' ? 'checks not green' : (aiN(p,'h') || aiN(p,'m')) ? 'open AI findings' : null;
+// Approval means someone read it: every changed file must be viewed first, at any risk tier
+const unviewed = p => (p.diff || []).filter(f => !viewed.has(p.id + '|' + f.p)).length;
+const approveBlock = p => isMine(p) ? 'your own PR' : unviewed(p) ? `view every changed file first (${(p.diff || []).length - unviewed(p)} of ${(p.diff || []).length} viewed)` : p.checks !== 'pass' ? 'checks not green' : null;
+// Bulk approve is narrower still: human-authored, low risk, content check clean, no open AI findings, at most 5 at once
+const BULK_CAP = 5;
+const bulkApproveBlock = p => approveBlock(p) || (p.author.agent ? 'agent-authored: approve one at a time' : p.risk !== 'low' ? `${p.risk} risk` : p.flags?.length ? p.flags[0] : (aiN(p,'h') || aiN(p,'m')) ? 'open AI findings' : null);
 
 const inView = (p, v) => v === 'all' ? true : v === 'raised' ? !!p.aiRun?.raised :v === 'gh' || v === 'ado' ? p.plat === v : v === 'convo' ? myWaiting(p.id).length > 0 : p.views.includes(v);
 
@@ -1010,6 +1066,7 @@ function groupKey(p){
     case 'repo': return p.repo;
     case 'risk': return ({high:'High risk', med:'Medium risk', low:'Low risk'})[p.risk];
     case 'author': return p.author.agent ? 'Agent-authored' : 'Human-authored';
+    case 'director': return p.author.agent ? `${p.author.agent} for ${p.author.by || 'no owner'}` : `${p.author.human} (human)`;
     case 'team': return p.team;
     case 'wi': return p.wi;
     case 'stack': return p.stackName ? `Stack: ${p.stackName}` : 'Not stacked';
@@ -1065,9 +1122,10 @@ function aiCell(p){
   const r = p.aiRun || {state:'none'};
   if (r.state === 'running') return '<span class="spin"></span> <span style="font-size:11px;color:var(--muted)">reviewing</span>';
   if (r.state === 'queued') return '<span style="font-size:11px;color:var(--muted)">queued</span>';
-  if (r.state === 'none') return '<span style="color:var(--faint)">—</span>';
+  if (r.state === 'none') return '<span style="color:var(--faint)" title="No AI review has run">not run</span>';
+  if (r.state === 'skipped') return `<span class="aiwarn" title="${esc(r.reason)}">skipped</span><div class="runline">${esc(r.reason.split(';')[0])}</div>`;
   const h = aiN(p,'h'), m = aiN(p,'m'), l = p.aiLow;
-  const f = (!h && !m && !l) ? '<span style="color:var(--lo)">clean</span>' : `${h ? `<b class="h">${h}H</b> ` : ''}${m ? `<b class="m">${m}M</b> ` : ''}${l ? `<b class="l">${l}L</b>` : ''}`;
+  const f = (!h && !m && !l) ? '<span style="color:var(--muted)" title="The AI found nothing. That is not a sign the PR is safe.">no findings</span>' : `${h ? `<b class="h">${h}H</b> ` : ''}${m ? `<b class="m">${m}M</b> ` : ''}${l ? `<b class="l">${l}L</b>` : ''}`;
   return `${f}<div class="runline">${r.raised ? '<span class="raised">RAISED</span> ' : ''}${mname(r.model).replace('Claude ','')} · ${r.ago}${repoOf(p).path ? '' : ' · diff only'}</div>`;
 }
 
@@ -1078,10 +1136,12 @@ function agentSecHTML(p){
   if (r.state === 'running') stat = `<span class="spin"></span> Reviewing with ${mname(r.model)}…`;
   else if (r.state === 'queued') stat = `Queued. ${SET.concurrency} reviews run at a time.`;
   else if (r.state === 'done') stat = `<span class="ok-ic">✓</span> ${r.ago} ago · ${mname(r.model).replace('Claude ', '')} · ${r.dur} · $${r.cost.toFixed(2)}${r.since ? ' · ' + r.since : ''}`;
+  else if (r.state === 'skipped') stat = `<span class="aiwarn">Skipped:</span> ${esc(r.reason)}. Nothing was checked, so this PR has no AI signal at all.`;
   else stat = isMine(p) ? 'Not run on your own PRs unless you ask.' : 'Not reviewed yet.';
   const wt = repo.path && r.state !== 'none';
   return `<div class="sec agentsec"><h5><span>AI review · ${engLabel(E('engine', rs))}</span><a class="lnk" data-scope="${rs}" data-stab="agent" title="Engine, model, prompt and rules for ${esc(p.repo)}">Repo settings</a></h5>
     <div class="stat">${stat}</div>
+    ${r.state === 'done' ? `<div class="note" style="margin:4px 0">Advisory only: findings can point you at something, never make a PR safer. ${mname(r.model).replace('Claude ', '')} findings in this repo: <b>41%</b> acted on, last 30 days.</div>` : ''}
     ${r.raised ? `<div class="stat"><span class="raised">RAISED</span> ${r.reason} · rule “${r.rule}”</div>` : ''}
     ${repo.path ? '' : `<div class="warnbox">No local clone, so the review sees the diff only. <a class="lnk" data-scope="${rs}" data-stab="local">Link a clone</a></div>`}
     <div class="rerun"><select id="rerunModel" title="Model for this run">${MODELS.map(m => `<option value="${m[0]}" ${m[0] === (r.model || tierModel(p)) ? 'selected' : ''}>${m[1]}</option>`).join('')}</select>
@@ -1207,10 +1267,8 @@ function tabFocus(){
         ${G ? '' : `<td>${inh('fireOn_' + f.k)}${f.thr ? '<br>' + inh(f.thr[0]) : ''}</td>`}</tr>`).join('')}
     </tbody></table>
     ${G ? `<div class="form" style="margin-top:14px">
-      <label>Show at once</label>${sel('fireShow', ['2','3','5'], SET.fireShow)}
-      <label>Rotate every</label>${sel('fireRotate', ['5 s','8 s','15 s','Off'], SET.fireRotate)}
-      <span class="hint">Pauses while your pointer is over the bar. "1h" on a row hides it for an hour; it comes back if still urgent.</span>
-      <label>Desktop notification</label><div>${tog('fireNotify', SET.fireNotify)} <span style="color:var(--muted)">When something new becomes NOW-level urgent</span></div>
+      <span class="hint">The bar never rotates or animates; it changes only when a PR meets or leaves a criterion. \"1h\" on a row hides it for an hour; it comes back if still urgent.</span>
+      <label>Desktop notification</label><div>${tog('fireNotify', SET.fireNotify)} <span style="color:var(--muted)">Off by default. When something new becomes NOW-level urgent</span></div>
     </div>` : ''}
   </div>`;
 }
@@ -1256,8 +1314,8 @@ function tabAuto(){
       <label>On a new push</label><div>Re-review only what changed since the last reviewed commit (compared by content, survives force-push)</div>` : ''}
       ${scopeRows}
       ${G ? `<label>Never post automatically</label><div>${tog('neverPost', SET.neverPost)} <span style="color:var(--muted)">Findings stay in the app until you click Post to PR</span></div>
-      <label>Desktop notification when raised</label><div>${tog('notify', SET.notify)}</div>
-      <label>Morning digest of Focus</label><div>${tog('digest', SET.digest)}</div>` : ''}
+      <label>Morning digest of Focus</label><div>${tog('digest', SET.digest)} <span style="color:var(--muted)">The default: one summary a day, at 9:00</span></div>
+      <label>Desktop notification when raised</label><div>${tog('notify', SET.notify)} <span style="color:var(--muted)">Off by default. Real-time alerts add interruptions.</span></div>` : ''}
     </div>
     <table class="st"><thead><tr>${G ? '<th style="width:50px">On</th>' : ''}<th>Rule</th><th>Scope</th><th>Model</th>${G ? '<th>Then</th>' : '<th>Applies here</th>'}</tr></thead><tbody>
       ${RULES.map((r, i) => { const a = applies(r); return `<tr>${G ? `<td>${tog('rule' + i, r.on)}</td>` : ''}<td class="rule"><b>${r.name}</b><span class="w">${r.when}</span></td><td>${r.scope}</td><td>${r.model}</td>${G ? `<td>${r.then}</td>` : `<td><span class="applies ${r.on ? a[0] : 'n'}">${r.on ? a[1] : 'rule off'}</span></td>`}</tr>`; }).join('')}
@@ -1401,8 +1459,9 @@ function renderSettings(){
   const node = (x, d) => { const n = ovrKeys(x).length;
     const tag = x.level === 'source' ? platChip({plat:x.plat}) : x.level === 'project' ? `<span class="lt">${platOf(x.id) === 'gh' ? 'org' : 'project'}</span>` : '';
     return `<div class="sn l${d} ${x.id === sScope ? 'on' : ''}" data-scope="${x.id}">${tag}<span>${esc(x.level === 'source' ? x.short : x.name)}</span>${n ? `<span class="oc" title="${n} setting${n > 1 ? 's' : ''} overridden here">${n}</span>` : ''}</div>` + kids(x.id).map(k => node(k, d + 1)).join(''); };
-  $('#stree').innerHTML = `<div class="sth">Settings scope</div><div class="stn">Global defaults cascade to each source, project and repo. Pick a level to override it there.</div>`
-    + node(scope('global'), 0) + `<div class="note" style="margin:10px 8px"><span class="sn" style="display:inline;padding:0"><span class="oc">2</span></span> = settings overridden at that level</div><div style="margin:8px"><button class="btn sm" data-stab="creds" data-scope="global">+ Add source</button></div>`;
+  const simple = () => `<div class="sn l0 ${sScope === 'global' ? 'on' : ''}" data-scope="global"><span>Global defaults</span></div>` + SCOPES.filter(x => x.repo).map(x => { const n = ovrKeys(x).length; return `<div class="sn l1 ${x.id === sScope ? 'on' : ''}" data-scope="${x.id}">${platChip({plat:platOf(x.id)})}<span>${esc(x.name)}</span>${n ? `<span class="oc">${n}</span>` : ''}</div>`; }).join('');
+  $('#stree').innerHTML = `<div class="sth">Settings scope</div><div class="stn">${showAdv ? 'Global defaults cascade to each source, project and repo. Pick a level to override it there.' : 'Global defaults apply everywhere. Pick a repo to change something for that repo only.'}</div>`
+    + (showAdv ? node(scope('global'), 0) : simple()) + `<div style="margin:8px"><label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="advScopes" ${showAdv ? 'checked' : ''}> Advanced: source and org/project levels</label></div>` + `<div class="note" style="margin:10px 8px"><span class="sn" style="display:inline;padding:0"><span class="oc">2</span></span> = settings overridden at that level</div><div style="margin:8px"><button class="btn sm" data-stab="creds" data-scope="global">+ Add source</button></div>`;
   const ch = chain(sScope).reverse(), n = ovrKeys(s).length;
   $('#shead').innerHTML = `<div class="crumbs">${ch.map(c => c.id === sScope ? esc(c.short || c.name) : `<a data-scope="${c.id}">${esc(c.short || c.name)}</a>`).join(' › ')}</div>
     <h2>${esc(s.name)} <span class="lvl">${levelName(s)}</span></h2>
@@ -1450,7 +1509,7 @@ function threadHTML(t, where){
   const p = PR(t.pr);
   let st = '';
   if (t.status === 'draft') st = '<span class="stt dr">draft · sends with your review</span>';
-  else if (t.kind === 'ai' && t.status === 'suggested') st = `<span class="tier ${t.sev === 'h' ? 'high' : 'med'}">${t.sev === 'h' ? 'HIGH' : 'MED'}</span><span class="stt ai">AI suggestion · not posted</span>`;
+  else if (t.kind === 'ai' && t.status === 'suggested') st = `<span class="tier ${t.sev === 'h' ? 'high' : 'med'}">${t.sev === 'h' ? 'HIGH' : 'MED'}</span><span class="stt ai">AI suggestion · may be wrong · not posted</span>`;
   else if (t.kind === 'bot') st = '<span class="stt">pipeline</span>';
   else if (t.status === 'info') st = '<span class="stt">note</span>';
   else if (t.status === 'resolved') st = '<span class="stt ok">resolved</span>';
@@ -1463,7 +1522,8 @@ function threadHTML(t, where){
   const cms = t.comments.map(c => `<div class="cm"><div class="cmh"><span class="av ${c.who === ME ? 'me' : ''} ${t.kind === 'ai' ? 'ai' : ''}">${t.kind === 'ai' ? 'AI' : initials(c.who)}</span><b>${esc(c.who)}</b><span class="when">${c.when}</span></div><div class="cmb">${esc(c.body)}</div></div>`).join('');
   let acts = '';
   if (t.kind === 'ai' && t.status === 'suggested')
-    acts = `<div class="tacts"><button class="btn sm" data-tact="post" data-tid="${t.id}">Post to PR</button><button class="btn sm ghost" data-tact="dismiss" data-tid="${t.id}">Dismiss</button><button class="btn sm ghost" data-tact="ask" data-tid="${t.id}">Ask about this</button></div>`;
+    acts = `<div class="tacts"><button class="btn sm" data-tact="post" data-tid="${t.id}">Post to PR</button><button class="btn sm ghost" data-tact="ask" data-tid="${t.id}">Ask about this</button>
+      <span class="fb" title="Private feedback. Used to compare models and prompts.">Was it right? <button data-tact="useful" data-tid="${t.id}">Useful</button><button data-tact="wrong" data-tid="${t.id}">Wrong</button><button data-tact="noise" data-tid="${t.id}">Noise</button></span></div>`;
   else if (t.status === 'open')
     acts = `<div class="reply"><textarea placeholder="Reply… (⌘↵ to send, Markdown and @mentions work)" data-rin="${t.id}">${esc(DR.reply[t.id] || '')}</textarea><div class="tacts"><button class="btn sm ghost" data-tact="resolve" data-tid="${t.id}">Resolve</button><button class="btn sm primary" data-tact="reply" data-tid="${t.id}">Reply</button></div></div>`;
   else if (t.status === 'resolved')
@@ -1529,7 +1589,7 @@ function renderQueueCenter(){
   let rank = 0;
   const body = groups.map((g, gi) => {
     const gAll = g.items.every(p => checked.has(p.id));
-    const appr = g.items.filter(p => !approveBlock(p)).length;
+    const appr = g.items.filter(p => !bulkApproveBlock(p)).length;
     const waitN = g.items.filter(p => p.ageH > p.slaH).length;
     const gh = g.key === null ? '' : `<tr class="grp"><td class="cb"><input type="checkbox" data-grp="${gi}" ${gAll ? 'checked' : ''}></td>
       <td colspan="9">${esc(g.key)} <span class="gs">${g.items.length} PRs${appr ? ` · ${appr} approvable` : ''}${waitN ? ` · ${waitN} past p75` : ''}</span></td></tr>`;
@@ -1570,7 +1630,7 @@ function renderInbox(L){
 // ---------- ACTION COLUMN ----------
 const BULK = [
   {k:'review', label:'Run AI review', desc:'Queue an agentic review, each in its own worktree', elig:p => !['running','queued'].includes(p.aiRun?.state), why:() => 'already reviewing', cls:'primary'},
-  {k:'approve', label:'Approve', desc:'Low risk, checks green, no open AI findings', elig:p => !approveBlock(p), why:p => approveBlock(p), cls:'good'},
+  {k:'approve', label:'Approve', desc:`Only PRs you have read: every file viewed, human-authored, low risk, no new scripts or CI changes. At most ${BULK_CAP} at once.`, elig:p => !bulkApproveBlock(p), why:p => bulkApproveBlock(p), cls:'good'},
   {k:'automerge', label:'Merge when ready', desc:'Auto-merge (GitHub) / auto-complete (ADO) once approvals and checks pass', elig:p => p.checks !== 'fail' && !p.conflict, why:p => p.checks === 'fail' ? 'checks failing' : 'has conflicts'},
   {k:'assign', label:'Assign reviewer', desc:'Lowest-load reviewer on each owning team', elig:() => true},
   {k:'owner', label:'Assign owner', desc:'Agent PRs with no accountable human', elig:p => !owner(p), why:() => 'already has an owner'},
@@ -1591,9 +1651,12 @@ function renderBulk(){
     <div class="note">Each action runs only on the PRs it applies to, on both platforms. You confirm before anything is sent.</div></div>`;
   if (pendingBulk){
     const a = BULK.find(b => b.k === pendingBulk);
-    const yes = S.filter(a.elig), no = S.filter(p => !a.elig(p));
+    let yes = S.filter(a.elig), no = S.filter(p => !a.elig(p)), capped = 0;
+    if (a.k === 'approve' && yes.length > BULK_CAP){ capped = yes.length - BULK_CAP; yes = yes.slice(0, BULK_CAP); }
     html += `<div class="confirm"><h4>${a.label}: ${yes.length} of ${S.length} PRs</h4>
-      <ul>${yes.map(p => `<li>${platChip(p)} ${esc(p.title)}</li>`).join('')}</ul>
+      <ul>${yes.map(p => `<li>${platChip(p)} ${esc(p.title)}${a.k === 'approve' ? ` <span class="mono" style="color:var(--muted)">+${p.add} −${p.del} · head ${sha(p)}</span>` : ''}</li>`).join('')}</ul>
+      ${capped ? `<div class="note">${capped} more left out: bulk approve stops at ${BULK_CAP}.</div>` : ''}
+      ${a.k === 'approve' ? '<div class="note">Each approval is posted as you, on the commit shown. If the author pushes after this, the approval does not carry over.</div>' : ''}
       ${no.length ? `<div style="font-size:12px;font-weight:600">Skipped</div><ul class="skip">${no.map(p => `<li>${esc(p.title)}: ${a.why(p)}</li>`).join('')}</ul>` : ''}
       <div class="tacts"><button class="btn ${a.cls === 'warn' ? 'warn' : 'primary'}" data-do="bulkgo">${a.label} ${yes.length}</button><button class="btn ghost" data-do="bulkcancel">Cancel</button></div></div>`;
   }
@@ -1612,12 +1675,12 @@ function renderQueueActions(){
       <div style="margin-top:8px">${openBtn(p)}</div></div>
     <div class="abtns">
       <button class="btn primary wide" data-review="${p.id}"><span>Review ${p.since ? 'changes since your review' : 'diff and comments'}</span><kbd>enter</kbd></button>
-      <button class="btn good" data-do="approve" ${blk ? 'disabled' : ''} title="${blk ? 'Needs diff review: ' + blk : ''}"><span>Approve</span><kbd>a</kbd></button>
+      <button class="btn good" data-do="approve" ${blk ? 'disabled' : ''} title="${blk ? 'Approve is off: ' + blk : 'Posts an approval as you'}"><span>Approve</span><kbd>a</kbd></button>
       <button class="btn" data-do="changes"><span>Request changes</span><kbd>r</kbd></button>
       <button class="btn" data-do="automerge"><span>Merge when ready</span></button>
       <button class="btn" data-do="snooze"><span>Snooze</span><kbd>s</kbd></button>
       ${owner(p) ? `<button class="btn wide" data-do="assign"><span>Reassign</span></button>` : `<button class="btn warn wide" data-do="owner"><span>Assign owner</span></button>`}
-      ${blk ? `<div class="wide why-block">Quick approve is off: ${blk}.</div>` : ''}
+      ${blk ? `<div class="wide why-block">Approve unlocks when you ${blk.startsWith('view') ? blk : 'can approve: ' + blk}. Open the review to read it.</div>` : ''}
     </div>
     ${agentSecHTML(p)}
     ${waits.length ? `<div class="sec"><h5>Waiting on you <span>${waits.length}</span></h5>${waits.map(t => threadHTML(t, 'panel')).join('')}</div>` : ''}
@@ -1704,9 +1767,10 @@ function renderReviewActions(){
       <div class="row3">
         <button class="btn" data-submit="comment">Comment</button>
         <button class="btn warn" data-submit="changes" ${blk ? 'disabled' : ''}>Request changes</button>
-        <button class="btn good" data-submit="approve" ${blk ? 'disabled' : ''}>Approve</button>
+        <button class="btn good" data-submit="approve" ${blk || approveBlock(p) ? 'disabled' : ''} title="${approveBlock(p) ? 'Approve is off: ' + approveBlock(p) : ''}">Approve</button>
       </div>
-      <div class="note">${blk ? 'This is your PR: reply to threads below, then re-request review.' : p.risk === 'high' ? `High-risk tier: your approval is ${p.appr[0] + 1} of ${p.appr[1]} required.` : 'Drafts and the summary post together, as one review.'}</div>
+      <div class="note">${blk ? 'This is your PR: reply to threads below, then re-request review.' : approveBlock(p) ? `Approve unlocks when you ${approveBlock(p)}. Mark files viewed with <kbd>v</kbd>.` : p.risk === 'high' ? `High-risk tier: your approval is ${p.appr[0] + 1} of ${p.appr[1]} required.` : 'Drafts and the summary post together, as one review.'}</div>
+      <div class="pubnote">Posts to ${platName(p)} as you. The author and every reviewer see it. A review can be dismissed but not deleted.</div>
     </div>
     <div class="sec"><h5>Conversations <span>${T.length} threads</span></h5>
       <div class="filters">
@@ -1738,7 +1802,8 @@ function myNeeds(p){
   return [w && `${w} ${w > 1 ? 'replies' : 'reply'} waiting on you`, p.checks === 'fail' && 'checks failing', p.conflict && 'merge conflict', ready && 'ready to merge',
     !ready && !w && p.appr[0] < p.appr[1] && p.ageH > p.slaH && `no review for ${p.ageH}h`].filter(Boolean);
 }
-const reasonsOf = p => isMine(p) ? (myNeeds(p).length ? ['mine'] : []) : [p.aiRun?.raised && 'raised', p.own && 'owner', p.mention && !p.mention.done && 'mention'].filter(Boolean);
+const reasonsOf = p => isMine(p) ? (myNeeds(p).length ? ['mine'] : []) : [p.views.includes('mine') && 'requested', p.aiRun?.raised && 'raised', p.own && 'owner', p.mention && !p.mention.done && 'mention'].filter(Boolean);
+const REASONS = ['requested','raised','owner','mention','mine'];
 const focusList = () => PRS.filter(p => !handled.has(p.id) && reasonsOf(p).length).sort((a, b) => (isMine(a) - isMine(b)) || score(b) - score(a));
 const navList = () => curTab === 'focus' ? focusList() : view === 'convo' ? PRS.filter(p => inView(p, 'convo')).sort((a, b) => score(b) - score(a)) : list();
 
@@ -1774,30 +1839,25 @@ function fireItems(){
 }
 function fireRow(it){
   if (it.sys) return `<div class="frow"><span class="dot s2"></span><div><div class="ft">Azure DevOps access to contoso-ops is about to expire</div>
-      <div class="fw"><span class="fwhy">${it.why[0]}</span>${it.n} PR${it.n === 1 ? '' : 's'} that need you depend on it</div></div>
+      <div class="fw"><span class="fwhy">${it.why[0]}</span>${it.n === 1 ? '1 PR that needs you depends on it' : it.n + ' PRs that need you depend on it'}</div></div>
       <div class="fa"><button class="btn sm primary" data-scope="ado-ops" data-stab="creds">Renew PAT</button><button class="btn sm ghost" data-fireack="access">Later</button></div></div>`;
   const p = it.p, mine = isMine(p);
   return `<div class="frow"><span class="dot s${it.sev}"></span><div><div class="ft">${esc(p.title)}</div>
       <div class="fw">${it.why.map(w => `<span class="fwhy">${esc(w)}</span>`).join('')}${platChip(p)} ${esc(p.repo)} !${p.num} · ${p.ageH}h${mine ? ' · your PR' : ''}</div></div>
       <div class="fa"><button class="btn sm primary" data-review="${p.id}">${mine ? 'Open' : 'Review now'}</button>${openBtn(p)}<button class="btn sm ghost" data-fireack="${p.id}" title="Hide for 1 hour">1h</button></div></div>`;
 }
+// static on purpose: the most urgent few, no rotation, no animation. The rest is one click away.
+let fireOpen = false;
 function fireBar(){
   const items = fireItems(); if (!items.length) return '';
-  const per = +SET.fireShow, pages = Math.ceil(items.length / per); firePage = ((firePage % pages) + pages) % pages;
-  const shown = items.slice(firePage * per, firePage * per + per);
-  return `<div class="fire" id="fireBar"><div class="fireh"><b>⚠ Immediate action required</b><span class="cnt">${items.length}</span>
-      <span style="color:var(--muted);font-size:12px">Updates as PRs meet or leave your criteria</span><span class="sp"></span>
-      ${pages > 1 ? `<span class="pg"><button data-firepg="-1">‹</button>${firePage * per + 1}–${Math.min(items.length, firePage * per + per)} of ${items.length}<button data-firepg="1">›</button><span class="fdots">${Array.from({length:pages}, (_, i) => `<i class="${i === firePage ? 'on' : ''}"></i>`).join('')}</span></span>` : ''}
-      <a class="lnk" data-scope="global" data-stab="focus" style="font-size:12px">Criteria</a></div>
-    ${shown.map(fireRow).join('')}</div>`;
+  // every critical item is shown: they are not repeated in "Other", so nothing may hide behind a fold
+  const shown = items, more = 0;
+  return `<div class="fhd crit"><h2>⚠ Critical: immediate action required</h2><span class="n">${items.length}</span><span class="sp"></span><a class="lnk" data-scope="global" data-stab="focus" style="font-size:12px">Criteria</a></div>
+    <div class="lede" style="margin:2px 0 8px">Changes only when a PR meets or leaves your criteria. These are not repeated below.${items.length > 5 ? ` <b style="color:var(--hi)">${items.length} items is a lot: <a class="lnk" data-scope="global" data-stab="focus">tighten the criteria</a>.</b>` : ''}</div>
+    <div class="fire" id="fireBar">
+    ${shown.map(fireRow).join('')}
+    ${more > 0 ? `<div class="frow" style="grid-template-columns:1fr"><a class="lnk" data-do="firemore" style="font-size:12px">${fireOpen ? 'Show only the top ' + per : `+${more} more`}</a></div>` : ''}</div>`;
 }
-// rotate through the list, paused while the pointer is over it
-let fireTick = 0;
-setInterval(() => {
-  if (SET.fireRotate === 'Off' || curTab !== 'focus' || mode === 'review' || document.querySelector('#fireBar:hover')) return;
-  if (++fireTick < parseInt(SET.fireRotate)) return;
-  fireTick = 0; firePage++; const el = $('#fireBar'); if (el) el.outerHTML = fireBar();
-}, 1000);
 
 function myCard(p){
   const needs = myNeeds(p), waits = myWaiting(p.id), ready = needs.includes('ready to merge');
@@ -1814,22 +1874,49 @@ function myCard(p){
       <button class="btn ghost" data-fnudge="${p.id}">Nudge reviewers</button>
       <span style="margin-left:auto"></span>${openBtn(p)}
     </div>
+    ${whyHere(p)}
   </div>`;
 }
-function focusCard(p){
+// "Why is this here?": every reason, urgency hit and the setting behind it, in one place
+function whyHere(p){
+  const rs = reasonsOf(p), fi = fireItems().find(i => i.p === p), r = repoScope(p);
+  const txt = {requested:`${platName(p)} lists you as a requested reviewer${p.plat === 'ado' ? ' (required)' : ''}.`, raised:`Auto-review rule “${p.aiRun?.rule}” found ${p.aiRun?.reason}, above the raise threshold for ${esc(scope(r).short || scope(r).name)} (${E('raiseOn', r)}).`,
+    owner:`${esc(p.own?.src || '')}: ${esc(p.own?.rule || '')}.`, mention:`${esc(p.mention?.who || '')} mentioned you ${p.mention?.when} ago.`, mine:`It is your PR and it needs you: ${myNeeds(p).join(', ')}.`};
+  return `<details class="whyhere"><summary>Why is this here?</summary><ul>${rs.map(k => `<li>${txt[k]}</li>`).join('')}
+    ${fi ? `<li>Immediate action: ${fi.why.map(esc).join('; ')}.</li>` : ''}
+    <li>Ranked by score ${score(p)}: ${(p.why || []).slice(0, 3).map(w => esc(w[0])).join(', ')}.</li>
+    <li>Settings from <a class="lnk" data-scope="${r}" data-stab="focus">${esc(scope(r).short || scope(r).name)}</a>.</li></ul></details>`;
+}
+function snoozeMenu(p){
+  return fMenu === 's' + p.id ? `<div class="mn">
+      <button data-fsz="${p.id}|until the author pushes">Until the author pushes</button>
+      <button data-fsz="${p.id}|until checks pass">Until checks pass</button>
+      <button data-fsz="${p.id}|until ${p.author.by || p.author.human || 'they'} replies">Until someone replies to me</button>
+      <button data-fsz="${p.id}|for 4 hours">For 4 hours</button>
+      <button data-fsz="${p.id}|until tomorrow 9:00">Until tomorrow 9:00</button>
+      <div class="note">Bot and pipeline comments never wake a snoozed PR.</div></div>` : '';
+}
+function notMeMenu(p){
+  return fMenu === 'n' + p.id ? `<div class="mn">
+      <button data-fnm="${p.id}|delegate">Hand to Sam P. <span style="color:var(--muted)">(lowest load on ${esc(p.team)}, 2 open)</span></button>
+      <button data-fnm="${p.id}|decline">Decline: not my area</button>
+      <button data-fnm="${p.id}|help">Ask for help: pair with someone on ${esc(p.team)}</button>
+      <button data-fnm="${p.id}|follow">Remind me to follow up</button></div>` : '';
+}
+function focusCard(p, idx){
   if (isMine(p)) return myCard(p);
   const rs = reasonsOf(p), blk = approveBlock(p);
-  const chip = {raised:'<span class="reason raised">⚑ Raised by auto-review</span>', owner:'<span class="reason owner">◆ You own these paths</span>', mention:`<span class="reason mention">@ ${esc(p.mention?.who)} mentioned you</span>`};
+  const chip = {requested:'<span class="reason requested">→ Review requested of you</span>', raised:'<span class="reason raised">⚑ Raised by auto-review</span>', owner:'<span class="reason owner">◆ You own these paths</span>', mention:`<span class="reason mention">@ ${esc(p.mention?.who)} mentioned you</span>`};
   let body = '';
   if (rs.includes('raised')){
     const ai = threadsOf(p.id).filter(t => t.kind === 'ai' && t.status === 'suggested').sort((a, b) => (a.sev === 'h' ? 0 : 1) - (b.sev === 'h' ? 0 : 1));
     const f = ai[0];
-    body += `<div class="fbody aif"><div class="src">${esc(p.aiRun.reason)} · ${mname(p.aiRun.model)} · ${p.aiRun.ago} ago${f ? ` · <button class="locbtn" data-goto="${f.id}">${esc(f.file.split('/').pop())}:${f.line}</button>` : ''}</div>${f ? `<span class="tier ${f.sev === 'h' ? 'high' : 'med'}">${f.sev === 'h' ? 'HIGH' : 'MED'}</span> ${esc(f.comments[0].body)}` : ''}${ai.length > 1 ? `<div class="note">+${ai.length - 1} more finding${ai.length > 2 ? 's' : ''}</div>` : ''}</div>`;
+    body += `<div class="fbody aif"><div class="src"><span class="aiwarn">AI suggestion, may be wrong</span> · ${esc(p.aiRun.reason)} · ${mname(p.aiRun.model)} · ${p.aiRun.ago} ago${f ? ` · <button class="locbtn" data-goto="${f.id}">${esc(f.file.split('/').pop())}:${f.line}</button>` : ''}</div>${f ? `<span class="tier ${f.sev === 'h' ? 'high' : 'med'}">${f.sev === 'h' ? 'HIGH' : 'MED'}</span> ${esc(f.comments[0].body)}` : ''}${ai.length > 1 ? `<div class="note">+${ai.length - 1} more finding${ai.length > 2 ? 's' : ''}</div>` : ''}</div>`;
   }
   if (rs.includes('owner')) body += `<div class="fbody"><div class="src">${esc(p.own.src)}</div>You are a required reviewer for <span class="path">${esc(p.own.rule)}</span> via ${esc(p.own.via)}. ${p.own.files} of ${p.files} files in this PR.</div>`;
   if (rs.includes('mention')) body += `<div class="fbody mn"><div class="src">${esc(p.mention.who)} · ${p.mention.when} ago · ${esc(p.mention.where)}</div>${esc(p.mention.body)}
       ${fReply === p.id ? `<div class="reply"><textarea data-frin="${p.id}" placeholder="Reply to ${esc(p.mention.who)}… (⌘↵ to send)">${esc(DR.reply['m' + p.id] || '')}</textarea><div class="tacts"><button class="btn sm ghost" data-freply="${p.id}">Cancel</button><button class="btn sm primary" data-fsend="${p.id}">Send reply</button></div></div>` : ''}</div>`;
-  return `<div class="fcard">
+  return `<div class="fcard ${idx === fSel ? 'fsel' : ''}" data-fidx="${idx}">
     <div class="fr1">${rs.map(r => chip[r]).join('')}<span style="margin-left:auto"></span>${platChip(p)} ${esc(p.repo)} !${p.num} · <span class="tier ${p.risk}">${p.risk.toUpperCase()}</span> · <span class="size"><span class="a">+${p.add}</span> <span class="d">−${p.del}</span></span> · ${p.ageH}h</div>
     <h3>${esc(p.title)}</h3>
     <div class="fr1">${p.author.human ? esc(p.author.human) : `<span class="agent">${esc(p.author.agent)}</span> ${p.author.by ? 'for ' + esc(p.author.by) : '<span class="unowned">no owner</span>'}`} · ${readyCell(p)}</div>
@@ -1837,28 +1924,37 @@ function focusCard(p){
     <div class="facts">
       <button class="btn primary" data-review="${p.id}">Review${rs.includes('raised') ? ' with findings' : ''}</button>
       ${rs.includes('mention') && fReply !== p.id ? `<button class="btn" data-freply="${p.id}">Reply</button>` : ''}
-      <button class="btn good" data-fapprove="${p.id}" ${blk ? 'disabled' : ''} title="${blk ? 'Approve here is off: ' + blk : 'Approve without opening the diff'}">Approve</button>
-      <button class="btn ghost" data-fsnooze="${p.id}">Snooze 4h</button>
+      <span class="fmenu"><button class="btn ghost" data-fm="s${p.id}">Snooze ▾ <kbd>s</kbd></button>${snoozeMenu(p)}</span>
+      <span class="fmenu"><button class="btn ghost" data-fm="n${p.id}">Not me ▾ <kbd>d</kbd></button>${notMeMenu(p)}</span>
       <span style="margin-left:auto"></span>${openBtn(p)}
     </div>
+    ${whyHere(p)}
   </div>`;
 }
 
+// "Other": everything in Focus that is not already in the Critical section
+const critIds = () => new Set(fireItems().filter(i => i.p).map(i => i.p.id));
+const otherList = () => { const c = critIds(); return focusList().filter(p => !c.has(p.id)); };
+const focusShown = () => { const all = otherList(); return fFilter === 'all' ? all : all.filter(p => reasonsOf(p).includes(fFilter)); };
 function renderFocus(){
-  const all = focusList(), n = k => all.filter(p => reasonsOf(p).includes(k)).length;
-  const L = fFilter === 'all' ? all : all.filter(p => reasonsOf(p).includes(fFilter));
-  const tile = (k, label, sub) => `<div class="${fFilter === k ? 'on' : ''}" data-ff="${k}"><b>${n(k)}</b><span>${label}</span><div class="note" style="margin:2px 0 0">${sub}</div></div>`;
-  const done = PRS.filter(p => handled.has(p.id));
+  const all = otherList(), n = k => all.filter(p => reasonsOf(p).includes(k)).length;
+  const L = focusShown(), others = L.filter(p => !isMine(p)), mine = L.filter(isMine), ordered = [...others, ...mine];
+  fSel = Math.min(fSel, Math.max(0, ordered.length - 1));
+  const tile = (k, label, sub, i) => `<div class="t-${k} ${fFilter === k ? 'on' : ''} ${n(k) ? '' : 'zero'}" data-ff="${k}" title="Filter the list (key ${i}). Click again to show all."><span class="k">${i}</span><b>${n(k)}</b><span>${label}</span><div class="sub">${sub}</div></div>`;
+  const started = PRS.filter(p => !isMine(p) && !handled.has(p.id) && ((p.diff || []).some(f => viewed.has(p.id + '|' + f.p)) || threadsOf(p.id).some(t => t.status === 'draft'))).length;
+  const fus = FOLLOWUPS.filter(f => !f.done);
   $('#focus').innerHTML = `<div class="fwrap">
-    <h1>${all.length ? `${all.length} PRs need you` : 'Nothing needs you right now'}</h1>
+    <h1>${focusList().length ? `${focusList().length} PRs need you` : 'Nothing needs you right now'}</h1>
+    ${away ? `<div class="awaybar">🌙 <span><b>You are away until Monday.</b> New review requests go to your backup, Sam P., and nothing new is counted against you.</span><span class="sp" style="flex:1"></span><button class="btn sm" data-do="away">I'm back</button></div>` : ''}
+    <div class="fstat"><span>In progress: <b>${started} of ${WIP_CAP}</b> review slots${started >= WIP_CAP ? ' · full: new requests suggest a teammate' : ''}</span>${fus.length ? `<span>Follow-ups you promised: <b>${fus.length}</b></span>` : ''}</div>
     ${fireBar()}
-    <div class="lede">Only four things land here: PRs your auto-review raised, PRs touching paths you own, PRs where someone mentioned you, and your own PRs that need you. Everything else is in Full queue.</div>
-    <div class="fsum">${tile('raised', 'Raised by auto-review', 'Findings above your raise threshold')}${tile('owner', 'You own these paths', 'GitHub CODEOWNERS · ADO required reviewers')}${tile('mention', 'You were mentioned', '@you in a comment or description')}${tile('mine', 'Your PRs', 'Replies, failing checks, conflicts, ready to merge')}</div>
-    ${fFilter !== 'all' ? `<div class="prow"><button class="btn sm ghost" data-ff="all">Show all ${all.length}</button></div>` : ''}
-    ${L.filter(p => !isMine(p)).map(focusCard).join('')}
-    ${L.some(isMine) ? `<div class="fsec"><span>Your PRs</span><span>${L.filter(isMine).length}</span></div>${L.filter(isMine).map(focusCard).join('')}` : ''}
+    <div class="fhd"><h2>Other items that need you</h2><span class="n">${fFilter === 'all' ? all.length : `${L.length} of ${all.length}`}</span><span class="sp"></span>${fFilter !== 'all' ? `<a class="lnk" data-ff="all" style="font-size:12px">Show all ${all.length}</a>` : '<span style="font-size:12px;color:var(--muted)">Pick a block to filter the list</span>'}</div>
+    <div class="fsum">${tile('requested', 'Review requested', 'Asked to review, your turn', 1)}${tile('raised', 'Raised by auto-review', 'AI found something to check', 2)}${tile('owner', 'You own these paths', 'CODEOWNERS · ADO required', 3)}${tile('mention', 'Mentioned', 'Someone is waiting on you', 4)}${tile('mine', 'Your PRs', 'Replies, checks, conflicts', 5)}</div>
+    ${others.map((p, i) => focusCard(p, i)).join('')}
+    ${mine.length ? `<div class="fsec"><span>Your PRs</span><span>${mine.length}</span></div>${mine.map((p, i) => focusCard(p, others.length + i)).join('')}` : ''}
+    ${fus.length ? `<div class="fsec"><span>Follow-ups you promised</span><span>${fus.length}</span></div>${fus.map(f => { const p = PR(f.pr); return `<div class="fcard"><div class="fr1">${platChip(p)} ${esc(p.repo)} !${p.num} · <b style="color:var(--ink)">${esc(p.title)}</b><span style="margin-left:auto">${f.when}</span></div><div class="fbody">${esc(f.text)}</div><div class="facts"><button class="btn primary" data-review="${p.id}">Open</button><button class="btn ghost" data-fudone="${f.id}">Done</button></div></div>`; }).join('')}` : ''}
     ${L.length ? '' : '<div class="fempty">Nothing here. Full queue has everything else.</div>'}
-    ${done.length ? `<div class="fsec"><span>Handled this session</span><span>${done.length}</span></div>${done.map(p => `<div class="fcard fdone"><div class="fr1">${platChip(p)} ${esc(p.repo)} !${p.num} · <b style="color:var(--ink)">${esc(p.title)}</b><span style="margin-left:auto">${handled.get(p.id)}</span><button class="btn sm ghost" data-fundo="${p.id}">Undo</button></div></div>`).join('')}` : ''}
+    <div class="note" style="margin-top:18px">Focus shows only PRs that need you: review requested of you, raised by your auto-review, paths you own, mentions, and your own PRs. Everything else is in Full queue.</div>
   </div>`;
 }
 
@@ -1883,13 +1979,24 @@ function render(){
   else if (curTab === 'queue'){ renderQueueCenter(); renderQueueActions(); }
   $('#keys').innerHTML = !work ? `<span><kbd>f</kbd> focus</span><span><kbd>q</kbd> full queue</span><span><kbd>h</kbd> team health</span>`
     : mode === 'review' ? `<span><kbd>j</kbd>/<kbd>k</kbd> prev/next PR</span><span><kbd>[</kbd>/<kbd>]</kbd> prev/next file</span><span><kbd>v</kbd> mark file viewed</span><span><kbd>c</kbd> comment on file</span><span>hover a line + <b>+</b> to comment</span><span><kbd>⌘</kbd><kbd>↵</kbd> send</span><span><kbd>esc</kbd> back</span>`
-    : curTab === 'focus' ? `<span><kbd>enter</kbd> review the top PR</span><span><kbd>1</kbd>–<kbd>4</kbd> filter</span><span><kbd>q</kbd> full queue</span><span><kbd>h</kbd> team health</span>`
+    : curTab === 'focus' ? `<span><kbd>j</kbd>/<kbd>k</kbd> move</span><span><kbd>enter</kbd> review</span><span><kbd>s</kbd> snooze</span><span><kbd>d</kbd> not me</span><span><kbd>1</kbd>–<kbd>5</kbd> filter</span><span><kbd>q</kbd> full queue</span><span><kbd>h</kbd> team health</span>`
     : `<span><kbd>j</kbd>/<kbd>k</kbd> move</span><span><kbd>x</kbd> select</span><span><kbd>g</kbd> group by</span><span><kbd>n</kbd> next PR</span><span><kbd>enter</kbd> review</span><span><kbd>a</kbd> approve</span><span><kbd>r</kbd> request changes</span><span><kbd>s</kbd> snooze</span><span><kbd>esc</kbd> clear selection</span><span><kbd>f</kbd> focus</span>`;
   if (typing){ const el = document.querySelector(typing); if (el && el !== document.activeElement){ el.focus(); try { el.selectionStart = el.selectionEnd = caret; } catch (e) {} } }
 }
 
 // ---------- actions ----------
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, undo){ const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!undo);
+  if (undo){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); t.classList.remove('show'); }; t.appendChild(b); }
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), undo ? 6000 : 2200); }
+// every vote, merge, nudge, reviewer change or posted AI finding says what happens and who sees it before it is sent
+let modalGo = null;
+function confirmPublic(title, what, who, undoable, go){
+  modalGo = go;
+  $('#mbox').innerHTML = `<h3>${title}</h3><div>${what}</div><div class="who"><b>Who sees it:</b> ${who}<br><b>Can it be undone?</b> ${undoable}</div>
+    <div class="tacts"><button class="btn ghost" data-do="mcancel">Cancel <kbd>esc</kbd></button><button class="btn primary" data-do="mgo">Send <kbd>↵</kbd></button></div>`;
+  $('#modal').classList.add('on');
+}
+function closeModal(){ $('#modal').classList.remove('on'); modalGo = null; }
 function dropFromMine(p){ p.views = p.views.filter(v => v !== 'mine' && v !== 'fast'); }
 
 function openReview(id, threadId){
@@ -1912,8 +2019,15 @@ function gotoThread(tid){
   }
 }
 
-function single(a){
+function single(a, sure){
   const p = PR(selId); if (!p) return;
+  if (!sure && ['approve','automerge','assign'].includes(a)){
+    if (a === 'approve' && approveBlock(p)) { toast('Approve is off: ' + approveBlock(p)); return; }
+    const v = {approve:['Approve this PR?', `Posts an <b>Approve</b> review on ${platName(p)} !${p.num} at commit <span class="mono">${sha(p)}</span>.`, 'You can dismiss your vote later; the review stays in the history.'],
+      automerge:[`Turn on ${p.plat === 'gh' ? 'auto-merge' : 'auto-complete'}?`, `${platName(p)} merges !${p.num} by itself once approvals and required checks pass.`, 'Yes, until it merges.'],
+      assign:['Reassign the review?', `Removes you and adds the lowest-load reviewer on ${p.team} to !${p.num}.`, 'Yes, add yourself back.']}[a];
+    confirmPublic(v[0], v[1], 'The author and the reviewers on the PR.', v[2], () => single(a, true)); return;
+  }
   const msgs = {
     approve:`Approved !${p.num} on ${platName(p)}`, changes:`Request changes on !${p.num}: opening review`, snooze:`Snoozed !${p.num} for 4 hours`,
     assign:`Reassigned !${p.num} to the lowest-load reviewer on ${p.team}`, owner:`Assigned you as the accountable human for !${p.num}`,
@@ -1929,8 +2043,10 @@ function single(a){
 function threadAct(a, tid, input){
   const t = THREADS.find(x => x.id === tid); if (!t) return;
   const p = PR(t.pr);
+  if (a === 'post' && !input?.sure){ confirmPublic('Post this AI finding?', `Posts it to ${platName(p)} !${p.num} as a comment from you, marked as an AI suggestion you agreed with.`, 'The author and every reviewer.', 'You can delete your comment; notifications already sent stay sent.', () => threadAct('post', tid, {sure:true})); return; }
   if (a === 'post'){ t.status = 'open'; t.waiting = 'author'; t.comments[0].who = 'Claude review (posted by you)'; toast(`Posted to ${platName(p)} as a review comment`); }
   if (a === 'dismiss'){ t.status = 'dismissed'; toast('Dismissed. Counts toward the AI noise rate on Team health.'); }
+  if (['useful','wrong','noise'].includes(a)){ t.fb = a; toast({useful:'Marked useful.', wrong:'Marked wrong. It is kept to compare models and prompts.', noise:'Marked noise. Counts toward the noise rate.'}[a] + ' Only you see this.'); if (a !== 'useful') t.status = 'dismissed'; }
   if (a === 'ask'){ toast('Ask-the-PR chat opens here, grounded in this diff'); return; }
   if (a === 'reply'){
     const v = input?.value.trim(); if (!v){ input?.focus(); return; }
@@ -1953,8 +2069,14 @@ function addComment(now){
   render();
 }
 
-function submitReview(kind){
+function submitReview(kind, sure){
   const p = PR(selId);
+  if (kind !== 'comment' && !sure){
+    const v = {approve:['Approve this PR?', `Posts an <b>Approve</b> review on ${platName(p)} !${p.num} at commit <span class="mono">${sha(p)}</span>.`],
+               changes:['Request changes?', `Posts a <b>Request changes</b> review on ${platName(p)} !${p.num}. The author is notified and the PR is blocked until you re-review.`]}[kind];
+    confirmPublic(v[0], v[1], 'The author, every reviewer, and anyone watching the repo.', 'You can dismiss or change your vote later; the review itself stays in the history.', () => submitReview(kind, true));
+    return;
+  }
   const drafts = threadsOf(p.id).filter(t => t.status === 'draft');
   drafts.forEach(t => { t.status = 'open'; t.waiting = 'author'; t.comments.forEach(c => c.when = 'now'); });
   const body = (DR.review[p.id] || '').trim(); delete DR.review[p.id];
@@ -1987,7 +2109,7 @@ function runBulk(){
 
 function quickSelect(k){
   const L = list();
-  const f = {approvable:p => !approveBlock(p), unowned:p => !owner(p), big:p => p.add + p.del > 1000, failing:p => p.checks !== 'pass', stale:p => p.ageH > p.slaH};
+  const f = {approvable:p => !bulkApproveBlock(p), unowned:p => !owner(p), big:p => p.add + p.del > 1000, failing:p => p.checks !== 'pass', stale:p => p.ageH > p.slaH};
   if (k === 'none') checked.clear();
   else L.filter(f[k]).forEach(p => checked.add(p.id));
   pendingBulk = null; render();
@@ -2029,9 +2151,25 @@ document.addEventListener('click', e => {
   const fs = t.closest('[data-fsend]'); if (fs){ focusSend(+fs.dataset.fsend); return; }
   const fa = t.closest('[data-fapprove]'); if (fa){ const p = PR(+fa.dataset.fapprove); p.appr[0]++; dropFromMine(p); handled.set(p.id, 'approved'); toast(`Approved ${p.repo} !${p.num} on ${platName(p)}`); render(); return; }
   const fz = t.closest('[data-fsnooze]'); if (fz){ const p = PR(+fz.dataset.fsnooze); handled.set(p.id, 'snoozed 4h'); toast(`Snoozed !${p.num}. It comes back in 4 hours, or sooner if something new needs you.`); render(); return; }
-  const fm = t.closest('[data-fmerge]'); if (fm){ const p = PR(+fm.dataset.fmerge); const now = myNeeds(p).includes('ready to merge'); if (now) handled.set(p.id, p.plat === 'gh' ? 'merged' : 'completed'); toast(now ? `${p.plat === 'gh' ? 'Merged' : 'Completed'} !${p.num}` : `${p.plat === 'gh' ? 'Auto-merge' : 'Auto-complete'} on for !${p.num}: lands when approvals and checks pass`); render(); return; }
+  const fm = t.closest('[data-fmerge]'); if (fm){ const p = PR(+fm.dataset.fmerge); const now = myNeeds(p).includes('ready to merge'); const M = p.plat === 'gh' ? 'merge' : 'complete';
+    confirmPublic(now ? `${M[0].toUpperCase() + M.slice(1)} !${p.num} now?` : `Turn on auto-${M}?`, now ? `${platName(p)} ${M}s !${p.num} into its target branch now.` : `${platName(p)} ${M}s !${p.num} by itself once approvals and required checks pass.`, 'Everyone on the repo; deployments may start from it.', now ? 'Only by a revert PR.' : 'Yes, until it lands.', () => { if (now) handled.set(p.id, p.plat === 'gh' ? 'merged' : 'completed'); toast(now ? `${p.plat === 'gh' ? 'Merged' : 'Completed'} !${p.num}` : `${p.plat === 'gh' ? 'Auto-merge' : 'Auto-complete'} on for !${p.num}: lands when approvals and checks pass`); render(); }); return; }
   const fx = t.closest('[data-frerun]'); if (fx){ const p = PR(+fx.dataset.frerun); p.checks = 'running'; toast(`Re-running failed checks on !${p.num}`); render(); return; }
-  const fn = t.closest('[data-fnudge]'); if (fn){ const p = PR(+fn.dataset.fnudge); toast(`Nudged ${p.appr[1] - p.appr[0]} reviewer(s) on !${p.num}. Nudges are batched, at most one a day per reviewer.`); return; }
+  const fn = t.closest('[data-fnudge]'); if (fn){ const p = PR(+fn.dataset.fnudge); confirmPublic('Nudge the reviewers?', `Sends ${p.appr[1] - p.appr[0]} reviewer(s) on !${p.num} one reminder. At most one a day per reviewer, and only after the SLA.`, 'The reviewers you nudge.', 'No: a reminder can’t be unsent.', () => toast(`Nudged ${p.appr[1] - p.appr[0]} reviewer(s) on !${p.num}.`)); return; }
+  const dd = t.closest('[data-do]')?.dataset.do;
+  if (dd === 'mgo'){ const g = modalGo; closeModal(); g && g(); return; }
+  if (dd === 'mcancel' || t.id === 'modal'){ closeModal(); return; }
+  if (dd === 'firemore'){ fireOpen = !fireOpen; renderFocus(); return; }
+  if (dd === 'away'){ away = !away; toast(away ? 'Away until Monday. Requests go to Sam P.' : 'Welcome back.'); render(); return; }
+  const fmb = t.closest('[data-fm]'); if (fmb){ fMenu = fMenu === fmb.dataset.fm ? null : fmb.dataset.fm; renderFocus(); return; }
+  const fsz = t.closest('[data-fsz]'); if (fsz){ const [id, how] = fsz.dataset.fsz.split('|'); const p = PR(+id); handled.set(p.id, 'snoozed ' + how); fMenu = null; render(); toast(`Snoozed !${p.num} ${how}.`, () => { handled.delete(p.id); render(); }); return; }
+  const fnm = t.closest('[data-fnm]'); if (fnm){ const [id, how] = fnm.dataset.fnm.split('|'); const p = PR(+id); fMenu = null;
+    if (how === 'follow'){ FOLLOWUPS.push({id:'fu' + Date.now(), pr:p.id, text:'You asked to be reminded about this one', when:'just now'}); handled.set(p.id, 'follow-up'); render(); toast('Added to follow-ups.', () => { handled.delete(p.id); FOLLOWUPS.pop(); render(); }); return; }
+    const v = {delegate:['Hand this review to Sam P.?', `Removes you and requests Sam P. on ${platName(p)} !${p.num}, with a note that you handed it over.`],
+      decline:['Decline this review?', `Removes you as a reviewer on ${platName(p)} !${p.num} with the note “Not my area”.${p.plat === 'ado' ? ' Your required-reviewer policy may still need someone from the group.' : ''}`],
+      help:['Ask for help?', `Adds a comment on ${platName(p)} !${p.num} asking someone on ${esc(p.team)} to pair with you on this review.`]}[how];
+    confirmPublic(v[0], v[1], 'The author and the reviewers on the PR.', 'You can re-add yourself or delete the comment.', () => { handled.set(p.id, {delegate:'handed to Sam P.', decline:'declined', help:'asked for help'}[how]); render(); toast('Done.'); });
+    return; }
+  const fud = t.closest('[data-fudone]'); if (fud){ FOLLOWUPS.find(f => f.id === fud.dataset.fudone).done = true; render(); return; }
   const fp = t.closest('[data-firepg]'); if (fp){ firePage += +fp.dataset.firepg; fireTick = 0; const el = $('#fireBar'); if (el) el.outerHTML = fireBar(); return; }
   const fk = t.closest('[data-fireack]'); if (fk){ const v = fk.dataset.fireack; fireSnooze.add(v === 'access' ? v : +v); toast('Hidden from Immediate action for 1 hour'); render(); return; }
   const fu = t.closest('[data-fundo]'); if (fu){ handled.delete(+fu.dataset.fundo); render(); return; }
@@ -2104,6 +2242,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'groupSel'){ groupBy = e.target.value; render(); }
+  if (e.target.id === 'advScopes'){ showAdv = e.target.checked; renderSettings(); }
   if (e.target.dataset?.set){ const k = e.target.dataset.set, v = ['concurrency','perHour','perDay'].includes(k) ? +e.target.value : e.target.value; setVal(k, v); renderSettings(); render(); return; }
   if (e.target.dataset?.tier){ const t = {...E('tiers')}; t[e.target.dataset.tier] = e.target.value; setVal('tiers', t); renderSettings(); return; }
   const vw = e.target.dataset?.viewed;
@@ -2142,6 +2281,7 @@ function focusSend(id){
 }
 
 document.addEventListener('keydown', e => {
+  if ($('#modal').classList.contains('on')){ if (e.key === 'Escape') closeModal(); else if (e.key === 'Enter'){ e.preventDefault(); const g = modalGo; closeModal(); g && g(); } return; }
   const tg = e.target.tagName;
   if (tg === 'TEXTAREA' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
     if (e.target.id === 'compText'){ addComment(false); return; }
@@ -2156,8 +2296,13 @@ document.addEventListener('keydown', e => {
   if (k === 'f' && mode !== 'review'){ setTab('focus'); return; }
   if (k === 'q' && mode !== 'review'){ setTab('queue'); return; }
   if (curTab === 'focus' && mode !== 'review'){
-    if (k === 'Enter' && focusList()[0]) openReview(focusList()[0].id);
-    else if (['1','2','3','4'].includes(k)){ const f = ['raised','owner','mention','mine'][+k - 1]; fFilter = fFilter === f ? 'all' : f; renderFocus(); }
+    const L = focusShown(), ord = [...L.filter(p => !isMine(p)), ...L.filter(isMine)], cur = ord[fSel];
+    if (k === 'j' || k === 'k'){ fSel = Math.max(0, Math.min(ord.length - 1, fSel + (k === 'j' ? 1 : -1))); fMenu = null; renderFocus(); document.querySelector('.fcard.fsel')?.scrollIntoView({block:'nearest'}); }
+    else if (k === 'Enter' && cur) openReview(cur.id);
+    else if (k === 's' && cur && !isMine(cur)){ fMenu = fMenu === 's' + cur.id ? null : 's' + cur.id; renderFocus(); }
+    else if (k === 'd' && cur && !isMine(cur)){ fMenu = fMenu === 'n' + cur.id ? null : 'n' + cur.id; renderFocus(); }
+    else if (k === 'Escape'){ fMenu = null; renderFocus(); }
+    else if (['1','2','3','4','5'].includes(k)){ const f = REASONS[+k - 1]; fFilter = fFilter === f ? 'all' : f; fSel = 0; renderFocus(); }
     return;
   }
   if (curTab !== 'focus' && curTab !== 'queue') return;
@@ -2189,7 +2334,27 @@ const sp = [38,41,36,40,44,39,42,43,37,33,29,26], smx = Math.max(...sp);
 $('#spark').innerHTML = sp.map((v, i) => `<span class="${i === sp.length - 1 ? 'last' : ''}" style="height:${v / smx * 100}%" title="week ${i + 1}: ${v}h"></span>`).join('');
 $('#oldest').innerHTML = PRS.filter(p => p.ageH > p.slaH).sort((a, b) => b.ageH - a.ageH).map(p => `<tr><td>${esc(p.title)}</td><td>${platChip(p)} ${esc(p.repo)}</td><td>${p.team}</td><td class="mono" style="color:var(--hi)">${p.ageH}h</td><td>${p.checks === 'fail' ? 'author (failing checks)' : !owner(p) ? 'no owner' : 'reviewers'}</td></tr>`).join('');
 
+// deep links for the docs: #tab=settings&scope=global&stab=focus, #review=2, #view=fast, #bulk=5,6,7&act=approve, #menu=s1
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('view')) view = h.get('view');
+  if (h.get('scope')) sScope = h.get('scope');
+  if (h.get('stab')) sTab = h.get('stab');
+  if (h.get('adv')) showAdv = true;
+  if (h.get('bulk')){ view = 'all'; h.get('bulk').split(',').forEach(i => checked.add(+i)); pendingBulk = h.get('act'); }
+  if (h.get('menu')) fMenu = h.get('menu');
+  if (h.get('modal') === 'approve'){ selId = +(h.get('review') || 2); }
+})();
 render();
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  const tab = h.get('tab') || (h.get('view') || h.get('bulk') ? 'queue' : null);
+  if (tab) setTab(tab);
+  if (h.get('review')) openReview(+h.get('review'));
+  if (h.get('viewall')){ const p = PR(selId); p.diff.forEach(f => viewed.add(p.id + '|' + f.p)); render(); }
+  if (h.get('modal') === 'approve') submitReview('approve');
+  if (h.get('why')) document.querySelectorAll('details.whyhere')[0] && (document.querySelectorAll('details.whyhere')[0].open = true);
+})();
 // demo: a new agent PR arrives 20s after load and is auto-reviewed (or click "Synced" to trigger it now)
 setTimeout(() => { if (!incomingDone) simulateIncoming(); }, 20000);
 setTimeout(() => runReview(PR(11), 'claude-opus-5-5', 0, {rule:'Agent PRs in my teams', force:true}), 6000);

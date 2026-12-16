@@ -21,24 +21,26 @@ Make it significantly faster for each team member to **see** what needs them, **
 
 ## Two ways to work
 
-- **Focus** (the default) is a short list of only what needs you. Something lands there for one of four reasons:
-  1. your auto-review raised it;
-  2. you own the paths it changes;
-  3. someone mentioned you;
-  4. it's your own PR and it needs you.
+- **Focus** (the default) is a short list of only what needs you. Something lands there for one of five reasons:
+  1. your review was requested;
+  2. your auto-review raised it;
+  3. you own the paths it changes;
+  4. someone mentioned you;
+  5. it's your own PR and it needs you.
 
   Each card has the one or two actions that usually finish it.
 - **Full queue** is every PR, ranked, with views, grouping and bulk actions, for people who triage a lot or manage a team.
 
 ## Principles
 
-1. **Queue first.** Speed comes from what you see next, not from a faster diff.
-2. **Local first.** The app, its data and its AI reviews run on your machine. The only servers it talks to are GitHub, Azure DevOps and the AI engine you choose.
-3. **You post, the agent suggests.** Nothing is posted on your behalf without a click.
-4. **Your checkout is yours.** Agent reviews use a separate worktree per PR.
-5. **Both platforms, one model.** GitHub and Azure DevOps are equal citizens.
-6. **Explainable ranking.** Every PR says why it is where it is.
-7. **Team-level metrics only.** No individual leaderboards, and every speed metric is paired with a check that review depth hasn't dropped, so speed can't come from skimming.
+1. **An approval means a person read the change**, and **AI is advisory**. These two come before everything below; see the README's Foundations.
+2. **Queue first.** Speed comes from what you see next, not from a faster diff.
+3. **Local first.** The app, its data and its AI reviews run on your machine. The only servers it talks to are GitHub, Azure DevOps and the AI engine you choose.
+4. **You post, the agent suggests.** Nothing is posted on your behalf without a click.
+5. **Your checkout is yours.** Agent reviews use a separate worktree per PR.
+6. **Both platforms, one model.** GitHub and Azure DevOps are equal citizens.
+7. **Explainable ranking.** Every PR says why it is where it is.
+8. **Team-level metrics only.** No individual leaderboards, and every speed metric is paired with a check that review depth hasn't dropped, so speed can't come from skimming.
 
 ## Non-goals
 
@@ -51,9 +53,9 @@ Make it significantly faster for each team member to **see** what needs them, **
 
 The pilot runs a measured comparison against the native UIs ([F14](features/F14-team-health.md)). The targets below are proposals for the owner to confirm:
 
-- Seeded lab tasks are at least twice as fast. The tasks are: find the top-priority PR, post a first comment, re-review after a force-push, and approve ten trivial PRs.
+- Seeded lab tasks are at least twice as fast. The tasks are: find the top-priority PR, post a first comment, re-review after a force-push, and read and approve two small PRs.
 - p75 time in review falls by at least 30% over six weeks for the pilot group.
-- At least 40% of AI findings are acted on rather than dismissed.
+- AI findings: we measure how many are acted on, dismissed or ignored, per model, and set no target for it. A rising noise rate means the prompt or model needs changing.
 - No rise in merges without human review outside the agreed fast-path policy.
 
 If the app misses these, keep the cheaper parts (AI pre-review in CI, a diff tool) and stop building.

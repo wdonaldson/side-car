@@ -30,6 +30,8 @@ Switching to the native UI for every review costs time and context. GitHub's "ch
   - a Bigger toggle (about half the screen);
   - the draft count;
   - Comment, Request changes and Approve. ADO votes map to these, plus "approve with suggestions" and "wait for author" in a menu.
+  - **Approve unlocks only when every changed file is marked viewed** (`v`). The note under the buttons counts what is left. Request changes and Approve confirm before posting ([F05](F05-merge-readiness-and-actions.md)); a line under the editor says where Comment posts and who sees it.
+  - AI suggestions in the conversation list are labelled "AI suggestion · may be wrong · not posted" and take private feedback: Useful, Wrong, Noise ([F09](F09-agentic-review.md)).
 
   `⌘↵` posts as a comment.
 - **Drafts and unsent text** are saved in SQLite as you type and survive re-renders, restarts and switching PRs.

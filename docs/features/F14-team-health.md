@@ -24,10 +24,11 @@ Managers need to see whether reviews are flowing, and the project needs to prove
   - p75 time in review over 12 weeks;
   - AI reviewer signal (acted on, dismissed, never looked at);
   - oldest waiting PRs.
+- **AI reviewer signal is a measurement, not a target.** There is no goal for the acted-on rate; pushing it up would pressure people to accept findings.
 - **Team-level only.** Every speed metric is paired with a review-depth guardrail (time spent per 100 changed lines) so speed can't come from skimming.
 - **Pilot kit**:
   - capture a baseline from the platform APIs;
-  - a seeded lab protocol with timed tasks: find the top-priority PR, post a first comment, re-review after a force-push, approve ten trivial PRs;
+  - a seeded lab protocol with timed tasks: find the top-priority PR, post a first comment, re-review after a force-push, read and approve two small PRs (approval needs every file viewed, so the timing includes reading);
   - an export for comparison.
 
 ## Acceptance criteria

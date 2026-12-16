@@ -18,7 +18,7 @@ Admin settings were crowding the review screen. Different projects need differen
 
 ## Behaviour
 
-- **Scope tree** on the left: Global defaults → each source (GitHub, each ADO org) → orgs or projects → repos. Each node shows how many settings it overrides.
+- **Scope tree** on the left. **By default it shows Global and the repos only**, so most people change a setting everywhere or for one repo. An **Advanced** switch shows the full tree: Global defaults → each source (GitHub, each ADO org) → orgs or projects → repos. Each node shows how many settings it overrides. Overrides made at hidden levels still apply and still show where a value comes from.
 - **Header**: breadcrumb, the scope's name and level, and "N overridden here".
 - **Tabs**:
   - Focus and urgency (Immediate action criteria, [F03](F03-focus.md));

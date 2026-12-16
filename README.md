@@ -6,17 +6,47 @@ Teams now get more PRs than they can read, and a growing share are written by co
 
 PR Review Dash is a local-first app. It runs on your machine, keeps its data in one SQLite file, and gives you:
 
-- **Focus**: only the PRs that need you. That means PRs your auto-review flagged, PRs touching paths you own (GitHub CODEOWNERS, Azure DevOps required reviewers), PRs where someone mentioned you, and your own PRs that need action.
+- **Focus**: only the PRs that need you. That means PRs where your review was requested, PRs your auto-review flagged, PRs touching paths you own (GitHub CODEOWNERS, Azure DevOps required reviewers), PRs where someone mentioned you, and your own PRs that need action. A **Critical** section (immediate action required) comes first; everything else sits under five reason blocks that filter the list.
 - **Full queue**: every PR across every GitHub org and Azure DevOps project, ranked, with a "why it's ranked here" breakdown, grouping and bulk actions.
 - **Review in the app**: the diff, inline comments, drafts, conversations and the submit-review step all happen in the app, with "changes since my last review" that still works after a force-push.
 - **Agentic pre-review on your machine**: `claude -p` (or another engine) reviews each PR in its own git worktree against your local clone, so it can read the whole codebase without touching your checkout. Findings stay in the app until you choose to post them.
 - **Settings that cascade**: Global, then source, then org or project, then repo, with overrides at every level, including credentials (PAT files, SSH keys).
 
+## Foundations
+
+Two rules shape every feature. Anything that weakens them is a bug, not a trade-off.
+
+### 1. An approval means a person read the change
+
+Faster review must never mean approving code nobody read.
+- **Approve unlocks only after every changed file has been viewed**, at every risk tier. Focus cards have no Approve button.
+- **Bulk approve is narrow**: human-authored, low risk, every file viewed, no new install scripts, dependencies or CI changes, at most 5 at once. Agent-authored PRs are approved one at a time.
+- **Every public action says what it does first**: a vote, merge, nudge, reviewer change or posted AI finding shows who will see it and whether it can be undone.
+- An approval is tied to the commit you read. A new push means a new look.
+
+### 2. AI is advisory
+
+The AI can point you at something. It can never make a PR look safer.
+- **No "AI clean" label.** Every PR shows its AI state honestly: findings, no findings, not run, or skipped (with the reason, such as a spend cap).
+- AI findings can raise a PR's priority; they never lower its risk tier or the bar for approval.
+- Each finding is labelled "AI suggestion, may be wrong", shows how often this model's findings in this repo were acted on, and takes private feedback (useful, wrong, noise) so you can compare models and prompts.
+- Nothing the AI writes is posted without your click ([ADR-0004](docs/adr/0004-never-auto-post.md)).
+
+## Getting started
+
+New to reviewing pull requests, or to this app? Start with the **[onboarding guide](docs/onboarding.md)**. It walks through what a review is for, what Approve, Request changes and Comment mean, and each screen of the app, with screenshots.
+
+Short version:
+1. **Focus** is your list. Start with **Critical**, then work through **Other**, using the five blocks to filter. "Why is this here?" on each card says why it is yours.
+2. **Open a PR and read it.** Mark each file viewed (`v`). Comment on lines, then submit one review.
+3. **Not yours?** Use "Not me" to hand it on, decline it or ask for help, instead of letting it sit.
+4. **Treat AI findings as suggestions.** Check them in the code before you post or act on them.
+
 ## Status
 
 Planning and prototype. Nothing is installable yet. See [ROADMAP.md](ROADMAP.md) and the [project board](https://github.com/users/wdonaldson/projects/1).
 
-- Clickable prototype: [prototype/review-queue.html](prototype/review-queue.html). Download it and open it in a browser; it uses made-up data.
+- Interactive walkthrough: [docs/learn/](docs/learn/README.md). A clickable version of the app with sample data, for learning the workflow and for reviewing the design. Download `review-queue.html` and open it in a browser.
 - Feature specs: [docs/features/](docs/features/README.md)
 - Architecture: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/README.md)

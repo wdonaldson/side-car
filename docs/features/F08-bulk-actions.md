@@ -25,7 +25,7 @@ Leads and heavy reviewers handle many similar PRs, such as dependency bumps, doc
   - a confirm card listing the PRs it applies to and the skipped ones with reasons.
 - Bulk actions:
   - Run AI review;
-  - Approve (same eligibility as single approve);
+  - Approve, **deliberately narrow**: only PRs that are human-authored, low risk, with every changed file viewed, green checks, no open AI findings, and that pass the content check (no new install or postinstall scripts, no new dependencies, no CI or pipeline config changes). At most 5 per batch; the rest are listed as left out. The confirm card shows each PR's size and head commit. Agent-authored PRs are always approved one at a time;
   - Merge when ready;
   - Assign reviewer (lowest load on the owning team);
   - Assign owner;
@@ -41,5 +41,6 @@ Leads and heavy reviewers handle many similar PRs, such as dependency bumps, doc
 
 - [ ] Grouping by each key gives correct groups, sorted by their best score.
 - [ ] Eligibility and skip reasons are correct for every action on mixed fixture selections.
+- [ ] Bulk approve never includes an agent-authored PR, a PR with an unviewed file, or a PR failing the content check, and never more than 5.
 - [ ] Nothing posts before the confirm click.
 - [ ] Partial failures are reported per PR and leave the rest done.

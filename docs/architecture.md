@@ -78,7 +78,7 @@ Where a concept has no equivalent on one platform, the neutral model keeps it op
 AGENTS.md  CLAUDE.md  CONTRIBUTING.md  ROADMAP.md  README.md
 docs/      vision, architecture, development model, features/, adr/, research/, practices/
 skills/    agent skills, one folder per area
-prototype/ the clickable HTML mock
+docs/learn/ the interactive walkthrough (clickable mock with sample data)
 server/    the prdash service (modules above)
 web/       the React UI
 shared/    shared types

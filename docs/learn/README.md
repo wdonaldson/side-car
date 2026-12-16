@@ -1,0 +1,49 @@
+# Interactive walkthrough
+
+[review-queue.html](review-queue.html) is a clickable version of PR Review Dash with sample data (a made-up company, "contoso", on GitHub and Azure DevOps). It has no backend and needs no network access. Download it and open it in any browser.
+
+Use it to:
+- **learn the review workflow** before you use the real app. The [onboarding guide](../onboarding.md) walks through it screen by screen;
+- **try ideas and give feedback** on the design. It is the visual reference for the [feature specs](../features/README.md); where the two differ, the spec wins.
+
+Nothing you click here reaches GitHub or Azure DevOps. Votes, comments and merges only change the sample data in your browser tab, and reloading resets everything.
+
+## Things to try
+
+| Try this | Where | What it teaches |
+|---|---|---|
+| Read the **Critical** section, then click the reason blocks above **Other items** to filter, and open "Why is this here?" on a card | Focus | What needs you first, and why each PR is yours |
+| Press `j`/`k` to move, `enter` to open, `s` to snooze, `d` for "Not me" | Focus | Working through your list from the keyboard, and handing on what isn't yours |
+| Try to approve before viewing every file, then press `v` on each file and approve | Review | An approval means you read the change |
+| Look at an AI finding: "may be wrong", the acted-on rate, and Useful / Wrong / Noise | Review | AI is advisory |
+| Select a few low-risk PRs and pick Approve in the bulk panel | Full queue | Why most PRs can't be bulk-approved, and the skip reasons |
+| Turn on "Advanced" in the scope tree, then open billing-api | Settings | How Global, source, project and repo settings combine |
+| Read the coverage line and tiles | Team health | What the team numbers mean and where they come from |
+
+A new agent PR arrives about 20 seconds after load and is reviewed by the local agent. Click "Synced" to make it arrive now.
+
+## Deep links
+
+The docs link straight to a screen by adding a `#` fragment to the file's address:
+
+| Fragment | Opens |
+|---|---|
+| `#tab=focus` | Focus (the default) |
+| `#why=1` | Focus with the first "Why is this here?" open |
+| `#menu=s1` | Focus with the snooze menu open on PR 1 |
+| `#review=2` | Review mode on PR 2 |
+| `#review=2&viewall=1&modal=approve` | The approve confirmation, after every file is viewed |
+| `#tab=queue` or `#view=fast` | Full queue, optionally on one view |
+| `#bulk=5,6,7,2&act=approve` | The bulk approve check for those PRs |
+| `#tab=settings&scope=global&stab=focus` | A Settings tab at a scope (`&adv=1` shows all levels) |
+| `#tab=health` | Team health |
+
+## Keeping it current
+
+When a change alters what users see, update the walkthrough in the same PR and re-take the screenshots in [img/](img/) that show it:
+
+```sh
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+"$CHROME" --headless=new --hide-scrollbars --window-size=1440,900 --virtual-time-budget=1500 \
+  --screenshot=docs/learn/img/01-focus.png "file://$PWD/docs/learn/review-queue.html#tab=focus"
+```

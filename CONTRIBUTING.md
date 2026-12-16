@@ -11,7 +11,7 @@ Thanks for helping. This page is for people. Coding agents start at [AGENTS.md](
 ## Getting it running
 
 There is no code yet. The stack is being decided in [ADR-0001](docs/adr/0001-tech-stack.md), and setup steps will appear here when the M0 scaffold lands. Until then you can:
-- open [prototype/review-queue.html](prototype/review-queue.html) in a browser;
+- try the [interactive walkthrough](docs/learn/README.md) in a browser;
 - improve the specs in [docs/features/](docs/features/README.md).
 
 ## Sending a change

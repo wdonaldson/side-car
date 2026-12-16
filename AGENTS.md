@@ -14,6 +14,8 @@ PR Review Dash is a local-first app that makes reviewing pull requests from GitH
 
 - **One issue, one topic, one PR.** Title `<summary> (#N)`, body says `Closes #N`. Claim with a draft PR before writing code; the lowest-numbered open PR for an issue wins. Look at open PRs first. `pr-checks.yml`, `claim.yml`.
 - **The spec moves with the code.** A PR that changes behaviour updates the feature spec in `docs/features/` in the same PR, including its status table. `npm run check:docs`.
+- **An approval means a person read the change.** Approve unlocks only after every changed file is viewed; no approve from a list or card without that; bulk approve only for human-authored, low-risk PRs with every file viewed, capped at 5. README "Foundations". UI tests.
+- **AI is advisory.** Never label a PR "AI clean"; always show the AI state (findings, none, not run, skipped with reason). AI output may raise priority, never lower risk or the approval bar. README "Foundations". Tests in `server/agent` and the UI.
 - **Never post on someone's behalf without a click.** Nothing the agent finds is posted to GitHub or Azure DevOps automatically; only an explicit user action posts. [ADR-0004](docs/adr/0004-never-auto-post.md). Tests in `server/agent`.
 - **Secrets never enter the database, logs, prompts or the UI.** Store file paths or OS-keychain references only. [ADR-0005](docs/adr/0005-secrets-by-reference.md). `npm run check:secrets`.
 - **The user's checkout is untouchable.** Agent reviews run only in a detached worktree under the worktree root, with read-only tools and no network. [ADR-0003](docs/adr/0003-claude-p-in-worktrees.md). Tests in `server/git`.

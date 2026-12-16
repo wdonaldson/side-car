@@ -41,13 +41,20 @@ AI review is most useful when it sees the whole codebase, runs before a person l
   - each scope picks a preset;
   - "Run test review" shows the filled-in prompt and the raw JSON.
 - **Output**: JSON with a summary, a risk level, findings (file, line, severity high/medium/low, title, body, suggested fix) and questions for the author. Invalid JSON is retried once and then shown as an error, never guessed at.
-- **Findings**: shown ranked and collapsed in the queue. The thread list holds them as AI suggestions, with Post to PR and Dismiss.
+- **AI is advisory** ([README Foundations](../../README.md#foundations)):
+  - **AI state is always explicit** on every PR: findings (by severity), "no findings", "not run", "queued", "reviewing" or "skipped" with the reason (for example a per-hour limit or the spend cap). Never "clean". A skipped run is never treated as no findings.
+  - AI output can raise a PR's priority or raise it to Focus. It never lowers the risk tier, never makes a PR eligible for the fast path or bulk approve, and never relaxes an approval rule.
+  - The action column states that the review is advisory and shows the acted-on rate for this model in this repo over the last 30 days.
+- **Findings**: shown ranked and collapsed in the queue. The thread list holds them as "AI suggestion · may be wrong · not posted", with Post to PR (confirmed, posted as the user's own comment), Ask about this, and private feedback: **Useful**, **Wrong**, **Noise**. Feedback is stored per finding, model and prompt preset, and feeds the comparison of models and prompts.
 - **Limits**: reviews at once, per hour and per day, a spend cap, skip over size, and pause on battery.
 - **Cost and time** are recorded for every run.
 - **Hardening**: PR text is untrusted. Tools are read-only with no network, and the working directory is locked to the worktree. Output is data only.
 
 ## Acceptance criteria
 
+- [ ] Every PR shows exactly one AI state, and "skipped" always carries its reason.
+- [ ] No code path lets AI output lower a risk tier or make a PR eligible for approve, bulk approve or the fast path (test).
+- [ ] Useful / Wrong / Noise feedback is stored per finding with model and preset, and is never posted.
 - [ ] A fixture PR in a fixture repo gets a detached worktree, a `claude -p` run with the configured flags, and parsed findings stored in SQLite.
 - [ ] The user's clone (its branch, index and working files) is byte-identical before and after a run.
 - [ ] Worktrees are removed by each cleanup trigger.
