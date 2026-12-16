@@ -1,0 +1,8 @@
+{
+  "name": "offline",
+  "extends": "default",
+  "faults": {
+    "github": [{ "kind": "offline", "mode": "reset" }],
+    "ado": [{ "kind": "offline", "mode": "reset" }]
+  }
+}

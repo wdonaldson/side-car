@@ -148,6 +148,30 @@ describe('combining along the path', () => {
     expect(await settings.resolver.get('agent.cap', { level: 'global', key: 'global' }, me)).toMatchObject({ value: 50 });
   });
 
+  it('"min" (#196): the default applies only when no scope on the path sets the key; a Global above the default counts', async () => {
+    const { settings } = setup();
+    // default 100, nothing set
+    expect(await settings.resolver.get('agent.cap', repo, me)).toEqual({ value: 100, from: 'default', layer: 'default' });
+    // only Global, above the default
+    await settings.set('agent.cap', GLOBAL, 200, me);
+    expect(await settings.resolver.get('agent.cap', repo, me)).toEqual({ value: 200, from: GLOBAL, layer: 'global' });
+    // Global 200 and a repo 150: the smaller of what is set
+    await settings.set('agent.cap', repo, 150, me);
+    expect(await settings.resolver.get('agent.cap', repo, me)).toEqual({ value: 150, from: repo, layer: 'repo' });
+    // a repo value above Global is still no raise, and a sibling still sees Global
+    await settings.set('agent.cap', org, 300, me);
+    expect(await settings.resolver.get('agent.cap', repo2, me)).toEqual({ value: 200, from: GLOBAL, layer: 'global' });
+  });
+
+  it('"min" (#196): register default 10, set Global 20 and repo 15, expect 15; only Global 20, expect 20', async () => {
+    const { settings, registry } = setup();
+    registry.define(def({ key: 'agent.small', combine: 'min', default: 10 }));
+    await settings.set('agent.small', GLOBAL, 20, me);
+    expect((await settings.resolver.get('agent.small', repo, me)).value).toBe(20);
+    await settings.set('agent.small', repo, 15, me);
+    expect((await settings.resolver.get('agent.small', repo, me)).value).toBe(15);
+  });
+
   it('"merge-by-id": a collection merges per item, the nearest scope winning each item', async () => {
     const { settings } = setup();
     await settings.set('rules.items', org, { id: 'a', on: false }, me, 'a');

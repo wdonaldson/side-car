@@ -1,0 +1,8 @@
+{
+  "name": "rate-limited",
+  "extends": "default",
+  "faults": {
+    "github": [{ "kind": "primary-rate-limit" }],
+    "ado": [{ "kind": "throttle", "retryAfterSeconds": 60 }]
+  }
+}

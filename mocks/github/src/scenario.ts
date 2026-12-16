@@ -152,6 +152,8 @@ export const ScenarioSchema = Type.Object(
     users: Type.Array(User),
     orgs: Type.Array(Org),
     repos: Type.Array(Repo),
+    /** Faults to start with, per mock: `{ "github": [...], "ado": [...] }`; each mock validates its own. */
+    faults: Type.Optional(Type.Unknown()),
     /** The Azure DevOps mock's section of the same file; validated there. */
     ado: Type.Optional(Type.Unknown()),
     /** The mock engine's section of the same file; validated there. */

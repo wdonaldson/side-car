@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   REVIEW_ENGINE_CONTRACT_VERSION,
   type CostEstimate,
@@ -11,7 +10,7 @@ import {
   type Usage,
 } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
-import { createFixedClock, type MockClock } from '@prdash/mock-shared';
+import { createFixedClock, scenarioFromArg, type MockClock } from '@prdash/mock-shared';
 import { EngineFaultSet } from './faults.js';
 import { parseEngineScenario, parseTarget, targetKey, type EngineFailure, type EngineScenario, type Script } from './scenario.js';
 
@@ -53,10 +52,9 @@ const realSleep = (ms: number, signal: AbortSignal): Promise<void> =>
     signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
   });
 
-/** Reads the default scenario file, or the one `PRDASH_MOCK_SCENARIO` names. */
+/** Reads the default scenario, or the one `PRDASH_MOCK_SCENARIO` names (a scenario name or a file path). */
 export function readScenarioFile(path?: string): unknown {
-  const file = path ?? process.env['PRDASH_MOCK_SCENARIO'] ?? new URL('../../scenarios/default.json', import.meta.url);
-  return JSON.parse(readFileSync(file, 'utf8')) as unknown;
+  return scenarioFromArg(path ?? process.env['PRDASH_MOCK_SCENARIO']);
 }
 
 const median = (xs: readonly number[]): number => {

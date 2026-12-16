@@ -3,7 +3,7 @@
 import type { Principal, Ulid } from './storage.js';
 import type { CorrelationIds } from './logger.js';
 
-export const ACTIVITY_CONTRACT_VERSION = '1.0.0';
+export const ACTIVITY_CONTRACT_VERSION = '2.0.0';
 
 export type ActivityKind = 'sync' | 'agent-run' | 'post' | 'settings' | 'criteria' | 'credentials' | 'notify' | 'system';
 
@@ -18,7 +18,7 @@ export type ActivityData =
   | { kind: 'criteria'; criterionId: string; fromVersion: number; toVersion: number; scope: string }
   | { kind: 'credentials'; ref: string; event: 'tested' | 'expiring' | 'failed' | 'unavailable' }
   | { kind: 'notify'; channel: string; what: string; why: string }
-  | { kind: 'system'; event: 'paused' | 'resumed' | 'breaker-tripped' | 'upgraded' | 'worker-recovered' | 'canary-failed'; detail: string };
+  | { kind: 'system'; event: 'paused' | 'resumed' | 'breaker-tripped' | 'upgraded' | 'worker-recovered' | 'canary-failed' | 'quota-trimmed'; detail: string };
 
 export interface ActivityEntry {
   id: Ulid; owner: Principal; at: number; subject?: string;
