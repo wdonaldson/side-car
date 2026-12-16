@@ -25,6 +25,12 @@
         "ref": "check:adrs"
       }
     ],
+    "AC-F00-3.2": [
+      {
+        "kind": "check",
+        "ref": "check:adrs"
+      }
+    ],
     "AC-F00-4.1": [
       {
         "kind": "check",
