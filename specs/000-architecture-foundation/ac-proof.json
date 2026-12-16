@@ -1,7 +1,41 @@
 {
   "version": 1,
   "proofs": {
-    "AC-F00-3.1": [{ "kind": "check", "ref": "check:adrs" }],
-    "AC-F00-8.1": [{ "kind": "check", "ref": "check:sections" }]
+    "AC-F00-1.1": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
+    "AC-F00-1.2": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
+    "AC-F00-3.1": [
+      {
+        "kind": "check",
+        "ref": "check:adrs"
+      }
+    ],
+    "AC-F00-4.1": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
+    "AC-F00-4.2": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
+    "AC-F00-8.1": [
+      {
+        "kind": "check",
+        "ref": "check:sections"
+      }
+    ]
   }
 }

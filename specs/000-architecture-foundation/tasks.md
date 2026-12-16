@@ -27,7 +27,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T002 Accept ADRs 0007–0022, mark ADR-0003 and ADR-0006 amended, update docs/adr/README.md (#141)
 - [X] T003 Amend constitution VII (criteria as data; fact providers and operators) and X (tagged proof per AC) to 1.5.0 in .specify/memory/constitution.md and AGENTS.md (#141)
 - [X] T004 Pull team p75 (#76), the write-path core (#54), the content check (#153) and the directory (#154, #155) into M1 in ROADMAP.md (#142)
-- [X] T005 Give identity, teams and the Activity log home epics (F01 US5, F02 US5, F13 US4) and record it in specs/000-architecture-foundation/owner-decisions.md (#143)
+- [X] T005 Give identity, teams and the Activity log home epics (F01 US6, F02 US6, F13 US4) and record it in specs/000-architecture-foundation/owner-decisions.md (#143)
 - [X] T006 Write ADR-0021 (no telemetry) in docs/adr/0021-no-telemetry.md (#150)
 - [X] T007 Write the dependency and licence policy in docs/practices/dependencies-and-licences.md (#151)
 - [X] T008 Write ADR-0011 (change-event pipeline) with the event schema in specs/000-architecture-foundation/contracts/change-events.ts and its consumers (#105)
@@ -62,11 +62,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: read docs/architecture.md and place three sample issues from different epics in their sections without help.
 
-- [ ] T020 [US1] Add C4 context, container and component diagrams (Mermaid) to docs/architecture.md (#102)
-- [ ] T021 [US1] Replace "Behaviour with no epic yet" with the decided homes (`directory` in F01 and F02, `activity` in F13, diagnostics in F13) in docs/architecture.md (#102)
-- [ ] T022 [US1] Test first, then scripts/ac-owners.ts: maps every AC of F01–F18 (from the epics) to its owning section and writes docs/architecture/ac-owners.md; fails on an AC with no owner (#102)
-- [ ] T023 [US1] Declare AC-F00-1.1 and AC-F00-1.2 as `check` proofs in ac-proof.json and run scripts/ac-owners.ts in `check:docs` (#102)
-- [ ] T024 [P] [US1] Update paths in AGENTS.md and skills/*/SKILL.md (`server/agent` becomes `sections/agent-runner`, `server/git` becomes `sections/workspace`; affected e2e on every push in skills/prdash-tests/SKILL.md) (#102)
+- [x] T020 [US1] Add C4 context, container and component diagrams (Mermaid) to docs/architecture.md (#102)
+- [x] T021 [US1] Replace "Behaviour with no epic yet" with the decided homes (`directory` in F01 and F02, `activity` in F13, diagnostics in F13) in docs/architecture.md (#102)
+- [x] T022 [US1] Test first, then scripts/ac-owners.ts: maps every AC of F01–F18 (from the epics) to its owning section and writes docs/architecture/ac-owners.md; fails on an AC with no owner (#102)
+- [x] T023 [US1] Declare AC-F00-1.1 and AC-F00-1.2 as `check` proofs in ac-proof.json and run scripts/ac-owners.ts in `check:docs` (#102)
+- [x] T024 [P] [US1] Update paths in AGENTS.md and skills/*/SKILL.md (`server/agent` becomes `sections/agent-runner`, `server/git` becomes `sections/workspace`; affected e2e on every push in skills/prdash-tests/SKILL.md) (#102)
 
 **Checkpoint**: US1 complete; every epic's behaviour has an owner.
 
@@ -117,11 +117,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: walk the threat model; every row names a control and a test that exists.
 
-- [ ] T039 [US4] STRIDE threat model for the loopback server, credentials, worktrees and agent runs, PR content and the UI in docs/security/threat-model.md; each row names its control and test id (#108)
-- [ ] T040 [US4] Table of structural controls for principles IV and V (a type, a boundary or a single code path) in docs/security/threat-model.md (#108)
-- [ ] T041 [US4] Test first, then scripts/check-threats.ts: every test id in the threat model exists; `check` proofs `@AC-F00-4.1` and `@AC-F00-4.2` (#108)
+- [x] T039 [US4] STRIDE threat model for the loopback server, credentials, worktrees and agent runs, PR content and the UI in docs/security/threat-model.md; each row names its control and test id (#108)
+- [x] T040 [US4] Table of structural controls for principles IV and V (a type, a boundary or a single code path) in docs/security/threat-model.md (#108)
+- [x] T041 [US4] Test first, then scripts/check-threats.ts: every test id in the threat model exists; `check` proofs `@AC-F00-4.1` and `@AC-F00-4.2` (#108)
 - [ ] T042 [P] [US4] Write-path tests: a write without an `ActionContext` is rejected and no agent run or criterion can reach `ConnectorWrites`, in server/src/sections/actions/test/write-path.test.ts (#106)
-- [ ] T043 [P] [US4] Loopback tests: binds only to 127.0.0.1 and ::1, rejects a bad Host, Origin or launch token, in server/src/sections/service/test/loopback.test.ts (#108)
+- [x] T043 [P] [US4] Loopback tests: binds only to 127.0.0.1 and ::1, rejects a bad Host, Origin or launch token, in server/src/sections/service/test/loopback.test.ts (#108)
 
 ---
 

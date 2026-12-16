@@ -5,11 +5,11 @@ description: Use when writing, placing or running tests, or creating or updating
 
 # Tests and fixtures
 
-- **Gate:** `npm run ci` runs lint, typecheck, unit and integration tests, `check:docs`, `check:skills` and `check:secrets`. Run it before every commit. It runs the unit and Playwright tests of the **sections your change touches** (constitution X; [testing ADR](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)); the full suite runs on `main`. Live-API contract tests run in CI after `approved-for-ci`.
+- **Gate:** `npm run ci` runs lint, typecheck, `check:sections`, `check:adrs`, `check:docs`, `check:ac` and the unit tests of the **sections your change touches** (`test:affected`; constitution X; [testing ADR](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)). Run it before every commit. Run `npm run e2e:affected` on every push: the Playwright suites run against the mocks and need no approval. `npm test` and `npm run e2e` run everything; do that on `main` after a merge. Only live-API contract tests are opt-in. `check:skills` and `check:secrets` are coming.
 - **Test-first by section:** write a section's logic test-first (rules, resolvers, ranking, eligibility, cost estimates, event handling). UI layout is tested alongside.
 - **Every AC has a tagged proof:** a Playwright test named or tagged `@AC-Fnn-x.y` in the section's suite, on fixture data; `check:ac` reports ACs with no proof.
 - **Where tests go:** next to the module (`*.test.ts`). Each acceptance criterion in an issue maps to at least one test or one screenshot in the PR. Regression tests go in the module's existing test file, not a new file per bug.
-- **Fixtures** (`fixtures/`):
+- **Fixtures** (the mock platforms and scenarios under `mocks/`):
   - a made-up company (contoso), with about 50 PRs across 3 GitHub orgs and 2 ADO orgs and their projects;
   - agent and human authors, force-pushed PRs, a 2,000-file PR, CODEOWNERS and ADO required-reviewer policies, mentions, stacks, failing checks, an incident-linked PR, a hotfix-branch PR, and a prompt-injection PR;
   - a fixture git repo per platform for worktree tests.

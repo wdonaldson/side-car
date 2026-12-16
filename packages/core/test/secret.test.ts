@@ -5,7 +5,7 @@ import { REDACTED, Secret, isSecret, redactSecrets, redactString } from '../src/
 // A clearly fake canary: never a real credential.
 const CANARY = 'canary-secret-do-not-use-0000';
 
-describe('Secret', () => {
+describe('Secret @TM-SECRET-TYPE', () => {
   it('reveal() is the only way to read the value', () => {
     expect(new Secret(CANARY).reveal()).toBe(CANARY);
   });

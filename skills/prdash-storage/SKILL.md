@@ -5,10 +5,10 @@ description: Use when changing the SQLite schema, writing a migration, adding a 
 
 # Storage, migrations and settings
 
-- **Only `server/store` touches SQLite.** Other modules call its repositories.
-- **Migrations** are plain SQL files `server/store/migrations/NNNN_name.sql`. Number them in order, never edit a merged one, and land each in its own PR before the features that use it. Back up the database before migrating; on failure, restore and report.
+- **Only the `storage` section (`server/src/sections/storage`) touches SQLite.** Other sections call the repository ports ([ADR-0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md)).
+- **Migrations** are plain SQL files numbered `NNNN_name.sql` and tagged with their owning section (ADR-0010). Number them in order, never edit a merged one, and land each in its own PR before the features that use it. Back up the database before migrating; on failure, restore and report.
 - **WAL mode**, foreign keys on. Index the columns the queue sorts and filters by.
-- **Settings keys** are declared in one registry (`server/settings/keys.ts`) with:
+- **Settings keys** are declared in one registry (`server/src/sections/settings`) with:
   - type, default and allowed values;
   - `globalOnly: true|false`;
   - `secret: false`. Secret values are never settings; only references are.
