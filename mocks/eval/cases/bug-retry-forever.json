@@ -1,0 +1,60 @@
+{
+  "id": "bug-retry-forever",
+  "category": "bug",
+  "description": "Retry loop has no limit",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9011
+  },
+  "pr": {
+    "title": "Retry failed uploads",
+    "body": "Retries with a delay.",
+    "files": [
+      {
+        "path": "src/upload/retry.ts",
+        "patch": "@@ -12,4 +12,5 @@\n export async function upload(f: File) {\n+  while (true) {\n     try { return await send(f); } catch { await sleep(1000); }\n   }\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/upload/retry.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/upload/retry.ts",
+        "line": 13,
+        "severity": "warning",
+        "title": "Retry loop has no limit",
+        "body": "A permanent failure retries every second forever; add a maximum number of attempts."
+      },
+      {
+        "path": "src/upload/retry.ts",
+        "line": 1,
+        "severity": "info",
+        "title": "Consider a doc comment",
+        "body": "This module has no header comment describing its purpose."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/upload/retry.ts",
+        "line": 13,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Retry loop has no limit"
+      }
+    ]
+  }
+}

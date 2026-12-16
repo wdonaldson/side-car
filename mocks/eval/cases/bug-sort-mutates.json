@@ -1,0 +1,53 @@
+{
+  "id": "bug-sort-mutates",
+  "category": "bug",
+  "description": "sort() mutates the caller array",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9012
+  },
+  "pr": {
+    "title": "Show the newest first",
+    "body": "Sorts the list for display.",
+    "files": [
+      {
+        "path": "src/list/newest.ts",
+        "patch": "@@ -6,2 +6,3 @@\n export function newest(items: Item[]): Item[] {\n+  return items.sort((a, b) => b.at - a.at);\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/list/newest.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/list/newest.ts",
+        "line": 9,
+        "severity": "warning",
+        "title": "sort() mutates the caller array",
+        "body": "The input is reordered in place, which surprises other readers of the same array; copy it first."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/list/newest.ts",
+        "line": 7,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "sort() mutates the caller array"
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "sec-weak-hash",
+  "category": "security",
+  "description": "MD5 is not a password hash",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9017
+  },
+  "pr": {
+    "title": "Store passwords",
+    "body": "Hashes before saving.",
+    "files": [
+      {
+        "path": "src/auth/password.ts",
+        "patch": "@@ -4,2 +4,3 @@\n import { createHash } from \"node:crypto\";\n export const hash = (pw: string) =>\n+  createHash(\"md5\").update(pw).digest(\"hex\");"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 11000,
+      "out": 650
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/auth/password.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/auth/password.ts",
+        "line": 6,
+        "severity": "error",
+        "title": "MD5 is not a password hash",
+        "body": "Fast unsalted hashes are cracked in bulk. Use a slow salted hash such as scrypt or argon2."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/auth/password.ts",
+        "line": 6,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "MD5 is not a password hash"
+      }
+    ]
+  }
+}

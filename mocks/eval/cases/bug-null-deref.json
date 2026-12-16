@@ -1,0 +1,53 @@
+{
+  "id": "bug-null-deref",
+  "category": "bug",
+  "description": "owner can be null",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9003
+  },
+  "pr": {
+    "title": "Show the owner name on the card",
+    "body": "Uses the owner relation.",
+    "files": [
+      {
+        "path": "src/cards/owner.ts",
+        "patch": "@@ -5,2 +5,3 @@\n export function ownerName(card: Card): string {\n+  return card.owner.name.trim();\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/cards/owner.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/cards/owner.ts",
+        "line": 6,
+        "severity": "warning",
+        "title": "owner can be null",
+        "body": "Cards without an owner have owner === null; this throws for them. Return a fallback."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/cards/owner.ts",
+        "line": 6,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "owner can be null"
+      }
+    ]
+  }
+}

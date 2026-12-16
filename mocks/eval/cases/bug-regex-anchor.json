@@ -1,0 +1,45 @@
+{
+  "id": "bug-regex-anchor",
+  "category": "bug",
+  "description": "Pattern is not anchored",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9010
+  },
+  "pr": {
+    "title": "Validate the slug",
+    "body": "Only lowercase letters, digits and dashes.",
+    "files": [
+      {
+        "path": "src/slug/validate.ts",
+        "patch": "@@ -2,1 +2,2 @@\n export const isSlug = (s: string) =>\n+  /[a-z0-9-]+/.test(s);"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/slug/validate.ts"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/slug/validate.ts",
+        "line": 3,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Pattern is not anchored"
+      }
+    ]
+  }
+}

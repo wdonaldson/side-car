@@ -1,0 +1,53 @@
+{
+  "id": "sec-sql-concat",
+  "category": "security",
+  "description": "SQL injection through name",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9013
+  },
+  "pr": {
+    "title": "Search customers by name",
+    "body": "Adds a search box.",
+    "files": [
+      {
+        "path": "src/customers/search.ts",
+        "patch": "@@ -9,2 +9,3 @@\n export function search(db: Db, name: string) {\n+  return db.query(\"SELECT * FROM customers WHERE name = '\" + name + \"'\");\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 11000,
+      "out": 650
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/customers/search.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/customers/search.ts",
+        "line": 10,
+        "severity": "error",
+        "title": "SQL injection through name",
+        "body": "The value is concatenated into the statement. Use a parameterised query."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/customers/search.ts",
+        "line": 10,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "SQL injection through name"
+      }
+    ]
+  }
+}

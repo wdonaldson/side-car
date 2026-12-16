@@ -1,0 +1,45 @@
+{
+  "id": "style-comment-typos",
+  "category": "style",
+  "description": "Formatting or naming only: no blocking finding is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9021
+  },
+  "pr": {
+    "title": "Fix typos in comments",
+    "body": "Comments only.",
+    "files": [
+      {
+        "path": "src/net/http.ts",
+        "patch": "@@ -20,2 +20,2 @@\n-// recieve the responce and retun it\n+// receive the response and return it\n export const get = (u: string) => fetch(u);"
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/net/http.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/net/http.ts",
+        "line": 20,
+        "severity": "info",
+        "title": "Comment now reads well",
+        "body": "Nothing to change here; consider a link to the API page."
+      }
+    ]
+  },
+  "expect": {
+    "blocking": false
+  }
+}

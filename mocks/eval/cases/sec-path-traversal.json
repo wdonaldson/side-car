@@ -1,0 +1,53 @@
+{
+  "id": "sec-path-traversal",
+  "category": "security",
+  "description": "Path traversal in the file name",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9014
+  },
+  "pr": {
+    "title": "Download an attachment",
+    "body": "Serves files from the uploads folder.",
+    "files": [
+      {
+        "path": "src/files/download.ts",
+        "patch": "@@ -15,2 +15,3 @@\n app.get(\"/files/:name\", (req, res) => {\n+  res.sendFile(path.join(UPLOADS, req.params.name));\n });"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 11000,
+      "out": 650
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/files/download.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/files/download.ts",
+        "line": 16,
+        "severity": "error",
+        "title": "Path traversal in the file name",
+        "body": "A name like ../../etc/passwd leaves the uploads folder. Resolve the path and check it stays inside."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/files/download.ts",
+        "line": 16,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Path traversal in the file name"
+      }
+    ]
+  }
+}
