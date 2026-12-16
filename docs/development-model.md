@@ -1,0 +1,122 @@
+# Development model
+
+How work goes from an idea to a release, for the owner, human contributors and coding agents working in parallel. The model follows what has worked in agent-heavy open-source projects:
+- a short router file for agents
+- skills per area
+- claim-by-draft-PR
+- every rule named with the check that enforces it
+- milestones as releases
+
+## Where things live
+
+Each kind of information has one home. When two places disagree, the home wins and the other gets fixed.
+
+| What | Home | Updated when |
+|---|---|---|
+| Why the product exists, who it is for, what success means | [docs/vision.md](vision.md) | The goals change |
+| What a feature does: behaviour, rules, acceptance criteria | [docs/features/F*.md](features/README.md) | In the same PR that changes the behaviour |
+| How the system is built | [docs/architecture.md](architecture.md) | In the same PR that changes the structure |
+| Decisions and their reasons | [docs/adr/](adr/README.md) | A decision is made or reversed (new ADR, never edit an accepted one's decision) |
+| What is being built, by whom, in what order | [Project board](https://github.com/users/wdonaldson/projects/1) and issues | Continuously |
+| What ships in which release | [Milestones](https://github.com/wdonaldson/pr-review-dash/milestones) | At planning, and when an issue moves |
+| The short public summary | [ROADMAP.md](../ROADMAP.md) | When a milestone closes or scope changes |
+| Rules for agents | [AGENTS.md](../AGENTS.md) and [skills/](../skills/README.md) | When a rule or a check changes |
+| Rules for humans | [CONTRIBUTING.md](../CONTRIBUTING.md) | Same |
+
+Local, uncommitted notes go in `plan/` (gitignored). Never treat them as the source of truth.
+
+## Work items
+
+| Type | Label | What it is | Example |
+|---|---|---|---|
+| Epic | `type:epic` | One per feature spec. Holds its features and tasks as sub-issues. Never closed by a PR. | Focus flow (F03) |
+| Feature | `type:feature` | A slice of an epic a user can see. One PR. | Focus: your own PRs that need action |
+| Task | `type:task` | Work with no user-visible change: tooling, refactors, tests, docs. One PR. | Spec lint check |
+| Bug | `type:bug` | Something the spec says should work and doesn't. | |
+| Decision | `needs-decision` label on any type | The owner must decide before work starts. | Tech stack (ADR-0001) |
+
+Every feature and task is a **sub-issue of its epic**. Every issue has an `area:*` label and a milestone, or `Later` if it isn't scheduled.
+
+### Agent-ready
+
+An issue gets `agent-ready` when an agent could finish it without asking. That means it has:
+1. a link to the spec section it implements;
+2. acceptance criteria as a checklist;
+3. what is out of scope;
+4. a test plan;
+5. what evidence the PR must show;
+6. no open `needs-decision`, and no unfinished dependency (`Blocked by #N` in the body).
+
+The owner or a refining agent adds the label after checking those six things. `skills/prdash-specs/SKILL.md` describes how to write issues that pass.
+
+## The board
+
+The project uses GitHub's Feature release template.
+
+| Field | Values | Meaning |
+|---|---|---|
+| Status | Backlog → Ready → In progress → In review → Done | `Ready` means `agent-ready` and unblocked |
+| Priority | P0, P1, P2 | P0: the milestone can't ship without it. P1: should ship. P2: may slip. |
+| Size | XS, S, M, L, XL | XS under an hour, S half a day, M a day or two, L most of a week, XL: split it |
+| Milestone / Release | M0 … M5, Later | One release per milestone |
+| Area | from the `area:*` label | For parallel work without collisions |
+
+Views:
+- **Prioritized backlog**: Status ≠ Done, sorted by milestone, then priority.
+- **Status board**: columns by Status.
+- **Roadmap**: by milestone.
+- **Agent queue**: Status = Ready, `agent-ready`, current milestone.
+- **Needs decision**: label `needs-decision`.
+
+## Milestones
+
+| Milestone | Release | Outcome |
+|---|---|---|
+| <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. |
+| M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and ADO, ranked, with provenance and merge readiness, opening each PR in its source. Credentials and SQLite in place. |
+| M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, conversations, "changes since my last review". |
+| M3 Agentic review | v0.3 | Worktrees, `claude -p`, prompts, findings, auto-detect and auto-review rules, Raised in Focus. |
+| M4 Bulk and scoped settings | v0.4 | Grouping, bulk actions, the full settings cascade and per-scope credentials, more engines. |
+| M5 Team health and pilot | v0.5 | Queue metrics, Team health, nudges and digest, the pilot measurement kit. |
+
+A milestone closes when all its P0 and P1 issues are Done. Then the owner tags the release and updates ROADMAP.md, and P2 leftovers move to the next milestone.
+
+## Flow of one change
+
+1. **Pick.** Open the *Agent queue* view. Take the highest-priority issue in the current milestone that nobody has claimed and whose area nobody else is changing. First check open PRs: `gh pr list --state open --limit 200 --json number,title,files`.
+2. **Claim.** Branch from the latest `origin/main`, make an empty commit (`git commit --allow-empty -m "claim: #N"`), push it, and open a **draft** PR titled `<summary> (#N)` with `Closes #N` in the body. The lowest-numbered open PR for an issue wins; close yours if it lost. Move the card to *In progress*. Push at least daily. A draft with no push for 72 hours may be taken over after a comment.
+3. **Read.** Read the issue, the spec section, the relevant ADRs and the skill for the area (AGENTS.md routes you).
+4. **Build.** Work in your own worktree, so parallel sessions never share a checkout. Commit after each step that builds. Update the spec's status table, and the architecture doc if you changed structure.
+5. **Check.** Run `npm run ci` before every commit.
+6. **Evidence.** For anything a user can see, run the app against fixture data and attach screenshots or a short recording to the PR. Capture it yourself.
+7. **Ready.** Fill in the PR template, mark the PR ready, and move the card to *In review*.
+8. **Review.** The owner, or a review agent plus the owner for P0 work, reviews it. Expensive checks (end-to-end, live-API contract tests) run once the `approved-for-ci` label is added.
+9. **Merge.** Squash merge with auto-merge once the required checks pass. The card moves to *Done*, and the issue closes through `Closes #N`.
+10. **Follow through.** Until merged, keep watching the PR. Rebase only when you have to push anyway, using `--force-with-lease` on your own branch. Never merge `main` into a PR.
+
+## Running agents in parallel
+
+- **One issue per session, one worktree per session.**
+- **Split by area.** Two sessions never take issues with the same `area:*` label at once, unless the issues name disjoint files.
+- **Shared contracts go first.** Changes to database schema, connector interfaces and settings keys land as their own small PRs before the features that use them.
+- **The board is the lock.** The claim (a draft PR, with the card in *In progress*) is the only signal that work is taken.
+- **When an agent is unsure,** it comments on the issue with the question and its proposed answer, adds `needs-decision`, and moves to another issue rather than waiting.
+
+## Decisions
+
+The owner decides anything that changes:
+- what users see,
+- what data leaves the machine,
+- what gets posted to GitHub or ADO,
+- the scope of a milestone.
+
+Everything else is decided by the spec, the ADRs and the skills. When those don't settle a question, write a short ADR as `Proposed`, link it from the issue, and add `needs-decision`.
+
+## Definition of done
+
+- The issue's acceptance criteria are all checked in the PR.
+- Tests cover the change: `skills/prdash-tests/SKILL.md` says where.
+- The spec and its status table are updated, and so is ROADMAP.md if a milestone changed.
+- Evidence is attached for any user-visible change.
+- Both platforms work, or the gap is stated in the spec and shown in the UI.
+- `npm run ci` passes. No secrets, real customer data or private paths are in the diff or the screenshots.

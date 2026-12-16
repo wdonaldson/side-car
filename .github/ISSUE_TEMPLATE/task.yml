@@ -1,0 +1,23 @@
+name: Task
+description: Work with no user-visible change - tooling, refactor, tests, docs, a contract or schema
+labels: [type:task, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+    validations:
+      required: true
+  - type: textarea
+    id: ac
+    attributes:
+      label: Done when
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: deps
+    attributes:
+      label: Dependencies
+      description: "One per line: Blocked by #N"

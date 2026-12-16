@@ -1,0 +1,18 @@
+# 0004: Nothing is posted without an explicit user action
+
+- Status: Accepted
+- Date: 2026-12-16
+- Deciders: owner
+
+## Context
+
+AI review produces noise and can be steered by text in the PR it reads. Comments, votes and merges posted under a person's identity are hard to take back and affect teammates.
+
+## Decision
+
+The app never posts a comment, reply, vote, approval, merge, label or nudge to GitHub or Azure DevOps unless the user clicked or pressed a key for that specific action, or confirmed a bulk action whose exact list of PRs it showed. AI findings stay in the app until the user chooses "Post to PR". No setting can turn automatic posting on.
+
+## Consequences
+
+- Auto-review can run freely, because its output is private until promoted.
+- The dismiss rate of findings becomes a measurable noise signal ([F14](../features/F14-team-health.md)).

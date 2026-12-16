@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Queue (mock)</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --ink:#1b1f24; --muted:#5f6b7a; --faint:#8a95a3;
+    --line:#e3e7ec; --sel:#eef4ff; --selline:#3b6fd8;
+    --gh:#24292f; --ado:#0a6fc2;
+    --hi:#c62828; --hibg:#fdecec; --med:#b26a00; --medbg:#fff4e0; --lo:#2e7d32; --lobg:#e9f6ea;
+    --agent:#6b4fc8; --agentbg:#f1edfc;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  button,input,select,textarea{font:inherit}
+  button{cursor:pointer}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* top bar */
+  .top{display:flex;align-items:stretch;gap:14px;padding:0 16px;height:50px;background:#1b1f24;color:#e6edf3;flex:none}
+  .top > *{align-self:center}
+  .brand{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;color:#fff;margin-right:6px}
+  .brand .dot{width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,#4ea1ff,#a58bff)}
+  .tabs{display:flex;gap:2px;align-self:stretch}
+  .tabs button{border:0;background:none;padding:0 14px;color:#aab4c0;font-weight:600;border-bottom:2px solid transparent;display:flex;align-items:center;gap:7px}
+  .tabs button:hover{color:#fff}
+  .tabs button.on{color:#fff;border-bottom-color:#7aa2ff}
+  .tabs .tn{font-family:var(--mono);font-size:11px;background:#3a424c;color:#e6edf3;border-radius:9px;padding:0 6px;font-weight:600}
+  .tabs .tn.hot{background:#a58bff;color:#1b1f24}
+  .tabs .sepr{width:1px;background:#3a424c;margin:12px 6px}
+  .search{flex:1;max-width:380px;border:1px solid #3a424c;border-radius:6px;padding:6px 10px;color:#8b96a3;background:#2a3038}
+  .search kbd{background:#1b1f24;border-color:#3a424c;color:#8b96a3}
+  .sources{display:flex;gap:6px;margin-left:auto}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;background:var(--panel);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .top .chip{background:#2a3038;border-color:#3a424c;color:#d0d7de;cursor:pointer}
+  .top .chip:hover{border-color:#7aa2ff}
+  .chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .avatar{width:28px;height:28px;border-radius:50%;background:#3a424c;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff}
+  .gear{width:15px;height:15px;display:inline-block}
+
+  /* focus flow */
+  .focus{position:absolute;inset:0;overflow:auto;display:none;background:var(--bg)}
+  .focus.on{display:block}
+  .fwrap{max-width:900px;margin:0 auto;padding:22px 24px 60px}
+  .fwrap h1{font-size:22px;margin:0}
+  .fwrap .lede{color:var(--muted);margin:4px 0 16px}
+  .fsum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+  .fsum > div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+  .fsum > div.on{border-color:var(--selline);box-shadow:0 0 0 1px var(--selline)}
+  .fsum b{display:block;font-size:22px;font-family:var(--mono)}
+  .fsum span{font-size:12px;color:var(--muted)}
+  .fsec{margin:22px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:700;display:flex;justify-content:space-between}
+  .fcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
+  .fcard:hover{border-color:#c5cdd8}
+  .fcard .fr1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .fcard h3{margin:6px 0 8px;font-size:16px;line-height:1.3}
+  .reason{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:4px;padding:1px 7px}
+  .reason.raised{background:var(--agentbg);color:var(--agent)}
+  .reason.owner{background:#e7f0ff;color:#1f55b8}
+  .reason.mention{background:#fff1de;color:#8a5300}
+  .reason.mine{background:#e9f6ea;color:#1f6b24}
+  .fbody.myf{border-left-color:var(--lo)}
+  .fbody{font-size:13px;border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:8px 0}
+  .fbody.aif{border-left-color:var(--agent)}
+  .fbody.mn{border-left-color:#e0a040}
+  .fbody .src{font-size:11px;color:var(--faint);margin-bottom:2px}
+  .facts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .facts .btn{padding:6px 12px}
+  .fempty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+  .fdone{opacity:.5}
+  .fire{background:#fff;border:1px solid #f1b4b4;border-left:4px solid var(--hi);border-radius:12px;margin:0 0 16px;overflow:hidden}
+  .fireh{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fdecec;font-size:13px}
+  .fireh b{color:var(--hi);font-size:14px}
+  .fireh .cnt{font-family:var(--mono);background:var(--hi);color:#fff;border-radius:9px;padding:0 7px;font-size:12px;font-weight:700}
+  .fireh .sp{flex:1}
+  .fireh .pg{display:flex;gap:4px;align-items:center;color:var(--muted);font-size:12px}
+  .fireh .pg button{border:1px solid #f1b4b4;background:#fff;border-radius:5px;padding:0 7px;color:var(--hi)}
+  .frow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #f6d6d6;animation:fin .35s ease}
+  @keyframes fin{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+  .frow .dot{width:9px;height:9px;border-radius:50%;background:var(--hi)}
+  .frow .dot.s2{background:#e0762b} .frow .dot.s3{background:var(--med)}
+  .frow .ft{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .frow .fw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
+  .fwhy{font-size:11px;font-weight:700;color:var(--hi);background:#fdecec;border-radius:4px;padding:0 6px}
+  .frow .fa{display:flex;gap:6px}
+  .fdots{display:flex;gap:4px}.fdots i{width:6px;height:6px;border-radius:50%;background:#f1b4b4}.fdots i.on{background:var(--hi)}
+
+  /* layout */
+  .main{flex:1;position:relative;min-height:0}
+  .mode{position:absolute;inset:0;display:grid;min-height:0}
+  .mode.q{grid-template-columns:190px minmax(0,1fr) 380px}
+  .mode.r{grid-template-columns:230px minmax(0,1fr) 440px}
+  .mode > *{min-height:0;overflow:auto}
+  .hide{display:none !important}
+
+  .side{border-right:1px solid var(--line);background:var(--panel);padding:12px 8px}
+  .side h4{margin:14px 8px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+  .side h4:first-child{margin-top:0}
+  .view{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+  .view:hover{background:var(--bg)}
+  .view.on{background:var(--sel);color:var(--selline);font-weight:600}
+  .view .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .view.on .n{color:var(--selline)}
+  .view .warn{color:var(--hi)}
+
+  .qhead{position:sticky;top:0;background:var(--bg);padding:12px 16px 6px;z-index:3}
+  .qrow{display:flex;align-items:center;gap:10px}
+  .qhead h2{margin:0;font-size:16px;white-space:nowrap}
+  .qhead .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .qtools{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .qtools select{border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--panel)}
+  .qs{border:1px dashed #c7cfdb;background:none;border-radius:999px;padding:1px 9px;font-size:12px;color:var(--muted)}
+  .qs:hover{border-style:solid;color:var(--selline);border-color:var(--selline)}
+  .btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 10px;white-space:nowrap}
+  .btn:hover{border-color:#c5cdd8}
+  .btn.primary{background:var(--selline);border-color:var(--selline);color:#fff}
+  .btn.good{background:var(--lo);border-color:var(--lo);color:#fff}
+  .btn.warn{color:var(--hi);border-color:#f3c2c2}
+  .btn.ghost{background:none}
+  .btn.sm{padding:2px 8px;font-size:12px}
+  .btn:disabled{opacity:.45;cursor:default}
+  kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--panel);color:var(--muted)}
+  .btn.primary kbd,.btn.good kbd{background:transparent;color:#fff;border-color:#ffffff66}
+
+  table.q{width:100%;border-collapse:collapse;background:var(--panel)}
+  table.q th{position:sticky;top:84px;background:var(--bg);text-align:left;font-weight:600;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--line);z-index:2;white-space:nowrap}
+  table.q td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.row{cursor:pointer}
+  tr.row:hover td{background:#fafbfc}
+  tr.row.chk td{background:#f5f8ff}
+  tr.row.sel td{background:var(--sel)}
+  tr.row.sel td:first-child{box-shadow:inset 3px 0 0 var(--selline)}
+  tr.grp td{background:#eef1f5;font-weight:600;font-size:12px;padding:6px 8px;color:#2d3744}
+  tr.grp .gs{font-weight:400;color:var(--muted);margin-left:8px}
+  .cb{width:28px}
+  .score{font-family:var(--mono);font-weight:700}
+  .title{font-weight:600}
+  .meta{color:var(--muted);font-size:12px;margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .plat{font-size:10px;font-weight:700;color:#fff;border-radius:3px;padding:1px 4px;letter-spacing:.02em}
+  .plat.gh{background:var(--gh)} .plat.ado{background:var(--ado)}
+  .who{display:flex;flex-direction:column;gap:2px;font-size:12px;white-space:nowrap}
+  .agent{color:var(--agent);background:var(--agentbg);border-radius:4px;padding:0 5px;font-weight:600;font-size:11px;align-self:flex-start}
+  .unowned{color:var(--hi);background:var(--hibg);border-radius:4px;padding:0 5px;font-weight:600;font-size:11px;align-self:flex-start}
+  .tier{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+  .tier.high{color:var(--hi);background:var(--hibg)} .tier.med{color:var(--med);background:var(--medbg)} .tier.low{color:var(--lo);background:var(--lobg)}
+  .size{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .a{color:var(--lo)} .d{color:var(--hi)}
+  .ready{display:flex;gap:4px;flex-wrap:wrap}
+  .pill{font-size:11px;border-radius:4px;padding:0 5px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+  .pill.ok{border-color:#bfe3c2;color:var(--lo);background:var(--lobg)}
+  .pill.bad{border-color:#f3c2c2;color:var(--hi);background:var(--hibg)}
+  .pill.run{border-color:#f0dcb0;color:var(--med);background:var(--medbg)}
+  .pill.me{border-color:#c9d7f5;color:var(--selline);background:var(--sel);font-weight:600}
+  .ai{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .ai b.h{color:var(--hi)} .ai b.m{color:var(--med)} .ai b.l{color:var(--faint)}
+  .age{width:62px}
+  .bar{height:5px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}
+  .bar span{display:block;height:100%}
+
+  /* right action column */
+  .act{border-left:1px solid var(--line);background:var(--panel)}
+  .ahead{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .ahead h3{margin:4px 0 0;font-size:15px;line-height:1.3}
+  .abtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line);background:#fbfcfd}
+  .abtns .wide{grid-column:1 / 3}
+  .abtns .btn{text-align:left;display:flex;justify-content:space-between;align-items:center}
+  .sec{padding:12px 16px;border-bottom:1px solid var(--line)}
+  .sec h5,details.sec summary{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+  details.sec summary{cursor:pointer;list-style:none;margin:0}
+  details.sec[open] summary{margin-bottom:8px}
+  details.sec summary::before{content:"▸";margin-right:6px}
+  details.sec[open] summary::before{content:"▾"}
+  details.sec summary span:first-child{margin-right:auto}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:12px}
+  .kv dt{color:var(--muted)} .kv dd{margin:0}
+  .why{margin:0;padding-left:16px}
+  .why li{margin:3px 0}
+  .why .pts{font-family:var(--mono);color:var(--muted);float:right}
+  .check{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:12px}
+  .check .ic{width:14px;text-align:center;font-weight:700}
+  .ok-ic{color:var(--lo)} .bad-ic{color:var(--hi)}
+  .note{font-size:11px;color:var(--faint);margin-top:6px}
+  .summary{font-size:13px}
+  .why-block{font-size:11px;color:var(--muted);margin-top:4px}
+
+  /* review submit */
+  .submit{padding:12px 16px;border-bottom:1px solid var(--line);background:#fbfcfd}
+  .editor{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+  .editor:focus-within{border-color:var(--selline);box-shadow:0 0 0 2px #3b6fd822}
+  .etb{display:flex;gap:2px;padding:4px 6px;border-bottom:1px solid var(--line);background:#f6f8fa}
+  .etb button{border:0;background:none;border-radius:4px;padding:2px 7px;font-size:12px;color:var(--muted)}
+  .etb button:hover{background:var(--line);color:var(--ink)}
+  .etb .sp{flex:1}
+  .editor textarea{display:block;width:100%;min-height:170px;border:0;outline:0;padding:10px 12px;resize:vertical;font-size:13px;line-height:1.5}
+  .editor.big textarea{min-height:52vh}
+  .efoot{font-size:11px;color:var(--faint);padding:4px 10px;border-top:1px solid var(--line);background:#fbfcfd}
+  .openin{font-weight:600}
+  .openin.gh{color:var(--gh)} .openin.ado{color:var(--ado)}
+  .lnk{color:var(--selline);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500}
+  .ext{color:var(--faint);text-decoration:none;cursor:pointer;font-size:12px;padding:0 3px;border-radius:3px}
+  .ext:hover{color:var(--selline);background:var(--sel)}
+  .submit .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+  .submit .row3 .btn{text-align:center}
+  .drafts{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+  .drafts b{color:var(--ink)}
+
+  /* threads */
+  .filters{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--muted)}
+  .filters button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .thread{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--panel);font-size:12px}
+  .thread.resolved{opacity:.65}
+  .thread.k-ai{border-color:#e2d9f8;background:#fcfbff}
+  .thread.k-bot{background:#fafbfc}
+  .thread.draft{border-style:dashed;border-color:var(--selline)}
+  .thread.flash{box-shadow:0 0 0 3px #3b6fd855;transition:box-shadow .3s}
+  .th{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+  .locbtn{font-family:var(--mono);font-size:11px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 5px;color:var(--selline)}
+  .locbtn.plain{color:var(--muted)}
+  .stt{font-size:11px;color:var(--muted)}
+  .stt.me{color:var(--selline);font-weight:600}
+  .stt.ok{color:var(--lo)}
+  .stt.ai{color:var(--agent)}
+  .stt.dr{color:var(--selline)}
+  .ctxline{font-family:var(--mono);font-size:11px;background:#f6f8fa;border-radius:4px;padding:3px 6px;margin-bottom:6px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+  .ctxline span{color:var(--faint);margin-right:8px}
+  .cm{margin:6px 0}
+  .cmh{display:flex;gap:6px;align-items:center;font-size:12px}
+  .cmh .when{color:var(--faint);font-size:11px}
+  .av{width:18px;height:18px;border-radius:50%;background:#d7deea;display:inline-grid;place-items:center;font-size:9px;font-weight:700;color:#3a4656}
+  .av.me{background:var(--selline);color:#fff}
+  .av.ai{background:var(--agentbg);color:var(--agent)}
+  .cmb{margin:2px 0 0 24px}
+  .reply{margin-top:8px}
+  .reply textarea{display:block;width:100%;min-height:46px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px;line-height:1.45;resize:vertical;transition:min-height .12s}
+  .reply textarea:focus{min-height:110px;outline:0;border-color:var(--selline)}
+  .reply .tacts{justify-content:flex-end}
+  .tacts{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+
+  /* bulk */
+  .bulkhead{padding:14px 16px;border-bottom:1px solid var(--line)}
+  .bulkhead h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+  .mix{display:flex;gap:4px;flex-wrap:wrap}
+  .bact{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line)}
+  .bact .btn{min-width:150px;text-align:left;display:flex;justify-content:space-between}
+  .bact .ds{font-size:11px;color:var(--muted)}
+  .confirm{margin:12px 16px;border:1px solid var(--selline);border-radius:8px;padding:12px;background:#f8faff}
+  .confirm h4{margin:0 0 8px;font-size:13px}
+  .confirm ul{margin:4px 0 8px;padding-left:16px;font-size:12px}
+  .confirm .skip li{color:var(--muted)}
+
+  /* inbox */
+  .inbox{padding:4px 16px 16px}
+  .igroup{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .igroup.sel{border-color:var(--selline);box-shadow:0 0 0 1px var(--selline)}
+  .ig-h{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .ig-h .title{flex:1}
+
+  /* review mode */
+  .mini{border-right:1px solid var(--line);background:var(--panel)}
+  .mini h4{margin:12px 12px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);display:flex;justify-content:space-between}
+  .mi{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px}
+  .mi:hover{background:#fafbfc}
+  .mi.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--selline)}
+  .mi .t{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mi .m{display:flex;gap:5px;align-items:center;margin-top:3px;color:var(--muted)}
+  .dpane{background:var(--bg)}
+  .dhead{position:sticky;top:0;z-index:4;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px}
+  .dhead .r1{display:flex;align-items:center;gap:8px}
+  .dhead h2{margin:0;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dhead .r2{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:0;background:var(--panel);padding:2px 10px;font-size:12px;color:var(--muted)}
+  .seg button.on{background:var(--ink);color:#fff}
+  .fstrip{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+  .fchip{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:var(--panel);cursor:pointer;color:var(--ink)}
+  .fchip.v{color:var(--faint);text-decoration:line-through}
+  .fchip.cur{border-color:var(--selline)}
+  .banner{margin:10px 16px 0;padding:8px 10px;border-radius:6px;background:var(--medbg);color:#7a4a00;font-size:12px}
+  .file{margin:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+  .file.cur{border-color:#b9c9ee}
+  .fh{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f6f8fa;border-bottom:1px solid var(--line);font-size:12px}
+  .fh .p{font-family:var(--mono);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fst{font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;color:var(--med);background:var(--medbg)}
+  .fst.new{color:var(--lo);background:var(--lobg)}
+  .fst.since{color:var(--selline);background:var(--sel)}
+  .fh label{display:flex;gap:4px;align-items:center;color:var(--muted);cursor:pointer}
+  table.diff{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  table.diff td{padding:0 8px;line-height:20px;vertical-align:top}
+  td.ln{width:42px;text-align:right;color:var(--faint);user-select:none;position:relative}
+  td.code{white-space:pre;width:100%}
+  tr.add td{background:#eefaf0} tr.add td.code{background:#e3f6e6}
+  tr.del td{background:#fdf0f0} tr.del td.code{background:#fbe3e3}
+  tr.hunk td{background:#f1f5fb;color:var(--muted);line-height:22px}
+  .plus{display:none;position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:4px;border:0;background:var(--selline);color:#fff;font-size:12px;line-height:16px;padding:0}
+  tr.ln-row:hover .plus{display:block}
+  tr.trow td{background:var(--panel);padding:2px 12px 2px 92px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .composer{border:1px solid var(--selline);border-radius:8px;padding:8px;margin:6px 0;background:#f8faff}
+  .composer textarea{width:100%;min-height:110px;resize:vertical;line-height:1.45;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:12px}
+  .composer .tacts{justify-content:flex-end}
+  .collapsedf{padding:8px 12px;font-size:12px;color:var(--muted)}
+
+  /* footer */
+  .keys{display:flex;gap:14px;padding:6px 16px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:.94}
+
+  /* health */
+  .health{position:absolute;inset:0;overflow:auto;padding:16px 20px;display:none}
+  .health.on{display:block}
+  .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .tile .l{font-size:11px;color:var(--muted)}
+  .tile .v{font-family:var(--mono);font-size:22px;font-weight:700;margin:2px 0}
+  .tile .dd{font-size:11px}
+  .up{color:var(--hi)} .down{color:var(--lo)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .card h4{margin:0 0 10px;font-size:13px}
+  .hbar{display:grid;grid-template-columns:130px 1fr 44px;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+  .hbar .track{height:10px;background:var(--bg);border-radius:3px;overflow:hidden;display:flex}
+  .hbar .track span{display:block;height:100%}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-bottom:6px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .spark{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:6px}
+  .spark span{flex:1;background:#c9d6ee;border-radius:2px 2px 0 0}
+  .spark span.last{background:var(--selline)}
+  .guard{font-size:11px;color:var(--muted);margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+  table.mini2{width:100%;border-collapse:collapse}
+  table.mini2 td,table.mini2 th{font-size:12px;padding:6px;text-align:left;border-bottom:1px solid var(--line)}
+  table.mini2 th{color:var(--faint);font-size:11px;text-transform:uppercase}
+
+  /* agentic review */
+  .spin{display:inline-block;width:10px;height:10px;border:2px solid #c9d6ee;border-top-color:var(--selline);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .runline{font-size:11px;color:var(--faint);margin-top:2px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .raised{font-size:11px;font-weight:600;color:#fff;background:var(--agent);border-radius:4px;padding:0 5px}
+  .agentsec{background:#fcfbff}
+  .agentsec .stat{display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:6px;flex-wrap:wrap}
+  .path{font-family:var(--mono);font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;word-break:break-all}
+  .warnbox{font-size:12px;background:var(--medbg);color:#7a4a00;border-radius:6px;padding:6px 8px;margin:6px 0}
+  .rerun{display:flex;gap:4px;margin-top:8px}
+  .rerun select{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:2px 4px;font-size:12px;background:var(--panel)}
+  .chip.sync{cursor:pointer}
+  .chip.sync:hover{border-color:var(--selline)}
+
+  /* settings */
+  .settings{position:absolute;inset:0;display:none;grid-template-columns:270px minmax(0,1fr);background:var(--bg)}
+  .settings.on{display:grid}
+  .stree{background:var(--panel);border-right:1px solid var(--line);padding:14px 8px;overflow:auto}
+  .stree .sth{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;font-weight:700;padding:0 8px}
+  .stree .stn{font-size:11px;color:var(--muted);padding:2px 8px 10px}
+  .sn{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+  .sn:hover{background:var(--bg)}
+  .sn.on{background:var(--sel);color:var(--selline);font-weight:600}
+  .sn .lt{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+  .sn .oc{margin-left:auto;font-size:10px;background:var(--agentbg);color:var(--agent);border-radius:8px;padding:0 6px;font-weight:700}
+  .sn.l0{font-weight:600}.sn.l1{padding-left:12px}.sn.l2{padding-left:28px}.sn.l3{padding-left:44px}
+  .sright{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .shead{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 28px 0;flex:none}
+  .crumbs{font-size:12px;color:var(--muted)}
+  .crumbs a{color:var(--selline);cursor:pointer}
+  .shead h2{margin:4px 0 2px;font-size:18px;display:flex;align-items:center;gap:8px}
+  .lvl{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  .shead .ssub{font-size:12px;color:var(--muted)}
+  .stabs{display:flex;gap:2px;margin-top:10px}
+  .stabs button{border:0;background:none;padding:8px 12px;border-bottom:2px solid transparent;color:var(--muted);font-weight:600}
+  .stabs button.on{color:var(--ink);border-bottom-color:var(--selline)}
+  .stabs button .g{font-weight:400;font-size:10px;color:var(--faint);margin-left:4px}
+  .sbody{overflow:auto;padding:20px 28px 60px;flex:1}
+  .fctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .fctl > select,.fctl > input{flex:1;min-width:160px;max-width:440px}
+  .fctl.inh > select,.fctl.inh > input{color:var(--muted);background:#fafbfc;border-style:dashed}
+  .ovr{font-size:11px;color:var(--faint);white-space:nowrap}
+  .ovr.here{color:var(--agent);font-weight:600}
+  .ovr a{color:var(--selline);cursor:pointer;margin-left:6px;font-weight:500}
+  .gonly{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:18px;max-width:1000px;color:var(--muted)}
+  .applies{font-size:11px;font-weight:600;border-radius:4px;padding:0 6px}
+  .applies.y{background:var(--lobg);color:var(--lo)} .applies.p{background:var(--medbg);color:var(--med)} .applies.n{background:var(--bg);color:var(--faint)}
+  .scard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px;max-width:1000px}
+  .scard h3{margin:0 0 4px;font-size:15px}
+  .scard .lead{color:var(--muted);font-size:12px;margin:0 0 12px}
+  .engines{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+  .eng{border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;font-size:12px}
+  .eng b{display:block;font-size:13px;margin-bottom:2px}
+  .eng.on{border-color:var(--selline);box-shadow:0 0 0 1px var(--selline);background:#f8faff}
+  .eng .def{font-size:10px;color:var(--selline);font-weight:700;text-transform:uppercase}
+  .form{display:grid;grid-template-columns:170px 1fr;gap:8px 14px;align-items:center;font-size:12px}
+  .form label{color:var(--muted)}
+  .form input[type=text],.form input[type=password],.form select{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;background:var(--panel);width:100%;max-width:440px}
+  .form .hint{grid-column:2;font-size:11px;color:var(--faint);margin-top:-4px}
+  pre.cmd{background:#1b1f24;color:#d7e0ea;border-radius:8px;padding:10px 12px;font-size:12px;overflow:auto;margin:10px 0 0;white-space:pre-wrap}
+  pre.cmd .c{color:#7f8b99}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+  .tiers div{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px}
+  .tiers select{width:100%;margin-top:4px;border:1px solid var(--line);border-radius:4px;padding:2px;font-size:12px}
+  textarea.prompt{width:100%;min-height:330px;font-family:var(--mono);font-size:12px;line-height:1.5;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfcfd}
+  .vars{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+  .vars code{font-size:11px;background:var(--agentbg);color:var(--agent);border-radius:4px;padding:1px 5px;cursor:pointer}
+  .prow{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12px}
+  .prow select{border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+  table.st{width:100%;border-collapse:collapse;font-size:12px}
+  table.st th{text-align:left;font-size:11px;color:var(--faint);text-transform:uppercase;padding:6px;border-bottom:1px solid var(--line)}
+  table.st td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tog{position:relative;width:30px;height:17px;border-radius:9px;background:#cfd6df;display:inline-block;cursor:pointer;vertical-align:middle}
+  .tog::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s}
+  .tog.on{background:var(--lo)} .tog.on::after{left:15px}
+  .rule b{display:block}
+  .rule .w{color:var(--muted)}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .kpis .tile{min-width:150px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><span class="dot"></span>Review Queue <span style="font-weight:400;color:var(--faint)">mock</span></div>
+  <nav class="tabs">
+    <button class="on" data-tab="focus" title="Only what needs you: auto-review flags, code-owner requests, mentions">Focus <span class="tn hot" id="focusN"></span></button>
+    <button data-tab="queue" title="Every PR, ranked, with grouping and bulk actions">Full queue <span class="tn" data-count="all"></span></button>
+    <button data-tab="health">Team health</button>
+    <span class="sepr"></span>
+    <button data-tab="settings"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </nav>
+  <div class="search">Search PRs, repos, work items, comments…  <kbd>/</kbd></div>
+  <div class="sources">
+    <span class="chip" id="agentChip" data-scope="global" data-stab="agent" title="Review agent settings"><span class="spin" style="display:none"></span><i style="background:#a58bff"></i><span>Local agent: idle</span></span>
+    <span class="chip sync" data-do="sync" title="Check for new PRs now"><i style="background:#3fb950"></i>Synced 40s ago</span>
+  </div>
+  <div class="avatar">WD</div>
+</div>
+
+<div class="main">
+  <!-- QUEUE MODE: views | ranked queue | action area -->
+  <div class="mode q" id="qmode">
+    <nav class="side" id="side">
+      <h4>My queue</h4>
+      <div class="view on" data-view="mine">Waiting on me <span class="n" data-count="mine"></span></div>
+      <div class="view" data-view="raised">Raised by auto-review <span class="n warn" data-count="raised"></span></div>
+      <div class="view" data-view="convo">Replies waiting on me <span class="n" data-count="convo"></span></div>
+      <div class="view" data-view="team">My teams <span class="n" data-count="team"></span></div>
+      <div class="view" data-view="authored">My PRs needing action <span class="n" data-count="authored"></span></div>
+      <div class="view" data-view="fast">Low-risk fast path <span class="n" data-count="fast"></span></div>
+      <h4>Attention</h4>
+      <div class="view" data-view="stale">Past p75 wait <span class="n warn" data-count="stale"></span></div>
+      <div class="view" data-view="unowned">Unowned agent PRs <span class="n warn" data-count="unowned"></span></div>
+      <div class="view" data-view="big">Over size budget <span class="n" data-count="big"></span></div>
+      <div class="view" data-view="ready">Ready to merge <span class="n" data-count="ready"></span></div>
+      <h4>Sources</h4>
+      <div class="view" data-view="gh"><span><span class="plat gh">GH</span>&nbsp; GitHub</span> <span class="n" data-count="gh"></span></div>
+      <div class="view" data-view="ado"><span><span class="plat ado">ADO</span>&nbsp; Azure DevOps</span> <span class="n" data-count="ado"></span></div>
+      <div class="view" data-view="agent"><span><span class="agent">agent</span>&nbsp; Agent-authored</span> <span class="n" data-count="agent"></span></div>
+      <div class="view" data-view="all">All open <span class="n" data-count="all"></span></div>
+    </nav>
+    <section id="qcenter"></section>
+    <aside class="act" id="qact"></aside>
+  </div>
+
+  <!-- REVIEW MODE: queue list | diff + inline comments | action area -->
+  <div class="mode r hide" id="rmode">
+    <nav class="mini" id="mini"></nav>
+    <section class="dpane" id="diff"></section>
+    <aside class="act" id="ract"></aside>
+  </div>
+
+  <section class="health" id="health">
+    <div class="tiles">
+      <div class="tile"><div class="l">p75 pickup time</div><div class="v">14.2h</div><div class="dd down">▼ 3.1h vs last 4 wks</div></div>
+      <div class="tile"><div class="l">p75 time in review</div><div class="v">26h</div><div class="dd down">▼ 9% vs baseline</div></div>
+      <div class="tile"><div class="l">Open PRs (both platforms)</div><div class="v">143</div><div class="dd up">▲ 18 this week</div></div>
+      <div class="tile"><div class="l">Agent-authored share</div><div class="v">46%</div><div class="dd" style="color:var(--muted)">66 of 143</div></div>
+      <div class="tile"><div class="l">Unowned agent PRs</div><div class="v" style="color:var(--hi)">7</div><div class="dd" style="color:var(--muted)">auto-close in ≤ 3 days</div></div>
+      <div class="tile"><div class="l">Merged without human review</div><div class="v">0</div><div class="dd" style="color:var(--muted)">outside fast-path policy</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h4>Review load by team (open requests)</h4>
+        <div class="legend"><span><i style="background:#3b6fd8"></i>Human-authored</span><span><i style="background:#6b4fc8"></i>Agent-authored</span><span><i style="background:#c62828"></i>Past p75 wait</span></div>
+        <div id="loadBars"></div>
+        <div class="guard">Team-level only. No individual leaderboards. Paired with a review-depth guardrail (time spent per 100 changed lines) so speed can't come from skimming.</div>
+      </div>
+      <div class="card">
+        <h4>p75 time in review, last 12 weeks (hours)</h4>
+        <div class="spark" id="spark"></div>
+        <div class="note">Pilot started week 9. Baseline weeks 1–8 on native GitHub and ADO UIs.</div>
+        <h4 style="margin-top:16px">AI reviewer signal</h4>
+        <div class="hbar"><span>Findings acted on</span><div class="track"><span style="width:48%;background:var(--lo)"></span></div><span class="mono">48%</span></div>
+        <div class="hbar"><span>Dismissed as noise</span><div class="track"><span style="width:37%;background:var(--faint)"></span></div><span class="mono">37%</span></div>
+        <div class="hbar"><span>Never looked at</span><div class="track"><span style="width:15%;background:var(--med)"></span></div><span class="mono">15%</span></div>
+      </div>
+      <div class="card" style="grid-column:1 / 3">
+        <h4>Oldest waiting PRs</h4>
+        <table class="mini2"><thead><tr><th>PR</th><th>Repo</th><th>Team</th><th>Waiting</th><th>Blocked on</th></tr></thead><tbody id="oldest"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings" id="settings">
+    <nav class="stree" id="stree"></nav>
+    <div class="sright"><div class="shead" id="shead"></div><div class="sbody" id="sbody"></div></div>
+  </section>
+
+  <section class="focus on" id="focus"></section>
+</div>
+
+<div class="keys" id="keys"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const ME = 'Wes D.';
+
+const PRS = [
+  {id:1, plat:'ado', org:'contoso-eng', repo:'Billing/billing-api', num:4821, title:'Add proration to mid-cycle plan changes',
+   author:{agent:'Claude Code', by:'Priya N.'}, risk:'high', riskWhy:'src/billing/ledger/**', add:612, del:88, files:14,
+   checks:'pass', appr:[0,2], conflict:false, ageH:31, slaH:18, aiLow:4, wi:'AB#18233 Proration for plan changes',
+   stack:'1 of 2', stackName:'Proration', team:'Billing', views:['mine','team','stale','agent'],
+   summary:'Computes prorated credit and charge lines when a customer changes plan mid-cycle. Adds ProrationCalculator, wires it into PlanChangeHandler, and adds 41 tests. !4822 (stacked on this) switches invoices to the new lines.',
+   why:[['Past p75 wait (31h vs 18h)',32],['Blocks 1 stacked PR',18],['High-risk path: billing/ledger',15],['AI: 1 high-severity finding',12],['Checks green, no conflicts',5]],
+   diff:[
+    {p:'src/billing/ledger/ProrationCalculator.cs', st:'new', h:[{o:0,n:1,t:
+`+namespace Billing.Ledger;
++
++public sealed class ProrationCalculator
++{
++    private readonly IClock _clock;
++
++    public ProrationCalculator(IClock clock) => _clock = clock;
++
++    public ProrationResult Calculate(Plan from, Plan to, BillingCycle cycle)
++    {
++        var remainingDays = (cycle.End - _clock.Today).Days;
++        var totalDays = (cycle.End - cycle.Start).Days;
++        decimal ratio = (decimal)remainingDays / totalDays;
++
++        var credit = from.MonthlyPrice * ratio;
++        var charge = to.MonthlyPrice * ratio;
++
++        return new ProrationResult(
++            Credit: Math.Round(credit, 2, MidpointRounding.ToEven),
++            Charge: Math.Round(charge, 2, MidpointRounding.ToEven));
++    }
++}`}]},
+    {p:'src/billing/PlanChangeHandler.cs', st:'chg', h:[{o:40,n:40,t:
+`    public async Task Handle(ChangePlan cmd)
+    {
+        var sub = await _subs.Get(cmd.SubscriptionId);
+-        sub.ChangePlan(cmd.NewPlan);
+-        await _subs.Save(sub);
++        var proration = _proration.Calculate(sub.Plan, cmd.NewPlan, sub.Cycle);
++        sub.ChangePlan(cmd.NewPlan);
++        await _subs.Save(sub);
++        await _ledger.Post(proration.ToLines(sub.Id));
+    }`}]},
+    {p:'tests/Billing.Tests/ProrationTests.cs', st:'new', h:[{o:0,n:1,t:
+`+public class ProrationTests
++{
++    [Theory]
++    [InlineData("2026-03-01", "2026-03-16", 0.5)]
++    [InlineData("2026-03-01", "2026-03-31", 0.0333)]
++    public void Ratio_matches_remaining_days(string start, string today, decimal expected)
++    {
++        var calc = new ProrationCalculator(new FixedClock(today));
++        Assert.Equal(expected, calc.Ratio(Cycle.From(start)), 4);
++    }
++}`}]}
+   ]},
+  {id:11, plat:'ado', org:'contoso-eng', repo:'Billing/billing-api', num:4822, title:'Switch invoice lines to proration output',
+   author:{agent:'Claude Code', by:'Priya N.'}, risk:'high', riskWhy:'src/billing/invoices/**', add:210, del:95, files:7,
+   checks:'pass', appr:[0,2], conflict:false, ageH:30, slaH:18, aiLow:2, wi:'AB#18233 Proration for plan changes',
+   stack:'2 of 2', stackName:'Proration', team:'Billing', views:['mine','team','stale','agent'],
+   summary:'Invoice builder now reads ProrationResult lines instead of computing adjustments inline. Depends on !4821.',
+   why:[['Past p75 wait (30h)',30],['High-risk path: billing/invoices',15],['Stacked on !4821: review that first',-12]],
+   diff:[
+    {p:'src/billing/invoices/InvoiceBuilder.cs', st:'chg', h:[{o:88,n:88,t:
+`    foreach (var change in period.PlanChanges)
+    {
+-        lines.Add(AdjustmentLine.Inline(change, period));
++        lines.AddRange(change.Proration.ToLines(invoice.Id));
+    }`}]}
+   ]},
+  {id:2, plat:'gh', org:'contoso', repo:'web-portal', num:2290, title:'Fix session refresh race on tab wake',
+   author:{human:'Marcus L.'}, risk:'high', riskWhy:'src/auth/**', add:46, del:19, files:3,
+   checks:'pass', appr:[1,2], conflict:false, ageH:9, slaH:18, aiLow:1, wi:'#1984 Users logged out after laptop sleep',
+   stack:null, team:'Identity', views:['mine','team'],
+   since:{from:2, to:4, commits:3, forced:true},
+   summary:'Serializes token refresh behind a single in-flight promise so two tabs waking at once no longer both rotate the refresh token. You reviewed iteration 2; the author force-pushed since.',
+   why:[['You reviewed before; new commits since',26],['Reply waiting on you',12],['High-risk path: auth',15],['1 approval of 2, you are the second',14],['Small change (65 lines)',8]],
+   diff:[
+    {p:'src/auth/tokenRefresh.ts', st:'chg', h:[{o:10,n:10,t:
+` import { getSession, setSession } from './session';
+
+-export async function refresh() {
+-  const s = getSession();
+-  const next = await api.refresh(s.refreshToken);
+-  setSession(next);
+-}
++let inFlight: Promise<Session> | null = null;
++
++export function refresh(): Promise<Session> {
++  if (inFlight) return inFlight;
++  inFlight = api
++    .refresh(getSession().refreshToken)
++    .then((next) => { setSession(next); return next; })
++    .finally(() => { inFlight = null; });
++  return inFlight;
++}`}]},
+    {p:'src/auth/tokenRefresh.test.ts', st:'chg', h:[{o:30,n:30,t:
+` describe('refresh', () => {
++  it('clears the lock when refresh rejects', async () => {
++    api.refresh.mockRejectedValueOnce(new Error('401'));
++    await expect(refresh()).rejects.toThrow();
++    api.refresh.mockResolvedValueOnce(session);
++    await expect(refresh()).resolves.toBe(session);
++  });`}]},
+    {p:'src/auth/session.ts', st:'chg', since:false, h:[{o:3,n:3,t:
+`-type Session = { token: string; refreshToken: string };
++export type Session = { token: string; refreshToken: string; expiresAt: number };`}]}
+   ]},
+  {id:4, plat:'ado', org:'contoso-eng', repo:'Platform/infra-terraform', num:1310, title:'Rotate storage account keys to managed identity',
+   author:{human:'Dana K.'}, risk:'high', riskWhy:'infra/prod/**', add:132, del:204, files:9,
+   checks:'pass', appr:[1,2], conflict:false, ageH:20, slaH:18, aiLow:0, wi:'AB#17702 Remove shared keys',
+   stack:null, team:'Platform', views:['mine','team','stale'],
+   summary:'Replaces shared-key connection strings with managed identity role assignments for six storage accounts. Plan output attached: 6 changes, 0 destroys.',
+   why:[['Past p75 wait (20h vs 18h)',24],['Question waiting on you',12],['High-risk path: infra/prod',15],['Plan shows 0 destroys',4]],
+   diff:[
+    {p:'infra/prod/storage.tf', st:'chg', h:[{o:70,n:70,t:
+` resource "azurerm_storage_account" "invoices" {
+   name                      = "stinvoicesprod"
+-  shared_access_key_enabled = true
++  shared_access_key_enabled = false
+ }
++
++resource "azurerm_role_assignment" "invoices_app" {
++  scope                = azurerm_resource_group.main.id
++  role_definition_name = "Storage Blob Data Contributor"
++  principal_id         = azurerm_user_assigned_identity.app.principal_id
++}`}]}
+   ]},
+  {id:3, plat:'gh', org:'contoso', repo:'mobile-app', num:771, title:'Upgrade React Native to 0.79 and migrate deprecated APIs',
+   author:{agent:'Copilot agent', by:null}, risk:'med', riskWhy:'package.json, ios/**, android/**', add:3420, del:2911, files:212,
+   checks:'fail', appr:[0,1], conflict:true, ageH:52, slaH:18, aiLow:19, wi:'none linked',
+   stack:null, team:'Mobile', views:['team','stale','unowned','big','agent'],
+   summary:'Bumps React Native and 23 dependencies and rewrites 61 call sites that used removed APIs. No accountable human is assigned and no work item is linked.',
+   why:[['Past p75 wait (52h)',30],['Unowned agent PR: assign or close',0],['Over size budget (6,331 lines)',-10],['Failing checks: not reviewable yet',-20]],
+   diff:[
+    {p:'android/app/build.gradle', st:'chg', h:[{o:10,n:10,t:
+`     defaultConfig {
+-        minSdkVersion 24
++        minSdkVersion 26
+         targetSdkVersion 35`}]},
+    {p:'src/native/Camera.tsx', st:'chg', h:[{o:80,n:80,t:
+` export async function openCamera() {
+-  const ok = await requestPermission('camera');
+-  if (!ok) return null;
++  const device = await Camera.getDevice('back');
++  return device.open();
+ }`}]}
+   ]},
+  {id:5, plat:'gh', org:'contoso', repo:'docs-site', num:418, title:'Docs: update API rate limit table',
+   author:{agent:'Claude Code', by:'Ana R.'}, risk:'low', riskWhy:'docs/**', add:22, del:14, files:1,
+   checks:'pass', appr:[0,1], conflict:false, ageH:3, slaH:18, aiLow:0, wi:'#402',
+   stack:null, team:'Docs', views:['mine','fast','agent','ready'],
+   summary:'Updates the rate limit table to match the values in gateway config. Docs only.',
+   why:[['Low-risk fast path eligible',10],['AI clean, checks green',6]],
+   diff:[{p:'docs/api/rate-limits.md', st:'chg', h:[{o:12,n:12,t:
+` | Tier | Requests/min | Burst |
+ |------|-------------:|------:|
+-| Free | 60 | 10 |
+-| Pro | 600 | 100 |
++| Free | 100 | 20 |
++| Pro | 1,000 | 200 |
+ | Enterprise | Custom | Custom |`}]}]},
+  {id:6, plat:'ado', org:'contoso-eng', repo:'Billing/billing-web', num:932, title:'Bump eslint-plugin-react to 7.37',
+   author:{agent:'Dependabot', by:'dependency policy'}, risk:'low', riskWhy:'package.json (dev deps)', add:8, del:8, files:2,
+   checks:'pass', appr:[0,1], conflict:false, ageH:6, slaH:18, aiLow:0, wi:'policy: dependency updates',
+   stack:null, team:'Billing', views:['mine','fast','agent','ready'],
+   summary:'Development dependency bump. Lockfile only.',
+   why:[['Low-risk fast path eligible',10],['AI clean, checks green',6]],
+   diff:[{p:'package.json', st:'chg', h:[{o:22,n:22,t:
+`   "devDependencies": {
+-    "eslint-plugin-react": "7.34.1",
++    "eslint-plugin-react": "7.37.2",
+     "prettier": "3.3.3"`}]}]},
+  {id:7, plat:'gh', org:'contoso-labs', repo:'search-service', num:1503, title:'Add tests for synonym expansion edge cases',
+   author:{agent:'Codex', by:'Ana R.'}, risk:'low', riskWhy:'tests/**', add:188, del:0, files:2,
+   checks:'pass', appr:[0,1], conflict:false, ageH:11, slaH:18, aiLow:2, wi:'#1490',
+   stack:null, team:'Search', views:['mine','fast','agent'],
+   summary:'Adds 14 tests for synonym expansion with empty, duplicate and Unicode terms. Tests only.',
+   why:[['Low-risk fast path eligible',10],['Checks green',4]],
+   diff:[{p:'tests/test_synonyms.py', st:'new', h:[{o:0,n:1,t:
+`+import pytest
++from search.synonyms import expand
++
++@pytest.mark.parametrize("term,expected", [
++    ("", []),
++    ("car car", ["car", "automobile"]),
++    ("café", ["café", "cafe", "coffee shop"]),
++])
++def test_expand_edge_cases(term, expected):
++    assert expand(term) == expected`}]}]},
+  {id:8, plat:'ado', org:'contoso-ops', repo:'Data/etl-pipelines', num:288, title:'Backfill job for missing March events',
+   author:{agent:'Claude Code', by:null}, risk:'med', riskWhy:'jobs/**', add:240, del:12, files:5,
+   checks:'running', appr:[0,1], conflict:false, ageH:40, slaH:18, aiLow:1, wi:'none linked',
+   stack:null, team:'Data', views:['team','stale','unowned','agent'],
+   summary:'One-off job that replays March event files into the warehouse. No accountable human assigned.',
+   why:[['Past p75 wait (40h)',28],['Unowned agent PR: assign or close',0],['Checks still running',-5]],
+   diff:[{p:'jobs/backfill_march.py', st:'new', h:[{o:0,n:1,t:
+`+from etl import warehouse, storage
++
++def run():
++    files = storage.list("events/2026/03/")
++    for f in files:
++        rows = storage.read_events(f)
++        warehouse.insert("events", rows)
++
++if __name__ == "__main__":
++    run()`}]}]},
+  {id:9, plat:'gh', org:'contoso', repo:'web-portal', num:2301, title:'Invoice list: virtualize rows for large accounts',
+   author:{human:'Wes D.'}, risk:'med', riskWhy:'src/billing-ui/**', add:154, del:61, files:6,
+   checks:'pass', appr:[1,1], conflict:false, ageH:15, slaH:18, aiLow:0, wi:'#2277',
+   stack:null, team:'Billing', views:['authored'],
+   summary:'Your PR. Approved, but 2 reviewer threads are waiting on you.',
+   why:[['Your PR: 2 threads waiting on you',20]],
+   diff:[{p:'src/billing-ui/InvoiceList.tsx', st:'chg', h:[{o:50,n:50,t:
+` export function InvoiceList({ invoices }: Props) {
+-  return <table>{invoices.map(renderRow)}</table>;
++  const parentRef = useRef<HTMLDivElement>(null);
++  const rows = useVirtualizer({
++    count: invoices.length,
++    getScrollElement: () => parentRef.current,
++    estimateSize: () => 44,
++  });
++  return (
++    <div ref={parentRef} className="invoice-scroll">
++      {rows.getVirtualItems().map((r) => renderRow(invoices[r.index], r))}
++    </div>
++  );
+ }`}]}]},
+  {id:10, plat:'ado', org:'contoso-eng', repo:'Platform/service-mesh', num:640, title:'Retry budget for outbound calls',
+   author:{human:'Leo T.'}, risk:'med', riskWhy:'mesh/config/**', add:74, del:10, files:3,
+   checks:'pass', appr:[2,2], conflict:false, ageH:5, slaH:18, aiLow:1, wi:'AB#17990',
+   stack:null, team:'Platform', views:['team','ready'],
+   summary:'Adds a 20% retry budget per client. Approved and green; waiting for auto-complete.',
+   why:[['Ready to merge',2]],
+   diff:[{p:'mesh/config/retry.yaml', st:'chg', h:[{o:1,n:1,t:
+` retryPolicy:
+   attempts: 3
++  budget:
++    percent: 20
++    minRetriesPerSecond: 5`}]}]},
+];
+
+const THREADS = [
+  {id:'t1', pr:1, file:'src/billing/ledger/ProrationCalculator.cs', line:19, kind:'ai', sev:'h', status:'suggested',
+   comments:[{who:'Claude review', when:'2h', body:'Rounding uses MidpointRounding.ToEven; the ledger elsewhere uses AwayFromZero, so totals can differ from invoice lines by 1 cent.'}]},
+  {id:'t2', pr:1, file:'src/billing/PlanChangeHandler.cs', line:46, kind:'ai', sev:'m', status:'suggested',
+   comments:[{who:'Claude review', when:'2h', body:'Plan change and ledger post are separate writes. A failure between them leaves the plan changed with no credit line. Consider an outbox or a single transaction.'}]},
+  {id:'t3', pr:1, file:'src/billing/ledger/ProrationCalculator.cs', line:13, kind:'human', status:'open', waiting:'author',
+   comments:[{who:'Sam K.', when:'5h', body:'Should this use the ledger Money type rather than raw decimal?'},{who:'Priya N.', when:'4h', body:'Agreed. Having the agent switch it in the next push.'}]},
+  {id:'t4', pr:1, file:null, kind:'bot', status:'info',
+   comments:[{who:'Azure Pipelines', when:'2h', body:'build ✓ · test ✓ · lint ✓ · security scan ✓ · coverage 91% (+0.4%)'}]},
+  {id:'t5', pr:1, file:null, kind:'human', status:'open', waiting:'me',
+   comments:[{who:'Priya N.', when:'3h', body:'@Wes can you take the ledger half? Sam has the handler.'}]},
+  {id:'t6', pr:2, file:'src/auth/tokenRefresh.ts', line:19, kind:'human', status:'open', waiting:'me',
+   comments:[{who:'Wes D.', when:'2d', body:'What happens to inFlight if refresh rejects? Looks like it stays set forever.'},{who:'Marcus L.', when:'3h', body:'Fixed in iteration 4: finally() clears it on reject too. Added a test for it.'}]},
+  {id:'t7', pr:2, file:'src/auth/tokenRefresh.ts', line:12, kind:'ai', sev:'m', status:'suggested',
+   comments:[{who:'Claude review', when:'3h', body:'A module-level lock only covers one tab. Two tabs can still refresh in parallel; consider the Web Locks API or a BroadcastChannel.'}]},
+  {id:'t8', pr:4, file:'infra/prod/storage.tf', line:72, kind:'human', status:'open', waiting:'me',
+   comments:[{who:'Dana K.', when:'6h', body:'Wes, you wrote the original module. Is turning off shared keys in the same apply safe for the invoice exporter?'}]},
+  {id:'t9', pr:4, file:'infra/prod/storage.tf', line:78, kind:'human', status:'open', waiting:'author',
+   comments:[{who:'Leo T.', when:'8h', body:'principal_id should be the exporter identity, not the app identity.'}]},
+  {id:'t10', pr:4, file:'infra/prod/storage.tf', line:76, kind:'ai', sev:'m', status:'suggested',
+   comments:[{who:'Claude review', when:'9h', body:'Role scope is the resource group. Scope it to the storage account instead.'}]},
+  {id:'t11', pr:9, file:'src/billing-ui/InvoiceList.tsx', line:55, kind:'human', status:'open', waiting:'me',
+   comments:[{who:'Leo T.', when:'1h', body:'estimateSize is fixed at 44. Wrapped descriptions will overlap. Use measureElement?'}]},
+  {id:'t12', pr:9, file:'src/billing-ui/InvoiceList.tsx', line:58, kind:'human', status:'open', waiting:'me',
+   comments:[{who:'Leo T.', when:'1h', body:'nit: use the CSS module class rather than a global class name.'}]},
+  {id:'t13', pr:3, file:'android/app/build.gradle', line:11, kind:'ai', sev:'h', status:'suggested',
+   comments:[{who:'Claude review', when:'1d', body:'minSdkVersion raised from 24 to 26, which drops supported devices. Not mentioned in the description.'}]},
+  {id:'t14', pr:3, file:'src/native/Camera.tsx', line:81, kind:'ai', sev:'h', status:'suggested',
+   comments:[{who:'Claude review', when:'1d', body:'Camera permission check was removed during the migration.'}]},
+  {id:'t15', pr:8, file:'jobs/backfill_march.py', line:7, kind:'ai', sev:'m', status:'suggested',
+   comments:[{who:'Claude review', when:'1d', body:'No idempotency key. Rerunning the job duplicates rows.'}]},
+  {id:'t16', pr:11, file:null, kind:'human', status:'info',
+   comments:[{who:'Priya N.', when:'30h', body:'Stacked on !4821. Review that one first.'}]},
+];
+
+// ---------- agentic review config (Settings) ----------
+const MODELS = [
+  ['cli-default','Claude Code default'],
+  ['claude-opus-5-5','Claude Opus 5.5'],
+  ['claude-sonnet-5-5','Claude Sonnet 5.5'],
+  ['claude-haiku-5-5','Claude Haiku 5.5'],
+  ['claude-fable-5-2','Claude Fable 5.2'],
+];
+const mname = id => (MODELS.find(m => m[0] === id) || [id, id])[1];
+const ENGINES = [
+  {k:'cli', name:'Claude Code CLI', sub:'claude -p inside a worktree of the PR. Can read the whole codebase.', def:true},
+  {k:'api', name:'Anthropic API key', sub:'Direct API calls. Sees the diff plus the files the app sends.'},
+  {k:'licensed', name:'Licensed agent CLI', sub:'Another coding-agent CLI, activated with a license key, run in the worktree.'},
+  {k:'local', name:'Local LLM', sub:'Ollama, LM Studio or any OpenAI-compatible endpoint on this machine.'},
+  {k:'azure', name:'Azure OpenAI', sub:'Your own Azure deployment and key.'},
+  {k:'pragent', name:'PR-Agent (CI)', sub:'Reads findings from the shared pipeline instead of running locally.'},
+];
+const SET = {
+  engine:'cli', cliPath:'claude', defaultModel:'claude-sonnet-5-5', useTiers:true,
+  tiers:{high:'claude-opus-5-5', med:'claude-sonnet-5-5', low:'claude-haiku-5-5'},
+  maxTurns:30, timeout:'10 min', apiKey:'', localUrl:'http://localhost:11434/v1', localModel:'qwen3-coder:30b',
+  azureUrl:'', azureDeploy:'', preset:'Default',
+  wtRoot:'~/.review-queue/worktrees', cleanup:'When the PR merges or closes', idle:'7 days', disk:'20 GB', setupCmd:false,
+  poll:'2 min', notify:true, digest:true, neverPost:true, concurrency:2, perHour:20, perDay:120, spendCap:'$25 / day', skipOver:'5,000 lines', acOnly:true,
+  scan:['~/code','~/work','~/src'],
+  licCmd:'agent review --json --cwd {{worktree}} --prompt-file {{prompt_file}}', licKeySrc:'file',
+  licKeyPath:'~/.config/agent/license.key', licEnv:'AGENT_LICENSE_KEY',
+  dbPath:'~/.review-queue/review-queue.db', retention:'90 days',
+  autoReview:'Use my rules', raiseOn:'High findings, or medium on high-risk PRs', setupText:'npm ci',
+  apiKeyRef:'Keychain: review-queue/anthropic', paFallback:'Run claude -p locally',
+  newPlat:'Azure DevOps Services', newApi:'PAT file', newGit:'SSH key',
+  // Focus → Immediate action required
+  fireOn_days:true, fireDays:'2 days', fireOn_block:true, fireOn_lastVote:true, fireOn_highRisk:true,
+  fireOn_release:true, fireBranches:'release/*, hotfix/*', fireOn_incident:true, fireOn_escalate:true,
+  fireOn_myBroken:true, fireOn_unowned:false, fireOn_access:true, fireExpiry:'14 days', fireShow:'3', fireRotate:'8 s',
+};
+// Settings scopes: Global → source (GitHub / ADO org) → GitHub org or ADO project → repo
+const SCOPES = [
+  {id:'global', name:'Global defaults', short:'Global', level:'global'},
+  {id:'gh', name:'GitHub · github.com', short:'GitHub', level:'source', plat:'gh'},
+  {id:'gh/contoso', name:'contoso', level:'project', parent:'gh'},
+  {id:'gh/contoso/web-portal', name:'web-portal', level:'repo', parent:'gh/contoso', repo:'web-portal'},
+  {id:'gh/contoso/mobile-app', name:'mobile-app', level:'repo', parent:'gh/contoso', repo:'mobile-app'},
+  {id:'gh/contoso/docs-site', name:'docs-site', level:'repo', parent:'gh/contoso', repo:'docs-site'},
+  {id:'gh/contoso-labs', name:'contoso-labs', level:'project', parent:'gh'},
+  {id:'gh/contoso-labs/search-service', name:'search-service', level:'repo', parent:'gh/contoso-labs', repo:'search-service'},
+  {id:'ado-eng', name:'Azure DevOps · contoso-eng', short:'contoso-eng', level:'source', plat:'ado'},
+  {id:'ado-eng/Billing', name:'Billing', level:'project', parent:'ado-eng'},
+  {id:'ado-eng/Billing/billing-api', name:'billing-api', level:'repo', parent:'ado-eng/Billing', repo:'Billing/billing-api'},
+  {id:'ado-eng/Billing/billing-web', name:'billing-web', level:'repo', parent:'ado-eng/Billing', repo:'Billing/billing-web'},
+  {id:'ado-eng/Platform', name:'Platform', level:'project', parent:'ado-eng'},
+  {id:'ado-eng/Platform/infra-terraform', name:'infra-terraform', level:'repo', parent:'ado-eng/Platform', repo:'Platform/infra-terraform'},
+  {id:'ado-eng/Platform/service-mesh', name:'service-mesh', level:'repo', parent:'ado-eng/Platform', repo:'Platform/service-mesh'},
+  {id:'ado-ops', name:'Azure DevOps · contoso-ops', short:'contoso-ops', level:'source', plat:'ado'},
+  {id:'ado-ops/Data', name:'Data', level:'project', parent:'ado-ops'},
+  {id:'ado-ops/Data/etl-pipelines', name:'etl-pipelines', level:'repo', parent:'ado-ops/Data', repo:'Data/etl-pipelines'},
+];
+SCOPES.forEach(s => { if (s.id !== 'global' && !s.parent) s.parent = 'global'; });
+// values set at each scope; anything missing is inherited from the level above
+const OVR = {
+  'gh': {apiMethod:'gh CLI login', apiPath:'', gitMethod:'SSH key', gitPath:'~/.ssh/id_ed25519'},
+  'gh/contoso-labs': {apiMethod:'PAT file', apiPath:'~/.config/review-queue/gh-contoso-labs.pat'},
+  'gh/contoso/mobile-app': {gitMethod:'SSH key', gitPath:'~/.ssh/mobile_app_deploy', setupCmd:true, setupText:'yarn install --frozen-lockfile'},
+  'gh/contoso/docs-site': {autoReview:'Low-risk fast path only', useTiers:false, defaultModel:'claude-haiku-5-5'},
+  'ado-eng': {apiMethod:'PAT file', apiPath:'~/.config/review-queue/ado-contoso-eng.pat', gitMethod:'SSH key', gitPath:'~/.ssh/id_rsa_ado'},
+  'ado-eng/Billing': {preset:'Agent-authored PRs (strict)'},
+  'ado-eng/Billing/billing-api': {useTiers:false, defaultModel:'claude-opus-5-5', raiseOn:'Any finding'},
+  'ado-eng/Platform': {apiMethod:'PAT file', apiPath:'~/.config/review-queue/ado-platform-svc.pat', raiseOn:'Any finding'},
+  'ado-ops': {apiMethod:'PAT file', apiPath:'~/.config/review-queue/ado-contoso-ops.pat', gitMethod:'HTTPS with the API PAT', gitPath:''},
+  'ado-ops/Data': {engine:'local'},
+};
+const CRED_NOTE = {
+  'gh':['ok','Token scopes: repo, read:org'],
+  'gh/contoso-labs':['ok','Fine-grained PAT for contoso-labs only · expires 2027-04-02'],
+  'gh/contoso/mobile-app':['ok','Read-only deploy key for this repo'],
+  'ado-eng':['ok','Code (read & write), Work items (read), Build (read) · expires 2027-03-01'],
+  'ado-eng/Platform':['ok','Project-scoped PAT for the Platform service account · expires 2027-05-10'],
+  'ado-ops':['exp','PAT expires 2026-12-30 (14 days)'],
+};
+const CREDKEYS = ['apiMethod','apiPath','gitMethod','gitPath'];
+let sScope = 'global', sTab = 'focus';
+const scope = id => SCOPES.find(s => s.id === id);
+const chain = id => { const out = []; for (let s = scope(id); s; s = s.parent ? scope(s.parent) : null) out.push(s); return out; };
+const platOf = id => chain(id).find(s => s.plat)?.plat;
+const levelName = s => s.level === 'global' ? 'All sources' : s.level === 'source' ? 'Source' : s.level === 'project' ? (platOf(s.id) === 'gh' ? 'GitHub org' : 'ADO project') : 'Repository';
+const ovrKeys = s => Object.keys(OVR[s.id] || {}).filter(k => !(s.level === 'source' && CREDKEYS.includes(k)));
+function resolve(k, id = sScope){
+  for (const s of chain(id)){ const v = s.id === 'global' ? SET[k] : OVR[s.id]?.[k]; if (v !== undefined) return {v, from:s}; }
+  return {v:undefined, from:null};
+}
+const E = (k, id = sScope) => resolve(k, id).v;
+function setVal(k, v){ if (sScope === 'global') SET[k] = v; else (OVR[sScope] ||= {})[k] = v; }
+const PROMPTS = {
+  'Default': `You are reviewing {{pr.platform}} pull request {{pr.repo}} !{{pr.number}}: "{{pr.title}}".
+Author: {{pr.author}} ({{pr.author_type}}). Accountable human: {{pr.owner}}.
+Work item: {{pr.work_item}}. Risk tier: {{pr.risk_tier}} (from {{pr.risk_paths}}).
+
+PR description:
+{{pr.description}}
+
+You are running in a git worktree checked out at the PR head ({{pr.head_sha}}).
+The target branch is {{pr.base_ref}}. Read the change with "git diff {{pr.base_sha}}...HEAD"
+and read any surrounding code you need. Follow CLAUDE.md or AGENTS.md if present.
+{{#since_last_review}}Focus on what changed since {{last_reviewed_sha}}.{{/since_last_review}}
+
+Report only problems that would cause wrong results, crashes, data loss,
+security issues, or a breaking change the description does not mention.
+Do not report style, naming or formatting. Do not edit files.
+
+Return JSON only:
+{
+  "summary": "two or three sentences for the reviewer",
+  "risk": "low" | "medium" | "high",
+  "findings": [
+    {"severity": "high" | "medium" | "low", "file": "path", "line": 0,
+     "title": "short", "body": "why it matters and how to check", "confidence": 0.0}
+  ],
+  "questions_for_author": ["..."]
+}`,
+  'Security focus': '(Default prompt plus: authn/authz on every new endpoint, secrets in code or config, PII in logs and exports, injection, unsafe deserialization.)',
+  'Agent-authored PRs (strict)': '(Default prompt plus: check every claim in the description against the diff, flag changes outside the stated scope, flag removed tests or checks, and list anything a human should verify by running it.)',
+  'Dependency updates': '(Short prompt: read the changelog between versions, flag breaking changes and new transitive dependencies. Low-cost model.)',
+};
+const PROMPT_VARS = ['pr.title','pr.description','pr.repo','pr.number','pr.platform','pr.author','pr.author_type','pr.owner','pr.work_item','pr.risk_tier','pr.risk_paths','pr.base_ref','pr.base_sha','pr.head_sha','pr.changed_files','last_reviewed_sha','team.conventions','threads.open'];
+const RULES = [
+  {on:true, name:'Review requests to me', when:'New PR or new push where I am a requested reviewer', scope:'All connected repos', model:'Per risk tier', then:'Raise if any high finding, or a medium finding on a high-risk PR'},
+  {on:true, name:'Agent PRs in my teams', when:'New PR opened by a coding agent', scope:'Billing and Platform projects', scopeIds:['ado-eng/Billing','ado-eng/Platform'], model:'Per risk tier, strict prompt', then:'Raise if any high or medium finding. Flag PRs with no accountable human.'},
+  {on:true, name:'Low-risk fast path', when:'Docs, tests or dev-dependency changes only', scope:'All connected repos', model:'Claude Haiku 5.5', then:'If clean and checks are green, add to Low-risk fast path for bulk approval'},
+  {on:true, name:'Re-review on push', when:'New commits on a PR I already reviewed', scope:'All connected repos', model:'Same as last run', then:'Review only the changes since my last review. Raise if there are new findings.'},
+  {on:false, name:'Platform repos, everything', when:'Any new PR', scope:'Platform project', scopeIds:['ado-eng/Platform'], model:'Claude Opus 5.5', then:'Raise if any finding'},
+];
+// remote repo -> local clone found by scanning SET.scan for matching git remotes
+const REPOS = {
+  'Billing/billing-api':{path:'~/code/billing-api', plat:'ado'},
+  'Billing/billing-web':{path:'~/code/billing-web', plat:'ado'},
+  'web-portal':{path:'~/code/web-portal', plat:'gh'},
+  'Platform/infra-terraform':{path:'~/work/infra-terraform', plat:'ado'},
+  'Platform/service-mesh':{path:'~/work/service-mesh', plat:'ado'},
+  'mobile-app':{path:null, plat:'gh'},
+  'docs-site':{path:'~/code/docs-site', plat:'gh'},
+  'search-service':{path:'~/code/search-service', plat:'gh'},
+  'Data/etl-pipelines':{path:null, plat:'ado'},
+};
+const RUNS = {
+  1:{state:'done', model:'claude-opus-5-5', ago:'2h', dur:'3m 12s', cost:0.41, raised:true, reason:'1 high finding', rule:'Agent PRs in my teams'},
+  11:{state:'running', model:'claude-opus-5-5', rule:'Agent PRs in my teams'},
+  2:{state:'done', model:'claude-opus-5-5', ago:'3h', dur:'1m 05s', cost:0.12, since:'changes since iteration 2 only', rule:'Re-review on push'},
+  4:{state:'done', model:'claude-opus-5-5', ago:'9h', dur:'2m 40s', cost:0.33, raised:true, reason:'medium finding on a high-risk PR', rule:'Review requests to me'},
+  3:{state:'done', model:'claude-sonnet-5-5', ago:'1d', dur:'4m 51s', cost:0.58, raised:true, reason:'2 high findings', rule:'Agent PRs in my teams'},
+  5:{state:'done', model:'claude-haiku-5-5', ago:'3h', dur:'22s', cost:0.01, rule:'Low-risk fast path'},
+  6:{state:'done', model:'claude-haiku-5-5', ago:'6h', dur:'18s', cost:0.01, rule:'Low-risk fast path'},
+  7:{state:'done', model:'claude-haiku-5-5', ago:'11h', dur:'31s', cost:0.02, rule:'Low-risk fast path'},
+  8:{state:'done', model:'qwen3-coder:30b', ago:'1d', dur:'1m 12s', cost:0.09, rule:'Agent PRs in my teams'},
+  10:{state:'done', model:'claude-sonnet-5-5', ago:'1d', dur:'48s', cost:0.06, rule:'Review requests to me'},
+};
+PRS.forEach(p => p.aiRun = RUNS[p.id] || {state:'none'});
+// Focus flow: PRs where I'm a code owner (GitHub CODEOWNERS) or a required reviewer by path (ADO branch policy)
+const OWN = {
+  1:{src:'ADO branch policy · required reviewer', rule:'/src/billing/ledger/*', via:'you, by name', files:6},
+  2:{src:'GitHub CODEOWNERS', rule:'/src/auth/**', via:'@contoso/identity-core', files:3},
+  4:{src:'ADO branch policy · required reviewer', rule:'/infra/prod/*', via:'[Platform]\\Platform Leads', files:4},
+  10:{src:'ADO branch policy · required reviewer', rule:'/mesh/config/*', via:'[Platform]\\Platform Leads', files:2},
+};
+// ...and PRs where someone @mentioned me
+const MENTIONS = {
+  10:{who:'Leo T.', when:'3h', where:'mesh/config/retry.yaml:14', body:'@Wes D. is a 20% retry budget OK for payments traffic, or do you want it per route?'},
+  8:{who:'Sam P.', when:'5h', where:'PR conversation', body:'@Wes D. need your sign-off to run this backfill in Thursday\'s maintenance window. Nobody owns this agent PR yet.'},
+};
+PRS.forEach(p => { p.own = OWN[p.id]; p.mention = MENTIONS[p.id]; });
+// signals used by "Immediate action required"
+Object.assign(PRS.find(p => p.id === 10), {target:'hotfix/payments-retry'});
+Object.assign(PRS.find(p => p.id === 8), {incident:'Incident INC-2291 · Sev 2 · data missing in March reports'});
+Object.assign(PRS.find(p => p.id === 2), {rerequested:2});
+const engLabel = (k = SET.engine) => ({cli:'claude -p', api:'Anthropic API', licensed:'licensed agent', local:'Local LLM', azure:'Azure OpenAI', pragent:'PR-Agent'})[k];
+const repoScope = p => SCOPES.find(s => s.repo === p.repo)?.id || 'global';
+const tierModel = p => { const rs = repoScope(p); return E('engine', rs) === 'local' ? E('localModel', rs) : E('useTiers', rs) ? E('tiers', rs)[p.risk] : E('defaultModel', rs); };
+const repoOf = p => REPOS[p.repo] || {path:null};
+const wtPath = p => `${SET.wtRoot}/${p.repo.split('/').pop()}/pr-${p.num}`;
+
+const VIEWS = {
+  raised:['Raised by auto-review','PRs your auto-review rules flagged for you. Findings stay in the app until you post them.'],
+  mine:['Waiting on me','PRs where you are a requested reviewer and it is your turn, ranked'],
+  convo:['Replies waiting on me','Every thread across every PR where someone is waiting on your answer. Reply here without opening the PR.'],
+  team:['My teams','Requests to any team you belong to'],
+  authored:['My PRs needing action','Your PRs with threads, failing checks or conflicts'],
+  fast:['Low-risk fast path','Docs, tests and dev-dependency PRs with green checks and a clean AI review'],
+  stale:['Past p75 wait','Waiting longer than the team p75 pickup time (18h)'],
+  unowned:['Unowned agent PRs','Agent PRs with no accountable human. Assign or they auto-close.'],
+  big:['Over size budget','More than 1,000 changed lines. Ask for a split before review.'],
+  ready:['Ready to merge','Approvals and required checks complete'],
+  gh:['GitHub','All open PRs from 3 GitHub orgs'],
+  ado:['Azure DevOps','All open PRs from 7 ADO projects'],
+  agent:['Agent-authored','PRs opened by coding agents'],
+  all:['All open','Every open PR across both platforms'],
+};
+const GROUPS = {none:'None', plat:'Platform', repo:'Repository', risk:'Risk tier', author:'Author type', team:'Owning team', wi:'Work item', stack:'Stack'};
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PR = id => PRS.find(p => p.id === id);
+const platName = p => p.plat === 'gh' ? 'GitHub' : 'Azure DevOps';
+const platChip = p => `<span class="plat ${p.plat}">${p.plat === 'gh' ? 'GH' : 'ADO'}</span>`;
+const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
+const threadsOf = id => THREADS.filter(t => t.pr === id);
+const waitingMe = t => t.status === 'open' && t.waiting === 'me';
+const myWaiting = id => threadsOf(id).filter(waitingMe);
+const openHuman = p => threadsOf(p.id).filter(t => t.status === 'open' && t.kind !== 'ai').length;
+const aiN = (p, s) => threadsOf(p.id).filter(t => t.kind === 'ai' && t.sev === s && t.status === 'suggested').length;
+const isMine = p => p.author.human === ME;
+const owner = p => p.author.human || p.author.by;
+const score = p => Math.max(0, p.why.reduce((s, w) => s + w[1], 0));
+const approveBlock = p => isMine(p) ? 'your own PR' : p.risk !== 'low' ? `${p.risk} risk: review the diff first` : p.checks !== 'pass' ? 'checks not green' : (aiN(p,'h') || aiN(p,'m')) ? 'open AI findings' : null;
+
+const inView = (p, v) => v === 'all' ? true : v === 'raised' ? !!p.aiRun?.raised :v === 'gh' || v === 'ado' ? p.plat === v : v === 'convo' ? myWaiting(p.id).length > 0 : p.views.includes(v);
+
+function groupKey(p){
+  switch(groupBy){
+    case 'plat': return platName(p);
+    case 'repo': return p.repo;
+    case 'risk': return ({high:'High risk', med:'Medium risk', low:'Low risk'})[p.risk];
+    case 'author': return p.author.agent ? 'Agent-authored' : 'Human-authored';
+    case 'team': return p.team;
+    case 'wi': return p.wi;
+    case 'stack': return p.stackName ? `Stack: ${p.stackName}` : 'Not stacked';
+  }
+  return null;
+}
+
+// ---------- state ----------
+let view = 'mine', selId = 1, mode = 'queue', groupBy = 'none', curTab = 'focus';
+const DR = {review:{}, reply:{}, comp:''}; // unsent text survives re-renders
+let bigEditor = false;
+let checked = new Set(), pendingBulk = null, convFilter = 'open', curFile = 0;
+const diffMode = {}; // per PR: 'since' | 'all'
+const viewed = new Set(['2|src/auth/session.ts']);
+let composer = null, draftSeq = 1;
+
+function list(){ return PRS.filter(p => inView(p, view)).sort((a, b) => score(b) - score(a)); }
+
+// ---------- diff model ----------
+function lines(f){
+  const out = [];
+  f.h.forEach(h => {
+    let o = h.o, n = h.n;
+    out.push({type:'hunk', txt:`@@ -${h.o} +${h.n} @@`});
+    h.t.split('\n').forEach(l => {
+      const c = l[0], txt = l.slice(1);
+      if (c === '+') { out.push({type:'add', o:'', n, txt}); n++; }
+      else if (c === '-') { out.push({type:'del', o, n:'', txt}); o++; }
+      else { out.push({type:'ctx', o, n, txt}); o++; n++; }
+    });
+  });
+  return out;
+}
+function lineText(p, file, line){
+  const f = p.diff.find(x => x.p === file); if (!f) return '';
+  const r = lines(f).find(x => x.type !== 'del' && x.type !== 'hunk' && x.n === line);
+  return r ? r.txt.trim() : '';
+}
+
+// ---------- shared pieces ----------
+function whoCell(p){
+  if (p.author.human) return `<div class="who"><span>${p.author.human}${isMine(p) ? ' (you)' : ''}</span></div>`;
+  const o = p.author.by ? `<span style="color:var(--muted)">for ${p.author.by}</span>` : `<span class="unowned">no owner</span>`;
+  return `<div class="who"><span class="agent">${p.author.agent}</span>${o}</div>`;
+}
+function readyCell(p){
+  const c = p.checks === 'pass' ? '<span class="pill ok">checks ✓</span>' : p.checks === 'fail' ? '<span class="pill bad">checks ✗</span>' : '<span class="pill run">checks …</span>';
+  const ap = `<span class="pill ${p.appr[0] >= p.appr[1] ? 'ok' : ''}">${p.appr[0]}/${p.appr[1]} approvals</span>`;
+  const n = openHuman(p);
+  return `<div class="ready">${c}${ap}${n ? `<span class="pill bad">${n} threads</span>` : ''}${p.conflict ? '<span class="pill bad">conflict</span>' : ''}</div>`;
+}
+function aiCell(p){
+  const r = p.aiRun || {state:'none'};
+  if (r.state === 'running') return '<span class="spin"></span> <span style="font-size:11px;color:var(--muted)">reviewing</span>';
+  if (r.state === 'queued') return '<span style="font-size:11px;color:var(--muted)">queued</span>';
+  if (r.state === 'none') return '<span style="color:var(--faint)">—</span>';
+  const h = aiN(p,'h'), m = aiN(p,'m'), l = p.aiLow;
+  const f = (!h && !m && !l) ? '<span style="color:var(--lo)">clean</span>' : `${h ? `<b class="h">${h}H</b> ` : ''}${m ? `<b class="m">${m}M</b> ` : ''}${l ? `<b class="l">${l}L</b>` : ''}`;
+  return `${f}<div class="runline">${r.raised ? '<span class="raised">RAISED</span> ' : ''}${mname(r.model).replace('Claude ','')} · ${r.ago}${repoOf(p).path ? '' : ' · diff only'}</div>`;
+}
+
+const openBtn = p => `<button class="btn sm openin ${p.plat}" data-web="${p.id}" title="Open this PR in ${platName(p)} in a new tab">Open in ${platName(p)} ↗</button>`;
+function agentSecHTML(p){
+  const r = p.aiRun || {state:'none'}, repo = repoOf(p), rs = repoScope(p);
+  let stat;
+  if (r.state === 'running') stat = `<span class="spin"></span> Reviewing with ${mname(r.model)}…`;
+  else if (r.state === 'queued') stat = `Queued. ${SET.concurrency} reviews run at a time.`;
+  else if (r.state === 'done') stat = `<span class="ok-ic">✓</span> ${r.ago} ago · ${mname(r.model).replace('Claude ', '')} · ${r.dur} · $${r.cost.toFixed(2)}${r.since ? ' · ' + r.since : ''}`;
+  else stat = isMine(p) ? 'Not run on your own PRs unless you ask.' : 'Not reviewed yet.';
+  const wt = repo.path && r.state !== 'none';
+  return `<div class="sec agentsec"><h5><span>AI review · ${engLabel(E('engine', rs))}</span><a class="lnk" data-scope="${rs}" data-stab="agent" title="Engine, model, prompt and rules for ${esc(p.repo)}">Repo settings</a></h5>
+    <div class="stat">${stat}</div>
+    ${r.raised ? `<div class="stat"><span class="raised">RAISED</span> ${r.reason} · rule “${r.rule}”</div>` : ''}
+    ${repo.path ? '' : `<div class="warnbox">No local clone, so the review sees the diff only. <a class="lnk" data-scope="${rs}" data-stab="local">Link a clone</a></div>`}
+    <div class="rerun"><select id="rerunModel" title="Model for this run">${MODELS.map(m => `<option value="${m[0]}" ${m[0] === (r.model || tierModel(p)) ? 'selected' : ''}>${m[1]}</option>`).join('')}</select>
+      <button class="btn sm primary" data-do="rerun" ${r.state === 'running' || r.state === 'queued' ? 'disabled' : ''}>${r.state === 'none' ? 'Run review' : 'Re-run'}</button>
+      ${wt ? `<button class="btn sm ghost" data-do="openwt" data-pr="${p.id}" title="Open ${wtPath(p)} in VS Code">VS Code</button><button class="btn sm ghost" data-do="term" data-pr="${p.id}" title="Terminal in ${wtPath(p)}">Terminal</button>` : ''}</div>
+  </div>`;
+}
+
+function updateAgentChip(){
+  const n = PRS.filter(p => ['running','queued'].includes(p.aiRun?.state)).length;
+  const c = $('#agentChip');
+  c.querySelector('.spin').style.display = n ? '' : 'none';
+  c.querySelector('i').style.display = n ? 'none' : '';
+  c.lastElementChild.textContent = n ? `Local agent: ${n} reviewing` : `Local agent: idle · ${engLabel()}`;
+}
+
+let runSeq = 0;
+function runReview(p, model, delay = 0, extra){
+  if (['running','queued'].includes(p.aiRun?.state) && !extra?.force) return;
+  p.aiRun = {state:'queued', model: model || tierModel(p), rule: extra?.rule || 'Run by you'};
+  updateAgentChip();
+  setTimeout(() => { p.aiRun.state = 'running'; updateAgentChip(); render(); }, 600 + delay);
+  setTimeout(() => {
+    (extra?.findings || []).forEach(t => THREADS.push(t));
+    const h = aiN(p,'h'), m = aiN(p,'m');
+    const raised = !!(h || (p.risk === 'high' && m) || (p.author.agent && m));
+    Object.assign(p.aiRun, {state:'done', ago:'just now', dur:`${1 + (runSeq % 3)}m ${10 + (runSeq * 17) % 50}s`, cost:0.08 + (runSeq % 5) * 0.07, raised,
+      reason: h ? `${h} high finding${h > 1 ? 's' : ''}` : m ? `${m} medium finding${m > 1 ? 's' : ''}` : ''});
+    runSeq++;
+    updateAgentChip(); render();
+    toast(`Review finished: !${p.num} · ${raised ? 'raised to you: ' + p.aiRun.reason : h || m ? 'findings added' : 'clean'}`);
+  }, 3200 + delay);
+  render();
+}
+
+// ---------- Settings: global → source → org/project → repo ----------
+function sel(key, opts, val){ return `<select data-set="${key}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`; }
+function txt(key, val, ph, type = 'text'){ return `<input type="${type}" data-set="${key}" value="${esc(val)}" placeholder="${esc(ph || '')}">`; }
+function tog(key, on){ return `<span class="tog ${on ? 'on' : ''}" data-tog="${key}"></span>`; }
+const browse = `<button class="btn sm" data-sdo="browse">Browse…</button>`;
+
+// badge saying where a value comes from, with Override / Reset
+function inh(k){
+  if (sScope === 'global') return '';
+  const r = resolve(k), s = scope(sScope);
+  if (r.from?.id === sScope) return s.level === 'source' && CREDKEYS.includes(k) ? '<span class="ovr">Set for this source</span>' : `<span class="ovr here">● Overridden here<a data-reset="${k}">Reset</a></span>`;
+  if (!r.from) return '<span class="ovr">Not set</span>';
+  return `<span class="ovr">Inherited from ${esc(r.from.short || r.from.name)}<a data-ovr="${k}">Override</a></span>`;
+}
+function row(label, k, ctl, hint){
+  const inherited = sScope !== 'global' && resolve(k).from?.id !== sScope;
+  return `<label>${label}</label><div class="fctl ${inherited ? 'inh' : ''}">${ctl}${inh(k)}</div>${hint ? `<span class="hint">${hint}</span>` : ''}`;
+}
+const descendantsRepos = id => SCOPES.filter(s => s.repo && chain(s.id).some(c => c.id === id));
+function exampleWt(){
+  const s = scope(sScope);
+  const r = s.repo ? s.repo : (descendantsRepos(sScope)[0]?.repo || 'Billing/billing-api');
+  const p = PRS.find(x => x.repo === r);
+  return `${SET.wtRoot}/${r.split('/').pop()}/pr-${p ? p.num : 1}`;
+}
+
+function engineForm(){
+  const G = sScope === 'global', tiers = E('tiers');
+  const model = row('Default model', 'defaultModel', sel('defaultModel', MODELS, E('defaultModel')));
+  const tierRow = `<label>Model per risk tier</label><div><div class="fctl">${tog('useTiers', E('useTiers'))}<span style="color:var(--muted)">Use a stronger model for riskier PRs</span>${inh('useTiers')}</div>
+      ${E('useTiers') ? `<div class="tiers">${['high','med','low'].map(t => `<div><span class="tier ${t}">${t.toUpperCase()}</span><select data-tier="${t}">${MODELS.slice(1).map(m => `<option value="${m[0]}" ${m[0] === tiers[t] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></div>`).join('')}</div><div style="margin-top:4px">${inh('tiers')}</div>` : ''}</div>`;
+  switch (E('engine')){
+    case 'cli': return `<div class="form">
+        ${G ? `<label>CLI command</label>${txt('cliPath', SET.cliPath)}<span class="hint">Found on PATH and signed in. Uses your existing Claude Code login and settings.</span>` : ''}
+        ${model}${tierRow}
+        <label>Tools allowed</label><div>Read-only: Read, Grep, Glob, git diff / log / show. No edits, no network.</div>
+        ${row('Max turns', 'maxTurns', txt('maxTurns', E('maxTurns')))}
+        ${G ? `<label>Timeout</label>${txt('timeout', SET.timeout)}` : ''}
+      </div>
+      <pre class="cmd"><span class="c"># runs inside the PR's worktree, never in your own checkout</span>
+cd ${exampleWt()}
+cat .review-queue/prompt.md | ${esc(SET.cliPath)} -p \\
+  --model ${E('useTiers') ? '{{tier_model}}' : E('defaultModel')} \\
+  --output-format json \\
+  --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \\
+  --max-turns ${esc(E('maxTurns'))}
+<span class="c"># JSON result: findings + total cost, parsed into the app and saved to SQLite</span></pre>`;
+    case 'api': return `<div class="form">
+        ${row('Anthropic API key', 'apiKeyRef', sel('apiKeyRef', ['Keychain: review-queue/anthropic','Keychain: review-queue/anthropic-client-b'], E('apiKeyRef')), 'Keys live in the OS keychain (macOS Keychain / Windows Credential Manager), never in the database.')}
+        ${model}${tierRow}
+        <label>Codebase context</label><div>The diff plus changed files and their direct imports, read from the worktree.</div>
+        <label></label><div><button class="btn sm" data-sdo="test">Test connection</button></div></div>`;
+    case 'licensed': return `<div class="form">
+        ${row('Agent CLI command', 'licCmd', txt('licCmd', E('licCmd')), 'Any agent CLI that can run non-interactively in a folder and print JSON. {{worktree}} and {{prompt_file}} are filled in per PR.')}
+        ${row('License key source', 'licKeySrc', sel('licKeySrc', [['file','License key file'],['keychain','Paste key (stored in OS keychain)'],['env','Already set in my environment']], E('licKeySrc')))}
+        ${E('licKeySrc') === 'file' ? row('License key file', 'licKeyPath', txt('licKeyPath', E('licKeyPath')) + browse, 'Override per project when a client project has its own license.')
+          : E('licKeySrc') === 'keychain' ? `<label>License key</label>${txt('licKey', '', 'XXXX-XXXX-XXXX-XXXX', 'password')}` : ''}
+        ${row('Pass key to agent as env var', 'licEnv', txt('licEnv', E('licEnv')))}
+        <label>Model</label><div style="color:var(--muted)">Set by the agent's own license and config.</div>
+        <label></label><div><button class="btn sm" data-sdo="validate">Validate license</button></div></div>
+      <pre class="cmd"><span class="c"># license read from ${E('licKeySrc') === 'file' ? esc(E('licKeyPath')) : E('licKeySrc') === 'keychain' ? 'the OS keychain' : 'your environment'} and passed only to this process</span>
+cd ${exampleWt()}
+${esc(E('licEnv'))}=•••• ${esc(E('licCmd').replace('{{worktree}}', '.').replace('{{prompt_file}}', '.review-queue/prompt.md'))}</pre>`;
+    case 'local': return `<div class="form">
+        ${row('Endpoint', 'localUrl', txt('localUrl', E('localUrl')), 'OpenAI-compatible. Ollama, LM Studio and llama.cpp server all work. Nothing leaves this machine.')}
+        ${row('Model', 'localModel', txt('localModel', E('localModel')))}
+        <label></label><div><button class="btn sm" data-sdo="test">Test endpoint</button></div></div>`;
+    case 'azure': return `<div class="form">
+        ${row('Endpoint', 'azureUrl', txt('azureUrl', E('azureUrl'), 'https://<resource>.openai.azure.com'))}
+        ${row('Deployment', 'azureDeploy', txt('azureDeploy', E('azureDeploy'), 'deployment name'))}
+        <label>Auth</label>${sel('azureAuth', ['Entra ID (az login)','API key (OS keychain)'], 'Entra ID (az login)')}
+        <label></label><div><button class="btn sm" data-sdo="test">Test connection</button></div></div>`;
+    case 'pragent': return `<div class="form">
+        <label>Source</label><div>Reads PR-Agent comments and its JSON artifact from the Build Validation (ADO) or Actions (GitHub) run.</div>
+        ${row('If no CI result', 'paFallback', sel('paFallback', ['Run claude -p locally','Show nothing'], E('paFallback')))}</div>`;
+  }
+}
+
+function tabFocus(){
+  const G = sScope === 'global';
+  const n = fireItems().length;
+  return `<div class="scard"><h3>Immediate action required</h3>
+    <p class="lead">The red bar at the top of Focus. A PR shows there while it meets any criterion that is on, and leaves as soon as it doesn't, so the list changes through the day. Keep it short: if everything is urgent, nothing is. ${G ? `Right now <b>${n}</b> items meet these criteria.` : 'Override any criterion or threshold for this scope, for example a shorter wait for a hotfix project.'}</p>
+    <table class="st"><thead><tr><th style="width:50px">On</th><th>Criterion</th><th>Threshold</th><th>Urgency</th>${G ? '' : '<th>Set at</th>'}</tr></thead><tbody>
+      ${FIRE.map(f => `<tr><td>${tog('fireOn_' + f.k, E('fireOn_' + f.k))}</td><td>${f.label}</td>
+        <td>${f.thr ? (f.thr[1] ? sel(f.thr[0], f.thr[1], E(f.thr[0])) : txt(f.thr[0], E(f.thr[0]))) : '<span style="color:var(--faint)">—</span>'}</td>
+        <td><span class="tier ${f.sev === 1 ? 'high' : f.sev === 2 ? 'med' : 'low'}">${['', 'NOW', 'TODAY', 'SOON'][f.sev]}</span></td>
+        ${G ? '' : `<td>${inh('fireOn_' + f.k)}${f.thr ? '<br>' + inh(f.thr[0]) : ''}</td>`}</tr>`).join('')}
+    </tbody></table>
+    ${G ? `<div class="form" style="margin-top:14px">
+      <label>Show at once</label>${sel('fireShow', ['2','3','5'], SET.fireShow)}
+      <label>Rotate every</label>${sel('fireRotate', ['5 s','8 s','15 s','Off'], SET.fireRotate)}
+      <span class="hint">Pauses while your pointer is over the bar. "1h" on a row hides it for an hour; it comes back if still urgent.</span>
+      <label>Desktop notification</label><div>${tog('fireNotify', SET.fireNotify)} <span style="color:var(--muted)">When something new becomes NOW-level urgent</span></div>
+    </div>` : ''}
+  </div>`;
+}
+
+function usedBy(preset){
+  const u = SCOPES.filter(s => s.id !== 'global' && OVR[s.id]?.preset === preset).map(s => s.short || s.name);
+  return [SET.preset === preset ? 'Global default' : null, ...u].filter(Boolean).join(', ') || 'nothing yet';
+}
+
+function tabAgent(){
+  const G = sScope === 'global';
+  return `<div class="scard"><h3>Engine and models</h3>
+    <p class="lead">${G ? 'Who does the agentic review by default. Runs on this machine; findings stay in the app until you post them.' : 'Use a different engine or model for this scope only, for example a local LLM where code may not leave the machine.'} ${inh('engine')}</p>
+    <div class="engines" style="grid-template-columns:repeat(3,1fr)">${ENGINES.map(e => `<div class="eng ${E('engine') === e.k ? 'on' : ''}" data-eng="${e.k}">${e.def ? '<div class="def">default</div>' : ''}<b>${e.name}</b>${e.sub}</div>`).join('')}</div>
+    ${engineForm()}
+  </div>
+  <div class="scard"><h3>Review prompt</h3>
+    <p class="lead">What the agent is asked to do for each PR. Presets live in one library; each scope picks which preset it uses.</p>
+    <div class="form" style="margin-bottom:10px">${row('Preset', 'preset', sel('preset', Object.keys(PROMPTS), E('preset')))}</div>
+    <textarea class="prompt" id="promptText">${esc(PROMPTS[E('preset')])}</textarea>
+    <div class="note">Editing changes the “${esc(E('preset'))}” preset everywhere it is used: ${esc(usedBy(E('preset')))}.</div>
+    <div class="vars">${PROMPT_VARS.map(v => `<code data-var="${v}">{{${v}}}</code>`).join('')}</div>
+    <div class="prow"><button class="btn sm ghost" data-sdo="reset">Reset preset</button><button class="btn sm" data-sdo="dup">Duplicate as new preset</button>
+      <span style="margin-left:auto">Test on</span><select id="testPr">${PRS.filter(p => sScope === 'global' || chain(repoScope(p)).some(c => c.id === sScope)).map(p => `<option>${esc(p.repo)} !${p.num}</option>`).join('')}</select><button class="btn sm primary" data-sdo="testprompt">Run test review</button></div>
+  </div>`;
+}
+
+function applies(r){
+  if (E('autoReview') === 'Off') return ['n', 'auto-review off here'];
+  if (!r.scopeIds) return ['y', 'yes'];
+  if (chain(sScope).some(c => r.scopeIds.includes(c.id))) return ['y', 'yes'];
+  if (r.scopeIds.some(id => chain(id).some(c => c.id === sScope))) return ['p', 'some repos'];
+  return ['n', 'no'];
+}
+function tabAuto(){
+  const G = sScope === 'global';
+  const scopeRows = `${row('Auto-review', 'autoReview', sel('autoReview', ['Use my rules','Low-risk fast path only','Off'], E('autoReview')))}
+      ${row('Raise to me when', 'raiseOn', sel('raiseOn', ['High findings, or medium on high-risk PRs','Any finding','High findings only'], E('raiseOn')))}`;
+  return `<div class="scard"><h3>Auto-detect and auto-review</h3>
+    <p class="lead">${G ? 'New PRs and new pushes are picked up automatically, reviewed by the rules below, and raised to you in Focus. By the time you look, every PR already has a review.' : 'Turn auto-review off, narrow it, or change what gets raised to you, for this scope only.'}</p>
+    <div class="form" style="margin-bottom:12px">
+      ${G ? `<label>Check for new PRs every</label>${sel('poll', ['1 min','2 min','5 min','15 min'], SET.poll)}
+      <label>On a new push</label><div>Re-review only what changed since the last reviewed commit (compared by content, survives force-push)</div>` : ''}
+      ${scopeRows}
+      ${G ? `<label>Never post automatically</label><div>${tog('neverPost', SET.neverPost)} <span style="color:var(--muted)">Findings stay in the app until you click Post to PR</span></div>
+      <label>Desktop notification when raised</label><div>${tog('notify', SET.notify)}</div>
+      <label>Morning digest of Focus</label><div>${tog('digest', SET.digest)}</div>` : ''}
+    </div>
+    <table class="st"><thead><tr>${G ? '<th style="width:50px">On</th>' : ''}<th>Rule</th><th>Scope</th><th>Model</th>${G ? '<th>Then</th>' : '<th>Applies here</th>'}</tr></thead><tbody>
+      ${RULES.map((r, i) => { const a = applies(r); return `<tr>${G ? `<td>${tog('rule' + i, r.on)}</td>` : ''}<td class="rule"><b>${r.name}</b><span class="w">${r.when}</span></td><td>${r.scope}</td><td>${r.model}</td>${G ? `<td>${r.then}</td>` : `<td><span class="applies ${r.on ? a[0] : 'n'}">${r.on ? a[1] : 'rule off'}</span></td>`}</tr>`; }).join('')}
+    </tbody></table>
+    <div class="prow" style="margin-top:10px">${G ? '<button class="btn sm" data-sdo="addrule">+ Add rule</button>' : '<span class="note" style="margin:0">Rules are defined once, at Global. Their scope decides where they apply.</span>'}<button class="btn sm ghost" data-do="sync">Simulate: check for new PRs now</button></div>
+  </div>`;
+}
+
+function repoRowsHTML(list){
+  return list.map(s => {
+    const r = REPOS[s.repo] || {path:null}, wts = r.path ? PRS.filter(p => p.repo === s.repo && p.aiRun?.state && p.aiRun.state !== 'none').length : 0;
+    return `<tr><td>${platChip({plat:platOf(s.id)})} <a class="lnk" data-scope="${s.id}">${esc(s.repo)}</a></td>
+      <td>${r.path ? `<span class="path">${r.path}</span>` : '<span style="color:var(--hi)">not found</span>'}</td>
+      <td>${r.path ? '<span class="ok-ic">✓</span> matched by git remote' : 'reviews run on the diff only'}</td>
+      <td class="mono">${wts}</td>
+      <td>${r.path ? '' : `<button class="btn sm" data-sdo="locate" data-repo="${esc(s.repo)}">Locate…</button> <button class="btn sm ghost" data-sdo="clone" data-repo="${esc(s.repo)}">Clone</button>`}</td></tr>`;
+  }).join('');
+}
+function tabLocal(){
+  const s = scope(sScope), G = s.level === 'global';
+  const setup = `${row('Install dependencies', 'setupCmd', tog('setupCmd', E('setupCmd')) + `<span style="color:var(--muted)">${E('setupCmd') ? 'On: runs the command below in each new worktree' : 'Off: the agent only reads code'}</span>`)}
+      ${E('setupCmd') ? row('Setup command', 'setupText', txt('setupText', E('setupText'))) : ''}`;
+  if (s.level === 'repo'){
+    const r = REPOS[s.repo] || {path:null}, ch = chain(sScope);
+    const remote = platOf(sScope) === 'gh' ? `git@github.com:${ch[1].name}/${s.name}.git` : `git@ssh.dev.azure.com:v3/${ch[2].short}/${ch[1].name}/${s.name}`;
+    const wts = r.path ? PRS.filter(p => p.repo === s.repo && p.aiRun?.state && p.aiRun.state !== 'none') : [];
+    return `<div class="scard"><h3>Local clone</h3>
+      <p class="lead">The agent reviews against your real codebase. Each PR gets its own worktree from this clone, so your checkout, branch and uncommitted work are never touched.</p>
+      <div class="form">
+        <label>Remote</label><div><span class="path">${remote}</span></div>
+        <label>Local clone</label><div class="fctl">${r.path ? `<span class="path">${r.path}</span> <span class="ok-ic">✓</span> matched by git remote` : '<span style="color:var(--hi)">Not found in your scan folders. Reviews see the diff only.</span>'}</div>
+        <label></label><div class="tacts">${r.path ? `<button class="btn sm" data-do="openwt" data-path="${r.path}">Open in VS Code</button><button class="btn sm" data-do="term" data-path="${r.path}">Open Terminal here</button><button class="btn sm ghost" data-sdo="change">Change folder…</button>`
+          : `<button class="btn sm primary" data-sdo="locate" data-repo="${esc(s.repo)}">Locate clone…</button><button class="btn sm" data-sdo="clone" data-repo="${esc(s.repo)}">Clone to ~/code</button>`}</div>
+        ${setup}
+      </div></div>
+    <div class="scard"><h3>Worktrees for this repo <span class="lvl">${wts.length}</span></h3>
+      <p class="lead">One per PR at <span class="path">${SET.wtRoot}/${s.name}/pr-&lt;n&gt;</span>, detached at the PR head. Removed ${SET.cleanup.toLowerCase()}.</p>
+      ${wts.length ? `<table class="st"><thead><tr><th>PR</th><th>Worktree</th><th>Review</th><th></th></tr></thead><tbody>${wts.map(p => `<tr><td>!${p.num} ${esc(p.title)}</td><td><span class="path">${wtPath(p)}</span></td><td>${p.aiRun.state}${p.aiRun.ago ? ' · ' + p.aiRun.ago : ''}</td>
+        <td style="white-space:nowrap"><button class="btn sm" data-do="openwt" data-pr="${p.id}">VS Code</button> <button class="btn sm" data-do="term" data-pr="${p.id}">Terminal</button> <button class="btn sm ghost" data-sdo="rmwt">Remove</button></td></tr>`).join('')}</tbody></table>` : '<div class="note">No worktrees right now.</div>'}
+    </div>`;
+  }
+  if (!G){
+    return `<div class="scard"><h3>Local code for ${esc(s.short || s.name)}</h3>
+      <p class="lead">Settings here apply to every repo below unless a repo overrides them.</p>
+      <div class="form" style="margin-bottom:12px">${setup}</div>
+      <table class="st"><thead><tr><th>Repo</th><th>Local clone</th><th>Match</th><th>Worktrees</th><th></th></tr></thead><tbody>${repoRowsHTML(descendantsRepos(sScope))}</tbody></table></div>`;
+  }
+  return `<div class="scard"><h3>Local repos and worktrees</h3>
+    <p class="lead">The app finds your local clone of each repo by matching git remotes in the scan folders, then creates a separate worktree for each PR. Click a repo to see its worktrees and override settings for it.</p>
+    <div class="prow">Scan folders ${SET.scan.map(f => `<span class="path">${f}</span>`).join(' ')} <button class="btn sm ghost" data-sdo="addfolder">Add folder…</button><button class="btn sm" data-sdo="rescan">Rescan</button></div>
+    <table class="st"><thead><tr><th>Repo</th><th>Local clone</th><th>Match</th><th>Worktrees</th><th></th></tr></thead><tbody>${repoRowsHTML(SCOPES.filter(x => x.repo))}</tbody></table>
+    <div class="form" style="margin-top:14px">
+      <label>Worktree location</label>${txt('wtRoot', SET.wtRoot)}
+      <span class="hint">One folder per PR: &lt;location&gt;/&lt;repo&gt;/pr-&lt;number&gt;. Shares the clone's object store, so it's fast and small.</span>
+      <label>Fetch</label><div>GitHub <span class="path">refs/pull/&lt;n&gt;/head</span> · ADO <span class="path">refs/pull/&lt;id&gt;/merge</span>, checked out detached. No local branches created.</div>
+      <label>Remove worktree</label>${sel('cleanup', ['When the PR merges or closes','After I approve','Manually'], SET.cleanup)}
+      <label>Also remove if idle for</label>${sel('idle', ['3 days','7 days','14 days'], SET.idle)}
+      <label>Disk cap</label>${sel('disk', ['10 GB','20 GB','50 GB'], SET.disk)}
+      ${setup}
+    </div></div>`;
+}
+
+function credStatus(id){
+  const from = resolve('apiMethod', id).from, n = CRED_NOTE[from?.id] || ['ok', ''];
+  return `${n[0] === 'ok' ? '<span class="pill ok">connected</span>' : '<span class="pill run">expiring soon</span>'}<div class="note">${esc(n[1])}</div>`;
+}
+function credSummary(id, kind){
+  const m = E(kind === 'api' ? 'apiMethod' : 'gitMethod', id), path = E(kind === 'api' ? 'apiPath' : 'gitPath', id);
+  return `<b>${esc(m)}</b>${path ? `<div><span class="path">${esc(path)}</span></div>` : ''}`;
+}
+function tabCreds(){
+  const s = scope(sScope);
+  if (s.level === 'global'){
+    const rowsS = SCOPES.filter(x => x.level === 'source' || CREDKEYS.some(k => OVR[x.id]?.[k] !== undefined && x.level !== 'source'));
+    return `<div class="scard"><h3>Credentials: PATs and SSH keys</h3>
+      <p class="lead">Set once per source, then override for a project or repo when it needs its own token or key: a project-scoped PAT, a service account, or a read-only deploy key. The app stores only file paths and keychain references. Secrets never go into the database.</p>
+      <table class="st"><thead><tr><th>Scope</th><th>API access (read PRs, post reviews)</th><th>Git access (fetch PR refs)</th><th>Status</th><th></th></tr></thead><tbody>
+        ${rowsS.map(x => `<tr><td>${x.level === 'source' ? platChip({plat:x.plat}) + ' <b>' + esc(x.short) + '</b>' : '<span style="padding-left:18px;color:var(--muted)">↳ override</span> ' + esc(x.name)}<div class="note">${levelName(x)}</div></td>
+          <td>${credSummary(x.id, 'api')}${x.level !== 'source' && OVR[x.id]?.apiMethod === undefined ? '<div class="note">inherited</div>' : ''}</td>
+          <td>${credSummary(x.id, 'git')}${x.level !== 'source' && OVR[x.id]?.gitMethod === undefined ? '<div class="note">inherited</div>' : ''}</td>
+          <td>${credStatus(x.id)}</td><td><button class="btn sm" data-sdo="testcred">Test</button> <button class="btn sm ghost" data-scope="${x.id}" data-stab="creds">Edit</button></td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="scard"><h3>Add a source</h3><div class="form">
+      <label>Platform</label>${sel('newPlat', ['GitHub','GitHub Enterprise Server','Azure DevOps Services','Azure DevOps Server'], SET.newPlat)}
+      <label>Organisation URL</label>${txt('newUrl', '', 'https://dev.azure.com/<org>')}
+      <label>API credential</label>${sel('newApi', ['PAT file','PAT in OS keychain','gh CLI login','Entra ID (az login)'], SET.newApi)}
+      <label>PAT file</label><div class="fctl">${txt('newPat', '', '~/.config/review-queue/<org>.pat')}${browse}</div>
+      <span class="hint">Readable only by you (chmod 600). The app warns if it isn't, and 14 days before the PAT expires.</span>
+      <label>Git access</label>${sel('newGit', ['SSH key','ssh-agent','HTTPS with the API PAT'], SET.newGit)}
+      <label>SSH private key</label><div class="fctl">${txt('newKey', '', '~/.ssh/id_ed25519')}${browse}</div>
+      <label></label><div><button class="btn sm primary" data-sdo="addorg">Test and add</button></div></div></div>`;
+  }
+  const plat = platOf(sScope);
+  const apiOpts = plat === 'gh' ? ['gh CLI login','PAT file','PAT in OS keychain','GitHub App'] : ['PAT file','PAT in OS keychain','Entra ID (az login)'];
+  const lead = {source:'Credentials for everything in this source. Projects and repos below inherit them unless they override.',
+    project:`Override when this ${(({source:'source', repo:'repository'})[s.level] || levelName(s))} needs its own token, for example a project-scoped PAT or a service account with different permissions.`,
+    repo:'Override for this repo only. Typical case: a read-only SSH deploy key for fetching.'}[s.level];
+  return `<div class="scard"><h3>Credentials for ${esc(s.short || s.name)}</h3>
+    <p class="lead">${lead}</p>
+    <div class="form">
+      ${row('API access', 'apiMethod', sel('apiMethod', apiOpts, E('apiMethod')))}
+      ${E('apiMethod') === 'PAT file' ? row('PAT file', 'apiPath', txt('apiPath', E('apiPath'), '~/.config/review-queue/<name>.pat') + browse, 'Path to a file that contains only the token. chmod 600.') : ''}
+      ${E('apiMethod') === 'PAT in OS keychain' ? row('Keychain entry', 'apiPath', txt('apiPath', E('apiPath'), 'review-queue/<name>')) : ''}
+      ${row('Git access', 'gitMethod', sel('gitMethod', ['SSH key','ssh-agent','HTTPS with the API PAT'], E('gitMethod')))}
+      ${E('gitMethod') === 'SSH key' ? row('SSH private key', 'gitPath', txt('gitPath', E('gitPath'), '~/.ssh/id_ed25519') + browse, 'Passphrase-protected keys are unlocked through ssh-agent; the app never stores the passphrase.') : ''}
+      <label>Status</label><div>${credStatus(sScope)}</div>
+      <label></label><div class="tacts"><button class="btn sm primary" data-sdo="testcred">Test API and git fetch</button></div>
+    </div></div>`;
+}
+
+function tabLimits(){
+  return `<div class="scard"><h3>Limits and budget</h3>
+    <div class="form">
+      <label>Reviews at the same time</label>${sel('concurrency', [['1','1'],['2','2'],['4','4']], String(SET.concurrency))}
+      <label>Max reviews</label><div style="display:flex;gap:8px;align-items:center">${sel('perHour', ['10','20','40'], String(SET.perHour))} per hour · ${sel('perDay', ['60','120','300'], String(SET.perDay))} per day</div>
+      <label>API spend cap</label>${sel('spendCap', ['$10 / day','$25 / day','$100 / day','No cap'], SET.spendCap)}
+      <label>Skip PRs larger than</label>${sel('skipOver', ['2,000 lines','5,000 lines','No limit'], SET.skipOver)}
+      <span class="hint">Larger PRs get a “request split” suggestion instead of a review.</span>
+      <label>Only on power adapter</label><div>${tog('acOnly', SET.acOnly)} <span style="color:var(--muted)">Pause auto-review on battery</span></div>
+    </div>
+    <div class="kpis"><div class="tile"><div class="l">Reviews today</div><div class="v">37</div></div><div class="tile"><div class="l">Median duration</div><div class="v">1m 48s</div></div><div class="tile"><div class="l">Cost today</div><div class="v">$6.12</div></div><div class="tile"><div class="l">Raised to you</div><div class="v">9</div></div></div>
+  </div>`;
+}
+function tabStorage(){
+  return `<div class="scard"><h3>Local storage (SQLite)</h3>
+    <p class="lead">Everything the app keeps lives in one SQLite file on this machine. Nothing is sent anywhere other than GitHub, Azure DevOps and the AI engine you choose.</p>
+    <div class="form">
+      <label>Database file</label><div class="fctl">${txt('dbPath', SET.dbPath)}<button class="btn sm ghost" data-sdo="reveal">Show in Finder</button></div>
+      <label>Size</label><div>48 MB · WAL mode · last vacuum 3 days ago</div>
+      <label>Stored</label><div>PR and thread cache, review runs and findings, viewed files and last-reviewed commits, draft comments, settings and every scope override, prompts and rules, queue metrics for Team health</div>
+      <label>Not stored</label><div>Tokens, PATs, SSH keys, license keys and API keys: only their file paths or keychain references</div>
+      <label>Keep review runs for</label>${sel('retention', ['30 days','90 days','1 year'], SET.retention)}
+      <label></label><div class="tacts"><button class="btn sm" data-sdo="export">Export settings and prompts</button><button class="btn sm ghost" data-sdo="backup">Back up database</button><button class="btn sm ghost" data-sdo="vacuum">Vacuum</button><button class="btn sm warn" data-sdo="clearcache">Clear cache</button></div>
+    </div></div>`;
+}
+
+const STABS = [['focus','Focus and urgency'],['agent','Review agent'],['auto','Auto-review'],['local','Local code and worktrees'],['creds','Credentials'],['limits','Limits and budget',1],['storage','Local storage',1]];
+function renderSettings(){
+  const s = scope(sScope), G = s.level === 'global';
+  const kids = id => SCOPES.filter(x => x.parent === id);
+  const node = (x, d) => { const n = ovrKeys(x).length;
+    const tag = x.level === 'source' ? platChip({plat:x.plat}) : x.level === 'project' ? `<span class="lt">${platOf(x.id) === 'gh' ? 'org' : 'project'}</span>` : '';
+    return `<div class="sn l${d} ${x.id === sScope ? 'on' : ''}" data-scope="${x.id}">${tag}<span>${esc(x.level === 'source' ? x.short : x.name)}</span>${n ? `<span class="oc" title="${n} setting${n > 1 ? 's' : ''} overridden here">${n}</span>` : ''}</div>` + kids(x.id).map(k => node(k, d + 1)).join(''); };
+  $('#stree').innerHTML = `<div class="sth">Settings scope</div><div class="stn">Global defaults cascade to each source, project and repo. Pick a level to override it there.</div>`
+    + node(scope('global'), 0) + `<div class="note" style="margin:10px 8px"><span class="sn" style="display:inline;padding:0"><span class="oc">2</span></span> = settings overridden at that level</div><div style="margin:8px"><button class="btn sm" data-stab="creds" data-scope="global">+ Add source</button></div>`;
+  const ch = chain(sScope).reverse(), n = ovrKeys(s).length;
+  $('#shead').innerHTML = `<div class="crumbs">${ch.map(c => c.id === sScope ? esc(c.short || c.name) : `<a data-scope="${c.id}">${esc(c.short || c.name)}</a>`).join(' › ')}</div>
+    <h2>${esc(s.name)} <span class="lvl">${levelName(s)}</span></h2>
+    <div class="ssub">${G ? 'Defaults for every source, project and repo. Anything set lower down overrides these.' : `Effective settings for this ${(({source:'source', repo:'repository'})[s.level] || levelName(s))}. ${n ? `<b>${n}</b> overridden here` : 'Nothing overridden here yet'}; every other value shows where it comes from. Change a value to override it here.`}</div>
+    <div class="stabs">${STABS.map(([k, l, g]) => `<button class="${sTab === k ? 'on' : ''}" data-stab="${k}">${l}${g && !G ? '<span class="g">global</span>' : ''}</button>`).join('')}</div>`;
+  const gonly = `<div class="gonly">These settings apply to the whole app, so they are set once at Global. <button class="btn sm" data-scope="global">Go to Global</button></div>`;
+  $('#sbody').innerHTML = ({focus:tabFocus, agent:tabAgent, auto:tabAuto, local:tabLocal, creds:tabCreds,
+    limits:() => G ? tabLimits() : gonly, storage:() => G ? tabStorage() : gonly})[sTab]();
+}
+
+let incomingDone = false;
+function simulateIncoming(){
+  if (incomingDone){ toast('Synced. No new PRs.'); return; }
+  incomingDone = true;
+  const p = {id:12, plat:'gh', org:'contoso', repo:'web-portal', num:2312, title:'Add CSV export to invoice list',
+    author:{agent:'Claude Code', by:'Ana R.'}, risk:'med', riskWhy:'src/billing-ui/**', add:128, del:4, files:4,
+    checks:'running', appr:[0,1], conflict:false, ageH:0, slaH:18, aiLow:1, wi:'#2305', stack:null, team:'Billing',
+    views:['mine','team','agent'], aiRun:{state:'none'},
+    summary:'Adds an Export CSV button to the invoice list and a client-side CSV writer for the visible rows.',
+    why:[['New agent PR in your team',10],['Auto-review: high finding',20]],
+    diff:[{p:'src/billing-ui/exportCsv.ts', st:'new', h:[{o:0,n:1,t:
+`+import { Invoice } from './types';
++
++export function toCsv(invoices: Invoice[]): string {
++  const header = 'number,date,total,customer,email,phone';
++  const rows = invoices.map((i) =>
++    [i.number, i.date, i.total, i.customer.name, i.customer.email, i.customer.phone].join(','));
++  return [header, ...rows].join('\\n');
++}`}]}]};
+  PRS.push(p);
+  toast('New PR detected: web-portal !2312 (agent). Auto-review started by rule “Agent PRs in my teams”.');
+  runReview(p, 'claude-sonnet-5-5', 400, {rule:'Agent PRs in my teams', findings:[
+    {id:'t20', pr:12, file:'src/billing-ui/exportCsv.ts', line:6, kind:'ai', sev:'h', status:'suggested',
+     comments:[{who:'Claude review', when:'now', body:'Export includes customer email and phone. The page checks invoices:read but not customers:pii:read, so users without PII access can download it.'}]},
+    {id:'t21', pr:12, file:'src/billing-ui/exportCsv.ts', line:6, kind:'ai', sev:'m', status:'suggested',
+     comments:[{who:'Claude review', when:'now', body:'Values are joined with commas without quoting. Customer names containing commas break the columns.'}]}]});
+}
+function ageCell(p){
+  const pct = Math.min(100, p.ageH / (p.slaH * 2) * 100);
+  const col = p.ageH > p.slaH ? 'var(--hi)' : p.ageH > p.slaH * .66 ? 'var(--med)' : 'var(--lo)';
+  return `<div class="mono">${p.ageH}h</div><div class="bar"><span style="width:${pct}%;background:${col}"></span></div>`;
+}
+
+function threadHTML(t, where){
+  const p = PR(t.pr);
+  let st = '';
+  if (t.status === 'draft') st = '<span class="stt dr">draft · sends with your review</span>';
+  else if (t.kind === 'ai' && t.status === 'suggested') st = `<span class="tier ${t.sev === 'h' ? 'high' : 'med'}">${t.sev === 'h' ? 'HIGH' : 'MED'}</span><span class="stt ai">AI suggestion · not posted</span>`;
+  else if (t.kind === 'bot') st = '<span class="stt">pipeline</span>';
+  else if (t.status === 'info') st = '<span class="stt">note</span>';
+  else if (t.status === 'resolved') st = '<span class="stt ok">resolved</span>';
+  else if (t.waiting === 'me') st = '<span class="stt me">waiting on you</span>';
+  else if (t.waiting === 'author') st = '<span class="stt">waiting on author</span>';
+  else if (t.waiting === 'reviewer') st = '<span class="stt">waiting on reviewer</span>';
+  const loc = t.file ? `${t.file.split('/').pop()}:${t.line}` : 'PR conversation';
+  const locEl = where === 'diff' ? '' : (t.file ? `<button class="locbtn" data-goto="${t.id}" title="Jump to line in diff">${esc(loc)}</button>` : `<span class="locbtn plain">${loc}</span>`);
+  const ctx = where !== 'diff' && t.file ? `<div class="ctxline"><span>${t.line}</span>${esc(lineText(p, t.file, t.line))}</div>` : '';
+  const cms = t.comments.map(c => `<div class="cm"><div class="cmh"><span class="av ${c.who === ME ? 'me' : ''} ${t.kind === 'ai' ? 'ai' : ''}">${t.kind === 'ai' ? 'AI' : initials(c.who)}</span><b>${esc(c.who)}</b><span class="when">${c.when}</span></div><div class="cmb">${esc(c.body)}</div></div>`).join('');
+  let acts = '';
+  if (t.kind === 'ai' && t.status === 'suggested')
+    acts = `<div class="tacts"><button class="btn sm" data-tact="post" data-tid="${t.id}">Post to PR</button><button class="btn sm ghost" data-tact="dismiss" data-tid="${t.id}">Dismiss</button><button class="btn sm ghost" data-tact="ask" data-tid="${t.id}">Ask about this</button></div>`;
+  else if (t.status === 'open')
+    acts = `<div class="reply"><textarea placeholder="Reply… (⌘↵ to send, Markdown and @mentions work)" data-rin="${t.id}">${esc(DR.reply[t.id] || '')}</textarea><div class="tacts"><button class="btn sm ghost" data-tact="resolve" data-tid="${t.id}">Resolve</button><button class="btn sm primary" data-tact="reply" data-tid="${t.id}">Reply</button></div></div>`;
+  else if (t.status === 'resolved')
+    acts = `<div class="tacts"><button class="btn sm ghost" data-tact="reopen" data-tid="${t.id}">Reopen</button></div>`;
+  else if (t.status === 'draft')
+    acts = `<div class="tacts"><button class="btn sm ghost" data-tact="discard" data-tid="${t.id}">Discard draft</button></div>`;
+  return `<div class="thread ${t.status} k-${t.kind}" ${where === 'diff' ? `id="dt-${t.id}"` : ''}><div class="th">${locEl}${st}</div>${ctx}${cms}${acts}</div>`;
+}
+
+function readinessHTML(p){
+  const rows = [
+    [p.checks === 'pass', 'Required checks', p.checks === 'pass' ? 'build, test, lint, security scan' : p.checks === 'fail' ? 'test (android) failing' : 'test running, 6m'],
+    [p.appr[0] >= p.appr[1], 'Approvals', `${p.appr[0]}/${p.appr[1]} (${p.risk === 'high' ? 'high-risk tier: 2 incl. code owner' : '1 required'})`],
+    [!openHuman(p), 'Threads', openHuman(p) ? `${openHuman(p)} unresolved` : 'none open'],
+    [!p.conflict, 'Conflicts', p.conflict ? 'conflicts with main' : 'none'],
+    [!!owner(p), 'Accountable human', owner(p) || 'none: assign or auto-close in 3 days'],
+    [p.wi !== 'none linked', 'Linked work item', p.wi],
+  ];
+  return rows.map(c => `<div class="check"><span class="ic ${c[0] ? 'ok-ic' : 'bad-ic'}">${c[0] ? '✓' : '✗'}</span><span style="width:118px;color:var(--muted);flex:none">${c[1]}</span><span>${esc(c[2])}</span></div>`).join('');
+}
+function provenanceHTML(p){
+  return `<dl class="kv">
+    <dt>Written by</dt><dd>${p.author.human ? p.author.human + ' (human)' : p.author.agent + ' (agent)'}</dd>
+    <dt>Directed by</dt><dd>${p.author.human ? 'n/a' : (p.author.by || '<span style="color:var(--hi)">nobody assigned</span>')}</dd>
+    <dt>Work item</dt><dd>${esc(p.wi)}</dd>
+    <dt>Risk tier from</dt><dd class="mono" style="font-size:11px">${esc(p.riskWhy)}</dd>
+    <dt>Stack</dt><dd>${p.stack ? `${p.stackName}, ${p.stack}` : 'standalone'}</dd></dl>`;
+}
+function whyHTML(p){
+  return `<ul class="why">${p.why.map(w => `<li>${w[0]} <span class="pts">${w[1] > 0 ? '+' : ''}${w[1]}</span></li>`).join('')}</ul>`;
+}
+
+// ---------- QUEUE MODE ----------
+function renderQueueCenter(){
+  const L = list();
+  if (!L.find(p => p.id === selId)) selId = L[0]?.id ?? null;
+  const head = `<div class="qhead">
+      <div class="qrow"><h2>${VIEWS[view][0]}</h2>
+        <span style="margin-left:auto"></span>
+        <button class="btn primary" data-do="next">Next PR <kbd>n</kbd></button></div>
+      <div class="sub">${view === 'convo' ? THREADS.filter(waitingMe).length + ' threads on ' + L.length + ' PRs' : L.length + ' PRs'} · ${VIEWS[view][1]}</div>
+      ${view === 'convo' ? '' : `<div class="qtools">
+        Group by <select id="groupSel">${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}" ${k === groupBy ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <span style="margin-left:8px">Select:</span>
+        <button class="qs" data-qs="approvable">Approvable</button>
+        <button class="qs" data-qs="unowned">Unowned agent</button>
+        <button class="qs" data-qs="big">Over budget</button>
+        <button class="qs" data-qs="failing">Failing checks</button>
+        <button class="qs" data-qs="stale">Past p75</button>
+        ${checked.size ? `<button class="qs" data-qs="none">Clear (${checked.size})</button>` : ''}
+      </div>`}
+    </div>`;
+  if (view === 'convo') { $('#qcenter').innerHTML = head + renderInbox(L); return; }
+
+  let groups;
+  if (groupBy === 'none') groups = [{key:null, items:L}];
+  else {
+    const m = new Map();
+    L.forEach(p => { const k = groupKey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+    groups = [...m.entries()].map(([key, items]) => ({key, items})).sort((a, b) => Math.max(...b.items.map(score)) - Math.max(...a.items.map(score)));
+  }
+  const allChecked = L.length && L.every(p => checked.has(p.id));
+  let rank = 0;
+  const body = groups.map((g, gi) => {
+    const gAll = g.items.every(p => checked.has(p.id));
+    const appr = g.items.filter(p => !approveBlock(p)).length;
+    const waitN = g.items.filter(p => p.ageH > p.slaH).length;
+    const gh = g.key === null ? '' : `<tr class="grp"><td class="cb"><input type="checkbox" data-grp="${gi}" ${gAll ? 'checked' : ''}></td>
+      <td colspan="9">${esc(g.key)} <span class="gs">${g.items.length} PRs${appr ? ` · ${appr} approvable` : ''}${waitN ? ` · ${waitN} past p75` : ''}</span></td></tr>`;
+    return gh + g.items.map(p => {
+      rank++;
+      const w = myWaiting(p.id).length;
+      return `<tr class="row ${p.id === selId ? 'sel' : ''} ${checked.has(p.id) ? 'chk' : ''}" data-id="${p.id}">
+        <td class="cb"><input type="checkbox" data-pick="${p.id}" ${checked.has(p.id) ? 'checked' : ''}></td>
+        <td class="score">${score(p)}</td>
+        <td><div class="title">${esc(p.title)}</div>
+          <div class="meta">${platChip(p)}${esc(p.repo)} !${p.num} <a class="ext" data-web="${p.id}" title="Open in ${platName(p)}">↗</a>
+            ${p.since ? `<span class="pill me">${p.since.commits} new commits since your review</span>` : ''}
+            ${w ? `<span class="pill me">${w} ${w > 1 ? 'replies' : 'reply'} waiting on you</span>` : ''}
+            ${p.stack ? `<span style="font-size:11px">stack ${p.stack}</span>` : ''}</div></td>
+        <td>${whoCell(p)}</td>
+        <td><span class="tier ${p.risk}">${p.risk.toUpperCase()}</span></td>
+        <td><div class="size"><span class="a">+${p.add.toLocaleString()}</span> <span class="d">−${p.del.toLocaleString()}</span></div><div class="meta">${p.files} files${p.add + p.del > 1000 ? ' · <b class="d">over budget</b>' : ''}</div></td>
+        <td>${readyCell(p)}</td>
+        <td class="ai">${aiCell(p)}</td>
+        <td class="age">${ageCell(p)}</td></tr>`;
+    }).join('');
+  }).join('');
+  $('#qcenter').innerHTML = head + `<table class="q"><thead><tr>
+      <th class="cb"><input type="checkbox" id="allBox" ${allChecked ? 'checked' : ''}></th><th>Score</th><th>Pull request</th><th>Author</th><th>Risk</th><th>Size</th><th>Merge readiness</th><th>AI</th><th>Waiting</th>
+    </tr></thead><tbody>${body || `<tr><td colspan="9" style="padding:30px;text-align:center;color:var(--muted)">Nothing here.</td></tr>`}</tbody></table>`;
+}
+
+function renderInbox(L){
+  if (!L.length) return '<div class="inbox"><div style="padding:30px;text-align:center;color:var(--muted)">No one is waiting on you.</div></div>';
+  return `<div class="inbox">${L.map(p => `
+    <div class="igroup ${p.id === selId ? 'sel' : ''}">
+      <div class="ig-h" data-focus="${p.id}">${platChip(p)}<span class="title">${esc(p.title)}</span><span style="color:var(--muted);font-size:12px">${esc(p.repo)} !${p.num}</span>
+        <button class="btn sm" data-review="${p.id}">Open review</button></div>
+      ${myWaiting(p.id).map(t => threadHTML(t, 'inbox')).join('')}
+    </div>`).join('')}</div>`;
+}
+
+// ---------- ACTION COLUMN ----------
+const BULK = [
+  {k:'review', label:'Run AI review', desc:'Queue an agentic review, each in its own worktree', elig:p => !['running','queued'].includes(p.aiRun?.state), why:() => 'already reviewing', cls:'primary'},
+  {k:'approve', label:'Approve', desc:'Low risk, checks green, no open AI findings', elig:p => !approveBlock(p), why:p => approveBlock(p), cls:'good'},
+  {k:'automerge', label:'Merge when ready', desc:'Auto-merge (GitHub) / auto-complete (ADO) once approvals and checks pass', elig:p => p.checks !== 'fail' && !p.conflict, why:p => p.checks === 'fail' ? 'checks failing' : 'has conflicts'},
+  {k:'assign', label:'Assign reviewer', desc:'Lowest-load reviewer on each owning team', elig:() => true},
+  {k:'owner', label:'Assign owner', desc:'Agent PRs with no accountable human', elig:p => !owner(p), why:() => 'already has an owner'},
+  {k:'rerun', label:'Re-run checks', desc:'Failing or stuck pipelines and workflows', elig:p => p.checks !== 'pass', why:() => 'checks already green'},
+  {k:'split', label:'Request split', desc:'Ask for stacked PRs under the size budget', elig:p => p.add + p.del > 1000, why:() => 'within size budget'},
+  {k:'label', label:'Add label / tag', desc:'Applies a GitHub label or ADO tag', elig:() => true},
+  {k:'snooze', label:'Snooze 4h', desc:'Hide from your queue until later', elig:() => true},
+  {k:'close', label:'Close', desc:'Unowned agent PRs only, with a comment', elig:p => !owner(p) && !!p.author.agent, why:() => 'only unowned agent PRs', cls:'warn'},
+];
+
+function renderBulk(){
+  const S = PRS.filter(p => checked.has(p.id));
+  const gh = S.filter(p => p.plat === 'gh').length, ado = S.length - gh;
+  const r = k => S.filter(p => p.risk === k).length;
+  let html = `<div class="bulkhead"><h3>${S.length} PRs selected <button class="btn sm ghost" data-do="clear">Clear <kbd>esc</kbd></button></h3>
+    <div class="mix">${gh ? `<span class="pill">${platChip({plat:'gh'})} ${gh}</span>` : ''}${ado ? `<span class="pill">${platChip({plat:'ado'})} ${ado}</span>` : ''}
+      ${r('high') ? `<span class="tier high">${r('high')} HIGH</span>` : ''}${r('med') ? `<span class="tier med">${r('med')} MED</span>` : ''}${r('low') ? `<span class="tier low">${r('low')} LOW</span>` : ''}</div>
+    <div class="note">Each action runs only on the PRs it applies to, on both platforms. You confirm before anything is sent.</div></div>`;
+  if (pendingBulk){
+    const a = BULK.find(b => b.k === pendingBulk);
+    const yes = S.filter(a.elig), no = S.filter(p => !a.elig(p));
+    html += `<div class="confirm"><h4>${a.label}: ${yes.length} of ${S.length} PRs</h4>
+      <ul>${yes.map(p => `<li>${platChip(p)} ${esc(p.title)}</li>`).join('')}</ul>
+      ${no.length ? `<div style="font-size:12px;font-weight:600">Skipped</div><ul class="skip">${no.map(p => `<li>${esc(p.title)}: ${a.why(p)}</li>`).join('')}</ul>` : ''}
+      <div class="tacts"><button class="btn ${a.cls === 'warn' ? 'warn' : 'primary'}" data-do="bulkgo">${a.label} ${yes.length}</button><button class="btn ghost" data-do="bulkcancel">Cancel</button></div></div>`;
+  }
+  html += BULK.map(b => { const n = S.filter(b.elig).length; return `<div class="bact"><button class="btn ${b.cls || ''}" data-bulk="${b.k}" ${n ? '' : 'disabled'}><span>${b.label}</span><span class="mono">${n}</span></button><span class="ds">${b.desc}</span></div>`; }).join('');
+  return html;
+}
+
+function renderQueueActions(){
+  const el = $('#qact');
+  if (checked.size >= 2){ el.innerHTML = renderBulk(); return; }
+  const p = PR(selId);
+  if (!p){ el.innerHTML = '<div class="sec" style="color:var(--muted)">Select a PR</div>'; return; }
+  const blk = approveBlock(p), waits = myWaiting(p.id);
+  el.innerHTML = `
+    <div class="ahead"><div class="meta">${platChip(p)}${esc(p.org)} / ${esc(p.repo)} !${p.num} <span class="tier ${p.risk}">${p.risk.toUpperCase()} RISK</span></div><h3>${esc(p.title)}</h3>
+      <div style="margin-top:8px">${openBtn(p)}</div></div>
+    <div class="abtns">
+      <button class="btn primary wide" data-review="${p.id}"><span>Review ${p.since ? 'changes since your review' : 'diff and comments'}</span><kbd>enter</kbd></button>
+      <button class="btn good" data-do="approve" ${blk ? 'disabled' : ''} title="${blk ? 'Needs diff review: ' + blk : ''}"><span>Approve</span><kbd>a</kbd></button>
+      <button class="btn" data-do="changes"><span>Request changes</span><kbd>r</kbd></button>
+      <button class="btn" data-do="automerge"><span>Merge when ready</span></button>
+      <button class="btn" data-do="snooze"><span>Snooze</span><kbd>s</kbd></button>
+      ${owner(p) ? `<button class="btn wide" data-do="assign"><span>Reassign</span></button>` : `<button class="btn warn wide" data-do="owner"><span>Assign owner</span></button>`}
+      ${blk ? `<div class="wide why-block">Quick approve is off: ${blk}.</div>` : ''}
+    </div>
+    ${agentSecHTML(p)}
+    ${waits.length ? `<div class="sec"><h5>Waiting on you <span>${waits.length}</span></h5>${waits.map(t => threadHTML(t, 'panel')).join('')}</div>` : ''}
+    <details class="sec" open><summary><span>AI summary</span></summary><div class="summary">${esc(p.summary)}</div></details>
+    <details class="sec"><summary><span>Merge readiness</span><span>${p.checks === 'pass' && p.appr[0] >= p.appr[1] && !p.conflict ? 'ready' : 'not ready'}</span></summary>${readinessHTML(p)}</details>
+    <details class="sec"><summary><span>Ranking and provenance</span><span>score ${score(p)}</span></summary>${whyHTML(p)}<div style="margin-top:10px">${provenanceHTML(p)}</div></details>`;
+}
+
+// ---------- REVIEW MODE ----------
+function renderMini(){
+  const L = navList();
+  $('#mini').innerHTML = `<h4><span>${curTab === 'focus' ? 'Focus' : VIEWS[view][0]}</span><span>${L.length}</span></h4>` + L.map(p => {
+    const w = myWaiting(p.id).length;
+    return `<div class="mi ${p.id === selId ? 'sel' : ''}" data-mi="${p.id}"><div class="t">${esc(p.title)}</div>
+      <div class="m">${platChip(p)}<span class="tier ${p.risk}">${p.risk.toUpperCase()}</span><span class="mono">${score(p)}</span>${w ? `<span class="pill me">${w} waiting</span>` : ''}</div></div>`;
+  }).join('');
+}
+
+function renderDiff(){
+  const p = PR(selId); if (!p) return;
+  const m = diffMode[p.id] || (p.since ? 'since' : 'all');
+  const files = p.diff.filter(f => m === 'all' || f.since !== false);
+  if (curFile >= files.length) curFile = 0;
+  const vN = p.diff.filter(f => viewed.has(p.id + '|' + f.p)).length;
+  let html = `<div class="dhead">
+    <div class="r1"><button class="btn sm" data-do="back">← ${curTab === 'focus' ? 'Focus' : 'Queue'} <kbd>esc</kbd></button>${platChip(p)}<h2>${esc(p.title)}</h2><span class="tier ${p.risk}">${p.risk.toUpperCase()}</span>${openBtn(p)}</div>
+    <div class="r2">${esc(p.repo)} !${p.num} · ${whoCell(p).replace(/<\/?div[^>]*>/g, '')}
+      ${p.since ? `<span class="seg"><button class="${m === 'since' ? 'on' : ''}" data-dm="since">Since your review (iter ${p.since.from}→${p.since.to})</button><button class="${m === 'all' ? 'on' : ''}" data-dm="all">All changes</button></span>${p.since.forced ? '<span>force-pushed: compared by content, not commits</span>' : ''}` : ''}
+      <span style="margin-left:auto">${vN}/${p.diff.length} files viewed</span></div>
+    <div class="fstrip">${files.map((f, i) => `<span class="fchip ${viewed.has(p.id + '|' + f.p) ? 'v' : ''} ${i === curFile ? 'cur' : ''}" data-fj="${i}">${esc(f.p.split('/').pop())}</span>`).join('')}</div>
+  </div>`;
+  if (p.files > p.diff.length * 20) html += `<div class="banner">Large PR: ${p.files} files. Showing the files the AI ranked riskiest first; the rest stream in as you scroll.</div>`;
+  html += files.map((f, i) => {
+    const key = p.id + '|' + f.p, isV = viewed.has(key);
+    const add = f.h.reduce((s, h) => s + h.t.split('\n').filter(l => l[0] === '+').length, 0);
+    const del = f.h.reduce((s, h) => s + h.t.split('\n').filter(l => l[0] === '-').length, 0);
+    let rows = '';
+    if (!isV) {
+      lines(f).forEach(r => {
+        if (r.type === 'hunk') { rows += `<tr class="hunk"><td class="ln"></td><td class="ln"></td><td class="code">${r.txt}</td></tr>`; return; }
+        rows += `<tr class="${r.type} ln-row"><td class="ln">${r.o}</td><td class="ln">${r.type !== 'del' ? `<button class="plus" data-cm="${i}|${r.n}" title="Comment on this line">+</button>` : ''}${r.n}</td><td class="code">${esc(r.txt) || ' '}</td></tr>`;
+        if (r.type === 'del') return;
+        THREADS.filter(t => t.pr === p.id && t.file === f.p && t.line === r.n && t.status !== 'dismissed')
+          .forEach(t => { rows += `<tr class="trow"><td colspan="3">${threadHTML(t, 'diff')}</td></tr>`; });
+        if (composer && composer.pr === p.id && composer.file === f.p && composer.line === r.n)
+          rows += `<tr class="trow"><td colspan="3"><div class="composer"><textarea id="compText" placeholder="Comment on line ${r.n}…  Markdown and suggestions work. ⌘↵ adds it to your review.">${esc(DR.comp)}</textarea>
+            <div class="tacts"><button class="btn sm ghost" data-do="cmcancel">Cancel</button><button class="btn sm" data-do="cmnow">Comment now</button><button class="btn sm primary" data-do="cmadd">Add to review</button></div></div></td></tr>`;
+      });
+    }
+    return `<div class="file ${i === curFile ? 'cur' : ''}" id="file-${i}"><div class="fh"><span class="p">${esc(f.p)}</span>
+      ${f.st === 'new' ? '<span class="fst new">new</span>' : ''}${p.since && f.since !== false ? '<span class="fst since">changed since your review</span>' : ''}
+      <span class="size"><span class="a">+${add}</span> <span class="d">−${del}</span></span>
+      <label><input type="checkbox" data-viewed="${esc(f.p)}" ${isV ? 'checked' : ''}> Viewed</label></div>
+      ${isV ? '<div class="collapsedf">Marked viewed. It reopens automatically if the file changes.</div>' : `<table class="diff">${rows}</table>`}</div>`;
+  }).join('');
+  $('#diff').innerHTML = html;
+  if (composer) setTimeout(() => $('#compText')?.focus(), 0);
+}
+
+function renderReviewActions(){
+  const p = PR(selId); if (!p) return;
+  const T = threadsOf(p.id).filter(t => t.status !== 'dismissed');
+  const drafts = T.filter(t => t.status === 'draft');
+  const f = {
+    me: t => waitingMe(t),
+    open: t => ['open', 'suggested', 'draft', 'info'].includes(t.status),
+    ai: t => t.kind === 'ai',
+    all: () => true,
+  };
+  const order = t => t.status === 'draft' ? 0 : waitingMe(t) ? 1 : t.kind === 'ai' && t.status === 'suggested' ? 3 : t.status === 'open' ? 2 : t.status === 'resolved' ? 5 : 4;
+  const shown = T.filter(f[convFilter]).sort((a, b) => order(a) - order(b));
+  const cnt = k => T.filter(f[k]).length;
+  const resolvedN = T.filter(t => t.status === 'resolved').length;
+  const blk = isMine(p);
+  $('#ract').innerHTML = `
+    <div class="submit">
+      <div class="drafts"><span>Your review · <b>${drafts.length}</b> draft line comment${drafts.length === 1 ? '' : 's'}</span>${openBtn(p)}</div>
+      <div class="editor ${bigEditor ? 'big' : ''}">
+        <div class="etb"><button data-md="bold" title="Bold"><b>B</b></button><button data-md="italic" title="Italic"><i>I</i></button><button data-md="code" title="Code">&lt;/&gt;</button><button data-md="link">Link</button><button data-md="list">• List</button><button data-md="mention" title="Mention someone">@</button><button data-md="suggest" title="Insert a suggested change">± Suggestion</button>
+          <span class="sp"></span><button data-do="expand" title="Resize the editor">${bigEditor ? '⤡ Smaller' : '⤢ Bigger'}</button></div>
+        <textarea id="reviewBody" placeholder="Write your review. Markdown supported.${drafts.length ? ` Your ${drafts.length} draft line comment${drafts.length > 1 ? 's' : ''} post with it.` : ''}">${esc(DR.review[p.id] || '')}</textarea>
+        <div class="efoot">Markdown · @mentions · ${p.plat === 'gh' ? '#issue links' : 'AB# work item links'} · ⌘↵ posts as Comment</div>
+      </div>
+      <div class="row3">
+        <button class="btn" data-submit="comment">Comment</button>
+        <button class="btn warn" data-submit="changes" ${blk ? 'disabled' : ''}>Request changes</button>
+        <button class="btn good" data-submit="approve" ${blk ? 'disabled' : ''}>Approve</button>
+      </div>
+      <div class="note">${blk ? 'This is your PR: reply to threads below, then re-request review.' : p.risk === 'high' ? `High-risk tier: your approval is ${p.appr[0] + 1} of ${p.appr[1]} required.` : 'Drafts and the summary post together, as one review.'}</div>
+    </div>
+    <div class="sec"><h5>Conversations <span>${T.length} threads</span></h5>
+      <div class="filters">
+        <button class="${convFilter === 'me' ? 'on' : ''}" data-cf="me">Waiting on you ${cnt('me')}</button>
+        <button class="${convFilter === 'open' ? 'on' : ''}" data-cf="open">Unresolved ${cnt('open')}</button>
+        <button class="${convFilter === 'ai' ? 'on' : ''}" data-cf="ai">AI ${cnt('ai')}</button>
+        <button class="${convFilter === 'all' ? 'on' : ''}" data-cf="all">All ${cnt('all')}</button>
+      </div>
+      ${shown.length ? shown.map(t => threadHTML(t, 'panel')).join('') : '<div style="font-size:12px;color:var(--muted)">Nothing in this filter.</div>'}
+      ${convFilter === 'open' && resolvedN ? `<div class="note">${resolvedN} resolved thread${resolvedN > 1 ? 's' : ''} hidden. Use All to see them.</div>` : ''}
+      <div class="note">Line comments, PR comments, pipeline results and AI suggestions from ${platName(p)} in one list. Click a location to jump to it in the diff.</div>
+    </div>
+    ${agentSecHTML(p)}
+    <details class="sec"><summary><span>Merge readiness</span></summary>${readinessHTML(p)}
+      <div class="tacts" style="margin-top:8px"><button class="btn sm" data-do="automerge">Merge when ready</button><button class="btn sm" data-do="snooze">Snooze</button><button class="btn sm" data-do="assign">Reassign</button></div></details>
+    <details class="sec"><summary><span>AI summary</span></summary><div class="summary">${esc(p.summary)}</div></details>
+    <details class="sec"><summary><span>Ranking and provenance</span><span>score ${score(p)}</span></summary>${whyHTML(p)}<div style="margin-top:10px">${provenanceHTML(p)}</div></details>`;
+}
+
+// ---------- render root ----------
+// ---------- FOCUS FLOW ----------
+// only three reasons to be here: auto-review raised it, I own the paths, or someone mentioned me
+const handled = new Map(); // id -> what I did
+let fFilter = 'all', fReply = null;
+// what my own PR needs from me, most urgent first
+function myNeeds(p){
+  if (!isMine(p)) return [];
+  const w = myWaiting(p.id).length, ready = p.checks === 'pass' && p.appr[0] >= p.appr[1] && !p.conflict && !openHuman(p);
+  return [w && `${w} ${w > 1 ? 'replies' : 'reply'} waiting on you`, p.checks === 'fail' && 'checks failing', p.conflict && 'merge conflict', ready && 'ready to merge',
+    !ready && !w && p.appr[0] < p.appr[1] && p.ageH > p.slaH && `no review for ${p.ageH}h`].filter(Boolean);
+}
+const reasonsOf = p => isMine(p) ? (myNeeds(p).length ? ['mine'] : []) : [p.aiRun?.raised && 'raised', p.own && 'owner', p.mention && !p.mention.done && 'mention'].filter(Boolean);
+const focusList = () => PRS.filter(p => !handled.has(p.id) && reasonsOf(p).length).sort((a, b) => (isMine(a) - isMine(b)) || score(b) - score(a));
+const navList = () => curTab === 'focus' ? focusList() : view === 'convo' ? PRS.filter(p => inView(p, 'convo')).sort((a, b) => score(b) - score(a)) : list();
+
+// ---------- Immediate action required ----------
+const FIRE = [
+  {k:'incident', sev:1, label:'Linked to an incident or P1 work item', test:p => p.incident, why:p => p.incident},
+  {k:'release', sev:1, label:'Targets a release or hotfix branch', thr:['fireBranches', null], test:(p, rs) => p.target && E('fireBranches', rs).split(',').some(g => new RegExp('^' + g.trim().replace('*', '.*') + '$').test(p.target)), why:p => `targets ${p.target}`},
+  {k:'highRisk', sev:1, label:'High-severity AI finding on a high-risk PR', test:p => p.risk === 'high' && aiN(p, 'h') > 0, why:p => `${aiN(p, 'h')} high finding on a high-risk PR`},
+  {k:'block', sev:2, label:'Blocks other PRs (stack or dependency)', test:p => p.stack && p.stack.startsWith('1 of'), why:p => `blocks ${+p.stack.split(' of ')[1] - 1} PR in stack “${p.stackName}”`},
+  {k:'access', sev:2, label:'Access about to break (PAT expiring)', thr:['fireExpiry', ['3 days','7 days','14 days','30 days']]},
+  {k:'days', sev:3, label:'Waiting on you for more than', thr:['fireDays', ['1 day','2 days','3 days','5 days']], test:(p, rs) => !isMine(p) && p.ageH >= parseInt(E('fireDays', rs)) * 24, why:p => `waiting ${Math.floor(p.ageH / 24)}d ${p.ageH % 24}h`},
+  {k:'escalate', sev:3, label:'Review re-requested or nudged twice', test:p => p.rerequested >= 2, why:p => `review re-requested ${p.rerequested}×`},
+  {k:'lastVote', sev:3, label:'Your required approval is the last one needed', test:p => !isMine(p) && p.own && p.appr[1] >= 2 && p.appr[0] === p.appr[1] - 1 && p.checks === 'pass', why:() => 'your required approval is the last one needed'},
+  {k:'myBroken', sev:3, label:'Your approved PR is blocked (conflict or failing checks)', test:p => isMine(p) && p.appr[0] >= p.appr[1] && (p.conflict || p.checks === 'fail'), why:p => p.conflict ? 'approved but has a conflict' : 'approved but checks failing'},
+  {k:'unowned', sev:3, label:'Unowned agent PR about to auto-close', test:p => p.author.agent && !owner(p) && p.ageH > 48, why:() => 'unowned agent PR, auto-closes within 24h'},
+];
+const fireSnooze = new Set();
+let firePage = 0;
+function fireItems(){
+  const out = [];
+  PRS.filter(p => !handled.has(p.id) && !fireSnooze.has(p.id) && (reasonsOf(p).length || p.views.includes('mine'))).forEach(p => {
+    const rs = repoScope(p);
+    const hits = FIRE.filter(f => f.test && E('fireOn_' + f.k, rs) && f.test(p, rs));
+    if (hits.length) out.push({p, sev:Math.min(...hits.map(h => h.sev)), why:hits.map(h => h.why(p))});
+  });
+  out.sort((a, b) => a.sev - b.sev || score(b.p) - score(a.p));
+  // system item: a credential close to expiry, with how many of my PRs depend on it
+  if (SET.fireOn_access && !fireSnooze.has('access')){
+    const n = PRS.filter(p => p.org === 'contoso-ops' && (reasonsOf(p).length || p.views.includes('mine'))).length;
+    if (parseInt(SET.fireExpiry) >= 14) out.splice(Math.min(2, out.length), 0, {sys:'access', sev:2, why:[`contoso-ops PAT expires in 14 days`], n});
+  }
+  return out;
+}
+function fireRow(it){
+  if (it.sys) return `<div class="frow"><span class="dot s2"></span><div><div class="ft">Azure DevOps access to contoso-ops is about to expire</div>
+      <div class="fw"><span class="fwhy">${it.why[0]}</span>${it.n} PR${it.n === 1 ? '' : 's'} that need you depend on it</div></div>
+      <div class="fa"><button class="btn sm primary" data-scope="ado-ops" data-stab="creds">Renew PAT</button><button class="btn sm ghost" data-fireack="access">Later</button></div></div>`;
+  const p = it.p, mine = isMine(p);
+  return `<div class="frow"><span class="dot s${it.sev}"></span><div><div class="ft">${esc(p.title)}</div>
+      <div class="fw">${it.why.map(w => `<span class="fwhy">${esc(w)}</span>`).join('')}${platChip(p)} ${esc(p.repo)} !${p.num} · ${p.ageH}h${mine ? ' · your PR' : ''}</div></div>
+      <div class="fa"><button class="btn sm primary" data-review="${p.id}">${mine ? 'Open' : 'Review now'}</button>${openBtn(p)}<button class="btn sm ghost" data-fireack="${p.id}" title="Hide for 1 hour">1h</button></div></div>`;
+}
+function fireBar(){
+  const items = fireItems(); if (!items.length) return '';
+  const per = +SET.fireShow, pages = Math.ceil(items.length / per); firePage = ((firePage % pages) + pages) % pages;
+  const shown = items.slice(firePage * per, firePage * per + per);
+  return `<div class="fire" id="fireBar"><div class="fireh"><b>⚠ Immediate action required</b><span class="cnt">${items.length}</span>
+      <span style="color:var(--muted);font-size:12px">Updates as PRs meet or leave your criteria</span><span class="sp"></span>
+      ${pages > 1 ? `<span class="pg"><button data-firepg="-1">‹</button>${firePage * per + 1}–${Math.min(items.length, firePage * per + per)} of ${items.length}<button data-firepg="1">›</button><span class="fdots">${Array.from({length:pages}, (_, i) => `<i class="${i === firePage ? 'on' : ''}"></i>`).join('')}</span></span>` : ''}
+      <a class="lnk" data-scope="global" data-stab="focus" style="font-size:12px">Criteria</a></div>
+    ${shown.map(fireRow).join('')}</div>`;
+}
+// rotate through the list, paused while the pointer is over it
+let fireTick = 0;
+setInterval(() => {
+  if (SET.fireRotate === 'Off' || curTab !== 'focus' || mode === 'review' || document.querySelector('#fireBar:hover')) return;
+  if (++fireTick < parseInt(SET.fireRotate)) return;
+  fireTick = 0; firePage++; const el = $('#fireBar'); if (el) el.outerHTML = fireBar();
+}, 1000);
+
+function myCard(p){
+  const needs = myNeeds(p), waits = myWaiting(p.id), ready = needs.includes('ready to merge');
+  return `<div class="fcard">
+    <div class="fr1"><span class="reason mine">● Your PR</span>${needs.map(n => `<span class="pill ${n === 'ready to merge' ? 'ok' : n.includes('waiting') ? 'me' : 'bad'}">${n}</span>`).join('')}<span style="margin-left:auto"></span>${platChip(p)} ${esc(p.repo)} !${p.num} · ${p.ageH}h</div>
+    <h3>${esc(p.title)}</h3>
+    <div class="fr1">${readyCell(p)}</div>
+    ${waits.slice(0, 2).map(t => `<div class="fbody myf"><div class="src">${esc(t.comments[t.comments.length - 1].who)} · ${t.comments[t.comments.length - 1].when} ago · ${t.file ? `<button class="locbtn" data-goto="${t.id}">${esc(t.file.split('/').pop())}:${t.line}</button>` : 'PR conversation'}</div>${esc(t.comments[t.comments.length - 1].body)}</div>`).join('')}
+    ${waits.length > 2 ? `<div class="note">+${waits.length - 2} more waiting on you</div>` : ''}
+    <div class="facts">
+      ${waits.length ? `<button class="btn primary" data-review="${p.id}">Reply to ${waits.length} thread${waits.length > 1 ? 's' : ''}</button>` : ''}
+      ${ready ? `<button class="btn good" data-fmerge="${p.id}">${p.plat === 'gh' ? 'Merge' : 'Complete'}</button>` : `<button class="btn" data-fmerge="${p.id}">${p.plat === 'gh' ? 'Auto-merge' : 'Auto-complete'} when ready</button>`}
+      ${p.checks === 'fail' ? `<button class="btn" data-frerun="${p.id}">Re-run failed checks</button>` : ''}
+      <button class="btn ghost" data-fnudge="${p.id}">Nudge reviewers</button>
+      <span style="margin-left:auto"></span>${openBtn(p)}
+    </div>
+  </div>`;
+}
+function focusCard(p){
+  if (isMine(p)) return myCard(p);
+  const rs = reasonsOf(p), blk = approveBlock(p);
+  const chip = {raised:'<span class="reason raised">⚑ Raised by auto-review</span>', owner:'<span class="reason owner">◆ You own these paths</span>', mention:`<span class="reason mention">@ ${esc(p.mention?.who)} mentioned you</span>`};
+  let body = '';
+  if (rs.includes('raised')){
+    const ai = threadsOf(p.id).filter(t => t.kind === 'ai' && t.status === 'suggested').sort((a, b) => (a.sev === 'h' ? 0 : 1) - (b.sev === 'h' ? 0 : 1));
+    const f = ai[0];
+    body += `<div class="fbody aif"><div class="src">${esc(p.aiRun.reason)} · ${mname(p.aiRun.model)} · ${p.aiRun.ago} ago${f ? ` · <button class="locbtn" data-goto="${f.id}">${esc(f.file.split('/').pop())}:${f.line}</button>` : ''}</div>${f ? `<span class="tier ${f.sev === 'h' ? 'high' : 'med'}">${f.sev === 'h' ? 'HIGH' : 'MED'}</span> ${esc(f.comments[0].body)}` : ''}${ai.length > 1 ? `<div class="note">+${ai.length - 1} more finding${ai.length > 2 ? 's' : ''}</div>` : ''}</div>`;
+  }
+  if (rs.includes('owner')) body += `<div class="fbody"><div class="src">${esc(p.own.src)}</div>You are a required reviewer for <span class="path">${esc(p.own.rule)}</span> via ${esc(p.own.via)}. ${p.own.files} of ${p.files} files in this PR.</div>`;
+  if (rs.includes('mention')) body += `<div class="fbody mn"><div class="src">${esc(p.mention.who)} · ${p.mention.when} ago · ${esc(p.mention.where)}</div>${esc(p.mention.body)}
+      ${fReply === p.id ? `<div class="reply"><textarea data-frin="${p.id}" placeholder="Reply to ${esc(p.mention.who)}… (⌘↵ to send)">${esc(DR.reply['m' + p.id] || '')}</textarea><div class="tacts"><button class="btn sm ghost" data-freply="${p.id}">Cancel</button><button class="btn sm primary" data-fsend="${p.id}">Send reply</button></div></div>` : ''}</div>`;
+  return `<div class="fcard">
+    <div class="fr1">${rs.map(r => chip[r]).join('')}<span style="margin-left:auto"></span>${platChip(p)} ${esc(p.repo)} !${p.num} · <span class="tier ${p.risk}">${p.risk.toUpperCase()}</span> · <span class="size"><span class="a">+${p.add}</span> <span class="d">−${p.del}</span></span> · ${p.ageH}h</div>
+    <h3>${esc(p.title)}</h3>
+    <div class="fr1">${p.author.human ? esc(p.author.human) : `<span class="agent">${esc(p.author.agent)}</span> ${p.author.by ? 'for ' + esc(p.author.by) : '<span class="unowned">no owner</span>'}`} · ${readyCell(p)}</div>
+    ${body}
+    <div class="facts">
+      <button class="btn primary" data-review="${p.id}">Review${rs.includes('raised') ? ' with findings' : ''}</button>
+      ${rs.includes('mention') && fReply !== p.id ? `<button class="btn" data-freply="${p.id}">Reply</button>` : ''}
+      <button class="btn good" data-fapprove="${p.id}" ${blk ? 'disabled' : ''} title="${blk ? 'Approve here is off: ' + blk : 'Approve without opening the diff'}">Approve</button>
+      <button class="btn ghost" data-fsnooze="${p.id}">Snooze 4h</button>
+      <span style="margin-left:auto"></span>${openBtn(p)}
+    </div>
+  </div>`;
+}
+
+function renderFocus(){
+  const all = focusList(), n = k => all.filter(p => reasonsOf(p).includes(k)).length;
+  const L = fFilter === 'all' ? all : all.filter(p => reasonsOf(p).includes(fFilter));
+  const tile = (k, label, sub) => `<div class="${fFilter === k ? 'on' : ''}" data-ff="${k}"><b>${n(k)}</b><span>${label}</span><div class="note" style="margin:2px 0 0">${sub}</div></div>`;
+  const done = PRS.filter(p => handled.has(p.id));
+  $('#focus').innerHTML = `<div class="fwrap">
+    <h1>${all.length ? `${all.length} PRs need you` : 'Nothing needs you right now'}</h1>
+    ${fireBar()}
+    <div class="lede">Only four things land here: PRs your auto-review raised, PRs touching paths you own, PRs where someone mentioned you, and your own PRs that need you. Everything else is in Full queue.</div>
+    <div class="fsum">${tile('raised', 'Raised by auto-review', 'Findings above your raise threshold')}${tile('owner', 'You own these paths', 'GitHub CODEOWNERS · ADO required reviewers')}${tile('mention', 'You were mentioned', '@you in a comment or description')}${tile('mine', 'Your PRs', 'Replies, failing checks, conflicts, ready to merge')}</div>
+    ${fFilter !== 'all' ? `<div class="prow"><button class="btn sm ghost" data-ff="all">Show all ${all.length}</button></div>` : ''}
+    ${L.filter(p => !isMine(p)).map(focusCard).join('')}
+    ${L.some(isMine) ? `<div class="fsec"><span>Your PRs</span><span>${L.filter(isMine).length}</span></div>${L.filter(isMine).map(focusCard).join('')}` : ''}
+    ${L.length ? '' : '<div class="fempty">Nothing here. Full queue has everything else.</div>'}
+    ${done.length ? `<div class="fsec"><span>Handled this session</span><span>${done.length}</span></div>${done.map(p => `<div class="fcard fdone"><div class="fr1">${platChip(p)} ${esc(p.repo)} !${p.num} · <b style="color:var(--ink)">${esc(p.title)}</b><span style="margin-left:auto">${handled.get(p.id)}</span><button class="btn sm ghost" data-fundo="${p.id}">Undo</button></div></div>`).join('')}` : ''}
+  </div>`;
+}
+
+// ---------- render root ----------
+function render(){
+  // keep the caret if a timer re-renders while someone is typing
+  const ae = document.activeElement, typing = ae && ae.tagName === 'TEXTAREA' ? (ae.id ? '#' + ae.id : ae.dataset.rin ? `[data-rin="${ae.dataset.rin}"]` : ae.dataset.frin ? `[data-frin="${ae.dataset.frin}"]` : null) : null, caret = ae?.selectionStart;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const v = el.dataset.count;
+    el.textContent = v === 'convo' ? THREADS.filter(waitingMe).length : PRS.filter(p => inView(p, v)).length;
+  });
+  $('#focusN').textContent = focusList().length;
+  const work = curTab === 'focus' || curTab === 'queue';
+  $('#health').classList.toggle('on', curTab === 'health');
+  $('#settings').classList.toggle('on', curTab === 'settings');
+  $('#focus').classList.toggle('on', curTab === 'focus' && mode !== 'review');
+  $('#qmode').classList.toggle('hide', !(curTab === 'queue' && mode === 'queue'));
+  $('#rmode').classList.toggle('hide', !(work && mode === 'review'));
+  updateAgentChip();
+  if (work && mode === 'review'){ renderMini(); renderDiff(); renderReviewActions(); }
+  else if (curTab === 'focus') renderFocus();
+  else if (curTab === 'queue'){ renderQueueCenter(); renderQueueActions(); }
+  $('#keys').innerHTML = !work ? `<span><kbd>f</kbd> focus</span><span><kbd>q</kbd> full queue</span><span><kbd>h</kbd> team health</span>`
+    : mode === 'review' ? `<span><kbd>j</kbd>/<kbd>k</kbd> prev/next PR</span><span><kbd>[</kbd>/<kbd>]</kbd> prev/next file</span><span><kbd>v</kbd> mark file viewed</span><span><kbd>c</kbd> comment on file</span><span>hover a line + <b>+</b> to comment</span><span><kbd>⌘</kbd><kbd>↵</kbd> send</span><span><kbd>esc</kbd> back</span>`
+    : curTab === 'focus' ? `<span><kbd>enter</kbd> review the top PR</span><span><kbd>1</kbd>–<kbd>4</kbd> filter</span><span><kbd>q</kbd> full queue</span><span><kbd>h</kbd> team health</span>`
+    : `<span><kbd>j</kbd>/<kbd>k</kbd> move</span><span><kbd>x</kbd> select</span><span><kbd>g</kbd> group by</span><span><kbd>n</kbd> next PR</span><span><kbd>enter</kbd> review</span><span><kbd>a</kbd> approve</span><span><kbd>r</kbd> request changes</span><span><kbd>s</kbd> snooze</span><span><kbd>esc</kbd> clear selection</span><span><kbd>f</kbd> focus</span>`;
+  if (typing){ const el = document.querySelector(typing); if (el && el !== document.activeElement){ el.focus(); try { el.selectionStart = el.selectionEnd = caret; } catch (e) {} } }
+}
+
+// ---------- actions ----------
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+function dropFromMine(p){ p.views = p.views.filter(v => v !== 'mine' && v !== 'fast'); }
+
+function openReview(id, threadId){
+  selId = id; mode = 'review'; curFile = 0; composer = null; checked.clear(); pendingBulk = null;
+  render();
+  $('#diff').scrollTop = 0;
+  if (threadId) gotoThread(threadId);
+}
+function gotoThread(tid){
+  const t = THREADS.find(x => x.id === tid); if (!t) return;
+  if (mode !== 'review' || selId !== t.pr) { openReview(t.pr, tid); return; }
+  const p = PR(t.pr);
+  if (t.file){
+    const f = p.diff.find(x => x.p === t.file);
+    if (f && f.since === false) diffMode[p.id] = 'all';
+    viewed.delete(p.id + '|' + t.file);
+    renderDiff();
+    const el = document.getElementById('dt-' + tid);
+    if (el){ el.scrollIntoView({block:'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); }
+  }
+}
+
+function single(a){
+  const p = PR(selId); if (!p) return;
+  const msgs = {
+    approve:`Approved !${p.num} on ${platName(p)}`, changes:`Request changes on !${p.num}: opening review`, snooze:`Snoozed !${p.num} for 4 hours`,
+    assign:`Reassigned !${p.num} to the lowest-load reviewer on ${p.team}`, owner:`Assigned you as the accountable human for !${p.num}`,
+    automerge:`${p.plat === 'gh' ? 'Auto-merge' : 'Auto-complete'} turned on for !${p.num}`,
+  };
+  if (a === 'approve'){ if (approveBlock(p)) { toast('Quick approve is off: ' + approveBlock(p)); return; } p.appr[0]++; dropFromMine(p); }
+  if (a === 'snooze') dropFromMine(p);
+  if (a === 'owner') p.author.by = ME;
+  if (a === 'changes'){ openReview(p.id); convFilter = 'open'; render(); toast('Add comments, then Request changes in the action column'); return; }
+  toast(msgs[a] || a); render();
+}
+
+function threadAct(a, tid, input){
+  const t = THREADS.find(x => x.id === tid); if (!t) return;
+  const p = PR(t.pr);
+  if (a === 'post'){ t.status = 'open'; t.waiting = 'author'; t.comments[0].who = 'Claude review (posted by you)'; toast(`Posted to ${platName(p)} as a review comment`); }
+  if (a === 'dismiss'){ t.status = 'dismissed'; toast('Dismissed. Counts toward the AI noise rate on Team health.'); }
+  if (a === 'ask'){ toast('Ask-the-PR chat opens here, grounded in this diff'); return; }
+  if (a === 'reply'){
+    const v = input?.value.trim(); if (!v){ input?.focus(); return; }
+    t.comments.push({who:ME, when:'now', body:v}); delete DR.reply[tid]; t.waiting = isMine(p) ? 'reviewer' : 'author';
+    toast(`Reply posted to ${platName(p)}`);
+  }
+  if (a === 'resolve'){ t.status = 'resolved'; toast(`Thread resolved on ${platName(p)}`); }
+  if (a === 'reopen'){ t.status = 'open'; t.waiting = 'author'; }
+  if (a === 'discard'){ THREADS.splice(THREADS.indexOf(t), 1); }
+  render();
+}
+
+function addComment(now){
+  const v = $('#compText')?.value.trim(); if (!v || !composer) return;
+  const p = PR(composer.pr);
+  THREADS.push({id:'d' + (draftSeq++), pr:composer.pr, file:composer.file, line:composer.line, kind:'human', status: now ? 'open' : 'draft', waiting: now ? 'author' : null,
+    comments:[{who:ME, when: now ? 'now' : 'draft', body:v}]});
+  composer = null; DR.comp = '';
+  toast(now ? `Comment posted to ${platName(p)}` : 'Added to your review as a draft');
+  render();
+}
+
+function submitReview(kind){
+  const p = PR(selId);
+  const drafts = threadsOf(p.id).filter(t => t.status === 'draft');
+  drafts.forEach(t => { t.status = 'open'; t.waiting = 'author'; t.comments.forEach(c => c.when = 'now'); });
+  const body = (DR.review[p.id] || '').trim(); delete DR.review[p.id];
+  if (kind !== 'comment' && curTab === 'focus') handled.set(p.id, kind === 'approve' ? 'approved' : 'requested changes');
+  if (kind === 'approve'){ p.appr[0]++; dropFromMine(p); }
+  if (kind === 'changes') dropFromMine(p);
+  const label = {approve:'Approved', changes:'Requested changes', comment:'Commented'}[kind];
+  toast(`${label} on ${platName(p)} !${p.num}${drafts.length ? ` with ${drafts.length} comment${drafts.length > 1 ? 's' : ''}` : ''}${body ? ' and your summary' : ''}`);
+  if (kind !== 'comment'){
+    const L = navList(); const nx = L.find(x => x.id !== p.id);
+    if (nx){ selId = nx.id; curFile = 0; }
+  }
+  render();
+}
+
+function runBulk(){
+  const a = BULK.find(b => b.k === pendingBulk);
+  const S = PRS.filter(p => checked.has(p.id)), yes = S.filter(a.elig);
+  const gh = yes.filter(p => p.plat === 'gh').length, ado = yes.length - gh;
+  yes.forEach((p, i) => {
+    if (a.k === 'review') runReview(p, null, i * 1200, {rule:'Bulk run by you'});
+    if (a.k === 'approve'){ p.appr[0]++; dropFromMine(p); }
+    if (a.k === 'snooze') dropFromMine(p);
+    if (a.k === 'owner') p.author.by = ME;
+    if (a.k === 'close') PRS.splice(PRS.indexOf(p), 1);
+  });
+  toast(`${a.label}: ${yes.length} PRs (${gh} GitHub, ${ado} ADO)${S.length - yes.length ? `, ${S.length - yes.length} skipped` : ''}`);
+  checked.clear(); pendingBulk = null; render();
+}
+
+function quickSelect(k){
+  const L = list();
+  const f = {approvable:p => !approveBlock(p), unowned:p => !owner(p), big:p => p.add + p.del > 1000, failing:p => p.checks !== 'pass', stale:p => p.ageH > p.slaH};
+  if (k === 'none') checked.clear();
+  else L.filter(f[k]).forEach(p => checked.add(p.id));
+  pendingBulk = null; render();
+}
+
+function moveSel(dir){
+  const L = mode === 'review' ? navList() : list();
+  const i = L.findIndex(p => p.id === selId);
+  const n = L[Math.max(0, Math.min(L.length - 1, i + dir))];
+  if (n){ selId = n.id; curFile = 0; composer = null; render(); (document.querySelector('tr.sel') || document.querySelector('.mi.sel'))?.scrollIntoView({block:'nearest'}); }
+}
+function nextPR(){
+  if (view !== 'mine'){ view = 'mine'; document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.dataset.view === 'mine')); }
+  selId = list()[0]?.id; curFile = 0; composer = null; render(); toast('Top of your queue');
+}
+function jumpFile(i){
+  const p = PR(selId), m = diffMode[p.id] || (p.since ? 'since' : 'all');
+  const n = p.diff.filter(f => m === 'all' || f.since !== false).length;
+  curFile = Math.max(0, Math.min(n - 1, i)); renderDiff();
+  document.getElementById('file-' + curFile)?.scrollIntoView({block:'start'});
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target;
+  const v = t.closest('.view');
+  if (v){ view = v.dataset.view; checked.clear(); pendingBulk = null; document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x === v)); selId = null; render(); return; }
+  const tab = t.closest('.tabs button'); if (tab){ setTab(tab.dataset.tab); return; }
+  const web = t.closest('[data-web]'); if (web){ const p = PR(+web.dataset.web); toast(`Opening ${p.repo} !${p.num} in ${platName(p)} (new tab)`); return; }
+  const sc = t.closest('[data-scope]');
+  if (sc){ sScope = sc.dataset.scope; if (sc.dataset.stab) sTab = sc.dataset.stab; if (curTab !== 'settings') setTab('settings'); else renderSettings(); $('#sbody').scrollTop = 0; return; }
+  const st = t.closest('[data-stab]'); if (st){ sTab = st.dataset.stab; renderSettings(); $('#sbody').scrollTop = 0; return; }
+  const rs = t.closest('[data-reset]'); if (rs){ delete OVR[sScope][rs.dataset.reset]; renderSettings(); render(); toast('Reset: now inherited from the level above'); return; }
+  const ov = t.closest('[data-ovr]'); if (ov){ const k = ov.dataset.ovr; setVal(k, JSON.parse(JSON.stringify(E(k)))); renderSettings(); toast('Overridden here. Change the value to differ from the level above.'); return; }
+  const mdb = t.closest('[data-md]'); if (mdb){ md(mdb.dataset.md); return; }
+  // focus flow
+  const ff = t.closest('[data-ff]'); if (ff){ fFilter = fFilter === ff.dataset.ff ? 'all' : ff.dataset.ff; renderFocus(); return; }
+  const fr = t.closest('[data-freply]'); if (fr){ fReply = fReply === +fr.dataset.freply ? null : +fr.dataset.freply; renderFocus(); setTimeout(() => document.querySelector('[data-frin]')?.focus(), 0); return; }
+  const fs = t.closest('[data-fsend]'); if (fs){ focusSend(+fs.dataset.fsend); return; }
+  const fa = t.closest('[data-fapprove]'); if (fa){ const p = PR(+fa.dataset.fapprove); p.appr[0]++; dropFromMine(p); handled.set(p.id, 'approved'); toast(`Approved ${p.repo} !${p.num} on ${platName(p)}`); render(); return; }
+  const fz = t.closest('[data-fsnooze]'); if (fz){ const p = PR(+fz.dataset.fsnooze); handled.set(p.id, 'snoozed 4h'); toast(`Snoozed !${p.num}. It comes back in 4 hours, or sooner if something new needs you.`); render(); return; }
+  const fm = t.closest('[data-fmerge]'); if (fm){ const p = PR(+fm.dataset.fmerge); const now = myNeeds(p).includes('ready to merge'); if (now) handled.set(p.id, p.plat === 'gh' ? 'merged' : 'completed'); toast(now ? `${p.plat === 'gh' ? 'Merged' : 'Completed'} !${p.num}` : `${p.plat === 'gh' ? 'Auto-merge' : 'Auto-complete'} on for !${p.num}: lands when approvals and checks pass`); render(); return; }
+  const fx = t.closest('[data-frerun]'); if (fx){ const p = PR(+fx.dataset.frerun); p.checks = 'running'; toast(`Re-running failed checks on !${p.num}`); render(); return; }
+  const fn = t.closest('[data-fnudge]'); if (fn){ const p = PR(+fn.dataset.fnudge); toast(`Nudged ${p.appr[1] - p.appr[0]} reviewer(s) on !${p.num}. Nudges are batched, at most one a day per reviewer.`); return; }
+  const fp = t.closest('[data-firepg]'); if (fp){ firePage += +fp.dataset.firepg; fireTick = 0; const el = $('#fireBar'); if (el) el.outerHTML = fireBar(); return; }
+  const fk = t.closest('[data-fireack]'); if (fk){ const v = fk.dataset.fireack; fireSnooze.add(v === 'access' ? v : +v); toast('Hidden from Immediate action for 1 hour'); render(); return; }
+  const fu = t.closest('[data-fundo]'); if (fu){ handled.delete(+fu.dataset.fundo); render(); return; }
+
+  // settings
+  const eng = t.closest('[data-eng]'); if (eng){ setVal('engine', eng.dataset.eng); renderSettings(); updateAgentChip(); toast(`Review engine for ${scope(sScope).short || scope(sScope).name}: ` + ENGINES.find(e => e.k === eng.dataset.eng).name); return; }
+  const tg = t.closest('[data-tog]');
+  if (tg){ const k = tg.dataset.tog; if (k.startsWith('rule')) RULES[+k.slice(4)].on = !RULES[+k.slice(4)].on; else setVal(k, !E(k)); renderSettings(); return; }
+  const vr = t.closest('[data-var]');
+  if (vr){ const ta = $('#promptText'), ins = '{{' + vr.dataset.var + '}}', s = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, s) + ins + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + ins.length; return; }
+  const sd = t.closest('[data-sdo]');
+  if (sd){
+    const a = sd.dataset.sdo, repo = sd.dataset.repo;
+    if ((a === 'locate' || a === 'clone') && repo){ REPOS[repo].path = '~/code/' + repo.split('/').pop(); renderSettings(); toast(a === 'clone' ? `Cloned ${repo} to ${REPOS[repo].path}` : `Linked ${repo} to ${REPOS[repo].path}`); return; }
+    const m = {test:'Connection OK', validate:'License valid · seat assigned to this machine · renews 2027-06-30', browse:'File picker opens here', reset:'Prompt reset to the default',
+      dup:'Saved as a new preset', testprompt:'Test review started. The filled-in prompt and raw JSON open in a side panel.', addfolder:'Folder picker opens here', rescan:'Rescanned 3 folders: 7 of 9 repos matched',
+      change:'Folder picker opens here', addrule:'Rule editor opens here', rmwt:'Worktree removed',  testcred:'API and git fetch both work', editcred:'Credential editor opens here', addorg:'Tested API and git access, organisation added',
+      reveal:'Opening ~/.review-queue in Finder', export:'Exported settings, rules and prompts (no secrets) to review-queue-settings.json', backup:'Database backed up', vacuum:'Vacuumed: 48 MB → 41 MB', clearcache:'Cache cleared. Settings, prompts and review history kept.'};
+    toast(m[a] || a); return;
+  }
+
+  const tact = t.closest('[data-tact]');
+  if (tact){ threadAct(tact.dataset.tact, tact.dataset.tid, tact.closest('.thread')?.querySelector('textarea')); return; }
+  const go = t.closest('[data-goto]'); if (go){ gotoThread(go.dataset.goto); return; }
+  const rv = t.closest('[data-review]'); if (rv){ openReview(+rv.dataset.review); return; }
+  const fo = t.closest('[data-focus]'); if (fo){ selId = +fo.dataset.focus; render(); return; }
+
+  const pick = t.closest('[data-pick]');
+  if (pick){ const id = +pick.dataset.pick; pick.checked ? checked.add(id) : checked.delete(id); pendingBulk = null; render(); return; }
+  const grp = t.closest('[data-grp]');
+  if (grp){
+    const L = list(); const keys = [...new Set(L.map(groupKey))];
+    const sorted = keys.map(k => ({k, items:L.filter(p => groupKey(p) === k)})).sort((a, b) => Math.max(...b.items.map(score)) - Math.max(...a.items.map(score)));
+    sorted[+grp.dataset.grp].items.forEach(p => grp.checked ? checked.add(p.id) : checked.delete(p.id));
+    pendingBulk = null; render(); return;
+  }
+  if (t.id === 'allBox'){ list().forEach(p => t.checked ? checked.add(p.id) : checked.delete(p.id)); pendingBulk = null; render(); return; }
+  const row = t.closest('tr.row'); if (row){ selId = +row.dataset.id; render(); return; }
+  const qs = t.closest('[data-qs]'); if (qs){ quickSelect(qs.dataset.qs); return; }
+
+  const bk = t.closest('[data-bulk]'); if (bk){ pendingBulk = bk.dataset.bulk; render(); return; }
+  const mi = t.closest('[data-mi]'); if (mi){ selId = +mi.dataset.mi; curFile = 0; composer = null; render(); $('#diff').scrollTop = 0; return; }
+  const dm = t.closest('[data-dm]'); if (dm){ diffMode[selId] = dm.dataset.dm; curFile = 0; render(); return; }
+  const fj = t.closest('[data-fj]'); if (fj){ jumpFile(+fj.dataset.fj); return; }
+  const cm = t.closest('[data-cm]');
+  if (cm){ const [fi, ln] = cm.dataset.cm.split('|'); const p = PR(selId), m = diffMode[p.id] || (p.since ? 'since' : 'all');
+    const f = p.diff.filter(x => m === 'all' || x.since !== false)[+fi]; composer = {pr:p.id, file:f.p, line:+ln}; DR.comp = ''; renderDiff(); return; }
+  const cf = t.closest('[data-cf]'); if (cf){ convFilter = cf.dataset.cf; renderReviewActions(); return; }
+  const sb = t.closest('[data-submit]'); if (sb){ submitReview(sb.dataset.submit); return; }
+
+  const d = t.closest('[data-do]');
+  if (d){
+    const a = d.dataset.do;
+    if (a === 'next') nextPR();
+    else if (a === 'clear'){ checked.clear(); pendingBulk = null; render(); }
+    else if (a === 'bulkgo') runBulk();
+    else if (a === 'bulkcancel'){ pendingBulk = null; render(); }
+    else if (a === 'back'){ mode = 'queue'; composer = null; render(); }
+    else if (a === 'cmcancel'){ composer = null; renderDiff(); }
+    else if (a === 'cmadd') addComment(false);
+    else if (a === 'cmnow') addComment(true);
+    else if (a === 'sync') simulateIncoming();
+    else if (a === 'rerun'){ const p = PR(selId); runReview(p, $('#rerunModel')?.value, 0, {rule:'Run by you'}); toast(`Review queued for !${p.num}: worktree ${wtPath(p)}`); }
+    else if (a === 'openwt') toast(`Opening ${d.dataset.path || wtPath(PR(+d.dataset.pr || selId))} in VS Code`);
+    else if (a === 'term') toast(`Terminal opened in ${d.dataset.path || wtPath(PR(+d.dataset.pr || selId))}`);
+    else if (a === 'expand'){ bigEditor = !bigEditor; renderReviewActions(); $('#reviewBody')?.focus(); }
+    else if (a === 'locate' || a === 'clone'){ const p = PR(selId); REPOS[p.repo] = {...repoOf(p), path:'~/code/' + p.repo.split('/').pop()}; toast(a === 'clone' ? `Cloned ${p.repo} to ${REPOS[p.repo].path}` : `Linked ${p.repo} to ${REPOS[p.repo].path}`); render(); }
+    else single(a);
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'groupSel'){ groupBy = e.target.value; render(); }
+  if (e.target.dataset?.set){ const k = e.target.dataset.set, v = ['concurrency','perHour','perDay'].includes(k) ? +e.target.value : e.target.value; setVal(k, v); renderSettings(); render(); return; }
+  if (e.target.dataset?.tier){ const t = {...E('tiers')}; t[e.target.dataset.tier] = e.target.value; setVal('tiers', t); renderSettings(); return; }
+  const vw = e.target.dataset?.viewed;
+  if (vw !== undefined){ const k = selId + '|' + vw; e.target.checked ? viewed.add(k) : viewed.delete(k); renderDiff(); }
+});
+
+function setTab(t){
+  if (t !== curTab && (t === 'focus' || t === 'queue')){ mode = 'queue'; composer = null; }
+  curTab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'settings') renderSettings();
+  render();
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'reviewBody') DR.review[selId] = t.value;
+  else if (t.id === 'compText') DR.comp = t.value;
+  else if (t.id === 'promptText') PROMPTS[E('preset')] = t.value;
+  else if (t.dataset?.rin) DR.reply[t.dataset.rin] = t.value;
+  else if (t.dataset?.frin) DR.reply['m' + t.dataset.frin] = t.value;
+});
+function md(kind){
+  const ta = $('#reviewBody'); if (!ta) return;
+  const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
+  const w = {bold:['**','**'], italic:['_','_'], code:['`','`'], link:['[','](https://)'], list:['\n- ',''], mention:['@',''], suggest:['\n```suggestion\n','\n```\n']}[kind];
+  ta.value = ta.value.slice(0, a) + w[0] + sel + w[1] + ta.value.slice(b);
+  ta.focus(); ta.selectionStart = ta.selectionEnd = a + w[0].length + sel.length;
+  DR.review[selId] = ta.value;
+}
+function focusSend(id){
+  const p = PR(id), v = (DR.reply['m' + id] || '').trim();
+  if (!v){ document.querySelector('[data-frin]')?.focus(); return; }
+  p.mention.done = true; delete DR.reply['m' + id]; fReply = null;
+  if (!reasonsOf(p).length) handled.set(id, 'replied');
+  toast(`Reply posted to ${p.mention.where} on ${platName(p)}`); render();
+}
+
+document.addEventListener('keydown', e => {
+  const tg = e.target.tagName;
+  if (tg === 'TEXTAREA' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
+    if (e.target.id === 'compText'){ addComment(false); return; }
+    if (e.target.id === 'reviewBody'){ submitReview('comment'); return; }
+    if (e.target.dataset.rin){ threadAct('reply', e.target.dataset.rin, e.target); return; }
+    if (e.target.dataset.frin){ focusSend(+e.target.dataset.frin); return; }
+  }
+  if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'h'){ setTab(curTab === 'health' ? 'focus' : 'health'); return; }
+  if (k === 'f' && mode !== 'review'){ setTab('focus'); return; }
+  if (k === 'q' && mode !== 'review'){ setTab('queue'); return; }
+  if (curTab === 'focus' && mode !== 'review'){
+    if (k === 'Enter' && focusList()[0]) openReview(focusList()[0].id);
+    else if (['1','2','3','4'].includes(k)){ const f = ['raised','owner','mention','mine'][+k - 1]; fFilter = fFilter === f ? 'all' : f; renderFocus(); }
+    return;
+  }
+  if (curTab !== 'focus' && curTab !== 'queue') return;
+  if (mode === 'queue'){
+    if (k === 'j') moveSel(1); else if (k === 'k') moveSel(-1); else if (k === 'n') nextPR();
+    else if (k === 'Enter' && selId) openReview(selId);
+    else if (k === 'x' && selId){ checked.has(selId) ? checked.delete(selId) : checked.add(selId); pendingBulk = null; render(); }
+    else if (k === 'Escape'){ checked.clear(); pendingBulk = null; render(); }
+    else if (k === 'g'){ const ks = Object.keys(GROUPS); groupBy = ks[(ks.indexOf(groupBy) + 1) % ks.length]; render(); toast('Group by: ' + GROUPS[groupBy]); }
+    else if (k === 'a') single('approve'); else if (k === 'r') single('changes'); else if (k === 's') single('snooze');
+  } else {
+    if (k === 'Escape'){ if (composer){ composer = null; DR.comp = ''; renderDiff(); } else { mode = 'queue'; render(); } }
+    else if (k === 'j') moveSel(1); else if (k === 'k') moveSel(-1); else if (k === 'n') nextPR();
+    else if (k === ']') jumpFile(curFile + 1); else if (k === '[') jumpFile(curFile - 1);
+    else if (k === 'v'){ const p = PR(selId), m = diffMode[p.id] || (p.since ? 'since' : 'all'); const f = p.diff.filter(x => m === 'all' || x.since !== false)[curFile];
+      if (f){ const key = p.id + '|' + f.p; viewed.has(key) ? viewed.delete(key) : viewed.add(key); jumpFile(curFile + 1); } }
+    else if (k === 'c'){ const p = PR(selId), m = diffMode[p.id] || (p.since ? 'since' : 'all'); const f = p.diff.filter(x => m === 'all' || x.since !== false)[curFile];
+      if (f){ const r = lines(f).filter(x => x.type !== 'hunk' && x.type !== 'del'); composer = {pr:p.id, file:f.p, line:r[r.length - 1].n}; e.preventDefault(); renderDiff(); } }
+  }
+});
+
+// ---------- health data ----------
+const load = [['Billing',9,7,4],['Platform',11,3,2],['Identity',6,2,1],['Mobile',4,12,6],['Data',3,9,5],['Search',5,4,0],['Docs',1,6,0]];
+const mx = Math.max(...load.map(l => l[1] + l[2]));
+$('#loadBars').innerHTML = load.map(l => `<div class="hbar"><span>${l[0]}</span><div class="track">
+  <span style="width:${l[1] / mx * 100}%;background:#3b6fd8"></span><span style="width:${l[2] / mx * 100}%;background:#6b4fc8"></span></div>
+  <span class="mono">${l[1] + l[2]}${l[3] ? ` <b style="color:var(--hi)">${l[3]}</b>` : ''}</span></div>`).join('');
+const sp = [38,41,36,40,44,39,42,43,37,33,29,26], smx = Math.max(...sp);
+$('#spark').innerHTML = sp.map((v, i) => `<span class="${i === sp.length - 1 ? 'last' : ''}" style="height:${v / smx * 100}%" title="week ${i + 1}: ${v}h"></span>`).join('');
+$('#oldest').innerHTML = PRS.filter(p => p.ageH > p.slaH).sort((a, b) => b.ageH - a.ageH).map(p => `<tr><td>${esc(p.title)}</td><td>${platChip(p)} ${esc(p.repo)}</td><td>${p.team}</td><td class="mono" style="color:var(--hi)">${p.ageH}h</td><td>${p.checks === 'fail' ? 'author (failing checks)' : !owner(p) ? 'no owner' : 'reviewers'}</td></tr>`).join('');
+
+render();
+// demo: a new agent PR arrives 20s after load and is auto-reviewed (or click "Synced" to trigger it now)
+setTimeout(() => { if (!incomingDone) simulateIncoming(); }, 20000);
+setTimeout(() => runReview(PR(11), 'claude-opus-5-5', 0, {rule:'Agent PRs in my teams', force:true}), 6000);
+</script>
+</body>
+</html>

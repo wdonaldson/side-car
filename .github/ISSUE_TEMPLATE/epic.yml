@@ -1,0 +1,22 @@
+name: Epic (one per feature spec)
+description: Owner use. Groups the features and tasks for one spec as sub-issues.
+title: "Epic: Fnn <feature>"
+labels: [type:epic]
+body:
+  - type: input
+    id: spec
+    attributes:
+      label: Spec
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+    validations:
+      required: true
+  - type: textarea
+    id: milestones
+    attributes:
+      label: Milestones
+      description: Which slices ship in which milestone. Slices are sub-issues of this epic.

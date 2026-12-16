@@ -1,0 +1,22 @@
+# 0006: Settings and credentials cascade by scope
+
+- Status: Accepted
+- Date: 2026-12-16
+- Deciders: owner
+
+## Context
+
+Different projects need different models, prompts, raise thresholds, setup commands and credentials. Examples: a client project on a licensed agent, a data project where code must not leave the machine, a project with its own service-account PAT, a repo with a read-only deploy key.
+
+## Decision
+
+- Scopes form a tree: **Global → source** (a GitHub host or an ADO org) **→ org or project** (GitHub org or ADO project) **→ repo**.
+- Every overridable setting resolves by walking from the repo up to Global and taking the first value set. Code calls `settings.get(key, scope)`, never a raw value.
+- Credentials start at the source level (Global has none) and can be overridden at project or repo level.
+- Some settings are Global-only (limits and budget, storage, polling, worktree location). The UI marks them.
+- The UI shows, for every value, where it comes from, with Override and Reset.
+
+## Consequences
+
+- One resolver, tested once, used everywhere.
+- Exported settings include overrides but never secrets ([ADR-0005](0005-secrets-by-reference.md)).

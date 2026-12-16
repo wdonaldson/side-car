@@ -1,0 +1,19 @@
+---
+name: prdash-tests
+description: Use when writing, placing or running tests, or creating or updating fixture data, in pr-review-dash.
+---
+
+# Tests and fixtures
+
+- **Gate:** `npm run ci` runs lint, typecheck, unit and integration tests, `check:docs`, `check:skills` and `check:secrets`. Run it before every commit. End-to-end and live-API contract tests run in CI after `approved-for-ci`.
+- **Where tests go:** next to the module (`*.test.ts`). Each acceptance criterion in an issue maps to at least one test or one screenshot in the PR. Regression tests go in the module's existing test file, not a new file per bug.
+- **Fixtures** (`fixtures/`):
+  - a made-up company (contoso), with about 50 PRs across 3 GitHub orgs and 2 ADO orgs and their projects;
+  - agent and human authors, force-pushed PRs, a 2,000-file PR, CODEOWNERS and ADO required-reviewer policies, mentions, stacks, failing checks, an incident-linked PR, a hotfix-branch PR, and a prompt-injection PR;
+  - a fixture git repo per platform for worktree tests.
+
+  Recorded API responses are scrubbed of secrets.
+- **Connector contract tests** run the same suite against both connectors' fixtures.
+- **The resolver** gets property tests over random scope trees.
+- **UI:** Playwright drives the app on fixture data, and also captures PR evidence screenshots (`npm run shots -- <route>`).
+- **The agent runner** uses a fake engine for unit tests, plus one opt-in test with the real `claude -p` (skipped unless `PRDASH_REAL_AGENT=1`).

@@ -1,0 +1,33 @@
+name: Bug
+description: Something the spec says should work, and doesn't
+labels: [type:bug, needs-triage]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use fixture data or describe the PR shape. Never paste tokens, private code or company names.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected (link the spec if you can)
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options: [GitHub.com, GitHub Enterprise Server, Azure DevOps Services, Azure DevOps Server, Both / not platform-specific]
+  - type: input
+    id: version
+    attributes:
+      label: App version and OS

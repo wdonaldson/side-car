@@ -1,0 +1,21 @@
+# Roadmap
+
+The short version. Each milestone is a release and a [GitHub milestone](https://github.com/wdonaldson/pr-review-dash/milestones) holding its issues; the [project board](https://github.com/users/wdonaldson/projects/1) shows live status. Specs for every feature are in [docs/features/](docs/features/README.md).
+
+## Now: M0 Foundations
+
+Decide the stack ([ADR-0001](docs/adr/0001-tech-stack.md)), scaffold the repo, add the `npm run ci` gate, the claim and triage bots, and a realistic fixture data set. When M0 is done, several coding agents can build in parallel safely.
+
+## Next
+
+| Milestone | Release | You get |
+|---|---|---|
+| M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and Azure DevOps. Ranked, with provenance, merge readiness and "Open in GitHub / Azure DevOps". Credentials by file path or keychain. Local SQLite. |
+| M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, one conversation list per PR, "replies waiting on me", "changes since my last review". |
+| M3 Agentic review | v0.3 | `claude -p` reviews in a worktree per PR. Editable prompts, ranked findings, auto-review rules, and "Raised by auto-review" in Focus. |
+| M4 Bulk and scoped settings | v0.4 | Grouping and bulk actions. Settings and credentials that cascade from Global to source to org or project to repo. More AI engines. |
+| M5 Team health and pilot | v0.5 | Queue metrics, Team health, nudges and digest, and the pilot measurement kit. |
+
+## Later
+
+"Ask the PR" chat, a stack view with merge order, a desktop shell, Teams and Slack digests, and Azure DevOps Server (on-premises) support.
