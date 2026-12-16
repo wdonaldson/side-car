@@ -13,6 +13,12 @@
         "ref": "check:docs"
       }
     ],
+    "AC-F00-2.4": [
+      {
+        "kind": "check",
+        "ref": "check:contracts"
+      }
+    ],
     "AC-F00-3.1": [
       {
         "kind": "check",
@@ -89,6 +95,12 @@
       {
         "kind": "integration",
         "ref": "server/src/sections/service/test/background-pm2.test.ts"
+      }
+    ],
+    "AC-F00-9.5": [
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/settings/test/gate.test.ts"
       }
     ]
   }

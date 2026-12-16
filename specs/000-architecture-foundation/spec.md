@@ -165,6 +165,7 @@ As a user running auto-reviews, the service and worker keep running under PM2, r
 - **AC-F00-9.2** **Given** the worker is killed mid-run, **when** PM2 restarts it, **then** leased jobs are recovered or re-queued exactly once, and no run is double-billed.
 - **AC-F00-9.3** **Given** the agent-cost design, **when** published, **then** every engine reports usage through one interface, estimates before running, records actuals after, and budgets are enforced before a run starts.
 - **AC-F00-9.4** **Given** the background operations design, **when** the app's UI is closed, the machine sleeps and wakes, the credential store is locked, or the app is upgraded mid-run, **then** jobs wait or resume with a stated reason, missed work is coalesced (no stampede), only one instance runs jobs, orphaned processes and worktrees are cleaned on start, and the user can pause everything from the UI or the command line.
+- **AC-F00-9.5** **Given** active hours (Global default US Eastern, Mon–Fri 06:00–20:00, overridable by source, org/project or repo), **when** the clock is outside the resolved window, **then** the worker makes no GitHub or Azure DevOps calls and starts no auto-review on its own, a run already started finishes, manual actions still work, and exactly one catch-up sync runs when the window opens.
 
 ---
 

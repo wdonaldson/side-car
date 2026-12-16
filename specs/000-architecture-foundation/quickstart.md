@@ -58,7 +58,7 @@ npm run e2e -- --grep @AC-F03-1.2      # one acceptance criterion
 ```bash
 npm run check:deps       # dependency-cruiser rules generated from sections.json
 npm run check:sections   # sections.json matches the table in docs/architecture.md
-npm run check:contracts  # API Extractor reports vs main: a changed contract without a version bump fails
+npm run check:contracts  # API reports vs main: a changed contract without a version bump fails
 npm run check:secrets    # repo, snapshots and test outputs
 npm run check:ac         # orphan tags, unproven ticked ACs
 ```

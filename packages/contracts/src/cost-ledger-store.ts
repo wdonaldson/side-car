@@ -3,6 +3,8 @@
 
 import type { BillingSource } from './review-engine.js';
 
+export const COST_LEDGER_STORE_CONTRACT_VERSION = '1.0.0';
+
 /**
  * The ledger is append-only: rows are never updated or deleted. Row kinds and what `micros` means on each:
  * - `reserve`: the P90 held for the run (0 when there is no dollar basis).
