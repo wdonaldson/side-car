@@ -1,11 +1,11 @@
 ---
 name: prdash-agent-runner
-description: Use when working on agentic review in pr-review-dash - local clone discovery, git worktrees, the claude -p engine or other engines, prompt presets and variables, JSON findings, auto-review rules, limits and cost.
+description: Use when working on agentic review in side-car - local clone discovery, git worktrees, the claude -p engine or other engines, prompt presets and variables, JSON findings, auto-review rules, limits and cost.
 ---
 
 # Agent runner and worktrees
 
-Read [ADR-0003](../../docs/adr/0003-claude-p-in-worktrees.md), and [F09](https://github.com/wdonaldson/pr-review-dash/issues/10) and [F10](https://github.com/wdonaldson/pr-review-dash/issues/11).
+Read [ADR-0003](../../docs/adr/0003-claude-p-in-worktrees.md), and [F09](https://github.com/wdonaldson/side-car/issues/10) and [F10](https://github.com/wdonaldson/side-car/issues/11).
 
 - **Never touch the user's checkout.** The only git commands against the clone are `fetch` of the PR ref, `worktree add --detach` into the worktree root, and `worktree remove`/`prune`. Resolve every path, and refuse anything outside `settings.get('wtRoot')`. A test asserts the clone's branch, index and status are unchanged after a run.
 - **Engine interface:** `run({worktree, promptFile, model, limits}) → {json, costUsd, durationMs, raw}`. `claude -p` is the reference:

@@ -1,6 +1,6 @@
 **Feature F00** · Architecture foundation · **Milestones:** M0 (before any feature work) · **Priority:** P0
 
-> **This epic is the source of truth for the feature's scope.** Its sub-issues are the outstanding work. Build it with spec-kit: `/speckit-github-pull 101` ([how](https://github.com/wdonaldson/pr-review-dash/blob/main/docs/development-model.md#from-epic-to-code-spec-kit)). Change scope here first; acceptance-criterion IDs never change meaning.
+> **This epic is the source of truth for the feature's scope.** Its sub-issues are the outstanding work. Build it with spec-kit: `/speckit-github-pull 101` ([how](https://github.com/wdonaldson/side-car/blob/main/docs/development-model.md#from-epic-to-code-spec-kit)). Change scope here first; acceptance-criterion IDs never change meaning.
 
 ## Problem
 

@@ -42,7 +42,7 @@ Until the toolchain lands ([#M0 scaffold](docs/development-model.md#milestone-0)
 |---|---|
 | Picking an issue, claiming, a PR, review, CI, evidence | `skills/prdash-contributing/SKILL.md` |
 | Writing or refining an epic, an issue or a spec; pulling a feature; spec-kit | `skills/prdash-specs/SKILL.md` |
-| The system's structure, an extension point, an ADR | F00 epic ([#101](https://github.com/wdonaldson/pr-review-dash/issues/101)), `docs/architecture.md`, `skills/prdash-specs/SKILL.md` |
+| The system's structure, an extension point, an ADR | F00 epic ([#101](https://github.com/wdonaldson/side-car/issues/101)), `docs/architecture.md`, `skills/prdash-specs/SKILL.md` |
 | GitHub or Azure DevOps API code, sync, rate limits | `skills/prdash-connectors/SKILL.md` |
 | Worktrees, `claude -p`, prompts, findings, auto-review | `skills/prdash-agent-runner/SKILL.md` |
 | Credentials, the local server, prompt injection, anything that touches a secret | `skills/prdash-security/SKILL.md` |

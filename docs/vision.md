@@ -51,7 +51,7 @@ Make it significantly faster for each team member to **see** what needs them, **
 
 ## How we will know it works
 
-The pilot runs a measured comparison against the native UIs ([F14](https://github.com/wdonaldson/pr-review-dash/issues/15)). The targets below are proposals for the owner to confirm:
+The pilot runs a measured comparison against the native UIs ([F14](https://github.com/wdonaldson/side-car/issues/15)). The targets below are proposals for the owner to confirm:
 
 - Seeded lab tasks are at least twice as fast. The tasks are: find the top-priority PR, post a first comment, re-review after a force-push, and read and approve two small PRs.
 - p75 time in review falls by at least 30% over six weeks for the pilot group.

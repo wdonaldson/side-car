@@ -1,6 +1,6 @@
 ---
 name: prdash-contributing
-description: Use when picking an issue in pr-review-dash, claiming it, opening or updating a pull request, responding to review, dealing with CI, or attaching evidence.
+description: Use when picking an issue in side-car, claiming it, opening or updating a pull request, responding to review, dealing with CI, or attaching evidence.
 ---
 
 # Contributing a change
@@ -10,9 +10,9 @@ Read [docs/development-model.md](../../docs/development-model.md) once; this ski
 ## Pick
 
 1. Open the board's *Agent queue* view (Status `Ready`, label `agent-ready`, current milestone). Or run:
-   `gh issue list -R wdonaldson/pr-review-dash --label agent-ready --search 'no:assignee -label:blocked -label:"in progress" -label:needs-decision sort:created-asc' --limit 100`
+   `gh issue list -R wdonaldson/side-car --label agent-ready --search 'no:assignee -label:blocked -label:"in progress" -label:needs-decision sort:created-asc' --limit 100`
 2. Check open PRs, drafts included, for the same issue and for overlapping files:
-   `gh pr list -R wdonaldson/pr-review-dash --state open --limit 200 --json number,title,headRefName,files`
+   `gh pr list -R wdonaldson/side-car --state open --limit 200 --json number,title,headRefName,files`
 3. Skip an issue if another open PR touches the same `area:*` and the same files. Double-check that every `Blocked by #N` in its body is closed.
 
 ## Claim

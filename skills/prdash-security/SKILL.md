@@ -1,6 +1,6 @@
 ---
 name: prdash-security
-description: Use when touching credentials, PAT files, SSH keys, license or API keys, the local HTTP server, agent tool permissions, logging, exports, or anything that could carry a secret or text from a PR in pr-review-dash.
+description: Use when touching credentials, PAT files, SSH keys, license or API keys, the local HTTP server, agent tool permissions, logging, exports, or anything that could carry a secret or text from a PR in side-car.
 ---
 
 # Security rules

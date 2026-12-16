@@ -12,7 +12,7 @@
 
 <!-- The GitHub project is the source of truth for scope. This spec is the execution copy, pulled with /speckit-github-pull. -->
 
-- **Epic**: [#N](https://github.com/wdonaldson/pr-review-dash/issues/N), pulled [DATE] (snapshot in `github/`)
+- **Epic**: [#N](https://github.com/wdonaldson/side-car/issues/N), pulled [DATE] (snapshot in `github/`)
 - **Milestone(s)**: [M#]
 - **Walkthrough**: [deep link into docs/learn/review-queue.html]
 

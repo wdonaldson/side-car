@@ -6,7 +6,7 @@
 
 ## Context
 
-AC-F00-2.5 and F17 ([#118](https://github.com/wdonaldson/pr-review-dash/issues/118)) require views, urgency criteria, auto-review triggers and bulk pre-filters to be data evaluated by one engine over a documented fact catalogue, with safety floors kept in code. Risk tiers, agent detection and the fast path have the same shape. Research: [feature-integration](../../specs/000-architecture-foundation/research/feature-integration.md) §5.
+AC-F00-2.5 and F17 ([#118](https://github.com/wdonaldson/side-car/issues/118)) require views, urgency criteria, auto-review triggers and bulk pre-filters to be data evaluated by one engine over a documented fact catalogue, with safety floors kept in code. Risk tiers, agent detection and the fast path have the same shape. Research: [feature-integration](../../specs/000-architecture-foundation/research/feature-integration.md) §5.
 
 ## Decision
 

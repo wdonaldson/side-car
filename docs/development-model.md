@@ -21,7 +21,7 @@ Each kind of information has one home. When two places disagree, the home wins a
 | How the system is built | [docs/architecture.md](architecture.md) | In the same PR that changes the structure |
 | Decisions and their reasons | [docs/adr/](adr/README.md) | A decision is made or reversed (new ADR, never edit an accepted one's decision) |
 | What is being built, by whom, in what order | [Project board](https://github.com/users/wdonaldson/projects/1) and issues | Continuously |
-| What ships in which release | [Milestones](https://github.com/wdonaldson/pr-review-dash/milestones) | At planning, and when an issue moves |
+| What ships in which release | [Milestones](https://github.com/wdonaldson/side-car/milestones) | At planning, and when an issue moves |
 | The short public summary | [ROADMAP.md](../ROADMAP.md) | When a milestone closes or scope changes |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [skills/](../skills/README.md) | When a rule or a check changes |
 | Rules for humans | [CONTRIBUTING.md](../CONTRIBUTING.md) | Same |
@@ -75,7 +75,7 @@ Views:
 
 | Milestone | Release | Outcome |
 |---|---|---|
-| <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. M0 epic: [#1](https://github.com/wdonaldson/pr-review-dash/issues/1). |
+| <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. M0 epic: [#1](https://github.com/wdonaldson/side-car/issues/1). |
 | M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and ADO, ranked, with provenance and merge readiness, opening each PR in its source. Credentials and SQLite in place. |
 | M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, conversations, "changes since my last review". |
 | M3 Agentic review | v0.3 | Worktrees, `claude -p`, prompts, findings, auto-detect and auto-review rules, Raised in Focus. |

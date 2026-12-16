@@ -1,10 +1,10 @@
 # Roadmap
 
-The short version. Each milestone is a release and a [GitHub milestone](https://github.com/wdonaldson/pr-review-dash/milestones) holding its issues; the [project board](https://github.com/users/wdonaldson/projects/1) shows live status. Each feature is an epic on the board, indexed in [docs/features/](docs/features/README.md); features are built through spec-kit ([flow](docs/development-model.md#from-epic-to-code-spec-kit)).
+The short version. Each milestone is a release and a [GitHub milestone](https://github.com/wdonaldson/side-car/milestones) holding its issues; the [project board](https://github.com/users/wdonaldson/projects/1) shows live status. Each feature is an epic on the board, indexed in [docs/features/](docs/features/README.md); features are built through spec-kit ([flow](docs/development-model.md#from-epic-to-code-spec-kit)).
 
 ## Now: M0 Foundations
 
-First the **architecture foundation** ([F00, #101](https://github.com/wdonaldson/pr-review-dash/issues/101)): the stack ([ADR-0001](docs/adr/0001-tech-stack.md)), module boundaries, versioned extension points for connectors, engines, rules and signals, the event pipeline, the API and its click-only write path, the schema, the threat model and CI fitness checks. Then scaffold the repo, add the `npm run ci` gate, the claim and triage bots, and a realistic fixture data set. When M0 is done, several coding agents can build in parallel safely.
+First the **architecture foundation** ([F00, #101](https://github.com/wdonaldson/side-car/issues/101)): the stack ([ADR-0001](docs/adr/0001-tech-stack.md)), module boundaries, versioned extension points for connectors, engines, rules and signals, the event pipeline, the API and its click-only write path, the schema, the threat model and CI fitness checks. Then scaffold the repo, add the `npm run ci` gate, the claim and triage bots, and a realistic fixture data set. When M0 is done, several coding agents can build in parallel safely.
 
 ## Next
 

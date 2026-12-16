@@ -15,4 +15,4 @@ The app never posts a comment, reply, vote, approval, merge, label or nudge to G
 ## Consequences
 
 - Auto-review can run freely, because its output is private until promoted.
-- The dismiss rate of findings becomes a measurable noise signal ([F14](https://github.com/wdonaldson/pr-review-dash/issues/15)).
+- The dismiss rate of findings becomes a measurable noise signal ([F14](https://github.com/wdonaldson/side-car/issues/15)).
