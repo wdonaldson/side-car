@@ -1,3 +1,4 @@
+import { ScenarioError } from '@prdash/mock-shared';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 
@@ -184,13 +185,6 @@ export type AdoPr = Static<typeof Pr>;
 export type AdoPolicy = Static<typeof Policy>;
 export type PolicyType = (typeof POLICY_TYPES)[number];
 
-export class ScenarioError extends Error {
-  constructor(readonly problems: readonly string[]) {
-    super(`Invalid scenario:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
-    this.name = 'ScenarioError';
-  }
-}
-
 /** Validates the file against the schema, then checks every reference. Reports all problems at once. */
 export function parseAdoScenario(json: unknown): AdoScenario {
   if (!Value.Check(AdoScenarioSchema, json)) {
@@ -253,3 +247,5 @@ export function parseAdoScenario(json: unknown): AdoScenario {
   if (problems.length > 0) throw new ScenarioError(problems);
   return json;
 }
+
+export { ScenarioError };

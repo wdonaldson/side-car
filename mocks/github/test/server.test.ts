@@ -34,4 +34,12 @@ describe('server', () => {
     await s.mock.listen(0);
     expect(s.logs.entries().find((e) => e['evt'] === 'mock.github.listening')).toMatchObject({ ns: 'prdash:mocks:github' });
   });
+
+  it('answers /__mock/health without a token, and a fault does not touch it', async () => {
+    const s = await start();
+    s.mock.faults.add({ kind: 'server-error', status: 503 });
+    const res = await s.mock.app.inject({ method: 'GET', url: '/__mock/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, mock: 'github', scenario: 'default' });
+  });
 });

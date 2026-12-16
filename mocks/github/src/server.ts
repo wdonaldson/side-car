@@ -87,6 +87,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   // ---- every request: faults, auth, rate limit --------------------------------------------
   app.addHook('onRequest', async (req, reply) => {
     const path = pathOf(req);
+    if (path === '/__mock/health') return undefined;
     const s: ReqState = { ghes: path === GHES_PREFIX || path.startsWith(`${GHES_PREFIX}/`) };
     state.set(req, s);
     const logical = stripPrefix(path);
@@ -328,6 +329,9 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   };
   await app.register(rest);
   await app.register(rest, { prefix: GHES_PREFIX });
+
+  // Not part of the GitHub API: lets a launcher check the mock is up. No token, no faults, no rate limit.
+  app.get('/__mock/health', () => ({ ok: true, mock: 'github', scenario: world.name }));
 
   // GraphQL lives at /graphql (GitHub.com) and /api/graphql (Enterprise Server).
   for (const url of ['/graphql', '/api/graphql']) {

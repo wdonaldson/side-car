@@ -209,3 +209,13 @@ describe('connection data and identities', () => {
     expect(agent.properties.SchemaClassName.$value).toBe('Service');
   });
 });
+
+describe('health', () => {
+  it('answers /__mock/health without a PAT or api-version, and a fault does not touch it', async () => {
+    const s = await start();
+    s.mock.faults.add({ kind: 'server-error', status: 503 });
+    const res = await s.mock.app.inject({ method: 'GET', url: '/__mock/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, mock: 'ado', scenario: 'default' });
+  });
+});

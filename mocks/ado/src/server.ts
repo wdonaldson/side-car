@@ -61,6 +61,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   const app = Fastify({ logger: false, routerOptions: { ignoreTrailingSlash: true } });
   const state = new WeakMap<FastifyRequest, ReqState>();
   const st = (req: FastifyRequest): ReqState => state.get(req) ?? {};
+  const HEALTH_PATH = '/__mock/health';
   const pathOf = (req: FastifyRequest): string => req.url.split('?')[0] ?? '/';
   const ctxOf = (req: FastifyRequest): Ctx => ({ base: `http://${req.headers.host ?? 'localhost'}`, world });
 
@@ -130,6 +131,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   app.addHook('onRequest', async (req, reply) => {
     const s: ReqState = {};
     state.set(req, s);
+    if (pathOf(req) === HEALTH_PATH) return undefined;
 
     let header: Fault[] = [];
     const raw = req.headers['x-mock-fault'];
@@ -189,6 +191,8 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     done();
   });
 
+  // Not part of the Azure DevOps API: lets a launcher check the mock is up. No PAT, no faults.
+  app.get(HEALTH_PATH, () => ({ ok: true, mock: 'ado', scenario: world.name }));
   app.setNotFoundHandler((req, reply) => unimplemented(req, reply));
   app.setErrorHandler((e, _req, reply) => {
     if (e instanceof BadRequest) return fail(reply, 400, e.message, 'ArgumentException');
