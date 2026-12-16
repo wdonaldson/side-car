@@ -9,6 +9,8 @@ import { drainBeforeMigrate } from '../sections/service/drain.js';
 import { resumeAutoReview } from '../sections/service/auto-review.js';
 import { isPaused, setPaused } from '../sections/service/pause.js';
 import { formatStatus, readStatus } from '../sections/service/status.js';
+import { removeToken } from '../sections/service/launch-code.js';
+import { createRealOpener, openApp } from '../sections/service/open.js';
 import { runUpgrade, type UpgradeResult } from '../sections/service/upgrade.js';
 import { assertNotNewer, checkDatabaseVersion, compareSemver, describeVersions } from '../sections/service/version-guard.js';
 import { APP_VERSION } from '../version.js';
@@ -121,12 +123,12 @@ async function start(args: string[]): Promise<void> {
     if (drained) for (const name of APPS) await call((cb) => pm2.delete(name, cb as never)).catch(() => undefined);
     const info = readInfo();
     if ((await running()).length === APPS.length && info) {
-      out(`PR Review Dash is already running: ${info.url}`);
+      out(`PR Review Dash is already running: ${info.url}\nRun \`prdash open\` to open it in your browser.`);
       // Running old code after an install is the usual surprise: say how to switch.
       if (info.version !== undefined && compareSemver(info.version, APP_VERSION) === -1) out(`It is running version ${info.version}; this install is ${APP_VERSION}. Run \`prdash upgrade\` to switch.`);
       return;
     }
-    out(`PR Review Dash: ${await bringUp()}`);
+    out(`PR Review Dash: ${await bringUp()}\nRun \`prdash open\` to open it in your browser.`);
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));
   } finally {
@@ -145,6 +147,7 @@ async function stopProcesses(): Promise<void> {
     pm2.disconnect();
   }
   rmSync(serviceInfoPath(dataDir), { force: true });
+  removeToken(dataDir);
 }
 
 async function stop(): Promise<void> {
@@ -179,7 +182,7 @@ async function upgrade(args: string[]): Promise<void> {
     case 'done':
       if (result.migrated && result.from === 0) out(`Created the database (schema ${result.to}).`);
       else if (result.migrated) out(`Upgraded the database from version ${result.from} to ${result.to}.${result.backupPath === null ? '' : ` The backup is ${result.backupPath}. To undo the upgrade, install the previous version and run \`prdash rollback --yes\`.`}`);
-      out(`PR Review Dash ${APP_VERSION}: ${result.url}`);
+      out(`PR Review Dash ${APP_VERSION}: ${result.url}\nRun \`prdash open\` to open it in your browser.`);
       return;
     case 'refused-newer':
       return fail(result.error.message);
@@ -351,6 +354,82 @@ async function uninstall(args: string[]): Promise<void> {
   out('To remove the program itself, use the package manager you installed it with (for example `npm uninstall -g prdash`).');
 }
 
+/** Open the running app in the browser. The token is never printed and never in a URL: the browser gets a one-time launch code. */
+async function open(args: string[]): Promise<void> {
+  const result = await openApp({ dataDir, now: Date.now, opener: createRealOpener(process.platform, process.env), print: args.includes('--print') });
+  switch (result.kind) {
+    case 'opened':
+      return out('Opened PR Review Dash in your browser.');
+    case 'printed':
+      return out(`${result.url}\nThis address works once, for a minute: open it in the browser you want. It does not contain your token.`);
+    case 'failed':
+      return fail(`${result.error}.\nOpen this address in a browser yourself; it works once, for a minute, and does not contain your token:\n${result.url}`);
+    case 'not-running':
+      return fail('PR Review Dash is not running. Run `prdash start` first.');
+    case 'no-token':
+      return fail('PR Review Dash is running but its token file is missing. Run `prdash stop`, then `prdash start`.');
+  }
+}
+
+/**
+ * A support bundle for this machine: recent logs, the Activity tail, versions, settings (credential references only) and the
+ * sections manifest, redacted and with names hidden unless `--include-names`. Written to a folder and a .tar.gz; nothing is sent.
+ */
+async function diag(args: string[]): Promise<void> {
+  const value = (flag: string): string | undefined => {
+    const at = args.indexOf(flag);
+    return at < 0 ? undefined : args[at + 1];
+  };
+  const hours = value('--hours') === undefined ? undefined : Number(value('--hours'));
+  if (hours !== undefined && (!Number.isFinite(hours) || hours <= 0)) return fail('--hours takes a number of hours, for example `prdash diag --hours 48`.');
+  if (args.includes('--out') && (value('--out') === undefined || value('--out')?.startsWith('--') === true)) return fail('--out takes a folder, for example `prdash diag --out ~/Desktop`.');
+  const { writeDiagnostics } = await import('../diag.js');
+  const { settingKeys } = await import('../registrations.js');
+  try {
+    const out_ = value('--out');
+    const result = await writeDiagnostics({
+      dataDir,
+      repoRoot: fileURLToPath(new URL('../../../', import.meta.url)),
+      ...(out_ === undefined ? {} : { outDir: out_ }),
+      now: Date.now(),
+      homeDir: homedir(),
+      settingKeys,
+      ...(hours === undefined ? {} : { hours }),
+      includeNames: args.includes('--include-names'),
+    });
+    out(`Diagnostics bundle: ${result.archive}`);
+    out(`The same files are in ${result.dir}. Look through them before you share them; nothing was sent anywhere.`);
+    out(args.includes('--include-names') ? 'Organisation, project and repository names are included, as you asked. Secrets and your home folder are removed.' : `Secrets and your home folder are removed, and ${result.pseudonyms} organisation, project and repository names are replaced (org-1, repo-1). Add --include-names to keep them.`);
+  } catch (e) {
+    if (e instanceof Error && e.name === 'DiagnosticsSecretError') return fail(e.message);
+    throw e;
+  }
+}
+
+/** Queue one manual review of a pull request and print its job id. The review runs in the worker, in a worktree, and posts nothing. */
+async function runReview(args: string[]): Promise<void> {
+  const value = (flag: string): string | undefined => {
+    const at = args.indexOf(flag);
+    return at < 0 ? undefined : args[at + 1];
+  };
+  const flagValues = new Set(['--engine', '--model'].flatMap((f) => (value(f) === undefined ? [] : [value(f) as string])));
+  const pr = args.find((a) => !a.startsWith('--') && !flagValues.has(a));
+  if (pr === undefined) return fail('Usage: prdash run <pull request> [--engine ID] [--model NAME]\nFor example: prdash run acme/api#101, prdash run ado:dev.azure.com/org/project/repo#12, or the address of the pull request.');
+  const { queueManualReview, ManualReviewError } = await import('../sections/service/manual-review.js');
+  const { engines } = await import('../registrations.js');
+  try {
+    const engineId = value('--engine');
+    const model = value('--model');
+    const r = await queueManualReview({ dataDir, now: Date.now, engines, pr, ...(engineId === undefined ? {} : { engineId }), ...(model === undefined ? {} : { model }) });
+    out(`${r.alreadyQueued ? 'Already queued' : 'Queued'}: ${r.jobId} (${r.pr.repo}#${r.pr.number}, ${r.engineId}, model ${r.model})`);
+    if (r.paused) out('Background work is paused, so it will start after `prdash resume`.');
+    else out('It runs as soon as the worker is free, even outside active hours, because you asked for it. Nothing is posted anywhere.');
+  } catch (e) {
+    if (e instanceof ManualReviewError) return fail(e.message);
+    throw e;
+  }
+}
+
 function status(): void {
   out(describeVersions({ appVersion: APP_VERSION, check: currentCheck() }));
   out(formatStatus(readStatus({ dataDir, now: Date.now })));
@@ -363,6 +442,15 @@ switch (command) {
     break;
   case 'stop':
     await stop();
+    break;
+  case 'open':
+    await open(rest);
+    break;
+  case 'diag':
+    await diag(rest);
+    break;
+  case 'run':
+    await runReview(rest);
     break;
   case 'upgrade':
     await upgrade(rest);
@@ -397,6 +485,6 @@ switch (command) {
     status();
     break;
   default:
-    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|upgrade [--drain-timeout SECONDS]|rollback [--list|--backup NAME] [--yes]|version|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
+    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|open [--print]|run <pr> [--engine ID] [--model NAME]|diag [--out DIR] [--hours N] [--include-names]|upgrade [--drain-timeout SECONDS]|rollback [--list|--backup NAME] [--yes]|version|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
 }
 process.exit(0);

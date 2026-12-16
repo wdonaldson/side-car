@@ -3,7 +3,8 @@
  *   1. it arrived on a loopback address (defence in depth if a socket is ever opened wider);
  *   2. the Host header names this machine and the port the service listens on (stops DNS rebinding);
  *   3. any Origin header is this service's own origin (stops other websites; there is no CORS to relax this);
- *   4. it carries the per-launch token, in the query once and then in an HttpOnly SameSite=Strict cookie.
+ *   4. it carries the per-launch token, in the query once and then in an HttpOnly SameSite=Strict cookie; or a one-time
+ *      launch code (from `prdash open`, launch-code.ts) which sets that cookie and redirects to the same page without it.
  * Every response says no-referrer (the launch URL carries the token), nosniff and frame-deny. Refusals are 403 for
  * 1-3 and 401 for 4, with no CORS headers. The token is compared in constant time and never
  * echoed.
@@ -12,6 +13,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { TOKEN_COOKIE, TOKEN_PARAM } from '@prdash/shared';
+import { LAUNCH_PARAM, type LaunchVerifier } from './launch-code.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -23,6 +25,8 @@ declare module 'fastify' {
 export interface LaunchGuardOptions {
   /** Launch token; every request must carry it (query once, then cookie). */
   readonly token: string;
+  /** Accepts a one-time launch code in place of the token (`prdash open`). Without one, only the token works. */
+  readonly launch?: LaunchVerifier;
 }
 
 const HOSTNAME = String.raw`(\[::1\]|127\.0\.0\.1|localhost)`;
@@ -78,10 +82,16 @@ export async function installLaunchGuard(app: FastifyInstance, opts: LaunchGuard
       void reply.setCookie(TOKEN_COOKIE, opts.token, { path: '/', httpOnly: true, sameSite: 'strict' });
       return;
     }
+    const code = (req.query as Record<string, unknown>)[LAUNCH_PARAM];
+    if (opts.launch !== undefined && typeof code === 'string' && opts.launch.consume(code)) {
+      void reply.setCookie(TOKEN_COOKIE, opts.token, { path: '/', httpOnly: true, sameSite: 'strict' });
+      // Same page, no credential in the address bar or the history.
+      return reply.code(302).header('Location', req.url.split('?')[0] || '/').send();
+    }
     if (sameToken(req.cookies[TOKEN_COOKIE], opts.token)) {
       req.launchSession = session;
       return;
     }
-    return reply.code(401).type('text/plain').send('Open PR Review Dash from the link the service printed.');
+    return reply.code(401).type('text/plain').send('Run `prdash open` to open PR Review Dash.');
   });
 }

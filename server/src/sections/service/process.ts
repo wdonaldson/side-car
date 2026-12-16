@@ -11,6 +11,7 @@ import { alwaysOpen } from './background-gate.js';
 import { startupCleanup, type CleanupReport } from './cleanup.js';
 import { runDir, serviceInfoPath } from './data-dir.js';
 import { describeDatabase } from './about-database.js';
+import { createLaunchVerifier, removeToken, writeToken } from './launch-code.js';
 import { assertNotNewer, checkDatabaseVersion } from './version-guard.js';
 import { acquireLock } from './lock.js';
 import { isPaused } from './pause.js';
@@ -407,6 +408,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   const app = await buildApp({
     token,
     webRoot: deps.webRoot,
+    launch: createLaunchVerifier({ token, now: deps.now }),
     about: { dataDir: deps.dataDir, ...deps.about, database: () => describeDatabase({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '' }) },
   });
   try {
@@ -416,12 +418,15 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
     throw e;
   }
   const { port } = app.server.address() as AddressInfo;
+  /** With the token: for a caller in this process (the dev server, tests). Nothing on disk or in a terminal carries it. */
   const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;
 
-  // Where this service is, for `prdash start` and `prdash open`. Owner-only: it holds the launch token.
+  // Where this service is, for `prdash start`, `status` and `open`: no token in it. The token is `run/token`, owner-only,
+  // new at every start (ADR-0020); `prdash open` makes a one-time launch code from it.
   mkdirSync(runDir(deps.dataDir), { recursive: true });
+  writeToken(deps.dataDir, token);
   const info = serviceInfoPath(deps.dataDir);
-  writeFileSync(info, JSON.stringify({ pid: process.pid, port, token, url, startedAt: deps.now(), ...(deps.appVersion === undefined ? {} : { version: deps.appVersion }) }), { mode: 0o600 });
+  writeFileSync(info, JSON.stringify({ pid: process.pid, port, url: `http://${LOOPBACK_HOST}:${port}/`, startedAt: deps.now(), ...(deps.appVersion === undefined ? {} : { version: deps.appVersion }) }), { mode: 0o600 });
   chmodSync(info, 0o600);
   log.info('service.listening', { port, pid: process.pid });
 
@@ -429,6 +434,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
     url,
     async stop() {
       rmSync(info, { force: true });
+      removeToken(deps.dataDir);
       await app.close();
       lock.release();
       log.info('service.stopped', { port });
