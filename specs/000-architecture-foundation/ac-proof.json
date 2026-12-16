@@ -78,6 +78,12 @@
         "kind": "unit",
         "ref": "server/src/sections/agent-runner/test/cost.test.ts"
       }
+    ],
+    "AC-F00-9.5": [
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/settings/test/gate.test.ts"
+      }
     ]
   }
 }

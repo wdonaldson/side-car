@@ -31,7 +31,7 @@ function setup() {
   return { settings, gate: createBackgroundGate({ time: createTimeModel(settings), principal: me }) };
 }
 
-describe('the gate decides from the window in force at the scope', () => {
+describe('the gate decides from the window in force at the scope @AC-F00-9.5', () => {
   it('allows inside the default window and refuses outside it, saying when it opens', async () => {
     const { gate } = setup();
     expect(await gate.allow(z('2026-12-16T15:00:00Z'), source)).toEqual({ allowed: true, catchUp: false }); // Wed 10:00 ET
@@ -59,7 +59,7 @@ describe('the gate decides from the window in force at the scope', () => {
   });
 });
 
-describe('one catch-up when the window opens', () => {
+describe('one catch-up when the window opens @AC-F00-9.5', () => {
   it('reports catchUp once after a closed spell, per scope, never on a first call', async () => {
     const { gate } = setup();
     const closed = z('2026-12-20T17:00:00Z');
@@ -74,7 +74,7 @@ describe('one catch-up when the window opens', () => {
   });
 });
 
-describe('a scheduler held to the gate makes no call outside the window', () => {
+describe('a scheduler held to the gate makes no call outside the window @AC-F00-9.5', () => {
   /** What the sync scheduler will do each tick: ask the gate, and call the platform only if allowed. */
   async function run(from: number, to: number, tickMs: number) {
     const { gate } = setup();
