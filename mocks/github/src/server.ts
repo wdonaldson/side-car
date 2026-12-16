@@ -1,4 +1,5 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
+import { resolveListen, type ListenOptions } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
 import { FaultSet, parseFaultHeader, type Fault } from './faults.js';
@@ -30,8 +31,8 @@ export interface MockGithub {
   world: World;
   faults: FaultSet;
   clock: MockClock;
-  /** Listens on loopback only. Port 0 picks a free port; returns the base URL. */
-  listen(port?: number): Promise<string>;
+  /** Listens on loopback only (a bare port, or `{ host: '127.0.0.1', port }`). Port 0 picks a free port; returns the base URL. */
+  listen(options?: number | ListenOptions): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -87,6 +88,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   // ---- every request: faults, auth, rate limit --------------------------------------------
   app.addHook('onRequest', async (req, reply) => {
     const path = pathOf(req);
+    if (path === '/__mock/health') return undefined;
     const s: ReqState = { ghes: path === GHES_PREFIX || path.startsWith(`${GHES_PREFIX}/`) };
     state.set(req, s);
     const logical = stripPrefix(path);
@@ -329,6 +331,9 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   await app.register(rest);
   await app.register(rest, { prefix: GHES_PREFIX });
 
+  // Not part of the GitHub API: lets a launcher check the mock is up. No token, no faults, no rate limit.
+  app.get('/__mock/health', () => ({ ok: true, mock: 'github', scenario: world.name }));
+
   // GraphQL lives at /graphql (GitHub.com) and /api/graphql (Enterprise Server).
   for (const url of ['/graphql', '/api/graphql']) {
     app.post(url, (req, reply) => {
@@ -344,8 +349,8 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     world,
     faults,
     clock,
-    async listen(port = 0) {
-      await app.listen({ port, host: '127.0.0.1' });
+    async listen(options) {
+      await app.listen(resolveListen(options));
       const addr = app.server.address();
       server = typeof addr === 'object' && addr ? `http://127.0.0.1:${addr.port}` : '';
       log.info('mock.github.listening', { url: server, scenario: world.name });
