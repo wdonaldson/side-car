@@ -20,12 +20,15 @@ Decisions are in [research.md](research.md) and ADRs [0007](../../docs/adr/0007-
 - Platforms: `@octokit/graphql` and `@octokit/rest`; plain `fetch` (undici) for Azure DevOps REST 7.x.
 - Processes: `execa` for git and engine CLIs (confined to two sections).
 - Logging: pino, `pino-roll` for app-owned rotation.
-- UI: React, Vite, TanStack Query, a virtualized list and diff view.
+- UI: React, Vite, TanStack Query, a virtualized list and diff view; a component library developed in **Storybook** ([ADR-0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md)).
+- Platform editions: GitHub.com, Enterprise Cloud and Enterprise Server; Azure DevOps Services and Server. Auth: ADO PATs, GitHub SSH keys for git and a token (`gh` login or PAT) for the API; HTTPS proxy and custom CA bundles ([#145](https://github.com/wdonaldson/pr-review-dash/issues/145)).
 - Runner: PM2 (fork mode, one instance per app), pinned as a local dependency and driven only by the `prdash` launcher.
 - Ids: ULID.
 - Checks: ESLint, stylelint, dependency-cruiser, API Extractor.
 
 **Storage**: one SQLite file per user (`~/.prdash/prdash.db`, configurable), WAL mode, `busy_timeout=5000`. Numbered migrations with a backup first ([ADR-0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md)).
+
+**Build harness** ([ADR-0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md)): stateful mock GitHub and Azure DevOps servers (scenarios, fixed clock, fault injection, real git over HTTP and SSH) and a mock review engine. The same app code runs in `dev:mock`, e2e, Storybook and live. No telemetry ([ADR-0021](../../docs/adr/0021-no-telemetry.md)).
 
 **Testing**: Vitest (one project per section, generated from `sections.json`), Playwright (one project per section with a screen), integration suites for backend-only sections, a fixture platform server for GitHub and Azure DevOps, fast-check for resolver and criteria properties ([ADR-0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)).
 

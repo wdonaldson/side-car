@@ -24,5 +24,7 @@ One file per decision. A decision is `Proposed` until the owner accepts it, then
 | [0018](0018-testing-by-section-and-ac-traceability.md) | Tests by section, affected-section gate, fixture server, AC traceability | Proposed |
 | [0019](0019-hosted-seam.md) | Hosted seam: named ports, Principal, no `tenant_id`, loopback-only test | Proposed |
 | [0020](0020-packaging-upgrades-and-versioning.md) | `npx prdash`, pinned PM2 behind a launcher, versions, upgrades, one export format | Proposed |
+| [0021](0021-no-telemetry.md) | No telemetry; data stays on the machine; network-destination allowlist test | Accepted |
+| [0022](0022-mock-platforms-engine-and-storybook.md) | Mock GitHub and Azure DevOps servers, a mock engine and Storybook as the build harness | Accepted |
 
 Template: copy [0000-template.md](0000-template.md). Open questions on these ADRs: [F00 owner decisions](../../specs/000-architecture-foundation/owner-decisions.md).

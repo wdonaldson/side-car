@@ -85,6 +85,8 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 
 - **Phase 1 is a standalone tool.** Each developer installs and runs their own copy on their own machine, with their own credentials, clones and AI engine. No hosted component, shared server, service account or central database is in scope. Anything that seems to need one (for example team-wide metrics) works from each user's own data, with an export file to combine views. A hosted mode may come later: F00 names the seam where it would attach, and nothing is built for it now.
 - Local-first: one SQLite file, a loopback server, the user's own credentials and clones.
+- **No telemetry.** Nothing about users or their repositories is collected. Code and PR content go only to the platforms and the AI engine the user configured ([ADR-0021](../../docs/adr/0021-no-telemetry.md)).
+- **Built against mocks.** Features are developed and proven against mock GitHub and Azure DevOps servers and a mock review engine, with the same app code that runs live; components are built in Storybook ([ADR-0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md)).
 - **Stack: Node** (TypeScript) for the service, the worker and the UI ([ADR-0001](../../docs/adr/0001-tech-stack.md)). **PM2** runs the local service and the background worker for auto-reviews, restarts them on failure, and keeps their logs; its config is in the repo.
 - "CI" in this repo means checks on this repository's own pull requests (GitHub Actions for contributors). It is not part of the product, and `npm run ci` runs the same gate locally.
 - Work happens in small PRs: one issue, one topic, one PR, titled `<summary> (#N)`.
@@ -96,4 +98,4 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 - Amendments: a PR labelled `constitution` that changes this file, explains why, updates dependent templates and docs, and is approved by the owner. Versioning is semantic: MAJOR removes or redefines a principle, MINOR adds one or materially expands it, PATCH clarifies wording.
 - Every plan's Constitution Check lists the principles it touches. A justified exception goes in the plan's Complexity Tracking table and needs the owner's approval on the PR.
 
-**Version**: 1.3.1 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy)
+**Version**: 1.4.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks)

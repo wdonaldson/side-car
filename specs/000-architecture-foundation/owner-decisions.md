@@ -2,6 +2,22 @@
 
 Questions only the owner can answer, ranked by what they block and how soon. Each has a recommendation, the main alternative, and what waits on it. Scope changes go on the epic (`needs-decision`), not in this file (constitution III). Numbers are referenced from the plan and ADRs; don't renumber.
 
+## Decided (2026-12-16)
+
+| # | Decision | Recorded in |
+|---|---|---|
+| 11 | Fluid and responsive from 360 px phones to wide monitors, with full review on a phone | Constitution XII, F18 (#123), #127 |
+| 26 | No sandbox orgs: stateful mock GitHub and Azure DevOps servers, plus a mock review engine | ADR-0022, #144, #146 |
+| 27 | Epic housekeeping (AC-F00-2.5 in `spec.md`; AC-F00-1.2 and #102 cover all epics) | Done |
+| — | Support every edition (GitHub.com, Enterprise Cloud and Server; Azure DevOps Services and Server); ADO PATs; GitHub SSH keys for git, a token for the API; proxies and custom CAs | #145 |
+| — | Industry benchmarks plus a locally generated baseline | #147, `docs/research/review-benchmarks.md` |
+| — | Component library in Storybook is a base requirement | ADR-0022, #148 |
+| — | No telemetry | ADR-0021, constitution Constraints, #150 |
+| — | Time zone detected, set at Global, overridable per source, project or repo | #152 |
+| — | Trial the spec-kit loop after the open decisions and planning | #149 |
+
+## Open
+
 | # | Decision | Recommendation | Alternative | Blocks |
 |---|---|---|---|---|
 | 1 | **Accept ADR-0001 and the F00 ADR set (0007–0020)** | Accept 0001 now; accept 0007–0013 and 0019–0020 with it; accept 0014–0018 after decisions 2, 3, 8 and 10 | Accept piecemeal as M1 needs each | Scaffold #18 and all of M0 (AC-F00-3.1, 3.2) |
