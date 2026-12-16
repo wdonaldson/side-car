@@ -1,0 +1,216 @@
+---
+description: "Tasks for F00 Architecture foundation"
+---
+
+# Tasks: F00 Architecture foundation
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md), [owner-decisions.md](owner-decisions.md)
+
+**Epic**: [#101](https://github.com/wdonaldson/pr-review-dash/issues/101). Every task ends with its GitHub issue `(#N)`; tasks that ship in one PR share an issue. A task is done when the PR that says `Closes #N` merges ([constitution III](../../.specify/memory/constitution.md)).
+
+**Tests**: required. Logic is written test-first by section, and every AC has a tagged proof `@AC-F00-x.y`: Playwright against the mocks by default, or `unit`, `integration` or `check` when `ac-proof.json` declares it (constitution X, 1.5.0).
+
+**Prerequisite outside this feature**: the scaffold [#18](https://github.com/wdonaldson/pr-review-dash/issues/18) (`npm run ci`, workspace layout), the CI workflow #19 and the repo checks #20. Phase 2 onward needs #18.
+
+## Format: `[ID] [P?] [Story] Description (#issue)`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: the user story in spec.md (US1–US6, US8, US9; there is no US7)
+
+---
+
+## Phase 1: Decisions (done in PR #140)
+
+**Purpose**: the decisions every later task builds on. Shipped with the plan in PR #140.
+
+- [X] T001 Accept ADR-0001 (Node 22, TypeScript, PM2, Storybook) in docs/adr/0001-tech-stack.md (#17)
+- [X] T002 Accept ADRs 0007–0022, mark ADR-0003 and ADR-0006 amended, update docs/adr/README.md (#141)
+- [X] T003 Amend constitution VII (criteria as data; fact providers and operators) and X (tagged proof per AC) to 1.5.0 in .specify/memory/constitution.md and AGENTS.md (#141)
+- [X] T004 Pull team p75 (#76), the write-path core (#54), the content check (#153) and the directory (#154, #155) into M1 in ROADMAP.md (#142)
+- [X] T005 Give identity, teams and the Activity log home epics (F01 US5, F02 US5, F13 US4) and record it in specs/000-architecture-foundation/owner-decisions.md (#143)
+- [X] T006 Write ADR-0021 (no telemetry) in docs/adr/0021-no-telemetry.md (#150)
+- [X] T007 Write the dependency and licence policy in docs/practices/dependencies-and-licences.md (#151)
+- [X] T008 Write ADR-0011 (change-event pipeline) with the event schema in specs/000-architecture-foundation/contracts/change-events.ts and its consumers (#105)
+- [X] T009 Write ADR-0018 (test layers, recordings without secrets, screenshot evidence) and ADR-0022 (mocks, mock engine, Storybook) in docs/adr/ (#110)
+
+**Checkpoint**: when PR #140 merges, #17, #105, #110, #141, #142, #143 and #150 close, and `blocked` comes off #18, #103, #104, #106 and #111 (AC-F00-3.2).
+
+---
+
+## Phase 2: Foundational (blocks every user story)
+
+**Purpose**: contracts, the section manifest, the logger and the build harness. Needs the scaffold #18.
+
+- [ ] T010 Move specs/000-architecture-foundation/contracts/*.ts into packages/contracts/src/ with a `VERSION` constant per contract and a barrel packages/contracts/src/index.ts (#103)
+- [ ] T011 Write sections.json at the repo root with the 21 sections of plan.md (id, tier, paths, dependsOn, epics, namespace, suites) (#157)
+- [ ] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
+- [ ] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
+- [ ] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
+- [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
+- [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
+- [ ] T017 Build mock repos and PR scenarios from the branches of wdonaldson/pr-reviewer-samplerepo with scripts/build-mock-repos.ts into mocks/scenarios/ (#144)
+- [ ] T018 `npm run dev:mock` starts both mock servers, the mock engine and the app in package.json and server/src/bin/dev.ts (#144)
+- [ ] T019 Mock review engine (scripted findings, usage, timeouts, refusals, usage-limit events) in mocks/engine/ (#146)
+
+**Checkpoint**: contracts compile, sections are declared, logging is safe, and the app runs against the mocks.
+
+---
+
+## Phase 3: User Story 1 - Architecture overview (Priority: P1)
+
+**Goal**: one document tells a contributor where any change belongs.
+
+**Independent test**: read docs/architecture.md and place three sample issues from different epics in their sections without help.
+
+- [ ] T020 [US1] Add C4 context, container and component diagrams (Mermaid) to docs/architecture.md (#102)
+- [ ] T021 [US1] Replace "Behaviour with no epic yet" with the decided homes (`directory` in F01 and F02, `activity` in F13, diagnostics in F13) in docs/architecture.md (#102)
+- [ ] T022 [US1] Test first, then scripts/ac-owners.ts: maps every AC of F01–F18 (from the epics) to its owning section and writes docs/architecture/ac-owners.md; fails on an AC with no owner (#102)
+- [ ] T023 [US1] Declare AC-F00-1.1 and AC-F00-1.2 as `check` proofs in ac-proof.json and run scripts/ac-owners.ts in `check:docs` (#102)
+- [ ] T024 [P] [US1] Update paths in AGENTS.md and skills/*/SKILL.md (`server/agent` becomes `sections/agent-runner`, `server/git` becomes `sections/workspace`; affected e2e on every push in skills/prdash-tests/SKILL.md) (#102)
+
+**Checkpoint**: US1 complete; every epic's behaviour has an owner.
+
+---
+
+## Phase 4: User Story 2 - Extension points (Priority: P1)
+
+**Goal**: a new platform, engine, criterion or theme is one contract implementation plus one registration.
+
+**Independent test**: register the fake connector, engine and criterion; the diff touches only their folders and server/src/registrations.ts.
+
+### Contract kits first
+
+- [ ] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
+- [ ] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
+- [ ] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
+- [ ] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
+
+### Implementation
+
+- [ ] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
+- [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#103)
+- [ ] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
+- [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
+- [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
+- [ ] T034 [US2] Edition capabilities in the connector contract (GitHub Enterprise Server, Azure DevOps Server API versions, HTTPS proxy, custom CA bundle) with kit cases run against both mocks (#145)
+- [ ] T035 [US2] Contract kits recorded as `AC-F00-2.1` proofs in ac-proof.json, one per extension point (#104)
+
+**Checkpoint**: US2 complete; fakes register with no other code changed.
+
+---
+
+## Phase 5: User Story 3 - Decisions as ADRs (Priority: P1)
+
+**Goal**: every significant decision is an accepted ADR with options and consequences.
+
+**Independent test**: list the ADRs; each is Accepted with alternatives and consequences.
+
+- [ ] T036 [US3] Add an entity diagram (Mermaid `erDiagram`) to specs/000-architecture-foundation/data-model.md and check schema v1 against every epic, recording gaps in the same file (#107)
+- [ ] T037 [US3] State the failed-migration restore steps (backup, verify, restore, report) in docs/adr/0010-storage-ports-ids-and-migrations.md (#107)
+- [ ] T038 [US3] `check` proof for AC-F00-3.1 in scripts/check-adrs.ts: every ADR listed in docs/adr/README.md is Accepted, Superseded or Proposed with a linked decision, and has Alternatives and Consequences sections (#107)
+
+---
+
+## Phase 6: User Story 4 - Security architecture (Priority: P1)
+
+**Goal**: each threat has a structural control and a proving test.
+
+**Independent test**: walk the threat model; every row names a control and a test that exists.
+
+- [ ] T039 [US4] STRIDE threat model for the loopback server, credentials, worktrees and agent runs, PR content and the UI in docs/security/threat-model.md; each row names its control and test id (#108)
+- [ ] T040 [US4] Table of structural controls for principles IV and V (a type, a boundary or a single code path) in docs/security/threat-model.md (#108)
+- [ ] T041 [US4] Test first, then scripts/check-threats.ts: every test id in the threat model exists; `check` proofs `@AC-F00-4.1` and `@AC-F00-4.2` (#108)
+- [ ] T042 [P] [US4] Write-path tests: a write without an `ActionContext` is rejected and no agent run or criterion can reach `ConnectorWrites`, in server/src/sections/actions/test/write-path.test.ts (#106)
+- [ ] T043 [P] [US4] Loopback tests: binds only to 127.0.0.1 and ::1, rejects a bad Host, Origin or launch token, in server/src/sections/service/test/loopback.test.ts (#108)
+
+---
+
+## Phase 7: User Story 5 - Fitness functions (Priority: P2)
+
+**Goal**: CI fails, with a clear message, on a broken boundary, a raw setting read, a logged secret or a literal style.
+
+**Independent test**: open the sample violating fixtures; each check fails and names the fix.
+
+- [ ] T044 [P] [US5] scripts/gen-depcruise.ts generates .dependency-cruiser.cjs from sections.json; a violating fixture fails naming the import; proof `@AC-F00-5.1` (#112)
+- [ ] T045 [P] [US5] ESLint rule in tools/eslint-rules/no-raw-setting.ts: setting reads outside `settings` fail; fixture test; proof `@AC-F00-5.2` (#112)
+- [ ] T046 [P] [US5] scripts/check-secrets.ts scans logs, the database and exports for token-shaped values; fixture test; proof `@AC-F00-5.2` (#112)
+- [ ] T047 [P] [US5] stylelint and ESLint rules: literal colour, font, radius and fixed layout widths outside web/src/theme/tokens fail and name the token; proof `@AC-F00-5.3` (#112)
+- [ ] T048 [US5] CI runs the contract kit for every registered implementation, from server/src/registrations.ts (#112)
+
+---
+
+## Phase 8: User Story 6 - Upgrades, budgets and standalone install (Priority: P1)
+
+**Goal**: the tool installs and runs only on the developer's machine, survives upgrades, and its budgets are checked.
+
+**Independent test**: fresh install and upgrade on fixture data; each budget has a named check.
+
+- [ ] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
+- [ ] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109)
+- [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#109)
+- [ ] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#109)
+
+---
+
+## Phase 9: User Story 8 - Sections, tests and logs (Priority: P1)
+
+**Goal**: each contributor knows their section's scope, suite and namespace, and the gate runs only what they touched.
+
+**Independent test**: change one section; only its tests run; the traceability report lists its ACs; logs carry its namespace.
+
+- [ ] T053 [US8] Complete the sections table in docs/architecture.md (owned data, epics, test-first scope, suite, namespace); `check` proof `@AC-F00-8.1` through scripts/check-sections.ts (#157)
+- [ ] T054 [US8] Generate Vitest projects and Playwright projects (phone 390, tablet 768, desktop 1440) from sections.json in vitest.workspace.ts and playwright.config.ts (#157)
+- [ ] T055 [US8] Test first, then scripts/affected.ts: `npm run ci` and `e2e:affected` run only the touched sections plus contracts and core, and print a timing summary against 90 s and 3 min; proof `@AC-F00-8.2` (#157)
+- [ ] T056 [US8] Test first, then scripts/check-ac.ts and ac-proof.json: a report of every AC of every pulled feature with its proofs and status, flagging ACs with none; proof `@AC-F00-8.3` (#157)
+- [ ] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#158)
+- [ ] T058 [US8] Activity log core: `activity_entry`, the write port and entries for syncs, runs and posts; proof `@AC-F00-8.5` (#156)
+- [ ] T059 [US8] Layout primitives `AppFrame`, `SplitView`, `Sheet` and `CardList` with Storybook stories for each state, in web/src/shell/; proof `@AC-F00-8.6` at three viewports (#148)
+
+---
+
+## Phase 10: User Story 9 - Background running and agent cost (Priority: P1)
+
+**Goal**: the service and worker keep running, recover from crashes, and every run's cost is estimated, capped and recorded.
+
+**Independent test**: kill the worker mid-run; PM2 restarts it; the job completes once; Activity shows the run and its cost.
+
+- [ ] T060 [US9] ecosystem.config.cjs (prdash-service, prdash-worker, restart, pino-roll) and the launcher `start`, `stop`, `logs` in server/src/bin/prdash.ts; proof `@AC-F00-9.1` (#159)
+- [ ] T061 [US9] Test first, then the job queue in server/src/sections/storage/ (dedupe key, `not_before`, lease, attempts, payload version) (#159)
+- [ ] T062 [US9] Kill-the-worker proof: a run in progress, the worker killed, PM2 restarts it, the job completes once and is charged once, in e2e/agent-runner/recovery.spec.ts `@AC-F00-9.2` (#159)
+- [ ] T063 [US9] Test first, then the cost ledger in server/src/sections/agent-runner/domain/cost.ts: P50/P90 estimate, P90 reservation, settle in micro-USD, caps combine by minimum, subscription run cap; proof `@AC-F00-9.3` (#160)
+- [ ] T064 [US9] Background lifecycle: pause file and `prdash pause`, single-instance lock and heartbeat, coalesced ticks after sleep, waiting on a locked credential, start-up cleanup of leases, processes and worktrees; proof `@AC-F00-9.4` (#159)
+
+---
+
+## Phase 11: Polish and cross-cutting
+
+- [ ] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
+- [ ] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md in scripts/baseline/ (#147)
+- [ ] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
+- [ ] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in eval/ (#146)
+- [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
+- [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)
+
+---
+
+## Dependencies and execution order
+
+- **Phase 1** is done (PR #140).
+- **Phase 2** needs the scaffold #18; it blocks every story.
+- **US1** and **US3** need only Phase 1 and can start now (docs and checks).
+- **US2**, **US8** need Phase 2. **US4** needs US2 (write path) for T042. **US5** needs US8's sections.json (T011). **US6** needs US8 and the job queue (T061). **US9** needs US2 (engine contract) and Phase 2 mocks.
+- Within a story: tests or kits first, then implementation, then the tagged proof.
+
+### Parallel opportunities
+
+- Phase 2: T013 with T015 and T016 (core, mock GitHub, mock ADO).
+- US2: T025–T028 (four kit files).
+- US5: T044–T047 (four independent checks).
+- Phase 11: T065–T068.
+
+## Implementation strategy
+
+1. **Now**: merge PR #140; do US1 (T020–T024) and US3 (T036–T038), which need no code.
+2. **With #18**: Phase 2, then US8 and US2 together. This is the MVP: sections, logger, contracts, mocks and the affected gate, enough to start M1 safely.
+3. **Then**: US9, US4, US5, US6, and Phase 11.
+4. Each PR closes one issue; run `/speckit-github-sync` after each.

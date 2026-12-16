@@ -48,7 +48,7 @@ As a contributor, I can read one architecture document and know the modules, sec
 **Acceptance Scenarios** (IDs from the epic; never renumber):
 
 - **AC-F00-1.1** **Given** a contributor new to the repo, **when** they open `docs/architecture.md`, **then** it shows context, container and component diagrams, lists every module with its responsibility and allowed dependencies, and links each decision to its ADR.
-- **AC-F00-1.2** **Given** any feature epic F01–F15, **when** it is traced to the component view, **then** every behaviour in it has an owning module (no orphan behaviour), recorded in a table in the overview.
+- **AC-F00-1.2** **Given** any feature epic (F01 onward, including any added later), **when** it is traced to the component view, **then** every behaviour in it has an owning module (no orphan behaviour), recorded in a table in the overview.
 
 ---
 
@@ -147,6 +147,7 @@ As a contributor, I know my section's ownership, test-first scope, Playwright su
 - **AC-F00-8.3** **Given** e2e tests tagged with AC IDs, **when** the traceability report runs, **then** it lists every AC of every pulled feature with its tests and status, and flags ACs with none.
 - **AC-F00-8.4** **Given** the logger, **when** any section logs, **then** entries are structured, carry the section namespace and correlation id, and a test proves secrets are redacted.
 - **AC-F00-8.5** **Given** the Activity log design, **when** a sync, an agent run or a post happens, **then** the user can see what happened, why, which click caused a post, and what a run cost.
+- **AC-F00-8.6** **Given** the web shell, **when** the M1 scaffold lands, **then** fluid layout primitives (app frame, split view, sheet, card list) and fluid type and spacing tokens exist, every UI section's Playwright suite runs at phone (390), tablet (768) and desktop (1440) viewports, and a CI check fails on fixed-width layout containers outside the primitives.
 
 ---
 

@@ -53,5 +53,5 @@ Until the toolchain lands ([#M0 scaffold](docs/development-model.md#milestone-0)
 ## Current spec-kit plan
 
 <!-- SPECKIT START -->
-F00 Architecture foundation (#101): plan at [specs/000-architecture-foundation/plan.md](specs/000-architecture-foundation/plan.md) (ADRs 0007–0020 Proposed; open questions in `owner-decisions.md`). Next: `/speckit-tasks`.
+F00 Architecture foundation (#101): [plan](specs/000-architecture-foundation/plan.md) and [tasks](specs/000-architecture-foundation/tasks.md); ADRs 0001–0022 Accepted. Every task links to its issue; start with US1 (#102) and US3 (#107), then Phase 2 once the scaffold (#18) lands.
 <!-- SPECKIT END -->
