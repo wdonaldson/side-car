@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Specified (planned; part of US7 is built and merged, a queue draft is parked, tasks are not yet sub-issues)
+**Status**: Specified (planned; part of US7 is built and merged, a queue draft is parked, tasks are not yet sub-issues). The PO answered questions 5 to 9 and 11 to 15 on PR #223 (2026-12-16); questions 1 to 4 and 10 wait for the owner and keep their proposed defaults.
 
 **Input**: Epic #3, pulled with `/speckit-github-pull 3`
 
@@ -13,7 +13,7 @@
 - **Epic**: [#3](https://github.com/wdonaldson/side-car/issues/3), pulled 2026-12-16 (snapshot in `github/`)
 - **Milestone(s)**: M1
 - **Walkthrough**: [`#tab=queue`](../../docs/learn/review-queue.html#tab=queue), [`#view=stale`](../../docs/learn/review-queue.html#view=stale), [`#tab=queue&sel=2&at=text:Ranking and provenance`](../../docs/learn/review-queue.html#tab=queue&sel=2&at=text:Ranking%20and%20provenance)
-- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: that waits for the owner's review of the plan.
+- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: the coordinator edits the epic (the proposed ACs, the History shots) and sync runs after merge.
 - **Built already**: History (US7) is merged in part (#210, on fixture data). A Full queue screen against a typed API is parked on the branch `f02-queue-screen` (no PR, built before this spec). [tasks.md](tasks.md) says, task by task, what is done, what is partial and what is not started.
 
 ## Constitution check *(mandatory)*
@@ -38,7 +38,15 @@
 | ![Why it's ranked here](../../docs/visuals/F02-full-queue-and-ranking/queue-why-ranked.png) | The action column scrolled to "Why it's ranked here": every signal with its points. Deep link `#tab=queue&sel=2&at=text:Ranking and provenance`. |
 | ![Past p75 wait](../../docs/visuals/F02-full-queue-and-ranking/queue-past-p75.png) | The "Past p75 wait" attention view. Deep link `#view=stale`. |
 
-(The folder also holds History shots, `history-*.png`, taken for the History work; the epic's table does not list them. See the open questions.)
+The folder also holds History shots, taken for the History work. The PO decided (question 12) that the epic lists them too; the PO edits the epic's table.
+
+| View | What it shows |
+|---|---|
+| ![History list](../../docs/visuals/F02-full-queue-and-ranking/history-list.png) | History: closed PRs the user took part in, newest first (`history-list.png`). |
+| ![History filtered](../../docs/visuals/F02-full-queue-and-ranking/history-filtered.png) | History filtered by outcome, source, repo or date (`history-filtered.png`). |
+| ![History read-only detail](../../docs/visuals/F02-full-queue-and-ranking/history-readonly.png) | A closed PR opened read-only with the user's own comments, votes and the AI findings as they were (`history-readonly.png`). |
+| ![History on a phone](../../docs/visuals/F02-full-queue-and-ranking/history-phone.png) | History on a phone (`history-phone.png`, and `history-phone-detail.png` for the detail pane). |
+| ![History on a tablet](../../docs/visuals/F02-full-queue-and-ranking/history-tablet.png) | History on a tablet, with the detail as a drawer (`history-tablet.png`). |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -56,7 +64,9 @@ A reviewer opens the Full queue and sees every PR waiting on them across both pl
 - **AC-F02-1.2** **Given** any view, **when** the user presses `n`, **then** the top PR of "Waiting on me" is selected and its action column shown.
 - **AC-F02-1.3** **Given** each row, **when** it renders, **then** it shows score, title, platform, repo and number, ↗ open in source, author (agent and directing human), risk, size, merge readiness, AI state and waiting time against the SLA.
 
-Also from the epic (no AC id yet; see the open questions): ties in score sort by waiting time, then by number.
+**Proposed acceptance criterion (not yet in the epic).** The epic states the tie order as a rule with no id. The PO decided (question 5) it gets one under US1 and will add it to the epic; the id and wording below are the plan's proposal and the PO's edit decides the final text. It is listed apart from the epic's ACs so the verbatim check on those still holds.
+
+- **AC-F02-1.4** **Given** two PRs with the same score, **when** the queue is sorted, **then** the one that has waited longer comes first, then the lower number, and the order is the same on every render.
 
 ---
 
@@ -74,7 +84,9 @@ For the selected PR the reviewer opens "Ranking and provenance" and sees every s
 - **AC-F02-2.2** **Given** a ranking weight is changed in Settings, **when** the queue re-renders, **then** scores and order update and the breakdown reflects the new weight.
 - **AC-F02-2.3** **Given** AI findings on a PR, **when** it is ranked, **then** they can add points (raise) but never reduce the risk tier (principle II).
 
-Also from the epic (no AC id yet): a PR whose team has no p75 yet (a new team) uses the Global default and says so in its breakdown.
+**Proposed acceptance criterion (not yet in the epic).** The epic states the default p75 as a rule with no id. The PO decided (question 5) it gets one under US2, and that the default p75 is **24 working hours, a Global setting** (`ranking.defaultP75Hours`). The PO adds the id to the epic.
+
+- **AC-F02-2.4** **Given** a PR whose team has no p75 yet (a new team) or that belongs to no team, **when** it is ranked, **then** it is held to the Global default p75 (24 working hours unless the setting is changed) and its breakdown says so.
 
 ---
 
@@ -104,6 +116,8 @@ Anyone searches across PRs, repos, work items and comments, and drives the queue
 **Acceptance Scenarios**:
 
 - **AC-F02-4.1** **Given** text that occurs in a PR title, repo, number, work item or a cached comment, **when** the user presses `/` and types it, **then** the matching PRs are listed.
+
+Decisions that read this AC (PO, question 7): search covers all open PRs, not only the current view, and also matches the author; `/` focuses the top-bar search (there is no queue-local one).
 - **AC-F02-4.2** **Given** the queue, **when** each listed shortcut is pressed (`j k enter n a r s x g / f h`), **then** it does what the footer says; `a` is ignored while Approve is blocked.
 
 ---
@@ -132,6 +146,8 @@ A lead defines teams that span platforms, seeded from GitHub teams and Azure Dev
 - **AC-F02-6.2** **Given** an app team, **when** a lead adds a member or a repo from either platform, **then** My teams, ownership facts (F17) and Team health use it; the change goes to the Activity log.
 - **AC-F02-6.3** **Given** a team change on the platform, **when** synced, **then** seeded members update and manual changes are kept, with conflicts shown.
 
+Decisions that read these ACs (PO, question 9): the teams editor is in Settings, under Teams. The app is a single-user local app, so anyone using it can edit; there is no lead role (where the ACs say "a lead", read "the user"). The p75 belongs to the app team, not the platform team.
+
 ---
 
 ### User Story 7 - History of closed PRs I took part in (Priority: P1)
@@ -153,8 +169,8 @@ A reviewer opens a History view of closed PRs they took part in through this app
 
 ### Edge Cases
 
-- A PR whose repo belongs to no team, or whose team has no p75 yet, is held to the Global default p75 and the breakdown says so.
-- Two PRs with the same score: the one that has waited longer comes first, then the lower number; the order never flickers between renders.
+- A PR whose repo belongs to no team, or whose team has no p75 yet, is held to the Global default p75 (24 working hours) and the breakdown says so (proposed AC-F02-2.4).
+- Two PRs with the same score: the one that has waited longer comes first, then the lower number; the order never flickers between renders (proposed AC-F02-1.4).
 - A row whose link is not an `https:` address shows no link.
 - A PR leaves the view while it is selected (merged, snoozed, re-ranked into another view): the details pane says it is no longer in this view and offers to go back; nothing is selected silently.
 - An AI review that is skipped (size limit, cost cap, policy) shows the reason in the row, not a blank.
@@ -170,19 +186,20 @@ A reviewer opens a History view of closed PRs they took part in through this app
 
 - **FR-001**: The Full queue MUST show, for the signed-in reviewer, every open PR waiting on them from every connected source, sorted by score descending; ties sort by waiting time (longer first), then by number.
 - **FR-002**: A PR's score MUST be the sum of weighted signals; each signal MUST be listed with its points in "Ranking and provenance", and the points MUST sum to the score. The signals are: age relative to the team's p75 pickup time; blocking other PRs (a stack, or a PR another names as a dependency); the user is a required reviewer or code owner; replies waiting on the user; checks state; size (a penalty above the size budget); agent-authored with no owner; AI risk or raised; new commits since the user's review.
-- **FR-003**: Weights MUST be Global settings with defaults, read only through the settings resolver; changing one MUST re-rank the queue and its breakdowns. The score MUST be a pure function in the `ranking` section.
+- **FR-003**: Weights MUST be Global settings in v0.1 (a per-scope cascade comes later) with defaults, read only through the settings resolver; changing one MUST re-rank the queue and its breakdowns. The score MUST be a pure function in the `ranking` section.
 - **FR-004**: AI findings MAY add points and MUST NOT lower a PR's risk tier or the approval bar. The AI state MUST be shown on every row and in the details, as findings, no findings, not run, or skipped with its reason.
 - **FR-005**: The queue MUST offer the views My queue (waiting on me, raised by auto-review, replies waiting on me, my teams, my PRs needing action, low-risk fast path), Attention (past p75 wait, unowned agent PRs, over size budget, ready to merge) and Sources (GitHub, Azure DevOps, agent-authored, all open), each with a count equal to the rows it shows.
 - **FR-006**: Each row MUST show score, title, platform, repo and number, a link to open the PR at its source, the author (and, for an agent, the directing human or "no owner"), risk tier, size, merge readiness, AI state, and the waiting time with a bar against the SLA.
 - **FR-007**: Selecting a PR MUST fill the right-hand column with its details and "Ranking and provenance". The action column is F05's.
 - **FR-008**: Keys: `j` `k` move, `enter` reviews, `n` next PR, `a` approve (when allowed), `r` request changes, `s` snooze, `x` select, `g` group by, `/` search, `f` Focus, `h` Team health; the footer says what each does and `a` is ignored while Approve is blocked.
-- **FR-009**: Search MUST cover title, repo, number, author, work item and comment text in the cache.
+- **FR-009**: Search MUST cover title, repo, number, author, work item and comment text in the cache, across all open PRs (not only the current view); `/` MUST focus the top-bar search.
 - **FR-010**: A queue of 500 PRs MUST re-render after a sync in under 100 ms (on the reference laptop).
 - **FR-011**: The queue MUST read through a port, so it runs on fixture data in development and tests and on the cache in the product, with no screen change.
-- **FR-012**: The system MUST keep app teams that span platforms: seeded from GitHub teams and Azure DevOps groups, with members and owned repos (CODEOWNERS, branch policies), editable by a lead, kept across syncs, with conflicts shown, and written to the Activity log when changed.
-- **FR-013**: History MUST list closed PRs the user interacted with through the app, newest first, filterable by outcome, source, repo and date, searchable by title, read-only, with the user's own comments, votes and the AI findings as they were; it MUST never include closed PRs the user did not interact with, MUST never poll, and MUST keep entries for a retention period (a setting, default 180 days).
+- **FR-012**: The system MUST keep app teams that span platforms: seeded from GitHub teams and Azure DevOps groups, with members and owned repos (CODEOWNERS, branch policies), editable by the user in Settings, under Teams (a single-user local app: no lead role), kept across syncs, the p75 belonging to the app team, with conflicts shown, and written to the Activity log when changed.
+- **FR-013**: History MUST list closed PRs the user interacted with through the app, newest first, filterable by outcome, source, repo and date, searchable by title, read-only, with the user's own comments, votes and the AI findings as they were; it MUST never include closed PRs the user did not interact with, MUST never poll, and MUST keep entries for a retention period (the Global setting `history.retentionDays`, default 180 days), pruning to the Activity log; its date filter MUST offer presets and a custom from and to range.
 - **FR-014**: A PR reopened on the platform MUST return to the queue and leave History.
 - **FR-015**: The Full queue and History MUST use the shared layout (three columns on a desktop, a drawer on a tablet, one pane at a time on a phone), with resizable columns on a desktop, and work the same for both platforms.
+- **FR-016**: Each screen MUST live in its section's web folder (`web/src/sections/<section>`) and the shell registers it (PO decision, question 13).
 
 ### Key Entities
 
@@ -211,14 +228,14 @@ Neither platform's wording leaks into the UI: the app says "merge readiness", "r
 
 ## Backlog *(mandatory)*
 
-Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json)); all are M1. [tasks.md](tasks.md) splits them further and proposes the slices that are missing; none of those exists as an issue yet.
+Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json)); all are M1. [tasks.md](tasks.md) splits them further and proposes the slices that are missing; none of those exists as an issue yet. The PO agreed (question 14) that #40, the L slice, is split into child sub-issues; #40 stays as the parent slice.
 
 | Issue | Slice | Milestone | ACs | Built |
 |---|---|---|---|---|
-| #39 | Ranking: score and "why it's ranked here" | M1 | AC-F02-2.1 to 2.3 (and the epic's tie and default-p75 notes) | not started (a fixture-fed breakdown is in the parked draft) |
-| #40 | Full queue: views, table, keyboard flow, Next PR | M1 | AC-F02-1.1 to 1.3, 3.1, 3.2, 4.2, 5.1 | partial: parked draft on `f02-queue-screen`, fixture data only, not merged |
+| #39 | Ranking: score and "why it's ranked here" | M1 | AC-F02-2.1 to 2.3 (and the proposed AC-F02-1.4 and 2.4) | not started (a fixture-fed breakdown is in the parked draft) |
+| #40 | Full queue: views, table, keyboard flow, Next PR (parent slice; split into child sub-issues) | M1 | AC-F02-1.1 to 1.3, 3.1, 3.2, 4.2, 5.1 | partial: parked draft on `f02-queue-screen`, fixture data only, not merged |
 | #41 | Search across PRs, repos, work items and comments | M1 | AC-F02-4.1 | partial: title, repo, number, author, work item match in the parked draft; comment text not built |
-| #155 | Directory: app teams seeded from platform teams and groups, mapped to repos | M1 | AC-F02-6.1 to 6.3 (the issue body still cites 5.1 to 5.3) | not started |
+| #155 | Directory: app teams seeded from platform teams and groups, mapped to repos | M1 | AC-F02-6.1 to 6.3 (the issue body still cites 5.1 to 5.3; the PO corrects it to 6.x) | not started |
 | #192 | History view: closed PRs the user took part in | M1 | AC-F02-7.1 to 7.4 | partial: 7.2 and 7.4 on fixture data are merged (#210); 7.1 and 7.3 are not started; the issue is still open |
 
 Not covered by any sub-issue today: AC-F02-2.2 (weights in Settings), AC-F02-5.1 as a test of its own, the real read adapter (the queue reading the cache), the interaction record behind AC-F02-7.1, the retention and reopen half of AC-F02-7.3, and the teams editor UI of US6. Prerequisites outside this feature: F01 (#35 to #38, #154: the cache, change events, identity), F04 (provenance and ownership facts), F07 (whose turn: replies waiting on me), F14 (p75), F11 (the weights and retention settings UI), F18 (the shell and its primitives, built).
@@ -240,22 +257,27 @@ Not covered by any sub-issue today: AC-F02-2.2 (weights in Settings), AC-F02-5.1
 - Settings are read only through the resolver; `ranking` registers its keys through the registry.
 - One local principal (phase 1); user-owned rows carry `owner_id`, derived scores are per owner.
 
-## Open questions *(carried from the epic, and new)*
+## Decisions *(the PO's answers, PR #223, 2026-12-16)*
 
-For the owner. This plan does not decide scope; each has a proposed default in [plan.md](plan.md) so work is not blocked.
+Engineering and process decisions, taken by the PO. The five questions still open for the owner are listed under Open questions.
 
-1. **Default weights** (the epic's own question): "start from the prototype's, then tune from pilot data." Is the starting point the numbers in `docs/learn/review-queue.html`, and is there a target scale for the score?
-2. **What "waiting on me" means** (AC-F02-1.1): requested reviewer only, or also team requests, re-requests after a push, mentions and replies waiting? Which of those are the same as the "replies waiting on me" view? The epic names the views, not their predicates (also: my PRs needing action, low-risk fast path, ready to merge).
-3. **The "action column" in M1** (AC-F02-1.2): the epic says F05 fills it. Until then, is the right column the details and "Ranking and provenance" (what the parked draft shows), or empty?
-4. **Keys that need later features** (AC-F02-4.2): `a r s` post (M2), `x g` are F08 (M4). In M1, do they appear in the footer disabled with the reason, or not at all? The AC says each key "does what the footer says"; the sub-issue #40 lists `j/k/enter/n/x/a/r/s/f/h` without `g` and `/`.
-5. **Two rules with no AC id**: tie order (score, then wait, then number) and "a team with no p75 uses the Global default and says so". Can they get ids (for example under US1 and US2) so they are tested and traced? The default p75 value is also unspecified.
-6. **Weights in Settings** (AC-F02-2.2): the epic says Global settings; the AC says "Settings". Global only, or per scope through the cascade (a team can weigh differently)? The plan assumes Global only.
-7. **Search scope** (AC-F02-4.1): the AC lists title, repo, number, work item and comments; the behaviour also lists author. Does search cover all views or the current one? (The draft searches all open PRs.) Does `/` focus the top-bar search, or open a queue-local one?
-8. **Epic numbering**: the story list has no US5, and `AC-F02-5.1` (performance) is under "Performance"; issue #155 cites `AC-F02-5.1` to `5.3` for teams, which the epic numbers 6.1 to 6.3. Can #155 be corrected, as was done for F01's directory issue?
-9. **Teams (US6) and F01 US6, F17, F14 overlap**: F01 records identity and memberships per source; US6 builds app teams from them. Where does the teams editor live (Settings, F11's scope tree?), who can edit (any user or "a lead" by role), and is "team" for the p75 the app team or the platform team?
-10. **History interactions in M1** (AC-F02-7.1): most listed interactions (comment, approve, vote, merge, run an AI review, snooze) arrive with M2 and F05, F06, F09. In M1 only viewing files and pins could record. Is History expected to hold real data in v0.1, or to ship empty until then?
-11. **History retention** (AC-F02-7.3): the setting key and its scope (Global only?), and whether pruning is reported in the Activity log.
-12. **History visuals**: the epic's Visuals table has three shots; `docs/visuals/F02-full-queue-and-ranking/` also holds six History shots (`history-*.png`). Should the epic list them?
-13. **Where screens live in the code**: the shell owns routes, but sections.json gives `ranking` and `activity` their own `web/src/sections/*` folders, while the History screen and the queue draft sit in `web/src/shell/app/`. Proposal: move each screen into its section's web folder and let the shell register it. Is that the rule?
-14. **Sizes**: #40 is L and covers screen, views, keyboard and performance. The plan splits it. Is splitting an issue into several sub-issues acceptable, or should the epic's slices be edited?
-15. **History's date filter**: it offers presets (7, 30, 90 days). Does AC-F02-7.2's "filters by date" mean a from and to range?
+5. **Two rules with no AC id**: they get ids: tie order under US1 (proposed AC-F02-1.4), the default p75 under US2 (proposed AC-F02-2.4). The default p75 is **24 working hours, a Global setting**. The PO adds the ids to the epic.
+6. **Weights**: Global only in v0.1; the cascade comes later (FR-003).
+7. **Search**: covers all open PRs (not only the current view) and the author; `/` focuses the top-bar search (FR-009).
+8. **Epic numbering**: #155 is corrected to cite 6.x (the PO, separately).
+9. **Teams**: the editor is in Settings, under Teams. A single-user local app, so anyone can edit; no lead role. The p75 belongs to the app team (FR-012).
+11. **History retention**: Global setting `history.retentionDays`, default 180; pruning goes to the Activity log (FR-013).
+12. **History visuals**: the epic lists the History shots (the PO edits it); the Visuals section lists them.
+13. **Where screens live**: each screen lives in its section's web folder (`web/src/sections/<section>`) and the shell registers it. Moving History and the queue draft are tasks (FR-016).
+14. **Sizes**: splitting #40 into child sub-issues is fine; #40 stays as the parent slice.
+15. **History's date filter**: presets plus a custom from and to range (FR-013).
+
+## Open questions *(for the owner; each has a proposed default in [plan.md](plan.md) so work is not blocked)*
+
+The PO's answers to the other ten are under Decisions. These five wait for the owner:
+
+1. **Default weights** (the epic's own question): "start from the prototype's, then tune from pilot data." Proposed: the starting point is the numbers in `docs/learn/review-queue.html`, on an unbounded points scale.
+2. **What "waiting on me" means** (AC-F02-1.1). Proposed: I, or a team I am in, is a requested reviewer (including a re-request after a push) and I have not responded since the last push. Mentions and unanswered replies go to the separate "Replies waiting on me" view. The epic names the views, not their predicates (also: my PRs needing action, low-risk fast path, ready to merge).
+3. **The "action column" in M1** (AC-F02-1.2). Proposed: the right column is the details plus "Ranking and provenance" (as in the parked draft); F05 adds actions in M2.
+4. **Keys that need later features** (AC-F02-4.2): `a r s` post (M2), `x g` are F08 (M4). Proposed: they show in the footer, disabled, with the reason ("arrives with reviewing"). The sub-issue #40 lists `j/k/enter/n/x/a/r/s/f/h` without `g` and `/`.
+10. **History interactions in M1** (AC-F02-7.1): most listed interactions arrive with M2 and F05, F06, F09. Proposed: History ships in v0.1 with what M1 records (viewed files, pins, assignments); the M2 interactions add themselves as they land.

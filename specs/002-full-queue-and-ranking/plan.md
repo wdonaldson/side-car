@@ -4,7 +4,7 @@
 
 **Input**: [spec.md](spec.md), the F00 foundation as built on `main` (sections, contracts, settings registry, Activity log, mock platforms, shell primitives), the F01 plan (planning PR #213, not merged yet), ADRs [0006](../../docs/adr/0006-settings-scope-cascade.md), [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md), [0011](../../docs/adr/0011-change-event-pipeline.md), [0017](../../docs/adr/0017-logging-correlation-and-activity.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md).
 
-**Status**: proposed for the owner's review. Nothing here is a sub-issue yet. Scope questions are in the spec; every design choice below is a proposal the owner can change.
+**Status**: the PO's answers to questions 5 to 9 and 11 to 15 (PR #223) are applied; questions 1 to 4 and 10 wait for the owner and keep their proposed defaults. Nothing here is a sub-issue yet.
 
 ## Summary
 
@@ -52,13 +52,13 @@ Nothing in the draft is merged. The first PR of F02's task list takes the draft'
 
 ## Constitution Check
 
-*Gate before Phase 0; re-checked after Phase 1. Result: **pass**, with the open questions in the spec.*
+*Gate before Phase 0; re-checked after Phase 1. Result: **pass**, with five open questions for the owner in the spec (1 to 4 and 10).*
 
 | Principle | Status | How |
 |---|---|---|
 | I | Pass | the queue never approves; the `a` key respects F05's block; History shows no approve control |
 | II | Pass | the scorer takes AI input only as additive points; the risk tier is an input it cannot write (type-level: the scorer returns points, not a tier); the AI state is a four-case union with no "clean" |
-| III | Pass | AC ids and wording are the epic's; unlabelled rules and drift are open questions, not edits |
+| III | Pass | AC ids and wording are the epic's; the two proposed ACs (1.4, 2.4) are listed apart until the PO adds them to the epic |
 | IV | Pass | read-only; no write path in these sections; a test asserts the queue and History routes accept only GET |
 | V | Pass | PR text rendered as text; `https:` check on links; nothing from a PR can set a weight |
 | VI | Pass | every proof uses PRs from both platforms; neutral vocabulary in the UI |
@@ -93,14 +93,14 @@ server/src/sections/ranking/                       tier 6
   test/     unit (domain, test-first), contract (the port, both adapters), api
 server/src/sections/directory/                     tier 4: teams (domain/team-merge.ts, app/teams.ts, api)
 server/src/sections/activity/history/              built: read model; to build: interaction record, close and reopen, retention job
-web/src/sections/ranking/                          the Full queue screen, queue stories and tests (moved from web/src/shell/app, question 13)
-web/src/sections/directory/                        the teams editor
-web/src/sections/activity/                         History (moved from web/src/shell/app, question 13)
+web/src/sections/ranking/                          the Full queue screen, queue stories and tests (decision 13: lives here, the shell registers it)
+web/src/sections/directory/                        the teams editor (shown in Settings, under Teams)
+web/src/sections/activity/                         History (moved from web/src/shell/app, T038)
 e2e/ranking/  e2e/directory/  e2e/activity/        Playwright, tagged with AC ids, three viewports
 server/test/                                       perf-500 queue test, cross-section integration
 ```
 
-`sections.json` already declares `ranking`, `directory` and `activity` with their tiers and dependencies; no change is planned. If moving screens into their sections' web folders (question 13) needs one, it is its own PR with `check:sections`.
+`sections.json` already declares `ranking`, `directory` and `activity` with their tiers and dependencies. Moving screens into their sections' web folders and the shell registering them (decision 13, T038, T039) may need a dependency change; that is its own PR with `check:sections`.
 
 ## Design decisions
 
@@ -108,7 +108,7 @@ Each is a proposal the owner can change; none contradicts an accepted ADR.
 
 ### D1. The scorer is a pure function over a registry of signals
 
-`signals.ts` is a list of `{ id, label, weightKey, points(inputs, weight) }`. `score()` runs each, drops zero results, and returns `{ score, factors }` with `score = sum(factors.points)`. A new signal is a new entry plus a weight key. The nine signals are the epic's. Inputs are a plain object built from facts (`ScoreInputs`: wait and p75, blocking count, required-reviewer flag, replies waiting, checks, size and budget, agent-without-owner, AI state, new commits), so the scorer imports nothing. The AI signal accepts the AI state and returns points only; it has no access to the risk tier, which is how "can raise, never reduce" (AC-F02-2.3) is true by the types as well as by a test.
+`signals.ts` is a list of `{ id, label, weightKey, points(inputs, weight) }` with the weights Global only in v0.1 (decision 6; a per-scope cascade comes later, so the weight keys are registered with a scope that can widen). `score()` runs each, drops zero results, and returns `{ score, factors }` with `score = sum(factors.points)`. A new signal is a new entry plus a weight key. The nine signals are the epic's. Ties are broken by wait, then number, in one comparator (proposed AC-F02-1.4); a PR whose team has no p75 is held to `ranking.defaultP75Hours`, 24 working hours, and the factor says so (proposed AC-F02-2.4). Inputs are a plain object built from facts (`ScoreInputs`: wait and p75, blocking count, required-reviewer flag, replies waiting, checks, size and budget, agent-without-owner, AI state, new commits), so the scorer imports nothing. The AI signal accepts the AI state and returns points only; it has no access to the risk tier, which is how "can raise, never reduce" (AC-F02-2.3) is true by the types as well as by a test.
 
 *Rejected*: a score table written by consumers (more state, stale weights); weights as a JSON blob (bypasses the resolver).
 
@@ -118,11 +118,11 @@ For the PRs of one view, 500 times nine signals is arithmetic, so the queue comp
 
 ### D3. Views are data; counts and rows share one predicate
 
-`views.ts` holds `{ id, label, group, hint, predicate }`. The list is `rows.filter(predicate)`; the count is the length of the same filter over the unfiltered rows. AC-F02-3.1 holds by construction and by test. The predicates for the six My queue views, the four Attention views and the four Sources views are open question 2; the plan proposes the definitions the parked draft used (task T010) for the owner to correct.
+`views.ts` holds `{ id, label, group, hint, predicate }`. The list is `rows.filter(predicate)`; the count is the length of the same filter over the unfiltered rows. AC-F02-3.1 holds by construction and by test. The predicates for the six My queue views, the four Attention views and the four Sources views are open question 2 (for the owner); the plan proposes the definitions the parked draft used (task T010) with "waiting on me" as the owner-proposed default: I, or a team I am in, is a requested reviewer (including a re-request after a push) and I have not responded since the last push; mentions and unanswered replies go to "Replies waiting on me".
 
 ### D4. Search is a derived FTS5 index, rebuilt from the cache
 
-The in-memory filter in the draft matches title, repo, number, author and work item. Comment text (AC-F02-4.1) needs an index at 500 PRs with comments, so the plan proposes a derived FTS5 table `search_doc` owned through the storage port and kept by a change-event consumer; it can always be rebuilt from the cache. Query terms are all-words, case-insensitive, and escaped (no FTS syntax from user text). *Rejected*: scanning comments in memory (slow past a few thousand comments); a separate search service (not local-first).
+The in-memory filter in the draft matches title, repo, number, author and work item across all open PRs (decision 7: not only the current view, author included; `/` focuses the top-bar search). Comment text (AC-F02-4.1) needs an index at 500 PRs with comments, so the plan proposes a derived FTS5 table `search_doc` owned through the storage port and kept by a change-event consumer; it can always be rebuilt from the cache. Query terms are all-words, case-insensitive, and escaped (no FTS syntax from user text). *Rejected*: scanning comments in memory (slow past a few thousand comments); a separate search service (not local-first).
 
 ### D5. The queue is read through a port; the fixture adapter never ships on
 
@@ -130,11 +130,11 @@ The in-memory filter in the draft matches title, repo, number, author and work i
 
 ### D6. Keys come from one table
 
-The footer hints, the Shortcuts sheet and the key handler read one table of `{ key, label, available(state), run }`. `a r s x g` appear disabled with the reason ("arrives with review actions") until their features exist, unless the owner prefers to hide them (open question 4). `a` stays ignored while Approve is blocked. The `n` key and `j k` exist in the draft; the rest of the table is built here.
+The footer hints, the Shortcuts sheet and the key handler read one table of `{ key, label, available(state), run }`. `a r s x g` appear disabled with the reason ("arrives with reviewing") until their features exist (the owner-proposed default of open question 4; the owner may prefer to hide them). `a` stays ignored while Approve is blocked. The `n` key and `j k` exist in the draft; the rest of the table is built here.
 
 ### D7. The right column in M1 is the details, not the actions
 
-Until F05, the right column shows the PR's details (merge readiness, AI review, waiting against p75) and "Ranking and provenance", with a line saying review and actions arrive with the review screen (what the draft does; open question 3). When F05 lands, the actions slot is added above the details; the details stay.
+Until F05, the right column shows the PR's details (merge readiness, AI review, waiting against p75) and "Ranking and provenance", with a line saying review and actions arrive with the review screen (what the draft does; the owner-proposed default of open question 3). When F05 lands, the actions slot is added above the details; the details stay.
 
 ### D8. A listbox may not hold links: the row's open-in-source link sits beside the card
 
@@ -142,11 +142,11 @@ axe fails a `listbox` option that contains a link (`nested-interactive`), and a 
 
 ### D9. Teams are a layer over F01's directory, never a copy of the platform
 
-Seeded rows (from platform teams and groups) and manual rows are distinguished by `origin`; a sync updates seeded rows only, and a platform change that disagrees with a manual one becomes a `team_conflict` for the lead (AC-F02-6.3). A manual removal of a seeded member is kept as `removed`, so the next sync does not re-add them. Team membership feeds the "my teams" view, the team's p75 (from `metrics`) and F17's ownership facts. Every lead edit is an Activity entry (AC-F02-6.2).
+The editor is in Settings, under Teams; the app is single-user and local, so anyone using it can edit (no lead role), and the p75 belongs to the app team (decision 9). Seeded rows (from platform teams and groups) and manual rows are distinguished by `origin`; a sync updates seeded rows only, and a platform change that disagrees with a manual one becomes a `team_conflict` for the lead (AC-F02-6.3). A manual removal of a seeded member is kept as `removed`, so the next sync does not re-add them. Team membership feeds the "my teams" view, the team's p75 (from `metrics`) and F17's ownership facts. Every edit is an Activity entry (AC-F02-6.2).
 
 ### D10. History: record by interaction, close once, reopen returns, prune by setting
 
-A PR enters History only if the user has a `pr_interaction` row (AC-F02-7.1); the interaction record is derived from the Activity log plus local review state, per the #192 note. When sync sees the PR close, `closed_pr` is written once with the final state fetched once; the user's comments, votes and AI findings are frozen into its snapshot (AC-F02-7.2). Reopen removes the row and returns the PR to the queue (AC-F02-7.3). `history.retentionDays` (Global, default 180) is pruned by a recurring job that logs once per run. Nothing polls a closed PR. The merged read side already honours all of this against the in-memory store.
+A PR enters History only if the user has a `pr_interaction` row (AC-F02-7.1); the interaction record is derived from the Activity log plus local review state, per the #192 note. When sync sees the PR close, `closed_pr` is written once with the final state fetched once; the user's comments, votes and AI findings are frozen into its snapshot (AC-F02-7.2). Reopen removes the row and returns the PR to the queue (AC-F02-7.3). `history.retentionDays` (Global, default 180, decision 11) is pruned by a recurring job that writes one Activity entry per run. The date filter offers presets and a custom from and to range (decision 15, T037). Nothing polls a closed PR. The merged read side already honours all of this against the in-memory store.
 
 ### D11. Performance is a test on the perf-500 harness
 
@@ -154,20 +154,22 @@ AC-F02-5.1 is measured by rendering the queue with 500 rows in the existing perf
 
 ### D12. Where the screens live
 
-Question 13. The proposal: each screen moves to its section's web folder (`web/src/sections/ranking`, `…/activity`, `…/directory`) and the shell registers it, because `check:sections` and the dependency rule are about sections, and a screen in the shell can import nothing from its section. Until the owner answers, tasks that touch screens keep them where they are today.
+Decision 13 (PO): each screen lives in its section's web folder (`web/src/sections/ranking`, `…/activity`, `…/directory`) and the shell registers it, because `check:sections` and the dependency rule are about sections, and a screen in the shell can import nothing from its section. Two tasks carry it: T039 gives the shell a registration seam (a table of `{ tab, label, component }` that sections export into, instead of `Screens.tsx` naming them) and T038 moves History from `web/src/shell/app/` onto it. The queue is built in `web/src/sections/ranking` from the start (T011).
 
 ## Phases and order
 
 ```text
 done      T004-T005   History read side and screen (merged)
+Phase 0   Seam            T039              the shell registers sections' screens (before T011 and T038)
 Phase 1   Contract        T001-T003         queue API, read model, fixture adapter (from the draft)
 Phase 2   US2 scorer      T006-T009         score, signals, weights, AI raise-only, ties, default p75
 Phase 3   US1 + US3       T010-T015         views, screen, rows, details, keys, proofs           (on fixture data)
 Phase 4   US4 + US5       T016-T019         search index, `/`, key table, perf test
 Phase 5   Real data       T020-T022         cache adapter, p75, "waiting on me" predicates       (needs F01, F04, F07, F14)
-Phase 6   US7 History     T023-T027         interactions, SQLite store, close and reopen, retention, retag
-Phase 7   US6 Teams       T028-T032                                                             (needs F01 directory)
+Phase 6   US7 History     T023-T027, T038   interactions, SQLite store, close and reopen, retention, retag, move History to its section
+Phase 7   US6 Teams       T028-T032         the editor is in Settings, Teams (needs F01 directory and F11)
 Phase 8   Polish          T033-T036         proofs declared, visuals, docs, converge
+Converge  T037              History's date range (decision 15)
 ```
 
 Smallest useful release inside F02 (the M1 spine): T001 to T003, T006 to T009, T010 to T015, T020 to T022. That gives the ranked queue and its explanation on real data. Search, the key table, History's real half and Teams follow, and US6 can run in parallel with everything after Phase 1 once F01's directory exists.
@@ -178,20 +180,22 @@ Smallest useful release inside F02 (the M1 spine): T001 to T003, T006 to T009, T
 
 | AC | Proof | Where |
 |---|---|---|
-| 1.1 | e2e (50 PRs, 3 GitHub orgs, 2 Azure DevOps projects: Waiting on me is exactly the waiting PRs, score descending) and unit (ordering and ties) | `e2e/ranking/queue.spec.ts`; `ranking/test/order.test.ts` |
+| 1.1 | e2e (50 PRs, 3 GitHub orgs, 2 Azure DevOps projects: Waiting on me is exactly the waiting PRs, score descending) and unit (ordering) | `e2e/ranking/queue.spec.ts`; `ranking/test/order.test.ts` |
+| 1.4 (proposed) | unit (equal scores: longer wait first, then lower number; stable across renders, property test) and e2e | `ranking/test/order.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 1.2 | e2e (`n` from every view selects the top of Waiting on me and shows its column) | `e2e/ranking/queue.spec.ts` |
 | 1.3 | e2e (each cell of a row, both platforms, an agent PR with and without an owner) | `e2e/ranking/queue.spec.ts` |
 | 2.1 | unit (points sum to the score, property test) and e2e (the breakdown on screen sums) | `ranking/test/score.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 2.2 | integration (change a weight through the resolver, the order and breakdown change) and e2e | `ranking/test/weights.test.ts`; `e2e/ranking/weights.spec.ts` |
 | 2.3 | unit (AI findings add points and the tier is unchanged, for every AI state) | `ranking/test/ai-raise.test.ts` |
+| 2.4 (proposed) | unit (a team with no p75 and a PR in no team use 24 working hours from the setting; the factor says so) and e2e (the breakdown says so) | `ranking/test/default-p75.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 3.1 | e2e (every view: count equals rows) and unit | `e2e/ranking/queue.spec.ts`; `ranking/test/views.test.ts` |
 | 3.2 | e2e (Past p75 lists wait and threshold) | `e2e/ranking/queue.spec.ts` |
-| 4.1 | unit (index) and e2e (`/`, type, matches by title, repo, number, work item, comment) | `ranking/test/search.test.ts`; `e2e/ranking/search.spec.ts` |
+| 4.1 | unit (index) and e2e (`/` focuses the top-bar search; type; matches by title, repo, number, author, work item, comment, across all views) | `ranking/test/search.test.ts`; `e2e/ranking/search.spec.ts` |
 | 4.2 | e2e (each key; `a` ignored while blocked) and unit (key table) | `e2e/ranking/keys.spec.ts`; `web/src/sections/ranking/keys.test.ts` |
 | 5.1 | perf test on the perf-500 harness | `server/test/queue-perf.test.ts` or `e2e/ranking/perf.spec.ts` |
 | 6.1 to 6.3 | integration (seed from both mocks, manual edits survive a sync, conflicts shown) and e2e at three viewports | `directory/test/teams.test.ts`; `e2e/directory/teams.spec.ts` |
 | 7.1 | integration (interaction then close: appears; no interaction: never) | `activity/test/history-record.test.ts` |
-| 7.2 | e2e (list, filters, search, read-only detail) | `e2e/activity/history.spec.ts` (today `e2e/shell/history.spec.ts`) |
+| 7.2 | e2e (list, filters including presets and a from and to range, search, read-only detail) | `e2e/activity/history.spec.ts` (today `e2e/shell/history.spec.ts`) |
 | 7.3 | integration (reopen returns; retention prunes; no polling: the mock request log shows one final-state fetch) | `activity/test/history-lifecycle.test.ts` |
 | 7.4 | e2e at 390, 768, 1440, both platforms | `e2e/activity/history.spec.ts` |
 | SC-F02-1 | pilot measurement (not CI) | pilot |
@@ -202,13 +206,13 @@ Existing tests title their AC as `[AC-F02-x.y]` because this spec was not merged
 
 | Risk | Mitigation |
 |---|---|
-| The draft was written before this plan and may not match the owner's answers (the view predicates, the right column, the keys) | none of it merges unreviewed; tasks name what to re-check; the owner's answers to questions 2 to 4 gate T010, T013 and T018 |
+| The draft was written before this plan and may not match the owner's answers (the view predicates, the right column, the keys) | none of it merges unreviewed; tasks name what to re-check; the owner's answers to questions 2 to 4 gate T010, T013 and T018 (until then, the proposed defaults apply) |
 | The inputs (facts, conversations, metrics) do not exist yet, so "waiting on me" cannot be real | the port and fixture adapter prove every AC on fixture data first; the cache adapter is its own task behind F01, F04, F07, F14 |
-| Default weights are guesses (the epic says tune from pilot data) | weights are settings; the breakdown makes any bad weight visible; question 1 asks for the prototype's numbers |
+| Default weights are guesses (the epic says tune from pilot data) | weights are settings; the breakdown makes any bad weight visible; question 1 (owner) proposes the prototype's numbers on an unbounded scale |
 | Search over comment text grows with the cache | FTS5 index, rebuildable, bounded by the cache's own retention |
-| History interactions mostly arrive with M2 features, so History may be empty in v0.1 | question 10; the recording port exists from T023 so each later feature only has to call it |
-| A screen in the shell cannot import its section | question 13 and D12 |
-| Teams overlap F01 US6, F14 and F17 | D9 keeps F02's layer thin; question 9 |
+| History interactions mostly arrive with M2 features, so History holds only what M1 records in v0.1 | question 10 (owner-proposed default: ship with what M1 records); the recording port exists from T023 so each later feature only has to call it |
+| A screen in the shell cannot import its section | decision 13 and D12 (T039 gives the shell a registration seam first) |
+| Teams overlap F01 US6, F14 and F17 | D9 keeps F02's layer thin; the editor is in Settings, Teams, and the p75 belongs to the app team (decision 9) |
 
 ## Complexity Tracking
 
