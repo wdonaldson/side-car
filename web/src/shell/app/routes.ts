@@ -2,7 +2,7 @@
  * The app's places and their addresses (AC-F18-4.1). A place is a tab and some parameters; its address is the URL
  * hash, in the deep-link vocabulary of docs/learn/README.md (`#tab=queue&q=billing`). Anything unknown opens Focus.
  */
-export const TABS = ['focus', 'queue', 'health', 'settings', 'about'] as const;
+export const TABS = ['focus', 'queue', 'history', 'health', 'settings', 'about'] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface Place {
@@ -16,13 +16,14 @@ export const FOCUS: Place = { tab: 'focus', params: {} };
 export const TAB_LABEL: Readonly<Record<Tab, string>> = {
   focus: 'Focus',
   queue: 'Full queue',
+  history: 'History',
   health: 'Team health',
   settings: 'Settings',
   about: 'About',
 };
 
 /** The tabs in the main navigation, in order. Settings and About are reached from the bar's own buttons. */
-export const MAIN_TABS: readonly Tab[] = ['focus', 'queue', 'health'];
+export const MAIN_TABS: readonly Tab[] = ['focus', 'queue', 'history', 'health'];
 
 /** Screens that are not a home of their own: they show "← Back to <place>" in the header. */
 export const HAS_BACK: readonly Tab[] = ['health', 'settings', 'about'];

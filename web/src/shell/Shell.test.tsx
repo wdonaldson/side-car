@@ -34,9 +34,9 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('top navigation (US4)', () => {
-  it('shows Focus, Full queue and Team health, search, theme, About and Settings', () => {
+  it('shows Focus, Full queue, History and Team health, search, theme, About and Settings', () => {
     render(<Shell api={fakeApi()} />);
-    for (const name of ['Focus', 'Full queue', 'Team health']) expect(within(main()).getByRole('link', { name })).toBeInTheDocument();
+    for (const name of ['Focus', 'Full queue', 'History', 'Team health']) expect(within(main()).getByRole('link', { name })).toBeInTheDocument();
     expect(screen.getByRole('search')).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Theme/ })).toBeInTheDocument();
@@ -224,12 +224,12 @@ describe('keyboard (US2)', () => {
     const user = userEvent.setup();
     render(<Shell api={fakeApi()} />);
     const order: string[] = [];
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 13; i += 1) {
       await user.tab();
       const el = document.activeElement as HTMLElement;
       order.push((el.getAttribute('aria-label') ?? el.textContent ?? '').trim());
     }
-    expect(order.slice(0, 9)).toEqual(['Skip to content', 'PR Review Dash', 'Focus', 'Full queue', 'Team health', '', expect.stringMatching(/^Theme/), 'About', 'Settings']);
+    expect(order.slice(0, 10)).toEqual(['Skip to content', 'PR Review Dash', 'Focus', 'Full queue', 'History', 'Team health', '', expect.stringMatching(/^Theme/), 'About', 'Settings']);
   });
 });
 

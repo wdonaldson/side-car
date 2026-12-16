@@ -3,6 +3,7 @@ import { createApiClient, type ApiClient } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
 import { useLayoutMode } from './layout-mode.js';
 import { AboutScreen } from './app/AboutScreen.js';
+import { HistoryScreen } from './app/HistoryScreen.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
@@ -91,6 +92,8 @@ export function Shell({ api }: ShellProps) {
         <SettingsScreen api={client} {...screen} />
       ) : place.tab === 'health' ? (
         <HealthScreen {...screen} />
+      ) : place.tab === 'history' ? (
+        <HistoryScreen api={client} place={place} go={go} back={back} backTo={backTo} titleRef={title} />
       ) : place.tab === 'queue' ? (
         <QueueScreen {...screen} />
       ) : (

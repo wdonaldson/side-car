@@ -4,7 +4,7 @@
  * same-origin cookie, so it holds no token.
  */
 import { Value } from '@sinclair/typebox/value';
-import { ErrorResponse, routes, type BodyOf, type ResponseOf, type RouteDef } from './api.js';
+import { ErrorResponse, routes, type BodyOf, type QueryOf, type ResponseOf, type RouteDef } from './api.js';
 
 export class ApiError extends Error {
   constructor(
@@ -29,19 +29,26 @@ export interface ApiClient {
   version(): Promise<ResponseOf<typeof routes.version>>;
   intent(body: BodyOf<typeof routes.intent>): Promise<ResponseOf<typeof routes.intent>>;
   sampleAction(body: BodyOf<typeof routes.sampleAction>): Promise<ResponseOf<typeof routes.sampleAction>>;
+  /** Closed PRs the user took part in, newest first, with the filters of AC-F02-7.2. */
+  history(query?: QueryOf<typeof routes.history>): Promise<ResponseOf<typeof routes.history>>;
+  /** One closed PR, read-only: the user's comments and votes and the AI findings as they were. */
+  historyEntry(query: QueryOf<typeof routes.historyEntry>): Promise<ResponseOf<typeof routes.historyEntry>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const base = options.baseUrl ?? '';
 
-  async function call<R extends RouteDef>(def: R, body?: BodyOf<R>): Promise<ResponseOf<R>> {
+  async function call<R extends RouteDef>(def: R, body?: BodyOf<R>, query?: QueryOf<R>): Promise<ResponseOf<R>> {
     const init: RequestInit = { method: def.method, credentials: 'same-origin' };
+    const search = new URLSearchParams();
+    for (const [k, v] of Object.entries((query ?? {}) as Record<string, string | undefined>)) if (v !== undefined && v !== '') search.set(k, v);
+    const url = search.size === 0 ? def.path : `${def.path}?${search.toString()}`;
     if (body !== undefined) {
       init.headers = { 'content-type': 'application/json' };
       init.body = JSON.stringify(body);
     }
-    const res = await doFetch(`${base}${def.path}`, init);
+    const res = await doFetch(`${base}${url}`, init);
     const text = await res.text();
     let json: unknown;
     try {
@@ -63,5 +70,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     version: () => call(routes.version),
     intent: (body) => call(routes.intent, body),
     sampleAction: (body) => call(routes.sampleAction, body),
+    history: (query) => call(routes.history, undefined, query),
+    historyEntry: (query) => call(routes.historyEntry, undefined, query),
   };
 }
