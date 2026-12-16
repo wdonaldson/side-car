@@ -54,11 +54,13 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F02-1.1** **Given** fixture data with 50 PRs across 3 GitHub orgs and 2 ADO projects, **when** the user opens Full queue, **then** "Waiting on me" lists exactly the PRs waiting on them, sorted by score descending.
 - [ ] **AC-F02-1.2** **Given** any view, **when** the user presses `n`, **then** the top PR of "Waiting on me" is selected and its action column shown.
 - [ ] **AC-F02-1.3** **Given** each row, **when** it renders, **then** it shows score, title, platform, repo and number, ↗ open in source, author (agent and directing human), risk, size, merge readiness, AI state and waiting time against the SLA.
+- [ ] **AC-F02-1.4** **Given** two PRs with the same score, **when** the queue is sorted, **then** the one that has waited longer comes first, then the lower number, and the order is the same on every render. *(added 2026-12-16 from the spec-kit pull; PO)*
 
 ### US2 Why it's ranked here
 - [ ] **AC-F02-2.1** **Given** a selected PR, **when** the user opens "Ranking and provenance", **then** every signal that contributed is listed with its points, and the points sum to the score.
 - [ ] **AC-F02-2.2** **Given** a ranking weight is changed in Settings, **when** the queue re-renders, **then** scores and order update and the breakdown reflects the new weight.
 - [ ] **AC-F02-2.3** **Given** AI findings on a PR, **when** it is ranked, **then** they can add points (raise) but never reduce the risk tier (principle II).
+- [ ] **AC-F02-2.4** **Given** a PR whose team has no p75 yet (a new team) or that belongs to no team, **when** it is ranked, **then** it is held to the Global default p75 (24 working hours unless the setting is changed) and its breakdown says so. *(added 2026-12-16 from the spec-kit pull; PO)*
 
 ### US3 Views
 - [ ] **AC-F02-3.1** **Given** each view in the sidebar, **when** it is selected, **then** its count matches the rows it shows.
@@ -107,6 +109,7 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 <!-- speckit:execution:start -->
 Not pulled yet.
 <!-- speckit:execution:end -->
+
 
 
 

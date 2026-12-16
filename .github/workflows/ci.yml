@@ -1,0 +1,181 @@
+# The gate (AC of #19), on every pull request and every push to main:
+#   - `gate`: the static checks and unit tests (`npm run ci:core`) on Linux, macOS and Windows: path and line-ending
+#     bugs in the local server show up here;
+#   - `browser`: the Storybook story tests and the Playwright suites (phone 390, tablet 768, desktop 1440) in Chromium,
+#     Firefox and WebKit, Playwright's own engines (WebKit on macOS, the closest to Safari; no cloud service). Together
+#     they are `npm run ci` plus `npm run e2e`.
+# Heavy jobs (the timing budgets, visual snapshots) run only when the pull request carries the `approved-for-ci` label,
+# and on main. docs/practices/repo-and-ci-practices.md, sections 5 and 7.
+#
+# Rules this file keeps (scripts/check-workflows.ts, part of npm run ci):
+#   - every action is pinned by its full commit SHA, with the version in a comment;
+#   - `permissions:` is set and is read-only;
+#   - `pull_request`, never `pull_request_target`; no secrets (the mocks need none).
+name: ci
+
+on:
+  pull_request:
+    # `labeled` so that adding approved-for-ci starts the heavy jobs; the gate itself ignores other labels.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate (${{ matrix.os }})
+    # A label other than approved-for-ci does not re-run the gate.
+    if: github.event.action != 'labeled' || github.event.label.name == 'approved-for-ci'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The one list of operating systems the gate runs on (owner decision: all three). Delete an entry to trim it,
+        # and update the required checks in the branch protection (docs/practices/repo-and-ci-practices.md, section 7).
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      # Contract baselines and snapshots are compared as text: keep LF on Windows.
+      - name: Keep LF line endings
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: check:contracts and the affected-section gate diff against origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch main
+        run: git fetch --no-tags origin main
+        shell: bash
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      # No install scripts: better-sqlite3 ships its prebuilt binaries, and its lockfile entry would otherwise
+      # compile it from source (Windows has no matching toolchain). Nothing else here needs a script, and it is safer.
+      - run: npm ci --ignore-scripts
+      - name: Gate (npm run ci:core)
+        run: npm run ci:core
+        shell: bash
+        env:
+          # On main the diff is the push itself; on a pull request it is origin/main (the script's default).
+          AFFECTED_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+
+  # The browser matrix: story tests and e2e in each engine, on every pull request. One list: delete an entry to trim it
+  # (and its required check in the branch protection). WebKit runs on macOS, the closest to Safari; Linux runs the rest.
+  browser:
+    name: browser (${{ matrix.browser }})
+    if: github.event.action != 'labeled' || github.event.label.name == 'approved-for-ci'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          - { browser: webkit, os: macos-latest }
+    env:
+      PRDASH_E2E_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Storybook story tests (render, play function, axe; light and dark)
+        run: npm run test:stories
+      # Every Playwright project: each section at 390, 768 and 1440 px, against the built shell and the mocks.
+      - name: Playwright suites
+        run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # Everything the gate skips by diff: all unit and integration tests, on main only.
+  full-tests:
+    name: all tests (main)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  perf:
+    name: perf budgets
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      # docs/architecture/quality-attributes.md: cold start, memory, queue render.
+      - run: npm run perf
+
+  visual:
+    name: visual snapshots (linux)
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium firefox webkit
+      # Baselines are per platform and browser (web/visual/__screenshots__/<platform>/<browser>/). Linux ones are made
+      # here, not on a developer's Mac: without them this job generates them and uploads them (commit them under
+      # linux/); with them it compares and fails on a difference.
+      - name: Compare, or generate, the Linux baselines
+        shell: bash
+        run: |
+          export PRDASH_E2E_BROWSERS=all
+          if [ -d web/visual/__screenshots__/linux ]; then
+            npm run test:visual
+          else
+            echo "No Linux baselines in the repository: generating them (artifact visual-baselines-linux)."
+            npm run test:visual -- --update-snapshots
+          fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-linux
+          path: web/visual/__screenshots__/linux/
+          if-no-files-found: ignore
+          retention-days: 14

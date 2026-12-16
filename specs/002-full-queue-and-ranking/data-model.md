@@ -42,7 +42,7 @@ Read only through the resolver (hard rule). All Global in v0.1 (decision 6; a pe
 | `ranking.weight.unownedAgent` | | agent-authored with no owner |
 | `ranking.weight.ai` | | AI risk or raised (raise only) |
 | `ranking.weight.newCommits` | | new commits since my review |
-| `ranking.defaultP75Hours` | 24 (working hours; decision 5) | used when a team, or no team, has a p75; the breakdown says so (proposed AC-F02-2.4) |
+| `ranking.defaultP75Hours` | 24 (working hours as the active-hours setting defines them, AC-F00-9.5; decision 5) | used when a team, or no team, has a p75; the breakdown says so (AC-F02-2.4) |
 | `history.retentionDays` (registered by `activity`) | 180 (Global; decision 11) | how long History keeps closed PRs (AC-F02-7.3); pruned by a recurring job, which writes one Activity entry per run |
 
 ### Views (data, not a table)

@@ -2,7 +2,7 @@
 
 **Branch**: `f02-full-queue` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md) | **Epic**: [#3](https://github.com/wdonaldson/side-car/issues/3)
 
-**Input**: [spec.md](spec.md), the F00 foundation as built on `main` (sections, contracts, settings registry, Activity log, mock platforms, shell primitives), the F01 plan (planning PR #213, not merged yet), ADRs [0006](../../docs/adr/0006-settings-scope-cascade.md), [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md), [0011](../../docs/adr/0011-change-event-pipeline.md), [0017](../../docs/adr/0017-logging-correlation-and-activity.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md).
+**Input**: [spec.md](spec.md), the F00 foundation as built on `main` (sections, contracts, settings registry, Activity log, mock platforms, shell primitives), the F01 plan ([specs/001-sources-and-sync](../001-sources-and-sync/plan.md), merged), ADRs [0006](../../docs/adr/0006-settings-scope-cascade.md), [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md), [0011](../../docs/adr/0011-change-event-pipeline.md), [0017](../../docs/adr/0017-logging-correlation-and-activity.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md).
 
 **Status**: the PO's answers to questions 5 to 9 and 11 to 15 (PR #223) are applied; questions 1 to 4 and 10 wait for the owner and keep their proposed defaults. Nothing here is a sub-issue yet.
 
@@ -58,7 +58,7 @@ Nothing in the draft is merged. The first PR of F02's task list takes the draft'
 |---|---|---|
 | I | Pass | the queue never approves; the `a` key respects F05's block; History shows no approve control |
 | II | Pass | the scorer takes AI input only as additive points; the risk tier is an input it cannot write (type-level: the scorer returns points, not a tier); the AI state is a four-case union with no "clean" |
-| III | Pass | AC ids and wording are the epic's; the two proposed ACs (1.4, 2.4) are listed apart until the PO adds them to the epic |
+| III | Pass | AC ids and wording are the epic's; AC-F02-1.4 and 2.4 were added to the epic on 2026-12-16 and are the epic's own after the re-pull |
 | IV | Pass | read-only; no write path in these sections; a test asserts the queue and History routes accept only GET |
 | V | Pass | PR text rendered as text; `https:` check on links; nothing from a PR can set a weight |
 | VI | Pass | every proof uses PRs from both platforms; neutral vocabulary in the UI |
@@ -108,7 +108,7 @@ Each is a proposal the owner can change; none contradicts an accepted ADR.
 
 ### D1. The scorer is a pure function over a registry of signals
 
-`signals.ts` is a list of `{ id, label, weightKey, points(inputs, weight) }` with the weights Global only in v0.1 (decision 6; a per-scope cascade comes later, so the weight keys are registered with a scope that can widen). `score()` runs each, drops zero results, and returns `{ score, factors }` with `score = sum(factors.points)`. A new signal is a new entry plus a weight key. The nine signals are the epic's. Ties are broken by wait, then number, in one comparator (proposed AC-F02-1.4); a PR whose team has no p75 is held to `ranking.defaultP75Hours`, 24 working hours, and the factor says so (proposed AC-F02-2.4). Inputs are a plain object built from facts (`ScoreInputs`: wait and p75, blocking count, required-reviewer flag, replies waiting, checks, size and budget, agent-without-owner, AI state, new commits), so the scorer imports nothing. The AI signal accepts the AI state and returns points only; it has no access to the risk tier, which is how "can raise, never reduce" (AC-F02-2.3) is true by the types as well as by a test.
+`signals.ts` is a list of `{ id, label, weightKey, points(inputs, weight) }` with the weights Global only in v0.1 (decision 6; a per-scope cascade comes later, so the weight keys are registered with a scope that can widen). `score()` runs each, drops zero results, and returns `{ score, factors }` with `score = sum(factors.points)`. A new signal is a new entry plus a weight key. The nine signals are the epic's. Ties are broken by wait, then number, in one comparator (AC-F02-1.4); a PR whose team has no p75 is held to `ranking.defaultP75Hours`, 24 working hours (the active-hours window of AC-F00-9.5, unless F14 overrides), and the factor says so (AC-F02-2.4). Inputs are a plain object built from facts (`ScoreInputs`: wait and p75, blocking count, required-reviewer flag, replies waiting, checks, size and budget, agent-without-owner, AI state, new commits), so the scorer imports nothing. The AI signal accepts the AI state and returns points only; it has no access to the risk tier, which is how "can raise, never reduce" (AC-F02-2.3) is true by the types as well as by a test.
 
 *Rejected*: a score table written by consumers (more state, stale weights); weights as a JSON blob (bypasses the resolver).
 
@@ -181,13 +181,13 @@ Smallest useful release inside F02 (the M1 spine): T001 to T003, T006 to T009, T
 | AC | Proof | Where |
 |---|---|---|
 | 1.1 | e2e (50 PRs, 3 GitHub orgs, 2 Azure DevOps projects: Waiting on me is exactly the waiting PRs, score descending) and unit (ordering) | `e2e/ranking/queue.spec.ts`; `ranking/test/order.test.ts` |
-| 1.4 (proposed) | unit (equal scores: longer wait first, then lower number; stable across renders, property test) and e2e | `ranking/test/order.test.ts`; `e2e/ranking/queue.spec.ts` |
+| 1.4 | unit (equal scores: longer wait first, then lower number; stable across renders, property test) and e2e | `ranking/test/order.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 1.2 | e2e (`n` from every view selects the top of Waiting on me and shows its column) | `e2e/ranking/queue.spec.ts` |
 | 1.3 | e2e (each cell of a row, both platforms, an agent PR with and without an owner) | `e2e/ranking/queue.spec.ts` |
 | 2.1 | unit (points sum to the score, property test) and e2e (the breakdown on screen sums) | `ranking/test/score.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 2.2 | integration (change a weight through the resolver, the order and breakdown change) and e2e | `ranking/test/weights.test.ts`; `e2e/ranking/weights.spec.ts` |
 | 2.3 | unit (AI findings add points and the tier is unchanged, for every AI state) | `ranking/test/ai-raise.test.ts` |
-| 2.4 (proposed) | unit (a team with no p75 and a PR in no team use 24 working hours from the setting; the factor says so) and e2e (the breakdown says so) | `ranking/test/default-p75.test.ts`; `e2e/ranking/queue.spec.ts` |
+| 2.4 | unit (a team with no p75 and a PR in no team use 24 working hours from the setting; the factor says so) and e2e (the breakdown says so) | `ranking/test/default-p75.test.ts`; `e2e/ranking/queue.spec.ts` |
 | 3.1 | e2e (every view: count equals rows) and unit | `e2e/ranking/queue.spec.ts`; `ranking/test/views.test.ts` |
 | 3.2 | e2e (Past p75 lists wait and threshold) | `e2e/ranking/queue.spec.ts` |
 | 4.1 | unit (index) and e2e (`/` focuses the top-bar search; type; matches by title, repo, number, author, work item, comment, across all views) | `ranking/test/search.test.ts`; `e2e/ranking/search.spec.ts` |
