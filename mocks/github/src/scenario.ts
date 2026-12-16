@@ -151,6 +151,8 @@ export const ScenarioSchema = Type.Object(
     users: Type.Array(User),
     orgs: Type.Array(Org),
     repos: Type.Array(Repo),
+    /** The Azure DevOps mock's section of the same file; validated there. */
+    ado: Type.Optional(Type.Unknown()),
   },
   strict,
 );

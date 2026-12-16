@@ -24,6 +24,11 @@ describe('scenario validation', () => {
     expect(s.repos.map((r) => r.name)).toEqual(['web-app', 'billing-api', 'jobs']);
   });
 
+  it('accepts the ado section that the Azure DevOps mock reads from the same file', () => {
+    expect(clone().ado).toBeDefined();
+    expect(() => parseScenario(clone())).not.toThrow();
+  });
+
   it('rejects unknown fields, so a typo in a scenario is loud', () => {
     expect(problems((s) => { s.repos[0].prs[0].titel = 'x'; })).toMatch(/titel/);
   });
