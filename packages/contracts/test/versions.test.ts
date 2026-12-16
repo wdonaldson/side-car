@@ -9,6 +9,7 @@ const VERSIONS = {
   activity: ['ACTIVITY_CONTRACT_VERSION'],
   'background-gate': ['BACKGROUND_GATE_CONTRACT_VERSION'],
   'change-events': ['CHANGE_EVENTS_CONTRACT_VERSION'],
+  'cost-ledger-store': ['COST_LEDGER_STORE_CONTRACT_VERSION'],
   criteria: ['CRITERIA_SCHEMA_VERSION', 'FACT_CATALOG_VERSION'],
   extension: ['EXTENSION_CONTRACT_VERSION'],
   'job-queue': ['JOB_QUEUE_CONTRACT_VERSION'],
