@@ -4,7 +4,7 @@
 
 **Input**: [spec.md](spec.md), the F00 foundation as built on `main` (sections, contracts, settings registry, Activity log, mock platforms, shell primitives), the F01 plan ([specs/001-sources-and-sync](../001-sources-and-sync/plan.md), merged), ADRs [0006](../../docs/adr/0006-settings-scope-cascade.md), [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0010](../../docs/adr/0010-storage-ports-ids-and-migrations.md), [0011](../../docs/adr/0011-change-event-pipeline.md), [0017](../../docs/adr/0017-logging-correlation-and-activity.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md).
 
-**Status**: the PO's answers to questions 5 to 9 and 11 to 15 (PR #223) are applied; questions 1 to 4 and 10 wait for the owner and keep their proposed defaults. Nothing here is a sub-issue yet.
+**Status**: the PO's answers to questions 5 to 9 and 11 to 15 (PR #223) are applied; the owner accepted the proposed defaults for questions 1 to 4 and 10 (epic #3, "Owner decisions"), so no question is open. Nothing here is a sub-issue yet.
 
 ## Summary
 
@@ -52,7 +52,7 @@ Nothing in the draft is merged. The first PR of F02's task list takes the draft'
 
 ## Constitution Check
 
-*Gate before Phase 0; re-checked after Phase 1. Result: **pass**, with five open questions for the owner in the spec (1 to 4 and 10).*
+*Gate before Phase 0; re-checked after Phase 1. Result: **pass**; no open questions (the owner accepted the proposed defaults for 1 to 4 and 10).*
 
 | Principle | Status | How |
 |---|---|---|
@@ -118,7 +118,7 @@ For the PRs of one view, 500 times nine signals is arithmetic, so the queue comp
 
 ### D3. Views are data; counts and rows share one predicate
 
-`views.ts` holds `{ id, label, group, hint, predicate }`. The list is `rows.filter(predicate)`; the count is the length of the same filter over the unfiltered rows. AC-F02-3.1 holds by construction and by test. The predicates for the six My queue views, the four Attention views and the four Sources views are open question 2 (for the owner); the plan proposes the definitions the parked draft used (task T010) with "waiting on me" as the owner-proposed default: I, or a team I am in, is a requested reviewer (including a re-request after a push) and I have not responded since the last push; mentions and unanswered replies go to "Replies waiting on me".
+`views.ts` holds `{ id, label, group, hint, predicate }`. The list is `rows.filter(predicate)`; the count is the length of the same filter over the unfiltered rows. AC-F02-3.1 holds by construction and by test. The predicates for the six My queue views, the four Attention views and the four Sources views are the table "The views" in the spec (the parked draft's definitions, task T010), with "waiting on me" as the owner decided (decision 2): I, or a team I am in, is a requested reviewer (including a re-request after a push) and I have not responded since the last push; mentions and unanswered replies go to "Replies waiting on me".
 
 ### D4. Search is a derived FTS5 index, rebuilt from the cache
 
@@ -130,11 +130,11 @@ The in-memory filter in the draft matches title, repo, number, author and work i
 
 ### D6. Keys come from one table
 
-The footer hints, the Shortcuts sheet and the key handler read one table of `{ key, label, available(state), run }`. `a r s x g` appear disabled with the reason ("arrives with reviewing") until their features exist (the owner-proposed default of open question 4; the owner may prefer to hide them). `a` stays ignored while Approve is blocked. The `n` key and `j k` exist in the draft; the rest of the table is built here.
+The footer hints, the Shortcuts sheet and the key handler read one table of `{ key, label, available(state), run }`. `a r s x g` appear disabled with the reason ("arrives with reviewing") until their features exist (the owner's decision 4). `a` stays ignored while Approve is blocked. The `n` key and `j k` exist in the draft; the rest of the table is built here.
 
 ### D7. The right column in M1 is the details, not the actions
 
-Until F05, the right column shows the PR's details (merge readiness, AI review, waiting against p75) and "Ranking and provenance", with a line saying review and actions arrive with the review screen (what the draft does; the owner-proposed default of open question 3). When F05 lands, the actions slot is added above the details; the details stay.
+Until F05, the right column shows the PR's details (merge readiness, AI review, waiting against p75) and "Ranking and provenance", with a line saying review and actions arrive with the review screen (what the draft does; the owner's decision 3). When F05 lands, the actions slot is added above the details; the details stay.
 
 ### D8. A listbox may not hold links: the row's open-in-source link sits beside the card
 
@@ -206,11 +206,11 @@ Existing tests title their AC as `[AC-F02-x.y]` because this spec was not merged
 
 | Risk | Mitigation |
 |---|---|
-| The draft was written before this plan and may not match the owner's answers (the view predicates, the right column, the keys) | none of it merges unreviewed; tasks name what to re-check; the owner's answers to questions 2 to 4 gate T010, T013 and T018 (until then, the proposed defaults apply) |
+| The draft was written before this plan and may not match the owner's answers (the view predicates, the right column, the keys) | none of it merges unreviewed; tasks name what to re-check; the owner's decisions 2 to 4 are applied in T010, T013 and T018 |
 | The inputs (facts, conversations, metrics) do not exist yet, so "waiting on me" cannot be real | the port and fixture adapter prove every AC on fixture data first; the cache adapter is its own task behind F01, F04, F07, F14 |
-| Default weights are guesses (the epic says tune from pilot data) | weights are settings; the breakdown makes any bad weight visible; question 1 (owner) proposes the prototype's numbers on an unbounded scale |
+| Default weights are guesses (the epic says tune from pilot data) | weights are settings; the breakdown makes any bad weight visible; the owner decided (1) to start from the prototype's numbers on an unbounded scale |
 | Search over comment text grows with the cache | FTS5 index, rebuildable, bounded by the cache's own retention |
-| History interactions mostly arrive with M2 features, so History holds only what M1 records in v0.1 | question 10 (owner-proposed default: ship with what M1 records); the recording port exists from T023 so each later feature only has to call it |
+| History interactions mostly arrive with M2 features, so History holds only what M1 records in v0.1 | the owner decided (10) that History ships with what M1 records; the recording port exists from T023 so each later feature only has to call it |
 | A screen in the shell cannot import its section | decision 13 and D12 (T039 gives the shell a registration seam first) |
 | Teams overlap F01 US6, F14 and F17 | D9 keeps F02's layer thin; the editor is in Settings, Teams, and the p75 belongs to the app team (decision 9) |
 

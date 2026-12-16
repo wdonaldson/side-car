@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Specified (planned; part of US7 is built and merged, a queue draft is parked, tasks are not yet sub-issues). The PO answered questions 5 to 9 and 11 to 15 on PR #223 (2026-12-16); questions 1 to 4 and 10 wait for the owner and keep their proposed defaults.
+**Status**: Specified (planned; part of US7 is built and merged, a queue draft is parked, tasks are not yet sub-issues). The PO answered questions 5 to 9 and 11 to 15 on PR #223 (2026-12-16); the owner accepted the proposed defaults for questions 1 to 4 and 10 (recorded on epic #3 under "Owner decisions (2026-12-16)"), so no question is open.
 
 **Input**: Epic #3, pulled with `/speckit-github-pull 3`
 
@@ -13,7 +13,7 @@
 - **Epic**: [#3](https://github.com/wdonaldson/side-car/issues/3), pulled 2026-12-16 (snapshot in `github/`)
 - **Milestone(s)**: M1
 - **Walkthrough**: [`#tab=queue`](../../docs/learn/review-queue.html#tab=queue), [`#view=stale`](../../docs/learn/review-queue.html#view=stale), [`#tab=queue&sel=2&at=text:Ranking and provenance`](../../docs/learn/review-queue.html#tab=queue&sel=2&at=text:Ranking%20and%20provenance)
-- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: the epic now carries AC-F02-1.4 and 2.4 (re-pulled 2026-12-16), and sync runs after the owner's answers to questions 1 to 4 and 10.
+- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: the epic now carries AC-F02-1.4 and 2.4 (re-pulled 2026-12-16), and sync runs after this PR merges.
 - **Built already**: History (US7) is merged in part (#210, on fixture data). A Full queue screen against a typed API is parked on the branch `f02-queue-screen` (no PR, built before this spec). [tasks.md](tasks.md) says, task by task, what is done, what is partial and what is not started.
 
 ## Constitution check *(mandatory)*
@@ -201,6 +201,25 @@ A reviewer opens a History view of closed PRs they took part in through this app
 - **FR-015**: The Full queue and History MUST use the shared layout (three columns on a desktop, a drawer on a tablet, one pane at a time on a phone), with resizable columns on a desktop, and work the same for both platforms.
 - **FR-016**: Each screen MUST live in its section's web folder (`web/src/sections/<section>`) and the shell registers it (PO decision, question 13).
 
+### The views
+
+Each view is data: a label, a group and a predicate over the same rows the list shows, so its count equals its rows (AC-F02-3.1). "Waiting on me" and "Replies waiting on me" are the owner's definitions (decision 2); the rest are the wording of the walkthrough, as the parked draft used it.
+
+| Group | View | Predicate |
+|---|---|---|
+| My queue | Waiting on me | I, or a team I am in, am a requested reviewer (including a re-request after a push) and I have not responded since the last push |
+| My queue | Raised by auto-review | PRs my auto-review rules flagged for me; findings stay in the app until I post them |
+| My queue | Replies waiting on me | PRs with a thread where someone is waiting on my answer, and mentions |
+| My queue | My teams | review requests to any team I belong to |
+| My queue | My PRs needing action | my own PRs with unresolved threads, failing checks or conflicts |
+| My queue | Low-risk fast path | docs, tests and dev-dependency PRs with green checks (a path rule plus a content check; AI findings never lower the risk) |
+| Attention | Past p75 wait | waiting longer than the team's p75 pickup time |
+| Attention | Unowned agent PRs | agent PRs with no accountable human |
+| Attention | Over size budget | more changed lines than the size budget |
+| Attention | Ready to merge | approvals and required checks complete |
+| Sources | GitHub, Azure DevOps | all open PRs from that platform's connected sources |
+| Sources | Agent-authored, All open | PRs opened by coding agents; every open PR across both platforms |
+
 ### Key Entities
 
 See [data-model.md](data-model.md): the score is computed on read and has no table (a materialised `pr_score` is the fallback if AC-F02-5.1 fails); `search_doc` (derived index, `ranking`), `team`, `team_member`, `team_repo` (`directory`), `closed_pr` and `pr_interaction` (`activity`).
@@ -257,27 +276,26 @@ Not covered by any sub-issue today: AC-F02-2.2 (weights in Settings), AC-F02-5.1
 - Settings are read only through the resolver; `ranking` registers its keys through the registry.
 - One local principal (phase 1); user-owned rows carry `owner_id`, derived scores are per owner.
 
-## Decisions *(the PO's answers, PR #223, 2026-12-16)*
+## Decisions *(PR #223, 2026-12-16: the PO's answers, and the owner's acceptance of the proposed defaults)*
 
-Engineering and process decisions, taken by the PO. The five questions still open for the owner are listed under Open questions.
+Questions 5 to 9 and 11 to 15 were decided by the PO. Questions 1 to 4 and 10 were proposed defaults the owner accepted, recorded on epic #3 under "Owner decisions (2026-12-16)".
 
-5. **Two rules with no AC id**: they get ids: tie order under US1 (AC-F02-1.4), the default p75 under US2 (AC-F02-2.4). The default p75 is **24 working hours, a Global setting**. The PO adds the ids to the epic.
+1. **Default weights** (owner): start from the numbers in the walkthrough prototype (`docs/learn/review-queue.html`), on an unbounded points scale, and tune from pilot data (FR-003, T007).
+2. **What "waiting on me" means** (owner; AC-F02-1.1): I, or a team I am in, am a requested reviewer (including a re-request after a push) and I have not responded since the last push. Mentions and unanswered replies are the separate "Replies waiting on me" view. The other view predicates are in "The views" below.
+3. **The right column in M1** (owner; AC-F02-1.2): the PR's details plus "Ranking and provenance". F05 adds the actions in M2 (FR-007).
+4. **Keys that need later features** (owner; AC-F02-4.2): `a r s x g` are shown in the footer, disabled, with the reason (for example "arrives with reviewing") (FR-008).
+5. **Two rules with no AC id**: they get ids: tie order under US1 (AC-F02-1.4), the default p75 under US2 (AC-F02-2.4). The default p75 is **24 working hours, a Global setting**, with working hours as the active-hours setting defines them (AC-F00-9.5). The ids are now in the epic.
 6. **Weights**: Global only in v0.1; the cascade comes later (FR-003).
 7. **Search**: covers all open PRs (not only the current view) and the author; `/` focuses the top-bar search (FR-009).
 8. **Epic numbering**: #155 now cites 6.x (corrected by the PO; the re-pull shows it).
 9. **Teams**: the editor is in Settings, under Teams. A single-user local app, so anyone can edit; no lead role. The p75 belongs to the app team (FR-012).
+10. **History in v0.1** (owner; AC-F02-7.1): ships with what M1 records (files viewed, pins, assignments); the M2 interactions (comment, approve, vote, merge, AI review, snooze) add themselves as their features land, through the recording port (T023).
 11. **History retention**: Global setting `history.retentionDays`, default 180; pruning goes to the Activity log (FR-013).
 12. **History visuals**: the epic lists the History shots (the PO edits it); the Visuals section lists them.
 13. **Where screens live**: each screen lives in its section's web folder (`web/src/sections/<section>`) and the shell registers it. Moving History and the queue draft are tasks (FR-016).
 14. **Sizes**: splitting #40 into child sub-issues is fine; #40 stays as the parent slice.
 15. **History's date filter**: presets plus a custom from and to range (FR-013).
 
-## Open questions *(for the owner; each has a proposed default in [plan.md](plan.md) so work is not blocked)*
+## Open questions
 
-The PO's answers to the other ten are under Decisions. These five wait for the owner:
-
-1. **Default weights** (the epic's own question): "start from the prototype's, then tune from pilot data." Proposed: the starting point is the numbers in `docs/learn/review-queue.html`, on an unbounded points scale.
-2. **What "waiting on me" means** (AC-F02-1.1). Proposed: I, or a team I am in, is a requested reviewer (including a re-request after a push) and I have not responded since the last push. Mentions and unanswered replies go to the separate "Replies waiting on me" view. The epic names the views, not their predicates (also: my PRs needing action, low-risk fast path, ready to merge).
-3. **The "action column" in M1** (AC-F02-1.2). Proposed: the right column is the details plus "Ranking and provenance" (as in the parked draft); F05 adds actions in M2.
-4. **Keys that need later features** (AC-F02-4.2): `a r s` post (M2), `x g` are F08 (M4). Proposed: they show in the footer, disabled, with the reason ("arrives with reviewing"). The sub-issue #40 lists `j/k/enter/n/x/a/r/s/f/h` without `g` and `/`.
-10. **History interactions in M1** (AC-F02-7.1): most listed interactions arrive with M2 and F05, F06, F09. Proposed: History ships in v0.1 with what M1 records (viewed files, pins, assignments); the M2 interactions add themselves as they land.
+None. All fifteen were answered: ten by the PO, five (1 to 4 and 10) by the owner's acceptance of the proposed defaults.

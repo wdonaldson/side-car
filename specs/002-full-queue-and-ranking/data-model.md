@@ -33,7 +33,7 @@ Read only through the resolver (hard rule). All Global in v0.1 (decision 6; a pe
 
 | Key | Default | Note |
 |---|---|---|
-| `ranking.weight.age` | from the prototype's numbers (owner question 1, proposed default; unbounded points scale) | age relative to the team's p75 |
+| `ranking.weight.age` | from the prototype's numbers (owner decision 1: the prototype's numbers on an unbounded points scale) | age relative to the team's p75 |
 | `ranking.weight.blocking` | | blocks other PRs |
 | `ranking.weight.requiredReviewer` | | required reviewer or code owner |
 | `ranking.weight.repliesWaiting` | | replies waiting on me |

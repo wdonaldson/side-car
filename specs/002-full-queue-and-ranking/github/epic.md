@@ -96,6 +96,16 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 
 Grouping and bulk actions are [F08](https://github.com/wdonaldson/side-car/issues/9). The review screen is [F06](https://github.com/wdonaldson/side-car/issues/7).
 
+## Owner decisions (2026-12-16)
+
+Proposed defaults from the spec-kit pull ([#223](https://github.com/wdonaldson/side-car/pull/223)), accepted by the owner:
+
+- **Waiting on me**: I, or a team I'm in, am a requested reviewer (including a re-request after a push), and I haven't responded since the last push. Mentions and unanswered replies are the separate "Replies waiting on me" view.
+- **Right-hand column in M1**: the PR details and "Ranking and provenance". F05 adds the actions in M2.
+- **Keys that need later features** (`a r s x g`): shown in the footer, disabled, with the reason (for example "arrives with reviewing").
+- **History in v0.1**: ships with what M1 records (files viewed, pins, assignments); the M2 interactions add themselves as they land.
+- **Default weights**: start from the numbers in the walkthrough prototype (`docs/learn/review-queue.html`), on an unbounded points scale, and are tuned from pilot data.
+
 ## Open questions
 
 - Default weights: start from the prototype's, then tune from pilot data.
@@ -109,6 +119,7 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 <!-- speckit:execution:start -->
 Not pulled yet.
 <!-- speckit:execution:end -->
+
 
 
 
