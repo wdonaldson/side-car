@@ -26,14 +26,14 @@ const section = (id: string, over: Partial<Section> = {}): Section => ({
 const manifest = (...sections: Section[]): Manifest => ({ version: 1, sections });
 
 const TABLE = `
-| Tier | Section | Responsibility | Owns (data) | Epics | May depend on | Test-first scope | Proof suite |
-|---|---|---|---|---|---|---|---|
-| 1 | \`storage\` | SQLite | schema | F13, F00 | core | migration runner | \`e2e/storage\` |
-| 1 | \`credentials\` | Refs | \`credential_ref\` | F12 | storage | expiry | \`e2e/credentials\` |
-| 2 | \`connectors\` | Platforms | none | F01 | credentials | mapping | integration (contract suite) |
-| 3 | \`sync\` | Polling | cache | F01 | connectors (read), credentials, storage | dedupe | \`e2e/sync\` |
-| 7 | \`service\` | Server | token | F13, F00 | every section (composition) | token | \`e2e/service\` |
-| web | \`theming\` | Tokens | pack | F16 | shared | contrast | \`e2e/theming\` (pixel diffs) |
+| Tier | Section | Responsibility | Owns (data) | Epics | May depend on | Test-first scope | Proof suite | Log namespace |
+|---|---|---|---|---|---|---|---|---|
+| 1 | \`storage\` | SQLite | schema | F13, F00 | core | migration runner | \`e2e/storage\` | \`prdash:storage\` |
+| 1 | \`credentials\` | Refs | \`credential_ref\` | F12 | storage | expiry | \`e2e/credentials\` | \`prdash:credentials\` |
+| 2 | \`connectors\` | Platforms | none | F01 | credentials | mapping | integration (contract suite) | \`prdash:connectors\` |
+| 3 | \`sync\` | Polling | cache | F01 | connectors (read), credentials, storage | dedupe | \`e2e/sync\` | \`prdash:sync\` |
+| 7 | \`service\` | Server | token | F13, F00 | every section (composition) | token | \`e2e/service\` | \`prdash:service\` |
+| web | \`theming\` | Tokens | pack | F16 | shared | contrast | \`e2e/theming\` (pixel diffs) | \`prdash:theming\` |
 `;
 
 describe('parseArchitectureTable', () => {
@@ -69,6 +69,23 @@ describe('parseArchitectureTable', () => {
       { kind: 'e2e', path: 'e2e/service' },
       { kind: 'e2e', path: 'e2e/theming' },
     ]);
+  });
+
+  it('reads the log namespace', () => {
+    expect(rows.map((r) => r.namespace)).toEqual(['prdash:storage', 'prdash:credentials', 'prdash:connectors', 'prdash:sync', 'prdash:service', 'prdash:theming']);
+  });
+
+  it('lists the required columns that have an empty cell', () => {
+    const gap = parseArchitectureTable(
+      `## Sections\n\n${TABLE.replace('| schema | F13, F00 |', '|  | F13, F00 |')}`,
+    );
+    expect(gap[0]?.empty).toEqual(['Owns (data)']);
+    expect(rows[0]?.empty).toEqual([]);
+  });
+
+  it('names a required column that the table lacks', () => {
+    const noNamespace = TABLE.replace(' | Log namespace |', ' |');
+    expect(() => parseArchitectureTable(`## Sections\n\n${noNamespace}`)).toThrow(/no "Log namespace" column/);
   });
 
   it('throws when the Sections table is missing', () => {
@@ -226,6 +243,17 @@ describe('checkAgainstArchitecture', () => {
     expect(text).toMatch(/section "storage": epics lack "F00"/);
     expect(text).toMatch(/section "storage": namespace is "prdash:store", expected "prdash:storage"/);
     expect(text).toMatch(/section "storage": proof suite is "e2e\/other" in sections\.json but "e2e\/storage" in docs\/architecture\.md/);
+  });
+
+  it('names a namespace that differs from the table, and a table cell that is empty', () => {
+    const differs = parseArchitectureTable(`## Sections\n\n${TABLE.replace('prdash:sync`', 'prdash:sync-engine`')}`);
+    expect(checkAgainstArchitecture(matching, differs).join('\n')).toMatch(
+      /section "sync": namespace is "prdash:sync" in sections\.json but "prdash:sync-engine" in docs\/architecture\.md/,
+    );
+    const empty = parseArchitectureTable(`## Sections\n\n${TABLE.replace('| Polling |', '|  |')}`);
+    expect(checkAgainstArchitecture(matching, empty).join('\n')).toMatch(
+      /section "sync": the "Responsibility" cell is empty in docs\/architecture\.md\. Fix: fill it in/,
+    );
   });
 
   it('names an integration proof where the table says e2e', () => {

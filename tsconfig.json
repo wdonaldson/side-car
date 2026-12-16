@@ -6,6 +6,7 @@
     { "path": "packages/shared" },
     { "path": "mocks/github" },
     { "path": "scripts" },
+    { "path": "e2e" },
     { "path": "server" },
     { "path": "web" }
   ]

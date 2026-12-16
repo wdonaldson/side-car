@@ -20,6 +20,19 @@ npm run ci      # lint, typecheck and tests; run before every commit
 
 The service prints a link with a launch token; it refuses any request without that token. Set `PRDASH_NO_OPEN=1` to skip opening the browser and `PRDASH_PORT` to change the port.
 
+### Tests
+
+```bash
+npm run ci              # lint, typecheck, check:sections, check:adrs, check:ac, then only the affected Vitest projects
+npm test                # every Vitest project (what main runs after a merge)
+npm run affected        # print which sections and projects your change touches (git diff against origin/main)
+npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you
+npm run e2e             # every Playwright project, against the built web shell served by the local service
+npm run e2e:affected    # only the affected Playwright projects
+```
+
+Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it.
+
 Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
 
 You can also try the [interactive walkthrough](docs/learn/README.md) in a browser, or improve a feature's definition by commenting on its epic ([index](docs/features/README.md)); the GitHub project is the source of truth for scope.

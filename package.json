@@ -22,10 +22,16 @@
     "test": "vitest run",
     "check:sections": "tsx scripts/check-sections.ts",
     "check:adrs": "tsx scripts/check-adrs.ts",
-    "ci": "npm run lint && npm run typecheck && npm run check:sections && npm run check:adrs && npm run test"
+    "check:ac": "tsx scripts/check-ac.ts",
+    "ci": "npm run lint && npm run typecheck && npm run check:sections && npm run check:adrs && npm run check:ac && npm run test:affected",
+    "test:affected": "tsx scripts/affected.ts --run vitest",
+    "e2e": "playwright test",
+    "e2e:affected": "tsx scripts/affected.ts --run playwright",
+    "affected": "tsx scripts/affected.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -44,29 +44,29 @@ The app is 21 **sections**. Each owns its code, its data, its tests, its proof s
 
 Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases, consumers, job handlers), `adapters/` (I/O), `api/` (routes), `index.ts` (its only public surface). Its screens are in `web/src/sections/<section>/`, its e2e tests in `e2e/<section>/`.
 
-| Tier | Section | Responsibility | Owns (data) | Epics | May depend on | Test-first scope | Proof suite |
-|---|---|---|---|---|---|---|---|
-| 1 | `storage` | SQLite, migrations, backup, retention, job queue and event log | schema, `meta`, `job`, `change_event`, cursors | F13, F00 | core | migration runner, retention | `e2e/storage` |
-| 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` |
-| 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` |
-| 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` |
-| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5 | storage | entry rendering, no-secret rule | `e2e/activity` |
-| 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) |
-| 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) |
-| 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` |
-| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F02, F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` |
-| 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02 | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` |
-| 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage | whose-turn | `e2e/conversations` |
-| 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` |
-| 5 | `agent-runner` | Engines, sandbox, canary, queue admission, cost ledger, findings, auto-review triggers | `review_run`, `finding`, `cost_ledger`, `prompt_preset` | F09, F10 | workspace, facts, criteria, settings, credentials, activity, storage | estimates, caps, reservations, parsing, trigger matching | `e2e/agent-runner` |
-| 5 | `review` | Diff assembly, viewed marks, since my last review, drafts, approval policy | `viewed_mark`, `review_mark`, `draft` | F06, F05 | workspace, connectors (read), facts, agent-runner, settings, storage | approve unlock, viewed reset | `e2e/review` |
-| 6 | `ranking` | Signals, score and "why", views and groups, search | derived scores, search index | F02, F08 | facts, conversations, agent-runner, metrics, directory, criteria, settings | signals, AI raise-only clamp | `e2e/ranking` |
-| 6 | `focus` | Focus reasons, Critical, snooze, hide, Not me, away | `snooze`, `hide`, `follow_up`, `away_state` | F03 | ranking, review, conversations, facts, credentials, criteria, settings | reasons, urgency order, snooze wake | `e2e/focus` |
-| 6 | `actions` | **The only write path**: action ids, confirmations, PR actions, bulk | `action`, `action_batch`, `action_result` | F05, F08, posts for F03, F04, F07, F15 | connectors (write), review, facts, directory, settings, activity, storage | eligibility, cap of 5, stale head | `e2e/actions` |
-| 7 | `notifications` | Digest, opt-in alerts, quiet hours, nudge eligibility | `notification_log`, `nudge_log` | F15 | focus, actions, settings, storage, activity | once per event, nudge eligibility | `e2e/notifications` |
-| 7 | `service` | Loopback server, token, Host/Origin, routes, version, diagnostics bundle | launch token (file, not DB) | F13, F00 | every section (composition) | token, Host and Origin checks | `e2e/service` |
-| web | `theming` | Tokens, Light/Dark/System, brand packs, contrast | pack reference (a setting) | F16 | shared | pack validation, contrast | `e2e/theming` (pixel diffs) |
-| web | `shell` | Frame, navigation stack, keyboard model, system states, confirm dialog | none | F18 | theming, shared | navigation stack, key routing | `e2e/shell` |
+| Tier | Section | Responsibility | Owns (data) | Epics | May depend on | Test-first scope | Proof suite | Log namespace |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `storage` | SQLite, migrations, backup, retention, job queue and event log | schema, `meta`, `job`, `change_event`, cursors | F13, F00 | core | migration runner, retention | `e2e/storage` | `prdash:storage` |
+| 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
+| 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
+| 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
+| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5 | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
+| 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
+| 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
+| 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F02, F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
+| 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02 | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
+| 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage | whose-turn | `e2e/conversations` | `prdash:conversations` |
+| 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` | `prdash:metrics` |
+| 5 | `agent-runner` | Engines, sandbox, canary, queue admission, cost ledger, findings, auto-review triggers | `review_run`, `finding`, `cost_ledger`, `prompt_preset` | F09, F10 | workspace, facts, criteria, settings, credentials, activity, storage | estimates, caps, reservations, parsing, trigger matching | `e2e/agent-runner` | `prdash:agent-runner` |
+| 5 | `review` | Diff assembly, viewed marks, since my last review, drafts, approval policy | `viewed_mark`, `review_mark`, `draft` | F06, F05 | workspace, connectors (read), facts, agent-runner, settings, storage | approve unlock, viewed reset | `e2e/review` | `prdash:review` |
+| 6 | `ranking` | Signals, score and "why", views and groups, search | derived scores, search index | F02, F08 | facts, conversations, agent-runner, metrics, directory, criteria, settings | signals, AI raise-only clamp | `e2e/ranking` | `prdash:ranking` |
+| 6 | `focus` | Focus reasons, Critical, snooze, hide, Not me, away | `snooze`, `hide`, `follow_up`, `away_state` | F03 | ranking, review, conversations, facts, credentials, criteria, settings | reasons, urgency order, snooze wake | `e2e/focus` | `prdash:focus` |
+| 6 | `actions` | **The only write path**: action ids, confirmations, PR actions, bulk | `action`, `action_batch`, `action_result` | F05, F08, posts for F03, F04, F07, F15 | connectors (write), review, facts, directory, settings, activity, storage | eligibility, cap of 5, stale head | `e2e/actions` | `prdash:actions` |
+| 7 | `notifications` | Digest, opt-in alerts, quiet hours, nudge eligibility | `notification_log`, `nudge_log` | F15 | focus, actions, settings, storage, activity | once per event, nudge eligibility | `e2e/notifications` | `prdash:notifications` |
+| 7 | `service` | Loopback server, token, Host/Origin, routes, version, diagnostics bundle | launch token (file, not DB) | F13, F00 | every section (composition) | token, Host and Origin checks | `e2e/service` | `prdash:service` |
+| web | `theming` | Tokens, Light/Dark/System, brand packs, contrast | pack reference (a setting) | F16 | shared | pack validation, contrast | `e2e/theming` (pixel diffs) | `prdash:theming` |
+| web | `shell` | Frame, navigation stack, keyboard model, system states, confirm dialog | none | F18 | theming, shared | navigation stack, key routing | `e2e/shell` | `prdash:shell` |
 
 Namespace examples: `prdash:sync:scheduler`, `prdash:agent-runner:cost`, `prdash:workspace:worktree`, `prdash:storage:migrate`, `prdash:service:http`, `prdash:web:focus`.
 
