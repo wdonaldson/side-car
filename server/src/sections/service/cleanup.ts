@@ -45,7 +45,7 @@ export interface CleanupReport {
 }
 
 /** A root must be absolute and normalized, not the filesystem root, and neither the home directory nor a folder that holds it. */
-function checkRoot(root: string, home: string): string {
+export function checkRoot(root: string, home: string): string {
   if (root === '' || !isAbsolute(root)) throw new WorktreeRootError(root, 'the root must be an absolute path');
   if (normalize(root) !== root.replace(/[\\/]+$/, '') && resolve(root) !== root) throw new WorktreeRootError(root, 'the root is not a normalized path');
   const abs = resolve(root);
@@ -56,7 +56,7 @@ function checkRoot(root: string, home: string): string {
 }
 
 /** Direct children of `root` that are real directories (symlinks and files are skipped, never followed). */
-function realChildren(root: string): string[] {
+export function realChildren(root: string): string[] {
   let names: string[];
   try {
     names = readdirSync(root);
