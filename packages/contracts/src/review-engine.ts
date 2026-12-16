@@ -37,6 +37,7 @@ export interface Usage {
   byModel: Record<string, { in: number; out: number; cacheRead: number; cacheWrite: number; micros: number | null }>;
   turns: number; wallMs: number; apiMs: number | null;
   costMicros: number | null; costBasis: CostBasis; billing: BillingSource;
+  /** A subscription's usage limit was hit (ADR-0015). `resetsAt` is epoch milliseconds; null when the engine cannot tell. */
   planLimitHit?: { resetsAt: number | null };
 }
 
@@ -48,8 +49,10 @@ export type RunEvent =
 
 export type RunOutcome =
   | { kind: 'ok'; findings: unknown; usage: Usage; raw: string }
+  /** The text was not a findings document: malformed JSON, schema failure or a refusal (the refusal text goes in `raw`). */
   | { kind: 'invalid-output'; usage: Usage; raw: string }
   | { kind: 'limit'; which: 'turns' | 'budget' | 'wall' | 'silence'; usage: Usage | null }
+  /** The plan's usage limit: the queue pauses until `resetsAt` (epoch milliseconds, null when unknown). */
   | { kind: 'plan-limit'; resetsAt: number | null; usage: Usage | null }
   | { kind: 'error'; transient: boolean; message: string; usage: Usage | null };
 

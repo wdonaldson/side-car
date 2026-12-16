@@ -49,8 +49,8 @@ description: "Tasks for F00 Architecture foundation"
 - [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
 - [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
 - [ ] T017 Build mock repos and PR scenarios from the branches of wdonaldson/pr-reviewer-samplerepo with scripts/build-mock-repos.ts into mocks/scenarios/ (#144)
-- [ ] T018 `npm run dev:mock` starts both mock servers, the mock engine and the app in package.json and server/src/bin/dev.ts (#144)
-- [ ] T019 Mock review engine (scripted findings, usage, timeouts, refusals, usage-limit events) in mocks/engine/ (#146)
+- [X] T018 `npm run dev:mock` starts both mock servers, the mock engine and the app in package.json and server/src/bin/dev.ts (#144)
+- [X] T019 Mock review engine (scripted findings, usage, timeouts, refusals, usage-limit events) in mocks/engine/ (#146)
 
 **Checkpoint**: contracts compile, sections are declared, logging is safe, and the app runs against the mocks.
 

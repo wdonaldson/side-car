@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { connectors, engines } from '../src/registrations.js';
+import { connectors, createRegistrations, engines } from '../src/registrations.js';
 
 describe('registrations', () => {
-  it('exports one registry per wired contract, empty for now', () => {
+  it('exports one registry per wired contract, empty unless the mock engine is asked for', () => {
     expect(connectors.contract).toBe('source-connector');
     expect(engines.contract).toBe('review-engine');
     expect(connectors.list()).toEqual([]);
     expect(engines.list()).toEqual([]);
+  });
+
+  it('registers the mock engine only when PRDASH_ENGINE=mock', async () => {
+    const none = await createRegistrations({});
+    expect(none.engines.list()).toEqual([]);
+
+    const mock = await createRegistrations({ PRDASH_ENGINE: 'mock' });
+    expect(mock.engines.list().map((e) => e.id)).toEqual(['mock']);
+    expect(mock.connectors.list()).toEqual([]);
+  });
+
+  it('refuses an unknown PRDASH_ENGINE rather than silently running with none', async () => {
+    await expect(createRegistrations({ PRDASH_ENGINE: 'moc' })).rejects.toThrow(/PRDASH_ENGINE/);
+  });
+
+  it('does not touch the process environment', async () => {
+    const before = process.env['PRDASH_ENGINE'];
+    await createRegistrations({ PRDASH_ENGINE: 'mock' });
+    expect(process.env['PRDASH_ENGINE']).toBe(before);
   });
 });

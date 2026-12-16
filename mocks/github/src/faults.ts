@@ -1,13 +1,8 @@
 /** Faults the mock can inject, per server (`mock.faults`) or per request (`x-mock-fault` header). */
 
-interface Scope {
-  /** Apply to this many requests, then stop. Default: until cleared. */
-  times?: number;
-  /** Only requests whose path (without the /api/v3 prefix) starts with this. */
-  pathPrefix?: string;
-}
+import { FaultSet as SharedFaultSet, type FaultScope } from '@prdash/mock-shared';
 
-export type Fault = Scope &
+export type Fault = FaultScope &
   (
     | { kind: 'primary-rate-limit'; status?: 403 | 429 }
     | { kind: 'secondary-rate-limit'; status?: 403 | 429; retryAfterSeconds?: number }
@@ -24,36 +19,8 @@ export const FAULT_KINDS: readonly FaultKind[] = [
   'primary-rate-limit', 'secondary-rate-limit', 'expired-token', 'sso-required', 'server-error', 'latency', 'partial-pages',
 ];
 
-export class FaultSet {
-  readonly #faults: Fault[] = [];
-
-  constructor(initial: readonly Fault[] = []) {
-    for (const f of initial) this.add(f);
-  }
-
-  add(fault: Fault): void {
-    this.#faults.push({ ...fault });
-  }
-
-  clear(): void {
-    this.#faults.length = 0;
-  }
-
-  list(): readonly Fault[] {
-    return this.#faults.map((f) => ({ ...f }));
-  }
-
-  /** The faults that apply to this request. Spends one use of each fault that has `times`. */
-  take(path: string): Fault[] {
-    const hit: Fault[] = [];
-    for (const f of [...this.#faults]) {
-      if (f.pathPrefix !== undefined && !path.startsWith(f.pathPrefix)) continue;
-      hit.push(f);
-      if (f.times !== undefined && --f.times <= 0) this.#faults.splice(this.#faults.indexOf(f), 1);
-    }
-    return hit;
-  }
-}
+/** The faults active on the server. */
+export class FaultSet extends SharedFaultSet<Fault> {}
 
 /** `latency:250,server-error:503` to faults. Throws on an unknown name or a bad argument. */
 export function parseFaultHeader(value: string): Fault[] {

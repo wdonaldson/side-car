@@ -1,4 +1,5 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
+import { resolveListen, type ListenOptions } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
 import { FaultSet, parseFaultHeader, type Fault } from './faults.js';
@@ -34,7 +35,7 @@ export interface MockAdo {
   clock: MockClock;
   flavor: Flavor;
   /** Listens on loopback only. Port 0 picks a free port; returns the base URL. */
-  listen(port?: number): Promise<string>;
+  listen(options?: number | ListenOptions): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -61,6 +62,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   const app = Fastify({ logger: false, routerOptions: { ignoreTrailingSlash: true } });
   const state = new WeakMap<FastifyRequest, ReqState>();
   const st = (req: FastifyRequest): ReqState => state.get(req) ?? {};
+  const HEALTH_PATH = '/__mock/health';
   const pathOf = (req: FastifyRequest): string => req.url.split('?')[0] ?? '/';
   const ctxOf = (req: FastifyRequest): Ctx => ({ base: `http://${req.headers.host ?? 'localhost'}`, world });
 
@@ -130,6 +132,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   app.addHook('onRequest', async (req, reply) => {
     const s: ReqState = {};
     state.set(req, s);
+    if (pathOf(req) === HEALTH_PATH) return undefined;
 
     let header: Fault[] = [];
     const raw = req.headers['x-mock-fault'];
@@ -189,6 +192,8 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     done();
   });
 
+  // Not part of the Azure DevOps API: lets a launcher check the mock is up. No PAT, no faults.
+  app.get(HEALTH_PATH, () => ({ ok: true, mock: 'ado', scenario: world.name }));
   app.setNotFoundHandler((req, reply) => unimplemented(req, reply));
   app.setErrorHandler((e, _req, reply) => {
     if (e instanceof BadRequest) return fail(reply, 400, e.message, 'ArgumentException');
@@ -419,8 +424,8 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   await app.ready();
   return {
     app, world, faults, clock, flavor,
-    async listen(port = 0) {
-      await app.listen({ port, host: '127.0.0.1' });
+    async listen(options) {
+      await app.listen(resolveListen(options));
       const addr = app.server.address();
       const url = typeof addr === 'object' && addr ? `http://127.0.0.1:${addr.port}` : '';
       log.info('mock.ado.listening', { url, scenario: world.name, flavor });

@@ -4,6 +4,8 @@
     { "path": "packages/core" },
     { "path": "packages/contracts" },
     { "path": "packages/shared" },
+    { "path": "mocks/shared" },
+    { "path": "mocks/engine" },
     { "path": "mocks/ado" },
     { "path": "mocks/github" },
     { "path": "scripts" },

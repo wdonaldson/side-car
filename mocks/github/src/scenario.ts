@@ -1,3 +1,4 @@
+import { ScenarioError } from '@prdash/mock-shared';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 
@@ -153,6 +154,8 @@ export const ScenarioSchema = Type.Object(
     repos: Type.Array(Repo),
     /** The Azure DevOps mock's section of the same file; validated there. */
     ado: Type.Optional(Type.Unknown()),
+    /** The mock engine's section of the same file; validated there. */
+    engine: Type.Optional(Type.Unknown()),
   },
   strict,
 );
@@ -160,13 +163,6 @@ export const ScenarioSchema = Type.Object(
 export type Scenario = Static<typeof ScenarioSchema>;
 export type ScenarioRepo = Static<typeof Repo>;
 export type ScenarioPr = Static<typeof Pr>;
-
-export class ScenarioError extends Error {
-  constructor(readonly problems: readonly string[]) {
-    super(`Invalid scenario:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
-    this.name = 'ScenarioError';
-  }
-}
 
 /** Validates JSON against the schema, then checks every reference. Reports all problems at once. */
 export function parseScenario(json: unknown): Scenario {
@@ -229,3 +225,5 @@ export function parseScenario(json: unknown): Scenario {
   if (problems.length > 0) throw new ScenarioError(problems);
   return s;
 }
+
+export { ScenarioError };
