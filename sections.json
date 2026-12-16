@@ -1,0 +1,321 @@
+{
+  "$schema": "./scripts/schema/sections.schema.json",
+  "version": 1,
+  "sections": [
+    {
+      "id": "storage",
+      "tier": 1,
+      "paths": ["server/src/sections/storage", "web/src/sections/storage", "e2e/storage"],
+      "dependsOn": ["core"],
+      "epics": ["F00", "F13"],
+      "namespace": "prdash:storage",
+      "suites": {
+        "unit": "storage",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/storage"
+        }
+      }
+    },
+    {
+      "id": "credentials",
+      "tier": 1,
+      "paths": ["server/src/sections/credentials", "web/src/sections/credentials", "e2e/credentials"],
+      "dependsOn": ["storage"],
+      "epics": ["F12"],
+      "namespace": "prdash:credentials",
+      "suites": {
+        "unit": "credentials",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/credentials"
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "tier": 1,
+      "paths": ["server/src/sections/settings", "web/src/sections/settings", "e2e/settings"],
+      "dependsOn": ["storage"],
+      "epics": ["F11"],
+      "namespace": "prdash:settings",
+      "suites": {
+        "unit": "settings",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/settings"
+        }
+      }
+    },
+    {
+      "id": "criteria",
+      "tier": 1,
+      "paths": ["server/src/sections/criteria", "web/src/sections/criteria", "e2e/criteria"],
+      "dependsOn": ["settings"],
+      "epics": ["F17"],
+      "namespace": "prdash:criteria",
+      "suites": {
+        "unit": "criteria",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/criteria"
+        }
+      }
+    },
+    {
+      "id": "activity",
+      "tier": 1,
+      "paths": ["server/src/sections/activity", "web/src/sections/activity", "e2e/activity"],
+      "dependsOn": ["storage"],
+      "epics": ["F00"],
+      "namespace": "prdash:activity",
+      "suites": {
+        "unit": "activity",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/activity"
+        }
+      }
+    },
+    {
+      "id": "connectors",
+      "tier": 2,
+      "paths": ["server/src/sections/connectors", "web/src/sections/connectors"],
+      "dependsOn": ["credentials"],
+      "epics": ["F01"],
+      "namespace": "prdash:connectors",
+      "suites": {
+        "unit": "connectors",
+        "proof": {
+          "kind": "integration",
+          "path": "server/src/sections/connectors/test/contract"
+        }
+      }
+    },
+    {
+      "id": "workspace",
+      "tier": 2,
+      "paths": ["server/src/sections/workspace", "web/src/sections/workspace"],
+      "dependsOn": ["credentials", "settings", "storage"],
+      "epics": ["F06", "F09"],
+      "namespace": "prdash:workspace",
+      "suites": {
+        "unit": "workspace",
+        "proof": {
+          "kind": "integration",
+          "path": "server/src/sections/workspace/test/integration"
+        }
+      }
+    },
+    {
+      "id": "sync",
+      "tier": 3,
+      "paths": ["server/src/sections/sync", "web/src/sections/sync", "e2e/sync"],
+      "dependsOn": ["connectors", "credentials", "settings", "storage"],
+      "epics": ["F01"],
+      "namespace": "prdash:sync",
+      "suites": {
+        "unit": "sync",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/sync"
+        }
+      }
+    },
+    {
+      "id": "directory",
+      "tier": 4,
+      "paths": ["server/src/sections/directory", "web/src/sections/directory", "e2e/directory"],
+      "dependsOn": ["sync", "settings", "storage"],
+      "epics": ["F02", "F03", "F04", "F14"],
+      "namespace": "prdash:directory",
+      "suites": {
+        "unit": "directory",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/directory"
+        }
+      }
+    },
+    {
+      "id": "facts",
+      "tier": 4,
+      "paths": ["server/src/sections/facts", "web/src/sections/facts", "e2e/facts"],
+      "dependsOn": ["sync", "directory", "criteria", "settings", "storage"],
+      "epics": ["F02", "F04", "F05", "F08"],
+      "namespace": "prdash:facts",
+      "suites": {
+        "unit": "facts",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/facts"
+        }
+      }
+    },
+    {
+      "id": "conversations",
+      "tier": 4,
+      "paths": ["server/src/sections/conversations", "web/src/sections/conversations", "e2e/conversations"],
+      "dependsOn": ["sync", "directory", "facts", "storage"],
+      "epics": ["F07"],
+      "namespace": "prdash:conversations",
+      "suites": {
+        "unit": "conversations",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/conversations"
+        }
+      }
+    },
+    {
+      "id": "metrics",
+      "tier": 4,
+      "paths": ["server/src/sections/metrics", "web/src/sections/metrics", "e2e/metrics"],
+      "dependsOn": ["sync", "directory", "storage"],
+      "epics": ["F02", "F14"],
+      "namespace": "prdash:metrics",
+      "suites": {
+        "unit": "metrics",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/metrics"
+        }
+      }
+    },
+    {
+      "id": "agent-runner",
+      "tier": 5,
+      "paths": ["server/src/sections/agent-runner", "web/src/sections/agent-runner", "e2e/agent-runner"],
+      "dependsOn": ["workspace", "facts", "criteria", "settings", "credentials", "activity", "storage"],
+      "epics": ["F09", "F10"],
+      "namespace": "prdash:agent-runner",
+      "suites": {
+        "unit": "agent-runner",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/agent-runner"
+        }
+      }
+    },
+    {
+      "id": "review",
+      "tier": 5,
+      "paths": ["server/src/sections/review", "web/src/sections/review", "e2e/review"],
+      "dependsOn": ["workspace", "connectors", "facts", "agent-runner", "settings", "storage"],
+      "epics": ["F05", "F06"],
+      "namespace": "prdash:review",
+      "suites": {
+        "unit": "review",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/review"
+        }
+      }
+    },
+    {
+      "id": "ranking",
+      "tier": 6,
+      "paths": ["server/src/sections/ranking", "web/src/sections/ranking", "e2e/ranking"],
+      "dependsOn": ["facts", "conversations", "agent-runner", "metrics", "directory", "criteria", "settings"],
+      "epics": ["F02", "F08"],
+      "namespace": "prdash:ranking",
+      "suites": {
+        "unit": "ranking",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/ranking"
+        }
+      }
+    },
+    {
+      "id": "focus",
+      "tier": 6,
+      "paths": ["server/src/sections/focus", "web/src/sections/focus", "e2e/focus"],
+      "dependsOn": ["ranking", "review", "conversations", "facts", "credentials", "criteria", "settings"],
+      "epics": ["F03"],
+      "namespace": "prdash:focus",
+      "suites": {
+        "unit": "focus",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/focus"
+        }
+      }
+    },
+    {
+      "id": "actions",
+      "tier": 6,
+      "paths": ["server/src/sections/actions", "web/src/sections/actions", "e2e/actions"],
+      "dependsOn": ["connectors", "review", "facts", "directory", "settings", "activity", "storage"],
+      "epics": ["F03", "F04", "F05", "F07", "F08", "F15"],
+      "namespace": "prdash:actions",
+      "suites": {
+        "unit": "actions",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/actions"
+        }
+      }
+    },
+    {
+      "id": "notifications",
+      "tier": 7,
+      "paths": ["server/src/sections/notifications", "web/src/sections/notifications", "e2e/notifications"],
+      "dependsOn": ["focus", "actions", "settings", "storage", "activity"],
+      "epics": ["F15"],
+      "namespace": "prdash:notifications",
+      "suites": {
+        "unit": "notifications",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/notifications"
+        }
+      }
+    },
+    {
+      "id": "service",
+      "tier": 7,
+      "paths": ["server/src/sections/service", "server/src/bin", "web/src/sections/service", "e2e/service"],
+      "dependsOn": ["storage", "credentials", "settings", "criteria", "activity", "connectors", "workspace", "sync", "directory", "facts", "conversations", "metrics", "agent-runner", "review", "ranking", "focus", "actions", "notifications"],
+      "epics": ["F00", "F13"],
+      "namespace": "prdash:service",
+      "suites": {
+        "unit": "service",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/service"
+        }
+      }
+    },
+    {
+      "id": "theming",
+      "tier": "web",
+      "paths": ["web/src/theme", "e2e/theming"],
+      "dependsOn": ["shared"],
+      "epics": ["F16"],
+      "namespace": "prdash:theming",
+      "suites": {
+        "unit": "theming",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/theming"
+        }
+      }
+    },
+    {
+      "id": "shell",
+      "tier": "web",
+      "paths": ["web/src/shell", "e2e/shell"],
+      "dependsOn": ["theming", "shared"],
+      "epics": ["F18"],
+      "namespace": "prdash:shell",
+      "suites": {
+        "unit": "shell",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/shell"
+        }
+      }
+    }
+  ]
+}

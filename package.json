@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "ci": "npm run lint && npm run typecheck && npm run test"
+    "check:sections": "tsx scripts/check-sections.ts",
+    "ci": "npm run lint && npm run typecheck && npm run check:sections && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

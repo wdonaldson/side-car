@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PR Review Dash section manifest",
+  "description": "sections.json: the machine copy of the Sections table in docs/architecture.md (ADR-0007). check:sections validates it with this schema, as a graph, and against the table.",
+  "type": "object",
+  "required": [
+    "version",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "tier",
+          "paths",
+          "dependsOn",
+          "epics",
+          "namespace",
+          "suites"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "tier": {
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              "web"
+            ]
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_./-]+$"
+            }
+          },
+          "dependsOn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "epics": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^F\\d{2}$"
+            }
+          },
+          "namespace": {
+            "type": "string",
+            "pattern": "^prdash:[a-z][a-z0-9-]*$"
+          },
+          "suites": {
+            "type": "object",
+            "required": [
+              "unit",
+              "proof"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "unit": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "proof": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "e2e",
+                      "integration"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_./-]+$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
