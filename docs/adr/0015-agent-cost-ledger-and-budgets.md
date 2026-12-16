@@ -1,6 +1,6 @@
 # 0015: Agent cost ledger and budgets
 
-- Status: **Accepted** (owner, 2026-12-16), with decision 8: Unattended reviews may run on a Claude subscription login, with a daily run-count cap that leaves headroom for the developer's own use, a "shares your plan" warning at setup, and the queue pausing on a usage-limit event; past the subscription run cap, unattended runs need an API key; and decision 10: cost and run caps combine by minimum along the scope path, so a source, project or repo can lower a Global cap but never raise it; overrides show the cost delta; a hard ceiling lives only in the config file.
+- Status: **Accepted** (owner, 2026-12-16), with decision 8: The default engine is `claude -p` on the user's own Claude Code login, because most users have a subscription and no API key. Unattended reviews run on it with a daily run-count cap that leaves headroom for the developer's own use, a "shares your plan" warning at setup, and the queue pausing on a usage-limit event; past the cap, runs wait for the next day or a manual run. An API key is optional, never required; and decision 10: cost and run caps combine by minimum along the scope path, so a source, project or repo can lower a Global cap but never raise it; overrides show the cost delta; a hard ceiling lives only in the config file.
 - Date: 2026-12-16
 - Deciders: owner
 

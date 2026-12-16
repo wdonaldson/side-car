@@ -22,7 +22,7 @@ Questions only the owner can answer, ranked by what they block and how soon. Eac
 | 6 | Identity in F01 (US5) and app teams in F02 (US5): the `directory` section | #143, #154, #155 |
 | 9 | Activity log in F13 (US4, Transparency) | #143, #156 |
 | 12 | PM2 used unmodified (AGPL-3.0) behind the launcher; licence policy with `check:licences` and an SBOM | `docs/practices/dependencies-and-licences.md`, #151 |
-| 8 | Unattended reviews may use a subscription login, with a daily run cap, a "shares your plan" warning and a pause on usage limits; an API key past the cap | ADR-0015, ADR-0016, F09 |
+| 8 | Default engine is `claude -p` on the user's own login (most users have no API key). Unattended reviews run on it with a daily run cap, a "shares your plan" warning and a pause on usage limits; past the cap they wait. An API key is optional, never required | ADR-0015, ADR-0016, F09 |
 | 10 | Caps combine by minimum: a lower scope can tighten, never raise; hard ceiling only in the config file | ADR-0015 (amends ADR-0006) |
 | — | Sample code for the mocks lives in `wdonaldson/pr-reviewer-samplerepo` | ADR-0022, #144 |
 
