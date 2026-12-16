@@ -39,7 +39,7 @@ Don't push only to catch up with `main`. If you need to push anyway and there's 
 |---|---|
 | `type:epic`, `type:feature`, `type:task`, `type:bug` | What kind of work it is |
 | `area:*` | Which part of the system: connectors, queue, focus, review, conversations, agent, settings, credentials, storage, health, ui, infra, docs |
-| `agent-ready` | Spec link, acceptance criteria, scope, test plan and evidence are all there; anyone can pick it up |
+| `agent-ready` | Spec link, acceptance criteria, scope, test plan and evidence are all there. Pick it up if it isn't also `blocked`. |
 | `needs-decision` | The owner must decide something first |
 | `needs-triage` | New and not yet sorted |
 | `in progress` | Claimed (set by the claim bot once it exists) |

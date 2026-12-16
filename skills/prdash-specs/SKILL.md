@@ -34,7 +34,9 @@ Title: an imperative summary a user would recognise ("Focus: show your own PRs t
 3. out of scope;
 4. a test plan (which tests, which fixtures);
 5. the evidence the PR must show;
-6. dependencies as `Blocked by #N`, all closed, and no open `needs-decision`.
+6. dependencies listed as `Blocked by #N`, and no open `needs-decision`.
+
+An issue with an open dependency also gets `blocked`. Remove it when the last dependency closes. Ready to pick = `agent-ready` and not `blocked`.
 
 Size it so one PR closes it, M or smaller. Split anything L or XL into sub-issues. Shared contracts (schema, connector interface, settings keys) get their own issue that the features are blocked by.
 

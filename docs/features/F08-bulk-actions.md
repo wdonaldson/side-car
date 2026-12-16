@@ -1,5 +1,7 @@
 # F08 Grouping and bulk actions
 
+**Epic:** [#9](https://github.com/wdonaldson/pr-review-dash/issues/9)
+
 - Milestone: M4
 - Status: Specified
 - Prototype: Full queue → select two or more PRs

@@ -1,5 +1,7 @@
 # F01 Sources and sync
 
+**Epic:** [#2](https://github.com/wdonaldson/pr-review-dash/issues/2)
+
 - Milestone: M1 (read), M2 (write actions use the same connectors)
 - Status: Specified
 - Prototype: top bar "Synced" chip; Settings → Credentials

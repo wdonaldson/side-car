@@ -1,5 +1,7 @@
 # F07 Conversations
 
+**Epic:** [#8](https://github.com/wdonaldson/pr-review-dash/issues/8)
+
 - Milestone: M2
 - Status: Specified
 - Prototype: Review mode → Conversations; Full queue → "Replies waiting on me"

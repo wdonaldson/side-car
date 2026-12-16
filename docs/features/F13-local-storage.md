@@ -1,5 +1,7 @@
 # F13 Local storage and the local service
 
+**Epic:** [#14](https://github.com/wdonaldson/pr-review-dash/issues/14)
+
 - Milestone: M1
 - Status: Specified
 - Prototype: Settings → Local storage

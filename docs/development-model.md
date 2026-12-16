@@ -45,9 +45,9 @@ An issue gets `agent-ready` when an agent could finish it without asking. That m
 3. what is out of scope;
 4. a test plan;
 5. what evidence the PR must show;
-6. no open `needs-decision`, and no unfinished dependency (`Blocked by #N` in the body).
+6. no open `needs-decision`.
 
-The owner or a refining agent adds the label after checking those six things. `skills/prdash-specs/SKILL.md` describes how to write issues that pass.
+The owner or a refining agent adds the label after checking those six things. Dependencies are separate: an issue with any open `Blocked by #N` also carries `blocked`, and the label comes off when the last dependency closes. **Ready to pick = `agent-ready` and not `blocked`.** `skills/prdash-specs/SKILL.md` describes how to write issues that pass.
 
 ## The board
 
@@ -55,7 +55,7 @@ The project uses GitHub's Feature release template.
 
 | Field | Values | Meaning |
 |---|---|---|
-| Status | Backlog → Ready → In progress → In review → Done | `Ready` means `agent-ready` and unblocked |
+| Status | Backlog → Ready → In progress → In review → Done | `Ready` means `agent-ready` and not `blocked` |
 | Priority | P0, P1, P2 | P0: the milestone can't ship without it. P1: should ship. P2: may slip. |
 | Size | XS, S, M, L, XL | XS under an hour, S half a day, M a day or two, L most of a week, XL: split it |
 | Milestone / Release | M0 … M5, Later | One release per milestone |
@@ -65,14 +65,14 @@ Views:
 - **Prioritized backlog**: Status ≠ Done, sorted by milestone, then priority.
 - **Status board**: columns by Status.
 - **Roadmap**: by milestone.
-- **Agent queue**: Status = Ready, `agent-ready`, current milestone.
+- **Agent queue**: label `agent-ready`, not `blocked`, no assignee, current milestone.
 - **Needs decision**: label `needs-decision`.
 
 ## Milestones
 
 | Milestone | Release | Outcome |
 |---|---|---|
-| <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. |
+| <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. M0 epic: [#1](https://github.com/wdonaldson/pr-review-dash/issues/1). |
 | M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and ADO, ranked, with provenance and merge readiness, opening each PR in its source. Credentials and SQLite in place. |
 | M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, conversations, "changes since my last review". |
 | M3 Agentic review | v0.3 | Worktrees, `claude -p`, prompts, findings, auto-detect and auto-review rules, Raised in Focus. |

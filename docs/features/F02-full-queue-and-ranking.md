@@ -1,5 +1,7 @@
 # F02 Full queue and ranking
 
+**Epic:** [#3](https://github.com/wdonaldson/pr-review-dash/issues/3)
+
 - Milestone: M1
 - Status: Specified
 - Prototype: Full queue tab

@@ -1,5 +1,7 @@
 # F11 Settings and scoped overrides
 
+**Epic:** [#12](https://github.com/wdonaldson/pr-review-dash/issues/12)
+
 - Milestone: M1 (Global settings), M4 (full cascade UI)
 - Status: Specified
 - Prototype: Settings (top nav, gear icon)

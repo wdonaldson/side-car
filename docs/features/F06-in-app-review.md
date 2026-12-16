@@ -1,5 +1,7 @@
 # F06 In-app review
 
+**Epic:** [#7](https://github.com/wdonaldson/pr-review-dash/issues/7)
+
 - Milestone: M2
 - Status: Specified
 - Prototype: Review mode (press `enter` on a PR)

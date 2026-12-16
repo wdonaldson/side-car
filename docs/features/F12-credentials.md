@@ -1,5 +1,7 @@
 # F12 Credentials
 
+**Epic:** [#13](https://github.com/wdonaldson/pr-review-dash/issues/13)
+
 - Milestone: M1 (per source), M4 (per project and repo overrides)
 - Status: Specified
 - Prototype: Settings → Credentials

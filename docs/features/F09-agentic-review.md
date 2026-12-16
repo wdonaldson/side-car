@@ -1,5 +1,7 @@
 # F09 Agentic review
 
+**Epic:** [#10](https://github.com/wdonaldson/pr-review-dash/issues/10)
+
 - Milestone: M3 (claude -p, worktrees, prompts), M4 (other engines)
 - Status: Specified
 - Prototype: action column → AI review; Settings → Review agent and Local code

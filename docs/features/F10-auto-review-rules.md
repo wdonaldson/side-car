@@ -1,5 +1,7 @@
 # F10 Auto-detect and auto-review rules
 
+**Epic:** [#11](https://github.com/wdonaldson/pr-review-dash/issues/11)
+
 - Milestone: M3
 - Status: Specified
 - Prototype: Settings → Auto-review; Focus → Raised by auto-review

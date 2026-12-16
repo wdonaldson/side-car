@@ -1,5 +1,7 @@
 # F05 Merge readiness and PR actions
 
+**Epic:** [#6](https://github.com/wdonaldson/pr-review-dash/issues/6)
+
 - Milestone: M1 (readiness, Open in source), M2 (actions)
 - Status: Specified
 - Prototype: action column in Full queue; Merge readiness section

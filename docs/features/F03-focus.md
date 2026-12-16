@@ -1,5 +1,7 @@
 # F03 Focus
 
+**Epic:** [#4](https://github.com/wdonaldson/pr-review-dash/issues/4)
+
 - Milestone: M1 (owner, mention, your PRs), M3 (raised by auto-review)
 - Status: Specified
 - Prototype: Focus tab (the default)
