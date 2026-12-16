@@ -43,3 +43,18 @@ describe('server', () => {
     expect(res.json()).toEqual({ ok: true, mock: 'github', scenario: 'default' });
   });
 });
+
+describe('listen options (github)', () => {
+  it('takes an options object with the loopback host stated, and refuses any other address', async () => {
+    const s = await start();
+    const url = await s.mock.listen({ host: '127.0.0.1', port: 0 });
+    try {
+      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+/);
+    } finally {
+      await s.mock.close();
+    }
+    const t = await start();
+    await expect(t.mock.listen({ host: '0.0.0.0' as '127.0.0.1' })).rejects.toThrow(/loopback/i);
+    await t.mock.close();
+  });
+});

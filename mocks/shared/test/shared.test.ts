@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FaultSet, ScenarioError, createFixedClock } from '../src/index.js';
+import { FaultSet, ScenarioError, createFixedClock, resolveListen } from '../src/index.js';
 
 describe('fixed clock', () => {
   it('starts where told, moves only when asked, and refuses a bad start', () => {
@@ -45,5 +45,20 @@ describe('scenario error', () => {
     expect(e.problems).toHaveLength(2);
     expect(e.message).toMatch(/a is wrong[\s\S]*b is wrong/);
     expect(e).toBeInstanceOf(Error);
+  });
+});
+
+describe('listen options', () => {
+  it('defaults to loopback on an ephemeral port, and takes a bare port or an options object', () => {
+    expect(resolveListen(undefined)).toEqual({ host: '127.0.0.1', port: 0 });
+    expect(resolveListen(4010)).toEqual({ host: '127.0.0.1', port: 4010 });
+    expect(resolveListen({ host: '127.0.0.1', port: 4020 })).toEqual({ host: '127.0.0.1', port: 4020 });
+    expect(resolveListen({})).toEqual({ host: '127.0.0.1', port: 0 });
+  });
+
+  it('refuses any address that is not loopback', () => {
+    for (const host of ['0.0.0.0', '::', '192.168.1.5', 'localhost', '']) {
+      expect(() => resolveListen({ host: host as '127.0.0.1' }), host).toThrow(/loopback/i);
+    }
   });
 });

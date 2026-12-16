@@ -4,6 +4,7 @@
  * and the mock engine in PRDASH_ENGINE=mock. Nothing here reaches a real platform or a real model (ADR-0022).
  * Ports: MOCK_GITHUB_PORT (4010), MOCK_ADO_PORT (4020), PRDASH_PORT. Scenario: PRDASH_MOCK_SCENARIO.
  */
+import { LOOPBACK_HOST } from '@prdash/shared';
 import { createMockAdo } from '@prdash/mock-ado';
 import { createMockGithub } from '@prdash/mock-github';
 import { readScenarioFile } from '@prdash/mock-engine';
@@ -19,8 +20,8 @@ const scenario = scenarioJson as Scenario;
 
 const github = await createMockGithub({ scenario: scenarioJson });
 const ado = await createMockAdo({ scenario: scenarioJson });
-const githubUrl = await github.listen(Number(process.env['MOCK_GITHUB_PORT'] ?? 4010));
-const adoUrl = await ado.listen(Number(process.env['MOCK_ADO_PORT'] ?? 4020));
+const githubUrl = await github.listen({ host: LOOPBACK_HOST, port: Number(process.env['MOCK_GITHUB_PORT'] ?? 4010) });
+const adoUrl = await ado.listen({ host: LOOPBACK_HOST, port: Number(process.env['MOCK_ADO_PORT'] ?? 4020) });
 
 process.env['PRDASH_MOCK_GITHUB_URL'] = githubUrl;
 process.env['PRDASH_MOCK_ADO_URL'] = adoUrl;
