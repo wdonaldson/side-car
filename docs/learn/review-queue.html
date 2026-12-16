@@ -1212,7 +1212,7 @@
 <div class="modal" id="modal"><div class="box" id="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle"></div></div>
 
 <script>
-const ME = 'Alex R.';
+const ME = 'Alex K.';
 
 const PRS = [
   {id:1, plat:'ado', org:'contoso-eng', repo:'Billing/billing-api', num:4821, title:'Add proration to mid-cycle plan changes',
@@ -1421,7 +1421,7 @@ const PRS = [
 +if __name__ == "__main__":
 +    run()`}]}]},
   {id:9, plat:'gh', org:'contoso', repo:'web-portal', num:2301, title:'Invoice list: virtualize rows for large accounts',
-   author:{human:'Alex R.'}, risk:'med', riskWhy:'src/billing-ui/**', add:154, del:61, files:6,
+   author:{human:'Alex K.'}, risk:'med', riskWhy:'src/billing-ui/**', add:154, del:61, files:6,
    checks:'pass', appr:[1,1], conflict:false, ageH:15, slaH:18, aiLow:0, wi:'#2277',
    stack:null, team:'Billing', views:['authored'],
    summary:'Your PR. Approved, but 2 reviewer threads are waiting on you.',
@@ -1467,7 +1467,7 @@ const THREADS = [
   {id:'t5', pr:1, file:null, kind:'human', status:'open', waiting:'me',
    comments:[{who:'Priya N.', when:'3h', body:'@Alex can you take the ledger half? Sam has the handler.'}]},
   {id:'t6', pr:2, file:'src/auth/tokenRefresh.ts', line:19, kind:'human', status:'open', waiting:'me',
-   comments:[{who:'Alex R.', when:'2d', body:'What happens to inFlight if refresh rejects? Looks like it stays set forever.'},{who:'Marcus L.', when:'3h', body:'Fixed in iteration 4: finally() clears it on reject too. Added a test for it.'}]},
+   comments:[{who:'Alex K.', when:'2d', body:'What happens to inFlight if refresh rejects? Looks like it stays set forever.'},{who:'Marcus L.', when:'3h', body:'Fixed in iteration 4: finally() clears it on reject too. Added a test for it.'}]},
   {id:'t7', pr:2, file:'src/auth/tokenRefresh.ts', line:12, kind:'ai', sev:'m', status:'suggested',
    comments:[{who:'Claude review', when:'3h', body:'A module-level lock only covers one tab. Two tabs can still refresh in parallel; consider the Web Locks API or a BroadcastChannel.'}]},
   {id:'t8', pr:4, file:'infra/prod/storage.tf', line:72, kind:'human', status:'open', waiting:'me',
@@ -1831,8 +1831,8 @@ const OWN = {
 };
 // ...and PRs where someone @mentioned me
 const MENTIONS = {
-  10:{who:'Leo T.', when:'3h', where:'mesh/config/retry.yaml:14', body:'@Alex R. is a 20% retry budget OK for payments traffic, or do you want it per route?'},
-  8:{who:'Sam P.', when:'5h', where:'PR conversation', body:'@Alex R. need your sign-off to run this backfill in Thursday\'s maintenance window. Nobody owns this agent PR yet.'},
+  10:{who:'Leo T.', when:'3h', where:'mesh/config/retry.yaml:14', body:'@Alex K. is a 20% retry budget OK for payments traffic, or do you want it per route?'},
+  8:{who:'Sam P.', when:'5h', where:'PR conversation', body:'@Alex K. need your sign-off to run this backfill in Thursday\'s maintenance window. Nobody owns this agent PR yet.'},
 };
 PRS.forEach(p => { p.own = OWN[p.id]; p.mention = MENTIONS[p.id]; });
 // signals used by Critical
