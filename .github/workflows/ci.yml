@@ -1,0 +1,160 @@
+# The gate (AC of #19): `npm run ci` on every pull request and every push to main, on three operating systems.
+# Heavy jobs (Playwright at three viewports, the timing budgets, visual snapshots) run only when the pull request
+# carries the `approved-for-ci` label, and on main. docs/practices/repo-and-ci-practices.md, section 5.
+#
+# Rules this file keeps (scripts/check-workflows.ts, part of npm run ci):
+#   - every action is pinned by its full commit SHA, with the version in a comment;
+#   - `permissions:` is set and is read-only;
+#   - `pull_request`, never `pull_request_target`; no secrets (the mocks need none).
+name: ci
+
+on:
+  pull_request:
+    # `labeled` so that adding approved-for-ci starts the heavy jobs; the gate itself ignores other labels.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate (${{ matrix.os }})
+    # A label other than approved-for-ci does not re-run the gate.
+    if: github.event.action != 'labeled' || github.event.label.name == 'approved-for-ci'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      # Contract baselines and snapshots are compared as text: keep LF on Windows.
+      - name: Keep LF line endings
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: check:contracts and the affected-section gate diff against origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch main
+        run: git fetch --no-tags origin main
+        shell: bash
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The Storybook story tests (part of npm run ci) run in Chromium.
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Gate (npm run ci)
+        run: npm run ci
+        shell: bash
+        env:
+          # On main the diff is the push itself; on a pull request it is origin/main (the script's default).
+          AFFECTED_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+
+  # Everything the gate skips by diff: all unit and integration tests, on main only.
+  full-tests:
+    name: all tests (main)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  e2e:
+    name: e2e (phone, tablet, desktop)
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Every Playwright project: each section at 390, 768 and 1440 px, against the built shell and the mocks.
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  perf:
+    name: perf budgets
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # docs/architecture/quality-attributes.md: cold start, memory, queue render.
+      - run: npm run perf
+
+  visual:
+    name: visual snapshots (linux)
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Baselines are per platform (web/visual/__screenshots__/<platform>/). Linux ones are made here, not on a
+      # developer's Mac: without them this job generates them and uploads them (commit them under linux/); with them
+      # it compares and fails on a difference.
+      - name: Compare, or generate, the Linux baselines
+        shell: bash
+        run: |
+          if [ -d web/visual/__screenshots__/linux ]; then
+            npm run test:visual
+          else
+            echo "No Linux baselines in the repository: generating them (artifact visual-baselines-linux)."
+            npm run test:visual -- --update-snapshots
+          fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-linux
+          path: web/visual/__screenshots__/linux/
+          if-no-files-found: ignore
+          retention-days: 14

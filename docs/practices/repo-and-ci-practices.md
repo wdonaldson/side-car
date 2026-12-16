@@ -39,3 +39,17 @@ The app makes reviewing faster. These practices reduce how much there is to revi
 - Measure p75 time to first review and time in review per team, never per person.
 
 The app supports these practices directly: risk tiers ([F04](https://github.com/wdonaldson/side-car/issues/5)), the fast path and bulk actions ([F08](https://github.com/wdonaldson/side-car/issues/9)), the urgency criteria ([F03](https://github.com/wdonaldson/side-car/issues/4)) and Team health ([F14](https://github.com/wdonaldson/side-car/issues/15)).
+
+## 7. This repository's workflows
+
+`.github/workflows/`, all pinned by full commit SHA with the version in a comment (Dependabot keeps them current), read-only `permissions:`, `pull_request` never `pull_request_target`, no secrets (the mocks need none). `npm run check:workflows` enforces those rules.
+
+| Workflow | Runs | What |
+|---|---|---|
+| `ci.yml` job `gate` | every pull request and push to main, on ubuntu, macos and windows | `npm run ci`, with `origin/main` fetched (the contract check needs it) and the Playwright browser installed for the story tests |
+| `ci.yml` jobs `e2e`, `perf`, `visual` | main, and a pull request that carries the `approved-for-ci` label | every Playwright project at 390, 768 and 1440 px; `npm run perf` (the budgets in [quality-attributes](../architecture/quality-attributes.md)); visual snapshots against Linux baselines, which the job generates and uploads when the repository has none |
+| `ci.yml` job `full-tests` | push to main | `npm test`, every project (the gate only runs the sections a change touches) |
+| `pr-checks.yml` | pull request opened or edited | title is `<summary> (#N)`, body says `Closes #N` or `Refs #N` |
+| `claim.yml` | pull request opened or edited | fails when a lower-numbered open PR names the same issue (the lowest wins) |
+
+Branch protection on `main` (a repository setting, set by the owner): require pull requests, require the status checks `gate (ubuntu-latest)`, `gate (macos-latest)`, `gate (windows-latest)`, `title and body` and `lowest-numbered open PR wins`, require branches to be up to date, block force pushes and deletions, and apply to administrators. Do not require the heavy jobs: they are skipped on a pull request without the label.

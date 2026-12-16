@@ -46,7 +46,7 @@ You can also try the [interactive walkthrough](docs/learn/README.md) in a browse
 3. **Update the spec in the same PR** if you change behaviour, including the spec's status table.
 4. **Run `npm run ci`** before every commit.
 5. **Show it.** For anything a user can see, attach screenshots or a short recording made with the fixture data. Never use real company code, names or credentials.
-6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks. Merges are squash merges.
+6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks (Playwright at three viewports, `npm run perf`, visual snapshots); the gate (`npm run ci`) runs on every push on Linux, macOS and Windows. [Workflows](docs/practices/repo-and-ci-practices.md#7-this-repositorys-workflows). Merges are squash merges.
 
 Don't push only to catch up with `main`. If you need to push anyway and there's a conflict, rebase onto `main` and push your branch with `--force-with-lease`.
 

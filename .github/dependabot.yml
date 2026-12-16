@@ -1,7 +1,8 @@
 # Dependency updates (docs/practices/dependencies-and-licences.md, #151).
 # Weekly, minor and patch updates grouped by production and development; a major version is its own PR.
 # Security updates are not scheduled here: they arrive immediately once "Dependabot security updates" is on for the repository.
-# GitHub Actions gets its own entry (package-ecosystem: github-actions, same cadence and grouping) with the first workflow.
+# GitHub Actions has its own entry: the workflows pin every action by SHA with the version in a comment, and Dependabot
+# updates both together.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,4 +16,12 @@ updates:
         update-types: [minor, patch]
       npm-development:
         dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
         update-types: [minor, patch]
