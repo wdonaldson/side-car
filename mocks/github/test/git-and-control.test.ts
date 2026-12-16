@@ -17,7 +17,15 @@ afterEach(async () => {
 });
 const tmp = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'prdash-gh-'));
-  cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+  // Windows keeps a folder busy for a moment after git exits (and does not let go of an open repository file): retry,
+  // and do not fail the run for a temp folder the runner throws away.
+  cleanup.push(() => {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (e) {
+      if (process.platform !== 'win32') throw e;
+    }
+  });
   return dir;
 };
 async function startGit() {
@@ -31,7 +39,8 @@ const json = async (url: string, init: RequestInit = {}) => {
   return { status: res.status, body: (await res.json().catch(() => undefined)) as any, headers: res.headers };
 };
 
-describe('git over HTTP', () => {
+// Real git over HTTP: a clone takes seconds on a Windows runner.
+describe('git over HTTP', { timeout: 60_000 }, () => {
   it('clones the repo, and the PR head and base shas are real commits in it', async () => {
     const { mock, repoUrl, get } = await startGit();
     const dir = tmp();

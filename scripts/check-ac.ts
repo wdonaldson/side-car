@@ -13,6 +13,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { expandScript } from './lib/npm-scripts.js';
 
 export type ProofKind = 'e2e' | 'unit' | 'integration' | 'check';
 
@@ -122,7 +123,7 @@ export function checkAc(input: {
     if (d.kind === 'check') {
       if (input.scripts[d.ref] === undefined) {
         problems.push(`${d.file}: ${d.id}: check proof "${d.ref}" is not a script in package.json. Fix: add the script, or correct the ref.`);
-      } else if (!new RegExp(`npm run ${d.ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`).test(input.scripts.ci ?? '')) {
+      } else if (!new RegExp(`npm run ${d.ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`).test(expandScript(input.scripts, 'ci'))) {
         problems.push(`${d.file}: ${d.id}: check proof "${d.ref}" is not run by the ci script. Fix: add \`npm run ${d.ref}\` to ci.`);
       } else add(d.id, { kind: 'check', ref: d.ref });
       continue;
