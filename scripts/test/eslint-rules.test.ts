@@ -46,6 +46,36 @@ describe('prdash/no-raw-setting @AC-F00-5.2', () => {
   });
 });
 
+describe('prdash/no-console @AC-F00-8.4', () => {
+  const log = "export const run = () => { console.log('hello'); };\n";
+
+  it('fails console.* in a section, naming the logger to use', async () => {
+    const found = await lint('server/src/sections/sync/poll.ts', log);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^prdash\/no-console: Do not use console\.log\. Log through the section logger .*LoggerFactory.*prdash:<section>:<component>/);
+  });
+
+  it('fails every console method, in server, web and packages', async () => {
+    for (const method of ['error', 'warn', 'info', 'debug', 'trace']) {
+      const code = `export const run = () => { console.${method}('x'); };\n`;
+      for (const path of ['server/src/sections/focus/a.ts', 'web/src/shell/a.tsx', 'packages/core/src/a.ts', 'server/src/server.ts']) {
+        expect(await rules(path, code), `${method} in ${path}`).toEqual(['prdash/no-console']);
+      }
+    }
+    expect(await rules('server/src/sections/focus/b.ts', "export const run = () => { console['log']('x'); };\n")).toEqual(['prdash/no-console']);
+  });
+
+  it('allows launchers, tests, stories, tools, scripts, mocks, e2e and config files', async () => {
+    for (const path of ['server/src/bin/dev.ts', 'server/test/x.test.ts', 'server/src/sections/focus/test/x.test.ts', 'web/src/shell/A.stories.tsx', 'scripts/x.ts', 'tools/x.ts', 'mocks/engine/src/engine.ts', 'e2e/perf/x.perf.ts', 'playwright.config.ts']) {
+      expect(await rules(path, log), path).toEqual([]);
+    }
+  });
+
+  it('does not mind a variable or property that is merely named console', async () => {
+    expect(await rules('server/src/sections/focus/c.ts', 'export const a = { console: 1 };\nexport const b = a.console;\n')).toEqual([]);
+  });
+});
+
 describe('connector write port, symbol level @AC-F00-4.2', () => {
   it('fails .writes and { writes } outside actions @TM-WRITE-IMPORT', async () => {
     const use = 'export const send = (c: { create(): { writes: unknown } }) => c.create().writes;\n';

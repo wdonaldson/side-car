@@ -1,10 +1,11 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import noConsole from './tools/eslint-rules/no-console.ts';
 import noLiteralStyle from './tools/eslint-rules/no-literal-style.ts';
 import noRawSetting from './tools/eslint-rules/no-raw-setting.ts';
 
 // Project rules (ADR-0007): see tools/eslint-rules. They are loaded through Node's type stripping, so a rule file is erasable TypeScript.
-const prdash = { rules: { 'no-raw-setting': noRawSetting, 'no-literal-style': noLiteralStyle } };
+const prdash = { rules: { 'no-raw-setting': noRawSetting, 'no-literal-style': noLiteralStyle, 'no-console': noConsole } };
 
 const WRITES_MESSAGE =
   'Only the actions section may use the connector write port (ADR-0012, constitution IV). Ask actions to perform the write; a write needs an action id minted by a click.';
@@ -16,7 +17,7 @@ export default tseslint.config(
   {
     languageOptions: { globals: { console: 'readonly', process: 'readonly', Buffer: 'readonly', document: 'readonly' } },
   },
-  { files: ['**/*.{ts,tsx}'], plugins: { prdash }, rules: { 'prdash/no-raw-setting': 'error' } },
+  { files: ['**/*.{ts,tsx}'], plugins: { prdash }, rules: { 'prdash/no-raw-setting': 'error', 'prdash/no-console': 'error' } },
   {
     files: ['web/src/**/*.{ts,tsx}'],
     ignores: ['web/src/theme/tokens*'],
