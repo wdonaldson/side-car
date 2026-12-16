@@ -20,7 +20,7 @@ const billing = (s: any) => s.ado.projects[0].repos[0];
 describe('ADO scenario validation', () => {
   it('accepts the default scenario, which also seeds GitHub', () => {
     const s = parseAdoScenario(defaultScenarioJson());
-    expect(s.ado.org).toBe('harborworks');
+    expect(s.ado.org).toBe('contoso');
     expect(s.ado.projects[0]?.repos.map((r) => r.name)).toEqual(['billing-api', 'jobs']);
   });
 

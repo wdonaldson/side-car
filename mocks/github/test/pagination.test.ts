@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { start } from './helpers.js';
 
-const WEB = '/repos/harbor-works/web-app';
+const WEB = '/repos/contoso/web-app';
 
 function links(header: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -52,7 +52,7 @@ describe('pagination', () => {
 
   it('paginates the other list endpoints the same way', async () => {
     const { get } = await start();
-    for (const path of [`${WEB}/pulls/101/files`, `${WEB}/pulls/101/comments`, '/orgs/harbor-works/repos', '/orgs/harbor-works/teams']) {
+    for (const path of [`${WEB}/pulls/101/files`, `${WEB}/pulls/101/comments`, '/orgs/contoso/repos', '/orgs/contoso/teams']) {
       const res = await get(`${path}?per_page=1`);
       expect(links(res.headers['link'])['next'], path).toContain('page=2');
     }

@@ -136,13 +136,13 @@ describe('organisation and collection URLs', () => {
   it('puts the request host and org in the URLs it returns', async () => {
     const { get } = await start();
     const repo = (await get(`${REPO}`)).json<any>();
-    expect(repo.url).toMatch(/^http:\/\/localhost(:\d+)?\/harborworks\/[0-9a-f-]{36}\/_apis\/git\/repositories\/[0-9a-f-]{36}$/);
+    expect(repo.url).toMatch(/^http:\/\/localhost(:\d+)?\/contoso\/[0-9a-f-]{36}\/_apis\/git\/repositories\/[0-9a-f-]{36}$/);
   });
 
   it('answers 404 for another org or collection, and for a project that does not exist', async () => {
     const { get } = await start();
     expect((await get('/otherorg/_apis/projects')).status).toBe(404);
-    const res = await get('/harborworks/Nope/_apis/git/repositories');
+    const res = await get('/contoso/Nope/_apis/git/repositories');
     expect(res.status).toBe(404);
     expect(res.json().message).toMatch(/^TF200016: /);
   });
@@ -151,7 +151,7 @@ describe('organisation and collection URLs', () => {
     const { get } = await start();
     const project = (await get(`${ORG}/projects/Billing%20Platform`)).json<any>();
     expect((await get(`${ORG}/projects/${project.id}`)).json<any>().name).toBe('Billing Platform');
-    expect((await get(`/harborworks/${project.id}/_apis/git/repositories`)).json<any>().count).toBe(2);
+    expect((await get(`/contoso/${project.id}/_apis/git/repositories`)).json<any>().count).toBe(2);
   });
 });
 
@@ -160,7 +160,7 @@ describe('unknown endpoints fail loudly', () => {
     const { get } = await start();
     const res = await get(`${P}/build/builds`);
     expect(res.status).toBe(501);
-    expect(res.json().message).toBe('Mock Azure DevOps does not implement GET /harborworks/Billing%20Platform/_apis/build/builds');
+    expect(res.json().message).toBe('Mock Azure DevOps does not implement GET /contoso/Billing%20Platform/_apis/build/builds');
   });
 
   it('refuses every write, including on endpoints that exist for reading', async () => {
@@ -177,7 +177,7 @@ describe('unknown endpoints fail loudly', () => {
 
   it('asks for credentials before reporting 501', async () => {
     const { mock } = await start();
-    expect((await mock.app.inject({ method: 'GET', url: '/harborworks/_apis/nothing' })).statusCode).toBe(203);
+    expect((await mock.app.inject({ method: 'GET', url: '/contoso/_apis/nothing' })).statusCode).toBe(203);
   });
 });
 
@@ -188,7 +188,7 @@ describe('connection data and identities', () => {
       const d = (await get(`${ORG}/connectionData`, { version: null })).json<any>();
       expect(d.authenticatedUser).toMatchObject({ providerDisplayName: 'Tomas Berg', isActive: true });
       expect(d.authenticatedUser.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(d.authenticatedUser.properties.Account.$value).toBe('tomas.berg@harborworks.example');
+      expect(d.authenticatedUser.properties.Account.$value).toBe('tomas.berg@contoso.example');
       expect(d.deploymentType).toBe(type);
     }
   });

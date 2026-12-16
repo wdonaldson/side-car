@@ -94,7 +94,7 @@ describe('faults set on the server', () => {
     const { mock, get } = await start();
     mock.faults.add({ kind: 'server-error', times: 2 });
     expect([(await get(`${ORG}/projects`)).status, (await get(`${ORG}/projects`)).status, (await get(`${ORG}/projects`)).status]).toEqual([500, 500, 200]);
-    mock.faults.add({ kind: 'server-error', pathPrefix: '/harborworks/Billing%20Platform/_apis/policy' });
+    mock.faults.add({ kind: 'server-error', pathPrefix: '/contoso/Billing%20Platform/_apis/policy' });
     expect((await get(`${P}/git/repositories`)).status).toBe(200);
     expect((await get(`${P}/policy/configurations`)).status).toBe(500);
   });

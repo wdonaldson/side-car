@@ -15,8 +15,8 @@
   ],
   "orgs": [
     {
-      "login": "harbor-works",
-      "name": "Harbor Works",
+      "login": "contoso",
+      "name": "Contoso",
       "teams": [
         { "slug": "web", "name": "Web", "description": "TypeScript web app", "members": ["priya-raman", "sofia-alvarez", "jun-takeda"] },
         { "slug": "billing", "name": "Billing", "description": "C# billing API", "members": ["tomas-berg", "jun-takeda"] },
@@ -27,13 +27,13 @@
   ],
   "repos": [
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "web-app",
       "description": "The customer-facing web app",
       "language": "TypeScript",
       "private": true,
       "files": {
-        ".github/CODEOWNERS": "# Owners\n* @harbor-works/web\n/package.json @harbor-works/platform\n/package-lock.json @harbor-works/platform\n/scripts/ @harbor-works/platform\n/src/billing/ @harbor-works/billing\n",
+        ".github/CODEOWNERS": "# Owners\n* @contoso/web\n/package.json @contoso/platform\n/package-lock.json @contoso/platform\n/scripts/ @contoso/platform\n/src/billing/ @contoso/billing\n",
         "README.md": "# web-app\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -109,13 +109,13 @@
       ]
     },
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "billing-api",
       "description": "Invoices, payments and refunds",
       "language": "C#",
       "private": true,
       "files": {
-        "CODEOWNERS": "* @harbor-works/billing\n/infra/ @harbor-works/platform\n",
+        "CODEOWNERS": "* @contoso/billing\n/infra/ @contoso/platform\n",
         "README.md": "# billing-api\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -165,13 +165,13 @@
       ]
     },
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "jobs",
       "description": "Nightly and scheduled data jobs",
       "language": "Python",
       "private": true,
       "files": {
-        ".github/CODEOWNERS": "* @harbor-works/data\n",
+        ".github/CODEOWNERS": "* @contoso/data\n",
         "README.md": "# jobs\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -208,37 +208,37 @@
     }
   ],
   "ado": {
-    "org": "harborworks",
+    "org": "contoso",
     "identities": [
       {
         "key": "tomas-berg",
         "displayName": "Tomas Berg",
-        "uniqueName": "tomas.berg@harborworks.example"
+        "uniqueName": "tomas.berg@contoso.example"
       },
       {
         "key": "priya-raman",
         "displayName": "Priya Raman",
-        "uniqueName": "priya.raman@harborworks.example"
+        "uniqueName": "priya.raman@contoso.example"
       },
       {
         "key": "jun-takeda",
         "displayName": "Jun Takeda",
-        "uniqueName": "jun.takeda@harborworks.example"
+        "uniqueName": "jun.takeda@contoso.example"
       },
       {
         "key": "mina-okafor",
         "displayName": "Mina Okafor",
-        "uniqueName": "mina.okafor@harborworks.example"
+        "uniqueName": "mina.okafor@contoso.example"
       },
       {
         "key": "sofia-alvarez",
         "displayName": "Sofia Alvarez",
-        "uniqueName": "sofia.alvarez@harborworks.example"
+        "uniqueName": "sofia.alvarez@contoso.example"
       },
       {
         "key": "autofix-agent",
         "displayName": "Autofix Agent",
-        "uniqueName": "autofix-agent@harborworks.example",
+        "uniqueName": "autofix-agent@contoso.example",
         "type": "service"
       }
     ],

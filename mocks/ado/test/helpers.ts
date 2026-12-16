@@ -8,8 +8,8 @@ export const basic = (pat: string, user = ''): string => `Basic ${Buffer.from(`$
 export const AUTH = { authorization: basic(PAT) };
 
 /** Org-level and project-level API roots, as a client builds them. */
-export const ORG = '/harborworks/_apis';
-export const P = '/harborworks/Billing%20Platform/_apis';
+export const ORG = '/contoso/_apis';
+export const P = '/contoso/Billing%20Platform/_apis';
 export const REPO = `${P}/git/repositories/billing-api`;
 export const JOBS = `${P}/git/repositories/jobs`;
 

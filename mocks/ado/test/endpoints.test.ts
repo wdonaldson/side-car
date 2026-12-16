@@ -39,7 +39,7 @@ describe('projects, repositories and teams', () => {
     expect((await get(`${ORG}/projects/Billing%20Platform/teams/Data%20Team`)).json<any>().name).toBe('Data Team');
     const members = (await get(`${ORG}/projects/Billing%20Platform/teams/Data%20Team/members`)).json<any>();
     expect(members.value.map((m: any) => m.identity.displayName)).toEqual(['Mina Okafor', 'Sofia Alvarez']);
-    expect(members.value[0]).toMatchObject({ isTeamAdmin: false, identity: { uniqueName: 'mina.okafor@harborworks.example' } });
+    expect(members.value[0]).toMatchObject({ isTeamAdmin: false, identity: { uniqueName: 'mina.okafor@contoso.example' } });
     expect((await get(`${ORG}/projects/Billing%20Platform/teams/Nope`)).status).toBe(404);
   });
 });
@@ -96,7 +96,7 @@ describe('pull request details', () => {
       pullRequestId: 2001, codeReviewId: 2001, status: 'active', isDraft: false, mergeStatus: 'conflicts', supportsIterations: true,
       title: 'Round invoice totals per line item',
       sourceRefName: 'refs/heads/fix/line-item-rounding', targetRefName: 'refs/heads/main',
-      createdBy: { displayName: 'Tomas Berg', uniqueName: 'tomas.berg@harborworks.example' },
+      createdBy: { displayName: 'Tomas Berg', uniqueName: 'tomas.berg@contoso.example' },
       repository: { name: 'billing-api', project: { name: 'Billing Platform' } },
       labels: [{ name: 'bug', active: true }],
     });
@@ -110,7 +110,7 @@ describe('pull request details', () => {
       ['Priya Raman', 10, false],
     ]);
     expect(pr.reviewers[1]).toMatchObject({ isContainer: true });
-    expect(pr.reviewers[0]).toMatchObject({ hasDeclined: false, isFlagged: false, uniqueName: 'jun.takeda@harborworks.example' });
+    expect(pr.reviewers[0]).toMatchObject({ hasDeclined: false, isFlagged: false, uniqueName: 'jun.takeda@contoso.example' });
   });
 
   it('marks drafts, agent authors, completed and stacked PRs', async () => {

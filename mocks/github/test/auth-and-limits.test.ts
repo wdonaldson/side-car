@@ -76,12 +76,12 @@ describe('rate limit headers and /rate_limit', () => {
 describe('GitHub Enterprise Server paths', () => {
   it('serves the same endpoints under /api/v3 and says it is Enterprise Server', async () => {
     const { get } = await start();
-    const dotcom = await get('/repos/harbor-works/web-app/pulls');
-    const ghes = await get('/api/v3/repos/harbor-works/web-app/pulls');
+    const dotcom = await get('/repos/contoso/web-app/pulls');
+    const ghes = await get('/api/v3/repos/contoso/web-app/pulls');
     expect(ghes.status).toBe(200);
     // Same data; only the URLs inside it carry the /api/v3 prefix.
     expect(JSON.parse(ghes.body.replaceAll('/api/v3', ''))).toEqual(dotcom.json());
-    expect(ghes.body).toContain('/api/v3/repos/harbor-works/web-app/pulls/101');
+    expect(ghes.body).toContain('/api/v3/repos/contoso/web-app/pulls/101');
     expect(ghes.headers['x-github-enterprise-version']).toBeDefined();
     expect(dotcom.headers['x-github-enterprise-version']).toBeUndefined();
     expect((await get('/api/v3/rate_limit')).status).toBe(200);
@@ -90,28 +90,28 @@ describe('GitHub Enterprise Server paths', () => {
 
   it('builds Link headers on the prefix the client used', async () => {
     const { get } = await start();
-    const res = await get('/api/v3/repos/harbor-works/web-app/pulls?per_page=1');
-    expect(String(res.headers['link'])).toContain('/api/v3/repos/harbor-works/web-app/pulls?');
+    const res = await get('/api/v3/repos/contoso/web-app/pulls?per_page=1');
+    expect(String(res.headers['link'])).toContain('/api/v3/repos/contoso/web-app/pulls?');
   });
 });
 
 describe('unknown endpoints fail loudly', () => {
   it('answers 501 naming the method and path', async () => {
     const { get } = await start();
-    const res = await get('/repos/harbor-works/web-app/branches/main/protection');
+    const res = await get('/repos/contoso/web-app/branches/main/protection');
     expect(res.status).toBe(501);
-    expect(res.json<{ message: string }>().message).toBe('Mock GitHub does not implement GET /repos/harbor-works/web-app/branches/main/protection');
+    expect(res.json<{ message: string }>().message).toBe('Mock GitHub does not implement GET /repos/contoso/web-app/branches/main/protection');
   });
 
   it('refuses every write, including on endpoints that exist for reading', async () => {
     const { mock } = await start();
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
-      const url = '/repos/harbor-works/web-app/pulls/101/reviews';
+      const url = '/repos/contoso/web-app/pulls/101/reviews';
       const res = await (method === 'DELETE'
         ? mock.app.inject({ method, url, headers: AUTH })
         : mock.app.inject({ method, url, headers: AUTH, payload: {} }));
       expect(res.statusCode, method).toBe(501);
-      expect(res.json<{ message: string }>().message).toContain(`${method} /repos/harbor-works/web-app/pulls/101/reviews`);
+      expect(res.json<{ message: string }>().message).toContain(`${method} /repos/contoso/web-app/pulls/101/reviews`);
     }
   });
 
