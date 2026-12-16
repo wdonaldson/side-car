@@ -16,6 +16,7 @@ export const Labelled: Story = { args: { label: 'Code owner' } };
 
 /** The legend for the `?` overlay: every icon with its name. */
 export const Legend: Story = {
+  tags: ['snapshot'],
   render: () => (
     <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(8rem, 1fr))', gap: 'var(--space-2)', margin: 0, padding: 'var(--space-3)', listStyle: 'none' }}>
       {ICON_NAMES.map((name) => (

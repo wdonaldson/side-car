@@ -8,7 +8,7 @@ test.use({ reducedMotion: 'reduce' });
 const GALLERY = '&view=components';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-test.describe('buttons, tags, tooltips and icons @AC-F00-8.6', () => {
+test.describe('buttons, tags, tooltips, icons, switches, menus and error states @AC-F00-8.6', () => {
   for (const theme of ['light', 'dark']) {
     test(`fit the viewport, ${theme}`, async ({ page }, testInfo) => {
       await open(page, `${GALLERY}&theme=${theme}`);
@@ -90,5 +90,70 @@ test.describe('buttons, tags, tooltips and icons @AC-F00-8.6', () => {
   test('the icon legend lists every icon', async ({ page }) => {
     await open(page, GALLERY);
     expect(await page.locator('.gallery-icons li').count()).toBeGreaterThanOrEqual(19);
+  });
+
+  test('a switch toggles with the mouse and the keyboard', async ({ page }) => {
+    await open(page, GALLERY);
+    const sw = page.getByRole('switch', { name: 'Review my PRs automatically' });
+    await expect(sw).toHaveAttribute('aria-checked', 'false');
+    await sw.click();
+    await expect(sw).toHaveAttribute('aria-checked', 'true');
+    await sw.focus();
+    await page.keyboard.press('Space');
+    await expect(sw).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('switch', { name: 'Notify about new PRs' })).toBeDisabled();
+  });
+
+  test('the actions menu opens, moves with the arrow keys and returns focus on Esc', async ({ page }) => {
+    await open(page, GALLERY);
+    const trigger = page.getByRole('button', { name: 'Actions', exact: true });
+    await trigger.click();
+    const narrow = modeOf(page) === 'narrow';
+    const items = page.getByRole(narrow ? 'button' : 'menuitem').filter({ hasText: /Snooze|Open in GitHub|Merge when ready|Remove from my queue/ });
+    await expect(items).toHaveCount(4);
+    for (const row of await items.all()) {
+      const box = await row.boundingBox();
+      if (narrow || modeOf(page) === 'medium') expect(box?.height).toBeGreaterThanOrEqual(43.5);
+    }
+    if (!narrow) {
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(items.nth(3)).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    await expect(items.first()).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('choosing a menu item closes the menu', async ({ page }) => {
+    await open(page, GALLERY);
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByText('Open in GitHub').click();
+    await expect(page.getByText('Open in GitHub')).toBeHidden();
+  });
+
+  test('a menu and a popover stay inside the viewport and pass axe while open', async ({ page }, testInfo) => {
+    await open(page, GALLERY);
+    await page.getByRole('button', { name: 'Filters' }).click();
+    const panel = page.getByRole('dialog', { name: 'Filters' });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    const vp = page.viewportSize() as { width: number; height: number };
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    await shot(page, testInfo, 'popover-open');
+  });
+
+  test('error states announce themselves and their action is at least 44 px', async ({ page }) => {
+    await open(page, GALLERY);
+    const alerts = page.getByRole('alert');
+    await expect(alerts).toHaveCount(2);
+    await expect(alerts.first()).toContainText('Could not load pull requests');
+    const retry = await page.getByRole('button', { name: 'Retry' }).boundingBox();
+    expect(retry?.height).toBeGreaterThanOrEqual(43.5);
   });
 });

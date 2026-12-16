@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon } from './Icon.js';
 import './ui.css';
 
 /** Placeholder rows for a list that is loading. The container carries `aria-busy`; this adds the spoken label. */
@@ -23,6 +24,31 @@ export function EmptyState({ title, hint, children }: { title: string; hint?: st
       <p className="ui-empty__title">{title}</p>
       {hint === undefined ? null : <p className="ui-empty__hint">{hint}</p>}
       {children}
+    </div>
+  );
+}
+
+export type ErrorTone = 'error' | 'warning';
+
+export interface ErrorStateProps {
+  /** What went wrong, in the user's words. */
+  title: string;
+  /** What it means and what happens next. Never a stack trace or a secret. */
+  hint?: string;
+  /** `warning` for a problem that leaves some data usable (offline, rate limited, partial). Default `error`. */
+  tone?: ErrorTone;
+  /** Buttons that fix it: Retry, Reconnect, Open settings. */
+  children?: ReactNode;
+}
+
+/** A panel or list that could not load. It is announced at once (`role="alert"`) and always offers a way forward. */
+export function ErrorState({ title, hint, tone = 'error', children }: ErrorStateProps) {
+  return (
+    <div className="ui-error" role="alert" data-tone={tone}>
+      <Icon name={tone === 'error' ? 'error' : 'alert'} />
+      <p className="ui-error__title">{title}</p>
+      {hint === undefined ? null : <p className="ui-error__hint">{hint}</p>}
+      {children === undefined ? null : <div className="ui-error__actions">{children}</div>}
     </div>
   );
 }
