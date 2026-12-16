@@ -349,6 +349,30 @@ export function readDatabaseVersions(path: string): { schema: number; appVersion
   }
 }
 
+export interface MigrationRecord {
+  version: number;
+  section: string;
+  appliedAt: number;
+  appVersion: string;
+}
+
+/** The latest rows of `migration_history`, newest first. Read-only; an unreadable or missing database gives none. The backup path is not returned. */
+export function readMigrationHistory(path: string, limit = 5): MigrationRecord[] {
+  if (!existsSync(path)) return [];
+  const sidecars = ['-wal', '-shm'].filter((s) => !existsSync(path + s));
+  let db: Database.Database | undefined;
+  try {
+    db = new Database(path, { readonly: true });
+    const rows = db.prepare('SELECT version, section, applied_at, app_version FROM migration_history ORDER BY version DESC LIMIT ?').all(limit) as { version: number; section: string; applied_at: number; app_version: string }[];
+    return rows.map((r) => ({ version: r.version, section: r.section, appliedAt: r.applied_at, appVersion: r.app_version }));
+  } catch {
+    return [];
+  } finally {
+    db?.close();
+    for (const s of sidecars) rmSync(path + s, { force: true });
+  }
+}
+
 export interface BackupInfo {
   path: string;
   name: string;

@@ -8,6 +8,20 @@ import { defineConfig } from 'vitest/config';
 // root Vitest projects because it needs a Playwright browser, like `npm run e2e` (PRDASH_E2E_CHANNEL=chrome uses
 // an installed Google Chrome).
 const channel = process.env.PRDASH_E2E_CHANNEL;
+// Dependencies the stories pull in, pre-bundled up front. Vite otherwise finds some of them (typebox, through
+// @prdash/shared) only when a story file first imports them, re-optimises, and reloads the page in the middle of
+// collecting tests: a cold cache (CI always) then fails whole story files that pass on a re-run.
+const PREBUNDLE = [
+  'react',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+  'react-dom',
+  'react-dom/client',
+  'storybook/test',
+  '@sinclair/typebox',
+  '@sinclair/typebox/value',
+  '@storybook/addon-a11y > axe-core',
+];
 const configDir = fileURLToPath(new URL('.storybook', import.meta.url));
 
 export default defineConfig({
@@ -22,6 +36,7 @@ export default defineConfig({
       ] as const
     ).map(([theme, brand]) => ({
       plugins: [storybookTest({ configDir, initialGlobals: { theme, brand } })],
+      optimizeDeps: { include: PREBUNDLE },
       test: {
         name: brand === 'default' ? `stories-${theme}` : `stories-${brand}-${theme}`,
         browser: {

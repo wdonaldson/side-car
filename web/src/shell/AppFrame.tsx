@@ -1,4 +1,4 @@
-import { useContext, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { LayoutModeContext, useWindowLayoutMode, type LayoutMode } from './layout-mode.js';
 import './ui.css';
 import './AppFrame.css';
@@ -8,16 +8,21 @@ export interface AppFrameProps {
   topBar: ReactNode;
   /** The screen. A SplitView placed directly inside fills the area. */
   children: ReactNode;
+  /** A bar below the screen (phone navigation). It stays in view while the screen scrolls. */
+  bottomBar?: ReactNode;
+  /** The `<main>` element, for a caller that needs its scroll position (navigation keeps it per history entry). */
+  mainRef?: RefObject<HTMLElement | null>;
   /** Pins the layout mode for everything inside (stories and tests); by default an outer pin, else the window. */
   mode?: LayoutMode;
 }
 
 /** The frame every screen sits in: a top bar slot and the main area, with a skip link and the layout mode. */
-export function AppFrame({ topBar, children, mode }: AppFrameProps) {
+export function AppFrame({ topBar, children, bottomBar, mainRef, mode }: AppFrameProps) {
   const windowMode = useWindowLayoutMode();
   const outer = useContext(LayoutModeContext);
   const current = mode ?? outer ?? windowMode;
-  const main = useRef<HTMLElement>(null);
+  const own = useRef<HTMLElement>(null);
+  const main = mainRef ?? own;
   // Not an in-page hash link: the hash belongs to the app's own navigation (F18).
   const skip = (e: MouseEvent) => {
     e.preventDefault();
@@ -33,6 +38,7 @@ export function AppFrame({ topBar, children, mode }: AppFrameProps) {
         <main className="app-main" id="app-main" tabIndex={-1} ref={main}>
           {children}
         </main>
+        {bottomBar === undefined ? null : <div className="app-bottom">{bottomBar}</div>}
       </div>
     </LayoutModeContext.Provider>
   );

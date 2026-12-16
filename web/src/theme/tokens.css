@@ -6,6 +6,8 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-size: clamp(14px, 0.55vw + 10.4px, 15px);
   --font-size-small: 0.875rem;
+  --font-size-heading: 1.125rem;
+  --font-size-title: 1.375rem;
   --line-height: 1.45;
 
   --space-1: 4px;
@@ -72,6 +74,7 @@
   --selection: #eef4ff;
   --selection-line: #2f5fc4;
   --bar-bg: #1b1f24;
+  --bar-hover: #2d333b;
   --bar-fg: #e6edf3;
   --scrim: rgb(20 24 31 / 0.45);
   --skeleton: #e6e9ef;
@@ -103,6 +106,7 @@
     --selection: #0f2347;
     --selection-line: #88a7e7;
     --bar-bg: #0e1116;
+    --bar-hover: #1c232c;
     --scrim: rgb(0 0 0 / 0.6);
     --skeleton: #262c36;
     --hover: #232a33;
@@ -136,6 +140,7 @@
   --selection: #0f2347;
   --selection-line: #88a7e7;
   --bar-bg: #0e1116;
+  --bar-hover: #1c232c;
   --scrim: rgb(0 0 0 / 0.6);
   --skeleton: #262c36;
   --hover: #232a33;
@@ -175,6 +180,7 @@ body {
   --selection: #e7f6f4;
   --selection-line: #0f766e;
   --bar-bg: #0b3b3a;
+  --bar-hover: #14524f;
   --bar-fg: #e6f4f2;
 }
 
@@ -184,6 +190,7 @@ body {
   --selection: #143631;
   --selection-line: #19c7ba;
   --bar-bg: #0b2a29;
+  --bar-hover: #12403d;
   --bar-fg: #e6f4f2;
 }
 
@@ -194,6 +201,7 @@ body {
     --selection: #143631;
     --selection-line: #19c7ba;
     --bar-bg: #0b2a29;
+    --bar-hover: #12403d;
     --bar-fg: #e6f4f2;
   }
 }

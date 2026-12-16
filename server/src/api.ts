@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { Value } from '@sinclair/typebox/value';
-import type { BodyOf, ErrorResponse, ResponseOf, RouteDef } from '@prdash/shared';
+import type { BodyOf, ErrorResponse, QueryOf, ResponseOf, RouteDef } from '@prdash/shared';
 
 /** A handler's way to answer with an error: the status, a stable code for the client, and optional detail. */
 export class ApiFailure extends Error {
@@ -17,6 +17,8 @@ export class ApiFailure extends Error {
 
 export interface HandlerRequest<R extends RouteDef> {
   readonly body: BodyOf<R>;
+  /** The checked query string of a route that declares one, else undefined. */
+  readonly query: QueryOf<R>;
   /** The launch session the request belongs to (see the launch guard). */
   readonly session: string;
 }
@@ -43,8 +45,16 @@ export function mountRoutes(app: FastifyInstance, handlers: readonly Handler[]):
             return fail(400, { error: 'bad-request', detail: first === undefined ? 'invalid body' : `${first.path || '/'}: ${first.message}` });
           }
         }
+        let query: unknown;
+        if (h.route.query !== undefined) {
+          query = req.query;
+          if (!Value.Check(h.route.query, query)) {
+            const first = [...Value.Errors(h.route.query, query)][0];
+            return fail(400, { error: 'bad-request', detail: first === undefined ? 'invalid query' : `${first.path || '/'}: ${first.message}` });
+          }
+        }
         try {
-          const out: unknown = await h.handle({ body: body as never, session: req.launchSession });
+          const out: unknown = await h.handle({ body: body as never, query: query as never, session: req.launchSession });
           if (!Value.Check(h.route.response, out)) return fail(500, { error: 'bad-response', detail: `${h.route.method} ${h.route.path} produced a reply that does not match its schema` });
           return reply.send(out);
         } catch (error) {

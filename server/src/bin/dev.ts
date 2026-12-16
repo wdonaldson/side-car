@@ -4,13 +4,29 @@ import { fileURLToPath } from 'node:url';
 import { createLoggerFactory } from '@prdash/core';
 import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
-import { engines } from '../registrations.js';
+import { connectors, engines } from '../registrations.js';
+import { createDevHistory } from '../sections/activity/index.js';
+import { resolveDataDir } from '../sections/service/data-dir.js';
+import { MIGRATIONS } from '../sections/storage/index.js';
+import { APP_VERSION } from '../version.js';
 
 const token = process.env.PRDASH_TOKEN ?? randomBytes(24).toString('base64url');
 const port = Number(process.env.PRDASH_PORT ?? DEFAULT_PORT);
 const webRoot = fileURLToPath(new URL('../../../web/dist', import.meta.url));
 
-const app = await buildApp({ token, webRoot });
+// The development server has no database, so About and Settings show a fixture: the schema this build knows, current,
+// with its latest migrations as applied a few days ago. The real service reads them from the database file.
+const DAY = 86_400_000;
+const database = () => ({
+  version: MIGRATIONS.length,
+  known: MIGRATIONS.length,
+  state: 'current' as const,
+  lastOpenedBy: APP_VERSION,
+  migrations: MIGRATIONS.slice(-3).reverse().map((m, i) => ({ version: m.version, section: m.section, appliedAt: Date.now() - (i + 1) * DAY, appVersion: APP_VERSION })),
+});
+
+// Fictional History for development and the e2e run; the real stores come with the SQLite adapters.
+const app = await buildApp({ token, webRoot, history: await createDevHistory(), about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;

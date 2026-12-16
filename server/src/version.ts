@@ -24,3 +24,6 @@ function readVersion(): string {
 }
 
 export const APP_VERSION: string = readVersion();
+
+/** The licence of the project (SPDX id), shown on About. Keep in step with LICENSE. */
+export const LICENCE = 'MIT';
