@@ -207,7 +207,7 @@ describe('GraphQL review threads', () => {
 
   it('answers 501 naming any other operation', async () => {
     const { mock } = await start();
-    const res = await post(mock, '/graphql', { query: 'mutation ResolveThread($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }', variables: {} });
+    const res = await post(mock, '/graphql', { query: 'mutation ResolveThread($id: ID!) { addStar(input: {starrableId: $id}) { starrable { id } } }', variables: {} });
     expect(res.statusCode).toBe(501);
     expect(res.json().errors[0].message).toContain('ResolveThread');
     const anon = await post(mock, '/api/graphql', { query: '{ viewer { login } }' });
