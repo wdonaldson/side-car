@@ -6,7 +6,8 @@ import { AboutScreen } from './app/AboutScreen.js';
 import { HistoryScreen } from './app/HistoryScreen.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
-import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
+import { FocusScreen, HealthScreen, SettingsScreen } from './app/Screens.js';
+import { QueueScreen } from './app/QueueScreen.js';
 import { Shortcuts } from './app/Shortcuts.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
@@ -95,7 +96,7 @@ export function Shell({ api }: ShellProps) {
       ) : place.tab === 'history' ? (
         <HistoryScreen api={client} place={place} go={go} back={back} backTo={backTo} titleRef={title} />
       ) : place.tab === 'queue' ? (
-        <QueueScreen {...screen} />
+        <QueueScreen api={client} place={place} go={go} back={back} backTo={backTo} titleRef={title} />
       ) : (
         <FocusScreen {...screen} />
       )}

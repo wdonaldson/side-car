@@ -30,6 +30,7 @@ export interface ApiClient {
   intent(body: BodyOf<typeof routes.intent>): Promise<ResponseOf<typeof routes.intent>>;
   sampleAction(body: BodyOf<typeof routes.sampleAction>): Promise<ResponseOf<typeof routes.sampleAction>>;
   /** Closed PRs the user took part in, newest first, with the filters of AC-F02-7.2. */
+  queue(query?: QueryOf<typeof routes.queue>): Promise<ResponseOf<typeof routes.queue>>;
   history(query?: QueryOf<typeof routes.history>): Promise<ResponseOf<typeof routes.history>>;
   /** One closed PR, read-only: the user's comments and votes and the AI findings as they were. */
   historyEntry(query: QueryOf<typeof routes.historyEntry>): Promise<ResponseOf<typeof routes.historyEntry>>;
@@ -70,6 +71,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     version: () => call(routes.version),
     intent: (body) => call(routes.intent, body),
     sampleAction: (body) => call(routes.sampleAction, body),
+    queue: (query) => call(routes.queue, undefined, query),
     history: (query) => call(routes.history, undefined, query),
     historyEntry: (query) => call(routes.historyEntry, undefined, query),
   };

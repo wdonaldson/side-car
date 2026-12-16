@@ -30,26 +30,6 @@ export function FocusScreen({ titleRef, go }: ScreenProps) {
   );
 }
 
-export function QueueScreen({ titleRef, go, place }: ScreenProps) {
-  const q = place.params['q'] ?? '';
-  return (
-    <section className="app-screen">
-      <ScreenHeader title={TAB_LABEL.queue} titleRef={titleRef} />
-      {q === '' ? (
-        <EmptyState title="The Full queue is empty" hint={NO_SOURCE}>
-          <Button variant="primary" onClick={() => go({ tab: 'settings', params: {} })}>
-            Open Settings
-          </Button>
-        </EmptyState>
-      ) : (
-        <EmptyState title={`No pull requests match "${q}"`} hint="The Full queue has no pull requests yet, so nothing can match.">
-          <Button onClick={() => go({ tab: 'queue', params: {} })}>Clear search</Button>
-        </EmptyState>
-      )}
-    </section>
-  );
-}
-
 export function HealthScreen({ titleRef, go, back, backTo }: ScreenProps) {
   return (
     <section className="app-screen">

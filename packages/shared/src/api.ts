@@ -242,11 +242,144 @@ const route = <Body extends TSchema | undefined, Res extends TSchema, Query exte
   method: 'GET' | 'POST', path: string, body: Body, response: Res, query?: Query,
 ): RouteDef<Body, Res, Query> => ({ method, path, body, response, ...(query === undefined ? {} : { query }) });
 
+// ---- Full queue (F02 US1 to US3) ----
+
+/** The views of the queue, in the order the left column lists them (the walkthrough's: My queue, Attention, Sources). */
+export const QUEUE_VIEW_IDS = ['mine', 'raised', 'convo', 'team', 'authored', 'fast', 'stale', 'unowned', 'big', 'ready', 'gh', 'ado', 'agent', 'all'] as const;
+export type QueueViewId = (typeof QUEUE_VIEW_IDS)[number];
+export const QueueViewIdSchema = Type.Union(QUEUE_VIEW_IDS.map((v) => Type.Literal(v)));
+export const QUEUE_VIEW_GROUPS = ['My queue', 'Attention', 'Sources'] as const;
+
+/** One view of the left column: what it is called, what it holds, and how many PRs it holds right now. */
+export const QueueViewInfo = Type.Object(
+  { id: QueueViewIdSchema, label: Type.String(), group: Type.Union(QUEUE_VIEW_GROUPS.map((g) => Type.Literal(g))), hint: Type.String(), count: Type.Integer({ minimum: 0 }) },
+  { additionalProperties: false },
+);
+export type QueueViewInfo = Static<typeof QueueViewInfo>;
+
+export const QUEUE_RISKS = ['high', 'medium', 'low'] as const;
+export const QUEUE_CHECKS = ['pass', 'fail', 'running'] as const;
+
+/** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
+export const QueueAuthor = Type.Union([
+  Type.Object({ kind: Type.Literal('human'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+  Type.Object({ kind: Type.Literal('agent'), agent: Type.String({ minLength: 1 }), directedBy: Type.Optional(Type.String({ minLength: 1 })) }, { additionalProperties: false }),
+]);
+export type QueueAuthor = Static<typeof QueueAuthor>;
+
+/**
+ * The AI state, never summarised as "clean" (principle II): findings with their counts, no findings (which says nothing
+ * about the PR being safe), not run, or skipped with the reason. AI may raise a PR's priority, never lower its risk.
+ */
+export const QueueAi = Type.Union([
+  Type.Object(
+    {
+      state: Type.Literal('findings'),
+      high: Type.Integer({ minimum: 0 }),
+      medium: Type.Integer({ minimum: 0 }),
+      low: Type.Integer({ minimum: 0 }),
+      /** Raised by an auto-review rule. */
+      raised: Type.Boolean(),
+      model: Type.Optional(Type.String()),
+      /** When the review ran, UTC ms. */
+      ranAt: Type.Optional(Type.Number()),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object({ state: Type.Literal('none'), model: Type.Optional(Type.String()), ranAt: Type.Optional(Type.Number()) }, { additionalProperties: false }),
+  Type.Object({ state: Type.Literal('not-run') }, { additionalProperties: false }),
+  Type.Object({ state: Type.Literal('skipped'), reason: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+]);
+export type QueueAi = Static<typeof QueueAi>;
+
+/** One signal of the score and the points it gave (negative for a penalty). The points of all factors sum to the score. */
+export const QueueFactor = Type.Object({ label: Type.String({ minLength: 1 }), points: Type.Integer() }, { additionalProperties: false });
+export type QueueFactor = Static<typeof QueueFactor>;
+
+/** A PR waiting in the queue, with everything a row and the details need. The ranking is the service's: the web only shows it. */
+export const QueueItem = Type.Object(
+  {
+    prKey: Type.String({ minLength: 1 }),
+    source: Type.Union(HISTORY_SOURCES.map((s) => Type.Literal(s))),
+    /** GitHub organisation or Azure DevOps project. */
+    org: Type.String({ minLength: 1 }),
+    /** Display name `org/repo` or `project/repo`. */
+    repo: Type.String({ minLength: 1 }),
+    number: Type.Integer({ minimum: 1 }),
+    title: Type.String({ minLength: 1 }),
+    url: Type.String({ minLength: 1 }),
+    author: QueueAuthor,
+    /** How long it has waited on this reviewer, in hours. */
+    waitHours: Type.Number({ minimum: 0 }),
+    /** The team's p75 pickup time, in hours, and whether it is the team's own or the Global default (a new team has none yet). */
+    p75Hours: Type.Number({ minimum: 0 }),
+    p75From: Type.Union([Type.Literal('team'), Type.Literal('default')]),
+    team: Type.Optional(Type.String()),
+    size: Type.Object(
+      { added: Type.Integer({ minimum: 0 }), deleted: Type.Integer({ minimum: 0 }), files: Type.Integer({ minimum: 0 }), budget: Type.Integer({ minimum: 1 }) },
+      { additionalProperties: false },
+    ),
+    risk: Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r))),
+    /** What decided the risk tier (a path rule, a content check). */
+    riskFrom: Type.String(),
+    ai: QueueAi,
+    checks: Type.Union(QUEUE_CHECKS.map((c) => Type.Literal(c))),
+    approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: Type.Integer({ minimum: 0 }) }, { additionalProperties: false }),
+    openThreads: Type.Integer({ minimum: 0 }),
+    conflict: Type.Boolean(),
+    /** Commits pushed since this reviewer last reviewed. */
+    newCommits: Type.Integer({ minimum: 0 }),
+    /** Replies in threads waiting on this reviewer. */
+    repliesWaiting: Type.Integer({ minimum: 0 }),
+    stack: Type.Optional(Type.Object({ position: Type.Integer({ minimum: 1 }), of: Type.Integer({ minimum: 1 }), name: Type.String() }, { additionalProperties: false })),
+    workItem: Type.Optional(Type.String()),
+    summary: Type.Optional(Type.String()),
+    /** The score and its signals; the points sum to the score (AC-F02-2.1). */
+    score: Type.Integer(),
+    factors: Type.Array(QueueFactor),
+  },
+  { additionalProperties: false },
+);
+export type QueueItem = Static<typeof QueueItem>;
+
+export const QueueQuery = Type.Object(
+  {
+    /** Default: Waiting on me. */
+    view: Type.Optional(QueueViewIdSchema),
+    /** Words in the title, repo, author, number or work item; every word must appear, any case. */
+    q: Type.Optional(Type.String({ minLength: 1 })),
+    source: Type.Optional(Type.Union(HISTORY_SOURCES.map((s) => Type.Literal(s)))),
+    risk: Type.Optional(Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r)))),
+    author: Type.Optional(Type.Union([Type.Literal('human'), Type.Literal('agent')])),
+    limit: Type.Optional(Digits),
+    offset: Type.Optional(Digits),
+  },
+  { additionalProperties: false },
+);
+export type QueueQuery = Static<typeof QueueQuery>;
+
+export const QueueResponse = Type.Object(
+  {
+    view: QueueViewIdSchema,
+    /** The PRs of the view that match the filters, best first: score, then the longer wait, then the lower number. */
+    items: Type.Array(QueueItem),
+    /** How many match, before paging. */
+    total: Type.Integer({ minimum: 0 }),
+    /** Every view with its own count, whatever the filters. The count is the number of rows the view shows unfiltered. */
+    views: Type.Array(QueueViewInfo),
+    /** Open PRs in all, whatever the view and filters: zero means nothing is connected or nothing waits. */
+    all: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+export type QueueResponse = Static<typeof QueueResponse>;
+
 /** Every route the UI may call. A section adds its routes here, with their schemas, in the same change as the handler. */
 export const routes = {
   version: route('GET', `${API_PREFIX}/version`, undefined, VersionResponse),
   intent: route('POST', `${API_PREFIX}/actions/intent`, IntentRequest, IntentResponse),
   sampleAction: route('POST', `${API_PREFIX}/actions/sample`, SampleActionRequest, SampleActionResponse),
+  queue: route('GET', `${API_PREFIX}/queue`, undefined, QueueResponse, QueueQuery),
   history: route('GET', `${API_PREFIX}/history`, undefined, HistoryResponse, HistoryQuery),
   historyEntry: route('GET', `${API_PREFIX}/history/entry`, undefined, HistoryDetail, HistoryEntryQuery),
 } as const;

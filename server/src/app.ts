@@ -5,6 +5,7 @@ import { routes, type AboutItem, type SchemaInfo } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
+import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
 import { installLaunchGuard } from './sections/service/index.js';
 import { APP_VERSION, LICENCE } from './version.js';
 
@@ -15,6 +16,8 @@ export interface AppOptions {
   readonly webRoot: string;
   /** The write path. Without it the service has no write routes at all. Composed by the caller, never by a worker. */
   readonly actions?: ActionsDeps;
+  /** The Full queue read route. Without it the service has no queue route. Composed by the caller. */
+  readonly queue?: QueueHandlerDeps;
   /** The History read routes. Without it the service has no History routes. Composed by the caller. */
   readonly history?: HistoryHandlerDeps;
   /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
@@ -45,6 +48,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       };
     }),
     ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
+    ...(opts.queue === undefined ? [] : queueHandlers(opts.queue)),
     ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
   ]);
 

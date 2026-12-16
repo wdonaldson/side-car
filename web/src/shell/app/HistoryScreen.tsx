@@ -6,10 +6,18 @@ import { EmptyState, ErrorState, LoadingRows } from '../states.js';
 import { useLayoutMode } from '../layout-mode.js';
 import { SplitView } from '../SplitView.js';
 import { Tag } from '../Tag.js';
+import { Select } from './fields.js';
+import { useLoad } from './useLoad.js';
 import { ago, formatDay, safeHref, SOURCE_NAME, stateName } from './format.js';
 import type { Place } from './routes.js';
 
 const DAY = 86_400_000;
+
+/** A service with no History route (nothing is connected yet) is an empty History, not a failure. */
+function whenNotThere(e: unknown): HistoryResponse {
+  if (e instanceof ApiError && e.status === 404) return { entries: [], total: 0, repos: [], all: 0 };
+  throw e;
+}
 const DAYS = ['7', '30', '90'] as const;
 
 /** The filters live in the address: `#tab=history&outcome=merged&source=ado&repo=...&days=30&q=billing&sel=<pr key>`. */
@@ -34,26 +42,6 @@ function toQuery(f: Filters, now: number): HistoryQuery {
   };
 }
 
-type Load<T> = { state: 'loading' } | { state: 'ready'; data: T } | { state: 'failed'; message: string; code: string };
-
-function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load<T>, () => void] {
-  const [state, setState] = useState<Load<T>>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    setState((s) => (s.state === 'ready' ? s : { state: 'loading' }));
-    load().then(
-      (data) => current && setState({ state: 'ready', data }),
-      (e: unknown) => current && setState({ state: 'failed', code: e instanceof ApiError ? e.code : 'error', message: e instanceof ApiError ? e.message : 'The service did not answer.' }),
-    );
-    return () => {
-      current = false;
-    };
-    // `load` is rebuilt every render; the caller names what it depends on.
-  }, [...deps, attempt]);
-  return [state, () => setAttempt((n) => n + 1)];
-}
-
 export interface HistoryScreenProps {
   api: ApiClient;
   place: Place;
@@ -74,7 +62,7 @@ export function HistoryScreen({ api, place, go, back, backTo, titleRef }: Histor
   const sel = place.params['sel'] ?? '';
   const [now] = useState(() => Date.now());
   const key = JSON.stringify(filters);
-  const [list, retry] = useLoad<HistoryResponse>(() => api.history(toQuery(filters, Date.now())), [api, key]);
+  const [list, retry] = useLoad<HistoryResponse>(() => api.history(toQuery(filters, Date.now())).catch(whenNotThere), [api, key]);
   // Choices for the repo filter come from the unfiltered answer, so they do not shrink while filtering.
   const repos = list.state === 'ready' ? list.data.repos : [];
 
@@ -188,21 +176,6 @@ function describeFilters(f: Filters): string {
     f.days === '' ? '' : `closed in the last ${f.days} days`,
   ].filter(Boolean);
   return `Nothing in History is ${parts.join(', ')}. Clear a filter to see more.`;
-}
-
-function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly (readonly [string, string])[] }) {
-  return (
-    <label className="app-field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 }
 
 function OutcomeTag({ entry }: { entry: HistoryEntry }) {
