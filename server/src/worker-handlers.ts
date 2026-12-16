@@ -1,8 +1,13 @@
+import { join } from 'node:path';
 import type { Principal, ReviewEngine, SettingsRegistry, Ulid } from '@prdash/contracts';
 import type { LoggerFactory, Registry } from '@prdash/core';
 import { ACTIVITY_RETENTION_KEY, createActivity, pruneActivity } from './sections/activity/index.js';
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
+import { describeTrim, enforceQuota, type QuotaResult } from './sections/service/quota.js';
 import { recurringHandler, type RecurringSpec } from './sections/service/recurring.js';
+import { detectEnvironment, type HostEnvironment } from './sections/service/environment.js';
+import { createResourceGuard } from './sections/service/resource-guard.js';
+import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createKeyScopeTree, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createSqliteActivityStore, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, type Db } from './sections/storage/index.js';
@@ -17,6 +22,8 @@ export interface WorkerWiring {
   /** The registered settings keys (`registrations.ts`): the resolver reads defaults and schemas from it. */
   settingKeys: SettingsRegistry;
   now: () => number;
+  /** What the machine says about power and network. Default: the real one for this system (macOS reads `pmset`; others say not detected). */
+  environment?: HostEnvironment;
 }
 
 /** The user's local day as [midnight, next midnight) in epoch ms (time zone and DST are the system's). */
@@ -36,9 +43,12 @@ export const localDay = (at: number): string => {
 export const ACTIVITY_PRUNE_KIND = 'activity.prune';
 export const ACTIVITY_PRUNE_EVERY_MS = 24 * 3_600_000;
 
-export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; logs: LoggerFactory }) => WorkerParts {
+export const QUOTA_KIND = 'service.quota';
+export const QUOTA_EVERY_MS = 3_600_000;
+
+export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; logs: LoggerFactory; dataDir: string; worktreeRoot: string; inUseWorktrees: () => readonly string[] }) => WorkerParts {
   const { now } = wiring;
-  return ({ db, ulid, principal, logs }) => {
+  return ({ db, ulid, principal, logs, dataDir, worktreeRoot, inUseWorktrees }) => {
     const log = logs.log('prdash:service:worker');
     const clock = { now, localDay: (at: number = now()): string => localDay(at) };
     const ids = { ulid };
@@ -100,6 +110,43 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob], gate, activity: record, recurring: [prune] };
+    // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
+    let nice: number = SERVICE_DEFAULTS.engineNice;
+    const guard = createResourceGuard({
+      environment: wiring.environment ?? detectEnvironment(),
+      policy: async () => {
+        nice = await readServiceSetting<number>(settings.resolver, principal, SERVICE_KEYS.engineNice);
+        return readResourcePolicy(settings.resolver, principal);
+      },
+      now,
+    });
+
+    // Disk quota for worktrees and logs, oldest idle first, with an Activity entry when it bites (ADR-0009). Hourly; runs while paused.
+    const stuck = new Set<string>();
+    const quota: RecurringSpec = { kind: QUOTA_KIND, payloadVersion: 1, payload: {}, everyMs: QUOTA_EVERY_MS };
+    const trim = async (what: string, key: string, root: string, kind: 'folders' | 'files'): Promise<void> => {
+      const maxBytes = await readServiceSetting<number>(settings.resolver, principal, key);
+      const r: QuotaResult = await enforceQuota({ root, maxBytes, now, kind, inUse: inUseWorktrees });
+      if (r.removed.length === 0 && !(r.stillOver && !stuck.has(root))) {
+        if (!r.stillOver) stuck.delete(root);
+        return;
+      }
+      if (r.stillOver) stuck.add(root);
+      else stuck.delete(root);
+      const detail = describeTrim(what, maxBytes, r);
+      log.warn('quota.hit', { root: r.root, before: r.before, after: r.after, removed: r.removed.length });
+      await record({ kind: 'system', event: 'quota-trimmed', detail });
+    };
+    const quotaJob = recurringHandler(
+      quota,
+      async () => {
+        await trim('Worktrees', SERVICE_KEYS.worktreeQuotaBytes, worktreeRoot, 'folders');
+        await trim('Logs', SERVICE_KEYS.logsQuotaBytes, join(dataDir, 'logs'), 'files');
+      },
+      now,
+      { pausable: false },
+    );
+
+    return { handlers: [reviewRun, pruneJob, quotaJob], gate, activity: record, recurring: [prune, quota], guard, niceLevel: () => nice };
   };
 }

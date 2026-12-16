@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REVIEW_ENGINE_CONTRACT_VERSION, type CostEstimate, type Principal, type ReviewEngine, type Ulid } from '@prdash/contracts';
@@ -11,6 +11,8 @@ import { CAP_SETTING_KEYS, BREAKER_FAILURES_KEY } from '../src/sections/agent-ru
 import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/sections/settings/index.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
 import { MIGRATIONS, createSqliteActivityStore, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
+import { createFakeEnvironment } from '../src/sections/service/environment.js';
+import { SERVICE_KEYS } from '../src/sections/service/settings.js';
 import { workerCompose } from '../src/worker-handlers.js';
 
 // The worker's composition root (#159, #179): the real settings resolver and active-hours gate, the SQLite Activity store,
@@ -40,7 +42,7 @@ const scenario = {
   },
 };
 
-async function rig(start: number) {
+async function rig(start: number, environment = createFakeEnvironment()) {
   const dir = mkdtempSync(join(tmpdir(), 'prdash-compose-'));
   dirs.push(dir);
   const clock = { now: start };
@@ -52,11 +54,12 @@ async function rig(start: number) {
   engines.register(createMockEngine({ scenario, stepMs: 0 }));
   const dest = memoryDestination();
   let db!: Db;
-  const compose = workerCompose({ engines, settingKeys, now: () => clock.now });
+  const compose = workerCompose({ engines, settingKeys, now: () => clock.now, environment });
+  let parts!: ReturnType<typeof compose>;
   const worker = await startWorker({
     dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }),
     schedule: () => () => undefined, processes: { alive: (pid) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined },
-    compose: (ctx) => { db = ctx.db; return compose(ctx); },
+    compose: (ctx) => { db = ctx.db; parts = compose(ctx); return parts; },
   });
   workers.push(worker);
   const principal: Principal = { id: owner as Ulid, kind: 'local' };
@@ -67,9 +70,10 @@ async function rig(start: number) {
   });
   const activity = createActivity({ store: createSqliteActivityStore(db), clock: { now: () => clock.now, localDay: () => '' }, ids: { ulid: createUlids({ now: () => clock.now }) } });
   const enqueue = (over: object = {}) => worker.queue.enqueue('review.run', 1, payload(over), principal);
-  const settle = async (): Promise<void> => { await worker.poll(); await worker.idle(); };
+  // A pass leases up to the concurrency (1): a few passes let every due job, housekeeping included, run.
+  const settle = async (): Promise<void> => { for (let i = 0; i < 3; i++) { await worker.poll(); await worker.idle(); } };
   const entries = () => activity.query.list(principal, { limit: 50 });
-  return { dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
+  return { environment, parts, dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
 }
 
 describe('the real gate: active hours from settings (#152)', () => {
@@ -181,5 +185,81 @@ describe('the daily Activity prune (AC-F13-4.4)', () => {
     expect(left.filter((id) => !/^[0-9A-Z]{26}$/.test(id)).sort()).toEqual(['new-sync', 'old-post']); // and the pause entry the test itself caused
     expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
     expect((await r.worker.queue.list({ kind: 'activity.prune' }))).toHaveLength(1);
+  });
+});
+
+describe('battery and metered networks come from settings', () => {
+  it('holds an unattended review on battery by default, and runs it when the user allows work on battery', async () => {
+    const r = await rig(WED_10_ET);
+    r.environment.setPower({ detected: true, onBattery: true, percent: 70 });
+    const job = await r.enqueue();
+    await r.settle();
+    expect((await r.worker.queue.get(job.id))?.state).toBe('queued');
+    expect((await r.entries()).some((e) => e.data.kind === 'system' && e.data.event === 'paused' && e.data.detail.includes('battery'))).toBe(true);
+    await r.settings.set(SERVICE_KEYS.pauseOnBattery, GLOBAL, false, r.principal);
+    r.clock.now += 31_000; // the machine is asked again after thirty seconds
+    await r.settle();
+    expect((await r.worker.queue.get(job.id))?.state).toBe('succeeded');
+  });
+
+  it('treats the network as metered when the user says so, where the system cannot', async () => {
+    const r = await rig(WED_10_ET);
+    await r.settings.set(SERVICE_KEYS.treatNetworkAsMetered, GLOBAL, true, r.principal);
+    const job = await r.enqueue();
+    await r.settle();
+    expect((await r.worker.queue.get(job.id))?.state).toBe('queued');
+  });
+
+  it('gives engine processes the nice level from settings (10 by default)', async () => {
+    const r = await rig(WED_10_ET);
+    await r.settle();
+    expect(r.parts.niceLevel?.()).toBe(10);
+    await r.settings.set(SERVICE_KEYS.engineNice, GLOBAL, 5, r.principal);
+    r.clock.now += 31_000;
+    await r.settle();
+    expect(r.parts.niceLevel?.()).toBe(5);
+  });
+});
+
+describe('the disk quota for worktrees and logs', () => {
+  const MB = 1024 * 1024;
+  function sparse(root: string, name: string, mb: number, ageHours: number): void {
+    const dir = join(root, name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'big.bin'), '');
+    truncateSync(join(dir, 'big.bin'), mb * MB); // apparent size only: no disk is used
+    const t = (WED_10_ET - ageHours * 3_600_000) / 1000;
+    utimesSync(dir, t, t);
+  }
+
+  it('is a recurring job that trims the oldest idle worktrees, says so in Activity, and leaves the rest', async () => {
+    const r = await rig(WED_10_ET);
+    expect((await r.worker.queue.list({ kind: 'service.quota' }))[0]).toMatchObject({ state: 'queued', notBefore: WED_10_ET + 3_600_000 });
+    const root = join(r.dir, 'worktrees');
+    sparse(root, 'wt-old', 80, 48);
+    sparse(root, 'wt-new', 80, 5);
+    await r.settings.set(SERVICE_KEYS.worktreeQuotaBytes, GLOBAL, 100 * MB, r.principal);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(join(root, 'wt-old'))).toBe(false);
+    expect(existsSync(join(root, 'wt-new'))).toBe(true);
+    const entry = (await r.entries()).find((e) => e.data.kind === 'system' && e.data.event === 'quota-trimmed');
+    expect(entry?.summary).toContain('Worktrees were over their 100 MB limit (160 MB): removed 1 oldest idle item, freeing 80 MB. Now 80 MB.');
+  });
+
+  it('says once when it is over and cannot remove anything, and not again every hour', async () => {
+    const r = await rig(WED_10_ET);
+    const root = join(r.dir, 'worktrees');
+    sparse(root, 'wt-a', 150, -3); // both touched within the hour before the job runs: nothing may go yet
+    sparse(root, 'wt-b', 150, -2);
+    await r.settings.set(SERVICE_KEYS.worktreeQuotaBytes, GLOBAL, 100 * MB, r.principal);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    r.clock.now += 3_600_000;
+    await r.settle();
+    const trims = (await r.entries()).filter((e) => e.data.kind === 'system' && e.data.event === 'quota-trimmed');
+    expect(trims).toHaveLength(1);
+    expect(trims[0]?.summary).toContain('Worktrees are over their 100 MB limit (300 MB) and nothing more can be removed yet: 2 items are in use or too new. Raise the limit in Settings or free space.');
+    expect(existsSync(join(root, 'wt-a'))).toBe(true);
   });
 });

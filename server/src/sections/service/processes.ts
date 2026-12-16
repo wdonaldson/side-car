@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { setPriority as osSetPriority } from 'node:os';
 
 /** What the lock and the start-up cleanup need to know about other processes. Replaced by a fake in tests. */
 export interface ProcessOps {
@@ -7,6 +8,8 @@ export interface ProcessOps {
   startedAt(pid: number): number | undefined;
   /** Kills the process and every process in its group. */
   killGroup(pid: number): void;
+  /** Sets the nice level of a process (ADR-0009: engine processes run at 10). Optional so a fake can leave it out. */
+  setPriority?(pid: number, nice: number): void;
 }
 
 /** A pid can be reused by another process; two start times closer than this are the same process (`ps` has 1 s resolution). */
@@ -32,6 +35,10 @@ export const realProcessOps: ProcessOps = {
     } catch {
       return undefined;
     }
+  },
+  setPriority(pid, nice) {
+    if (!Number.isInteger(pid) || pid <= 1) return;
+    osSetPriority(pid, nice);
   },
   killGroup(pid) {
     if (!Number.isInteger(pid) || pid <= 1) return;

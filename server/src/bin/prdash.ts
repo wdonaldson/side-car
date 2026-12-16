@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage, pendingMigrations } from '../sections/storage/index.js';
 import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
+import { UnsupportedPlatformError, autostartOff, autostartOn, autostartStatus, createRealLaunchd, removeDataDir, type AutostartDeps } from '../sections/service/autostart.js';
 import { drainBeforeMigrate } from '../sections/service/drain.js';
 import { resumeAutoReview } from '../sections/service/auto-review.js';
 import { isPaused, setPaused } from '../sections/service/pause.js';
@@ -172,6 +174,71 @@ async function resume(): Promise<void> {
   if (result.wasOpen) out(`Automatic reviews resumed. They had stopped: ${result.reason}.`);
 }
 
+const autostartDeps = (): AutostartDeps => ({
+  platform: process.platform,
+  home: homedir(),
+  launchd: createRealLaunchd(process.getuid?.() ?? 0),
+  nodePath: process.execPath,
+  repoRoot: fileURLToPath(new URL('../../../', import.meta.url)),
+  launcher: fileURLToPath(import.meta.url),
+  dataDir,
+  dataDirIsDefault: (process.env['PRDASH_HOME'] ?? '') === '',
+  uid: process.getuid?.() ?? 0,
+});
+
+/** Start at login (opt-in): one launchd agent on macOS, said plainly, undone by `off`. */
+async function autostart(args: string[]): Promise<void> {
+  const [what] = args;
+  if (what !== 'on' && what !== 'off' && what !== 'status') return fail('Usage: prdash autostart <on|off|status>');
+  const deps = autostartDeps();
+  try {
+    if (what === 'on') {
+      const r = await autostartOn(deps);
+      out(r.changed
+        ? `PR Review Dash will now start when you log in. This added one file outside the data folder: ${r.plistPath}\nUndo it with \`prdash autostart off\`.`
+        : `Start at login is already on (${r.plistPath}).`);
+    } else if (what === 'off') {
+      out(offMessage(await autostartOff(deps)));
+    } else {
+      const s = await autostartStatus(deps);
+      out(!s.supported ? 'Start at login: not supported on this system yet (macOS only so far).' : s.installed ? `Start at login: on${s.loaded ? '' : ' (installed but not loaded; run `prdash autostart on` again)'}. File: ${s.plistPath}` : 'Start at login: off');
+    }
+  } catch (e) {
+    if (e instanceof UnsupportedPlatformError) return fail(e.message);
+    throw e;
+  }
+}
+
+const offMessage = (r: Awaited<ReturnType<typeof autostartOff>>): string =>
+  r.removed ? `Start at login is off; removed ${r.plistPath}.` : r.notOurs ? `${r.plistPath} was not installed by PR Review Dash, so it was left alone.` : 'Start at login was not on.';
+
+/** Stop everything and take the login entry away. Keeps the data folder. */
+async function disable(): Promise<void> {
+  await stop();
+  out(offMessage(await autostartOff(autostartDeps())));
+  out(`Your data is untouched in ${dataDir}. Run \`prdash start\` to use PR Review Dash again.`);
+}
+
+/** Disable, and optionally remove the data folder: only with both --remove-data and --yes. The program itself is the package manager's to remove. */
+async function uninstall(args: string[]): Promise<void> {
+  const removeData = args.includes('--remove-data');
+  if (removeData && !args.includes('--yes')) {
+    return fail(`--remove-data deletes everything in ${dataDir}: settings, drafts, history, Activity and logs. It cannot be undone. Add --yes to confirm. Nothing was changed.`);
+  }
+  await stop();
+  out(offMessage(await autostartOff(autostartDeps())));
+  if (removeData) {
+    try {
+      out(removeDataDir(dataDir, { home: homedir() }).removed ? `Removed ${dataDir}.` : `There was no data folder at ${dataDir}.`);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e));
+    }
+  } else {
+    out(`Your data is untouched in ${dataDir}. To remove it too, run \`prdash uninstall --remove-data --yes\`.`);
+  }
+  out('To remove the program itself, use the package manager you installed it with (for example `npm uninstall -g prdash`).');
+}
+
 function status(): void {
   out(formatStatus(readStatus({ dataDir, now: Date.now })));
 }
@@ -193,10 +260,19 @@ switch (command) {
   case 'resume':
     await resume();
     break;
+  case 'autostart':
+    await autostart(rest);
+    break;
+  case 'disable':
+    await disable();
+    break;
+  case 'uninstall':
+    await uninstall(rest);
+    break;
   case 'status':
     status();
     break;
   default:
-    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|status|pause|resume|logs [-n N] [-f]>');
+    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
 }
 process.exit(0);
