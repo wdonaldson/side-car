@@ -4,9 +4,7 @@
 
 import {
   SOURCE_CONNECTOR_CONTRACT_VERSION,
-  type ActionContext,
   type ConnectorCapabilities,
-  type ConnectorWrites,
   type PrKey,
   type PullRequestDetail,
   type SourceConnector,
@@ -15,6 +13,10 @@ import type { ConnectorUnderTest } from '@prdash/contracts/kits/source-connector
 import { FAKE_PRS, FAKE_SOURCE, ME, scopeOf } from './fixtures.js';
 
 export const FAKE_CONNECTOR_ID = 'fake';
+
+/** The write port and its context, named through the contract so only `actions` and the contracts package name them (AC-F00-4.2). */
+type Port = ReturnType<SourceConnector['create']>['writes'];
+type Ctx = Parameters<Port['vote']>[0];
 
 const CAPABILITIES: ConnectorCapabilities = {
   voteKinds: ['approve', 'request-changes', 'comment'],
@@ -36,8 +38,8 @@ export function createFakePlatform(prs: readonly { detail: PullRequestDetail; re
   let refs = 0;
   let exhausted = false;
 
-  const write = async <T>(ctx: ActionContext, op: string, fn: () => T): Promise<T> => {
-    if (ctx === undefined || ctx === null || ctx.__brand === undefined || !ctx.actionId) throw new Error(`${op}: a write needs an ActionContext`);
+  const write = async <T>(ctx: Ctx, op: string, fn: () => T): Promise<T> => {
+    if (ctx === undefined || ctx === null || ctx.__brand === undefined || !ctx.actionId) throw new Error(`${op}: a write needs the context an action carries`);
     const result = fn();
     writes += 1;
     return result;
@@ -55,7 +57,7 @@ export function createFakePlatform(prs: readonly { detail: PullRequestDetail; re
         await tokens.getToken();
         return value;
       };
-      const w: ConnectorWrites = {
+      const w: Port = {
         vote: (ctx, _pr, vote) => write(ctx, 'vote', () => {
           if (!CAPABILITIES.voteKinds.includes(vote)) throw new Error(`vote "${vote}" is not supported`);
           return ref();

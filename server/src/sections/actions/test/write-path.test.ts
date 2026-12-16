@@ -235,8 +235,7 @@ describe('background code cannot obtain or forge an action id @AC-F00-4.2', () =
   /** Interim for the dependency-cruiser rule (#112): who may name the write port, the context or `.writes`. */
   it('lets only `actions` and the contracts package name the write port or a context @TM-WRITE-IMPORT', () => {
     const root = fileURLToPath(new URL('../../../../../', import.meta.url));
-    // The fakes in the test tree implement the contracts (a fake connector is the write port), so they name it. No section calls them.
-    const allowed = ['server/src/sections/actions/', 'packages/contracts/', 'server/test/fakes/'];
+    const allowed = ['server/src/sections/actions/', 'packages/contracts/'];
     const skip = new Set(['node_modules', 'dist', '.git', '.claude', 'coverage', 'playwright-report', 'test-results']);
     const offenders: string[] = [];
     const walk = (dir: string): void => {
