@@ -186,7 +186,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
 - [ ] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md in scripts/baseline/ (#147)
-- [ ] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
+- [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [ ] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in eval/ (#146)
 - [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
 - [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)
