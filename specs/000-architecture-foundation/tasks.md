@@ -62,11 +62,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: read docs/architecture.md and place three sample issues from different epics in their sections without help.
 
-- [ ] T020 [US1] Add C4 context, container and component diagrams (Mermaid) to docs/architecture.md (#102)
-- [ ] T021 [US1] Replace "Behaviour with no epic yet" with the decided homes (`directory` in F01 and F02, `activity` in F13, diagnostics in F13) in docs/architecture.md (#102)
-- [ ] T022 [US1] Test first, then scripts/ac-owners.ts: maps every AC of F01–F18 (from the epics) to its owning section and writes docs/architecture/ac-owners.md; fails on an AC with no owner (#102)
-- [ ] T023 [US1] Declare AC-F00-1.1 and AC-F00-1.2 as `check` proofs in ac-proof.json and run scripts/ac-owners.ts in `check:docs` (#102)
-- [ ] T024 [P] [US1] Update paths in AGENTS.md and skills/*/SKILL.md (`server/agent` becomes `sections/agent-runner`, `server/git` becomes `sections/workspace`; affected e2e on every push in skills/prdash-tests/SKILL.md) (#102)
+- [x] T020 [US1] Add C4 context, container and component diagrams (Mermaid) to docs/architecture.md (#102)
+- [x] T021 [US1] Replace "Behaviour with no epic yet" with the decided homes (`directory` in F01 and F02, `activity` in F13, diagnostics in F13) in docs/architecture.md (#102)
+- [x] T022 [US1] Test first, then scripts/ac-owners.ts: maps every AC of F01–F18 (from the epics) to its owning section and writes docs/architecture/ac-owners.md; fails on an AC with no owner (#102)
+- [x] T023 [US1] Declare AC-F00-1.1 and AC-F00-1.2 as `check` proofs in ac-proof.json and run scripts/ac-owners.ts in `check:docs` (#102)
+- [x] T024 [P] [US1] Update paths in AGENTS.md and skills/*/SKILL.md (`server/agent` becomes `sections/agent-runner`, `server/git` becomes `sections/workspace`; affected e2e on every push in skills/prdash-tests/SKILL.md) (#102)
 
 **Checkpoint**: US1 complete; every epic's behaviour has an owner.
 

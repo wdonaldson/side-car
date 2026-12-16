@@ -236,19 +236,19 @@ Work that runs with no UI open has its own lifecycle ([ADR-0009](../../docs/adr/
 
 | Extension point | Kind | Contract file | Registry | Reference implementation |
 |---|---|---|---|---|
-| Source connector | code | [source-connector.ts](contracts/source-connector.ts) | `connectors` | GitHub, Azure DevOps; fake platform (test tree) |
-| Review engine | code | [review-engine.ts](contracts/review-engine.ts) | `agent-runner` | `claude -p`; fake engine (test tree) |
-| Ranking signal | code | [ranking-and-focus.ts](contracts/ranking-and-focus.ts) | `ranking` | the nine signals |
-| Focus reason | code | [ranking-and-focus.ts](contracts/ranking-and-focus.ts) | `focus` | the five reasons |
-| Notification channel | code | [notification-channel.ts](contracts/notification-channel.ts) | `notifications` | desktop, digest |
-| Settings key | code | [settings.ts](contracts/settings.ts) | `settings` | every section's keys |
-| Fact provider | code (new) | [criteria.ts](contracts/criteria.ts) | `criteria` | providers in sync, facts, directory, conversations, metrics, review, agent-runner |
-| Criteria operator | code (new) | [criteria.ts](contracts/criteria.ts) | `criteria` | `eq` … `countFiles` |
-| Urgency criterion | data kind `urgency` (+ code `SystemAlertSource`) | [criteria.ts](contracts/criteria.ts) | `criteria` | the ten built-in criteria in `packs/builtin.json`; credential expiry, worker down, canary failed |
-| Auto-review rule | data kind `auto-review` | [criteria.ts](contracts/criteria.ts) | `criteria` | the five seeded rules |
-| Theme and brand pack | data (JSON Schema) | [theme-pack.ts](contracts/theme-pack.ts) | `theming` | Light, Dark, a sample client pack |
+| Source connector | code | [source-connector.ts](../../packages/contracts/src/source-connector.ts) | `connectors` | GitHub, Azure DevOps; fake platform (test tree) |
+| Review engine | code | [review-engine.ts](../../packages/contracts/src/review-engine.ts) | `agent-runner` | `claude -p`; fake engine (test tree) |
+| Ranking signal | code | [ranking-and-focus.ts](../../packages/contracts/src/ranking-and-focus.ts) | `ranking` | the nine signals |
+| Focus reason | code | [ranking-and-focus.ts](../../packages/contracts/src/ranking-and-focus.ts) | `focus` | the five reasons |
+| Notification channel | code | [notification-channel.ts](../../packages/contracts/src/notification-channel.ts) | `notifications` | desktop, digest |
+| Settings key | code | [settings.ts](../../packages/contracts/src/settings.ts) | `settings` | every section's keys |
+| Fact provider | code (new) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | providers in sync, facts, directory, conversations, metrics, review, agent-runner |
+| Criteria operator | code (new) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | `eq` … `countFiles` |
+| Urgency criterion | data kind `urgency` (+ code `SystemAlertSource`) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | the ten built-in criteria in `packs/builtin.json`; credential expiry, worker down, canary failed |
+| Auto-review rule | data kind `auto-review` | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | the five seeded rules |
+| Theme and brand pack | data (JSON Schema) | [theme-pack.ts](../../packages/contracts/src/theme-pack.ts) | `theming` | Light, Dark, a sample client pack |
 
-The nine extension points of the epic stay; two are now data kinds with a versioned schema, a registry, a built-in pack and a contract suite, which meets AC-F00-2.1. Ports that are not extension points but are versioned the same way: [logger](contracts/logger.ts), [activity](contracts/activity.ts), [job queue](contracts/job-queue.ts), [storage](contracts/storage.ts), [change events](contracts/change-events.ts), [actions](contracts/actions.ts). Shared types: [extension.ts](contracts/extension.ts). [ADR-0013](../../docs/adr/0013-extension-registry-and-versioning.md).
+The nine extension points of the epic stay; two are now data kinds with a versioned schema, a registry, a built-in pack and a contract suite, which meets AC-F00-2.1. Ports that are not extension points but are versioned the same way: [logger](../../packages/contracts/src/logger.ts), [activity](../../packages/contracts/src/activity.ts), [job queue](../../packages/contracts/src/job-queue.ts), [storage](../../packages/contracts/src/storage.ts), [change events](../../packages/contracts/src/change-events.ts), [actions](../../packages/contracts/src/actions.ts). Shared types: [extension.ts](../../packages/contracts/src/extension.ts). [ADR-0013](../../docs/adr/0013-extension-registry-and-versioning.md).
 
 ### How the F00 backlog maps to this plan
 

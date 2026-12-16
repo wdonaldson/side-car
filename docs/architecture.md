@@ -6,32 +6,63 @@ Status: **Accepted** (owner, 2026-12-16; see [ADR-0007](adr/0007-sections-and-de
 
 One developer, one machine. PR Review Dash runs locally with the user's own credentials, clones and AI engine. Nothing is hosted.
 
-```
-            ┌──────────────── the user's machine ────────────────┐
-  user ───► │ browser ──► PR Review Dash ──► local clones,       │
-            │                  │             worktree root      │
-            │                  ├──► OS keychain, PAT/SSH files  │
-            │                  └──► claude -p (or another engine)│
-            └──────────────────┼─────────────────────────────────┘
-                               ├──► GitHub / GitHub Enterprise
-                               ├──► Azure DevOps
-                               └──► the AI engine's endpoint
+```mermaid
+C4Context
+    title PR Review Dash: system context
+
+    Person(reviewer, "Reviewer", "Reviews pull requests on their own machine, with their own credentials")
+
+    Enterprise_Boundary(machine, "The user's machine") {
+        System(prdash, "PR Review Dash", "One ranked queue, Focus, in-app review and agentic pre-review; one local service and one SQLite file")
+        System_Ext(clones, "Local clones and worktree root", "The user's git repositories; one detached worktree per reviewed PR")
+        System_Ext(secrets, "Credential stores", "OS keychain, PAT and SSH key files, gh and az logins; referenced, never copied")
+    }
+
+    System_Ext(github, "GitHub", "github.com, Enterprise Cloud and Server")
+    System_Ext(ado, "Azure DevOps", "Services and Server")
+    System_Ext(engine, "AI engine", "claude -p by default; other engines behind one interface")
+
+    Rel(reviewer, prdash, "Reviews with", "browser, loopback only")
+    Rel(prdash, github, "Reads PRs; posts only on a click", "HTTPS")
+    Rel(prdash, ado, "Reads PRs; posts only on a click", "HTTPS")
+    Rel(prdash, clones, "Fetches PR refs; creates and removes worktrees", "git")
+    Rel(prdash, secrets, "Reads a credential at the moment of use")
+    Rel(prdash, engine, "Runs an advisory review in a worktree", "child process")
 ```
 
 ## Containers and processes
 
-```
-browser (React SPA) ──HTTP/WS, loopback + token + Host/Origin──► prdash-service ──┐
-                                                                  reads, user     │
-                                                                  writes, enqueue,│   SQLite (WAL), one file:
-                                                                  tail events →WS │   job · change_event ·
-                                                                                  │   cost_ledger · activity ·
-                                              prdash-worker ──────────────────────┘   worker_heartbeat · cache
-                                              scheduler, sync, consumers, criteria,
-                                              agent runs, digest, housekeeping
-                                                     │ spawns a fresh process per run
-                                                     ▼
-                                              git · claude -p in <worktreeRoot>/<repo>/pr-<n>
+```mermaid
+C4Container
+    title PR Review Dash: containers
+
+    Person(reviewer, "Reviewer")
+
+    System_Boundary(prdash, "PR Review Dash") {
+        Container(web, "Web app", "React, Vite", "Queue, Focus, review, settings; sees only packages/shared")
+        Container(service, "prdash-service", "Node 22, Fastify", "Loopback API with launch token and Host/Origin checks; user writes; enqueues jobs; tails change events to the WebSocket")
+        Container(worker, "prdash-worker", "Node 22", "Scheduler, sync, event consumers, criteria, agent runs, digest, housekeeping")
+        ContainerDb(db, "SQLite file", "better-sqlite3, WAL", "job, change_event, cost_ledger, activity, worker_heartbeat, cache; the only channel between service and worker")
+        Container(launcher, "prdash launcher", "Node, PM2", "start, stop, open, pause, resume, logs, diag, autostart")
+    }
+
+    System_Ext(github, "GitHub", "REST and GraphQL")
+    System_Ext(ado, "Azure DevOps", "REST")
+    System_Ext(git, "git and worktrees", "Clones and one detached worktree per PR")
+    System_Ext(engine, "AI engine", "claude -p in the worktree, sandboxed")
+
+    Rel(reviewer, web, "Uses")
+    Rel(web, service, "HTTP and WebSocket", "loopback")
+    Rel(service, db, "Reads; enqueues jobs; user writes")
+    Rel(worker, db, "Leases jobs; appends change events")
+    Rel(launcher, service, "Starts under PM2")
+    Rel(launcher, worker, "Starts under PM2")
+    Rel(worker, github, "Polls", "HTTPS")
+    Rel(worker, ado, "Polls", "HTTPS")
+    Rel(service, github, "Posts after a click", "HTTPS")
+    Rel(service, ado, "Posts after a click", "HTTPS")
+    Rel(worker, git, "Fetches; creates worktrees")
+    Rel(worker, engine, "Spawns a fresh process per run")
 ```
 
 - **PM2** runs two apps in fork mode, one instance each: `prdash-service` and `prdash-worker` ([ADR-0008](adr/0008-process-model-and-job-queue.md)). `prdash run` runs both in one process without PM2.
@@ -50,12 +81,12 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
 | 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
 | 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
-| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5 | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
+| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5, F13 (US4; owner decision 9) | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
 | 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
-| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F02, F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
-| 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02 | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F01 (US5), F02 (US5), F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
+| 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02, F03 (ownership matching) | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
 | 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage | whose-turn | `e2e/conversations` | `prdash:conversations` |
 | 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` | `prdash:metrics` |
 | 5 | `agent-runner` | Engines, sandbox, canary, queue admission, cost ledger, findings, auto-review triggers | `review_run`, `finding`, `cost_ledger`, `prompt_preset` | F09, F10 | workspace, facts, criteria, settings, credentials, activity, storage | estimates, caps, reservations, parsing, trigger matching | `e2e/agent-runner` | `prdash:agent-runner` |
@@ -69,6 +100,75 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | web | `shell` | Frame, navigation stack, keyboard model, system states, confirm dialog | none | F18 | theming, shared | navigation stack, key routing | `e2e/shell` | `prdash:shell` |
 
 Namespace examples: `prdash:sync:scheduler`, `prdash:agent-runner:cost`, `prdash:workspace:worktree`, `prdash:storage:migrate`, `prdash:service:http`, `prdash:web:focus`.
+
+### Component view
+
+Each box is a section; the arrows are the `dependsOn` edges of `sections.json` between tiers (a section may import any lower tier, and the same-tier edges drawn). Every section also imports `core`, `contracts` and `shared` as its tier allows, and nothing imports `service`, which composes the rest. The exact list for each section is the "May depend on" column above.
+
+```mermaid
+flowchart TB
+    subgraph T7["Tier 7: composition and delivery"]
+        notifications
+        service
+    end
+    subgraph T6["Tier 6: decide and act"]
+        ranking
+        focus
+        actions
+    end
+    subgraph T5["Tier 5: review and agents"]
+        agent-runner
+        review
+    end
+    subgraph T4["Tier 4: derived facts"]
+        directory
+        facts
+        conversations
+        metrics
+    end
+    subgraph T3["Tier 3: sync"]
+        sync
+    end
+    subgraph T2["Tier 2: platforms and workspace"]
+        connectors
+        workspace
+    end
+    subgraph T1["Tier 1: foundations"]
+        storage
+        credentials
+        settings
+        criteria
+        activity
+    end
+    subgraph WEB["Web (sees only shared)"]
+        shell
+        theming
+    end
+    PKG["packages: core, contracts, shared"]
+
+    T7 -->|imports lower tiers| T6
+    T6 --> T5
+    T5 --> T4
+    T4 --> T3
+    T3 --> T2
+    T2 --> T1
+    T1 --> PKG
+    focus --> ranking
+    review --> agent-runner
+    facts --> directory
+    conversations --> directory
+    conversations --> facts
+    metrics --> directory
+    credentials --> storage
+    settings --> storage
+    activity --> storage
+    criteria --> settings
+    shell --> theming
+    theming --> PKG
+    shell --> PKG
+```
+
+The tiers are drawn as groups because each section depends on a different subset of the tiers below it; the table lists them one by one. [ADR-0007](adr/0007-sections-and-dependency-rule.md).
 
 ## The dependency rule
 
@@ -168,7 +268,20 @@ Where a concept has no equivalent on one platform, the connector's capabilities 
 | F17 Views and criteria | criteria | facts, ranking, focus, agent-runner, actions |
 | F18 App shell | shell | theming, every section's screens |
 
-Behaviour with no epic yet: teams and identity (`directory`), the Activity view (`activity`), the diagnostics bundle (`service`). See owner decisions 6 and 9.
+### Behaviour that had no home epic
+
+Decided on 2026-12-16 ([owner decisions](../specs/000-architecture-foundation/owner-decisions.md) 6 and 9, issues #143, #154, #155, #156):
+
+| Behaviour | Section | Home epic |
+|---|---|---|
+| Identity: who the user is on each source, and one person across platforms | `directory` | F01 (US5) |
+| App teams spanning platforms, seeded from platform teams and groups | `directory` | F02 (US5) |
+| The Activity log and its view | `activity` | F13 (US4) |
+| The diagnostics bundle | `service` (with `activity` for the entries) | F13 (US4, AC-F13-4.3) |
+
+### Every AC has an owner
+
+[docs/architecture/ac-owners.md](architecture/ac-owners.md) maps every acceptance criterion of F01 to F18 to the section that owns it (AC-F00-1.2). `npm run check:docs` fails when an AC has no owning section; `npm run ac-owners:refresh` rebuilds the file from the epics on GitHub.
 
 ## Repository layout (after the M0 scaffold)
 
@@ -193,4 +306,4 @@ scripts/                checks and tooling
 
 ## Decisions
 
-[ADR index](adr/README.md). Stack: [0001](adr/0001-tech-stack.md). Local-first: [0002](adr/0002-local-first-sqlite.md). Worktrees: [0003](adr/0003-claude-p-in-worktrees.md). No auto-post: [0004](adr/0004-never-auto-post.md). Secrets: [0005](adr/0005-secrets-by-reference.md). Scope cascade: [0006](adr/0006-settings-scope-cascade.md). Sections: [0007](adr/0007-sections-and-dependency-rule.md). Processes: [0008](adr/0008-process-model-and-job-queue.md). Background work: [0009](adr/0009-background-operations-lifecycle.md). Storage: [0010](adr/0010-storage-ports-ids-and-migrations.md). Events: [0011](adr/0011-change-event-pipeline.md). Writes: [0012](adr/0012-api-and-click-only-write-path.md). Extensions: [0013](adr/0013-extension-registry-and-versioning.md). Criteria: [0014](adr/0014-criteria-engine.md). Cost: [0015](adr/0015-agent-cost-ledger-and-budgets.md). Sandbox: [0016](adr/0016-agent-sandbox-hardening.md). Logging and Activity: [0017](adr/0017-logging-correlation-and-activity.md). Testing: [0018](adr/0018-testing-by-section-and-ac-traceability.md). Hosted seam: [0019](adr/0019-hosted-seam.md). Packaging: [0020](adr/0020-packaging-upgrades-and-versioning.md).
+[ADR index](adr/README.md). Stack: [0001](adr/0001-tech-stack.md). Local-first: [0002](adr/0002-local-first-sqlite.md). Worktrees: [0003](adr/0003-claude-p-in-worktrees.md). No auto-post: [0004](adr/0004-never-auto-post.md). Secrets: [0005](adr/0005-secrets-by-reference.md). Scope cascade: [0006](adr/0006-settings-scope-cascade.md). Sections: [0007](adr/0007-sections-and-dependency-rule.md). Processes: [0008](adr/0008-process-model-and-job-queue.md). Background work: [0009](adr/0009-background-operations-lifecycle.md). Storage: [0010](adr/0010-storage-ports-ids-and-migrations.md). Events: [0011](adr/0011-change-event-pipeline.md). Writes: [0012](adr/0012-api-and-click-only-write-path.md). Extensions: [0013](adr/0013-extension-registry-and-versioning.md). Criteria: [0014](adr/0014-criteria-engine.md). Cost: [0015](adr/0015-agent-cost-ledger-and-budgets.md). Sandbox: [0016](adr/0016-agent-sandbox-hardening.md). Logging and Activity: [0017](adr/0017-logging-correlation-and-activity.md). Testing: [0018](adr/0018-testing-by-section-and-ac-traceability.md). Hosted seam: [0019](adr/0019-hosted-seam.md). Packaging: [0020](adr/0020-packaging-upgrades-and-versioning.md). No telemetry: [0021](adr/0021-no-telemetry.md). Mocks and Storybook: [0022](adr/0022-mock-platforms-engine-and-storybook.md).

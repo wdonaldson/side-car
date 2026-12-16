@@ -67,7 +67,7 @@
       "tier": 1,
       "paths": ["server/src/sections/activity", "web/src/sections/activity", "e2e/activity"],
       "dependsOn": ["storage"],
-      "epics": ["F00"],
+      "epics": ["F00", "F13"],
       "namespace": "prdash:activity",
       "suites": {
         "unit": "activity",
@@ -127,7 +127,7 @@
       "tier": 4,
       "paths": ["server/src/sections/directory", "web/src/sections/directory", "e2e/directory"],
       "dependsOn": ["sync", "settings", "storage"],
-      "epics": ["F02", "F03", "F04", "F14"],
+      "epics": ["F01", "F02", "F03", "F04", "F14"],
       "namespace": "prdash:directory",
       "suites": {
         "unit": "directory",
@@ -142,7 +142,7 @@
       "tier": 4,
       "paths": ["server/src/sections/facts", "web/src/sections/facts", "e2e/facts"],
       "dependsOn": ["sync", "directory", "criteria", "settings", "storage"],
-      "epics": ["F02", "F04", "F05", "F08"],
+      "epics": ["F02", "F03", "F04", "F05", "F08"],
       "namespace": "prdash:facts",
       "suites": {
         "unit": "facts",

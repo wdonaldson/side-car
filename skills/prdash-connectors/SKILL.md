@@ -5,9 +5,9 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
 
 # GitHub and Azure DevOps connectors
 
-- **One contract.** Both connectors implement `server/connectors/contract` and map to its neutral types (`PullRequest`, `Thread`, `Comment`, `Check`, `Reviewer`, `Vote`, `Iteration`, `WorkItemLink`). Feature code never imports a platform client. Add a concept to the contract first, in its own PR, with contract tests.
+- **One contract.** Both connectors implement `packages/contracts/src/source-connector.ts` (the `connectors` section implements it) and map to its neutral types (`PullRequest`, `Thread`, `Comment`, `Check`, `Reviewer`, `Vote`, `Iteration`, `WorkItemLink`). Feature code never imports a platform client. Add a concept to the contract first, in its own PR, with contract tests.
 - **Both platforms.** A new capability lands for both, or the spec says why one can't, and the neutral field is optional.
-- **Fixtures, not live calls, in tests.** Record responses with secrets scrubbed into `fixtures/github/` and `fixtures/ado/`. Live-API contract tests run only when `approved-for-ci` is added.
+- **Fixtures, not live calls, in tests.** Record responses with secrets scrubbed into the mock platforms' recorded fixtures (`mocks/github`, `mocks/ado`). Live-API contract tests are opt-in and never part of `npm run ci`.
 - **Rate limits.**
   - GitHub: prefer GraphQL; read `rateLimit { cost remaining resetAt }`; honour secondary limits with backoff.
   - ADO: honour `Retry-After` and `X-RateLimit-*`.
@@ -17,6 +17,6 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
   - GitHub CODEOWNERS: the last matching rule wins, and team membership comes from the API.
   - ADO: required-reviewer policies matched by path filter, with group membership resolved.
 - **Posting** (comments, votes, merges) only happens from a user action ([ADR-0004](../../docs/adr/0004-never-auto-post.md)). The connector method takes an explicit `actionId` from the UI request, so nothing can post without one.
-- **Credentials** come from `server/credentials` per scope. Never read env vars or files directly.
+- **Credentials** come from `server/src/sections/credentials` per scope. Never read env vars or files directly.
 
 Platform mapping table: [docs/architecture.md](../../docs/architecture.md#platform-differences-the-model-hides).
