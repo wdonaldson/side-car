@@ -67,6 +67,7 @@ export const Default: Story = {
 };
 
 export const WithFooter: Story = {
+  tags: ['snapshot'],
   render: () => (
     <Demo
       title="Assign reviewer"

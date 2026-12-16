@@ -29,6 +29,7 @@ npm run affected        # print which sections and projects your change touches 
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you
 npm run e2e             # every Playwright project, against the built web shell served by the local service
 npm run e2e:affected    # only the affected Playwright projects
+npm run perf           # the timing budgets (cold start, memory, queue render); slow, not part of ci. See docs/architecture/quality-attributes.md
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 

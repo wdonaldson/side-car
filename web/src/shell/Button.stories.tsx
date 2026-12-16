@@ -85,6 +85,7 @@ export const RightToLeft: Story = {
 };
 
 export const AllVariants: Story = {
+  tags: ['snapshot'],
   render: () => (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
       <Button>Default</Button>
