@@ -38,7 +38,24 @@ export interface ArchRow {
   dependsOn: string[];
   epics: string[];
   proof: ArchProof;
+  /** The log namespace column, `prdash:<section>`. */
+  namespace: string;
+  /** Required columns whose cell is empty in this row. */
+  empty: string[];
 }
+
+/** The columns AC-F00-8.1 requires of every section row. */
+export const REQUIRED_COLUMNS = [
+  'Tier',
+  'Section',
+  'Responsibility',
+  'Owns (data)',
+  'Epics',
+  'May depend on',
+  'Test-first scope',
+  'Proof suite',
+  'Log namespace',
+] as const;
 
 /** Packages every section may import (ADR-0007 rule 1); web sections may import only `shared`. */
 const PACKAGES = new Set(['core', 'contracts', 'shared']);
@@ -91,7 +108,14 @@ export function parseArchitectureTable(markdown: string): ArchRow[] {
     }
     const cells = splitRow(line);
     if (columns === undefined) {
-      if (cells.includes('Tier') && cells.includes('Section')) columns = cells;
+      if (cells.includes('Tier') && cells.includes('Section')) {
+        for (const name of REQUIRED_COLUMNS) {
+          if (!cells.includes(name)) {
+            throw new Error(`The Sections table in ${ARCHITECTURE_DOC} has no "${name}" column (AC-F00-8.1 needs ${REQUIRED_COLUMNS.map((c) => `"${c}"`).join(', ')}).`);
+          }
+        }
+        columns = cells;
+      }
       continue;
     }
     if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
@@ -103,6 +127,8 @@ export function parseArchitectureTable(markdown: string): ArchRow[] {
       dependsOn: parseDependsOn(at('May depend on')),
       epics: [...new Set(at('Epics').match(/F\d{2}/g) ?? [])].sort(),
       proof: parseProof(at('Proof suite')),
+      namespace: strip(at('Log namespace')),
+      empty: REQUIRED_COLUMNS.filter((name) => strip(at(name)) === ''),
     });
   }
   if (rows.length === 0) throw new Error(`The Sections table in ${ARCHITECTURE_DOC} has no rows.`);
@@ -260,6 +286,12 @@ export function checkAgainstArchitecture(manifest: Manifest, rows: ArchRow[]): s
       if (!s.epics.includes(epic)) problems.push(`section "${s.id}": epics lack "${epic}", which the table lists. ${fixBoth}`);
     }
 
+    for (const name of row.empty) {
+      problems.push(`section "${s.id}": the "${name}" cell is empty in ${doc}. Fix: fill it in (AC-F00-8.1 needs every column for every section).`);
+    }
+    if (s.namespace !== row.namespace && row.namespace !== '') {
+      problems.push(`section "${s.id}": namespace is "${s.namespace}" in ${MANIFEST} but "${row.namespace}" in ${doc}. ${fixBoth}`);
+    }
     if (s.namespace !== `prdash:${s.id}`) {
       problems.push(`section "${s.id}": namespace is "${s.namespace}", expected "prdash:${s.id}". Fix: set namespace to "prdash:${s.id}" (constitution XI).`);
     }
