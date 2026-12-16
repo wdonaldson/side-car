@@ -10,7 +10,7 @@
  * if one is present. To scan your own data: `npm run check:secrets -- ~/.review-queue`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOKEN_PATTERNS } from '@prdash/core';
 
@@ -37,7 +37,7 @@ const MAX_TEXT_BYTES = 100 * 1024 * 1024;
 const DEFAULT_ROOTS = ['.review-queue', 'fixtures', 'mocks/scenarios', 'e2e/fixtures', 'server/test/fixtures'];
 
 export function defaultRoots(root: string): string[] {
-  const roots = DEFAULT_ROOTS.filter((r) => existsSync(join(root, r)));
+  const roots = DEFAULT_ROOTS.filter((r) => existsSync(resolve(root, r)));
   if (existsSync(join(root, 'mocks'))) {
     for (const d of readdirSync(join(root, 'mocks'))) if (existsSync(join(root, 'mocks', d, 'fixtures'))) roots.push(`mocks/${d}/fixtures`);
   }
@@ -110,13 +110,14 @@ function* walk(dir: string): Generator<string> {
 
 export async function scanRoots(root: string, roots: string[]): Promise<ScanResult> {
   const result: ScanResult = { findings: [], scanned: [], notes: [] };
-  const present = roots.filter((r) => existsSync(join(root, r)));
+  const present = roots.filter((r) => existsSync(resolve(root, r)));
   if (present.length === 0) {
     result.notes.push(`no data directory to scan (${roots.join(', ')}): no logs, databases or exports exist yet`);
     return result;
   }
   for (const r of present) {
-    const base = join(root, r);
+    // resolve: an absolute path stays as it is (on Windows it may be on another drive than the repository)
+    const base = resolve(root, r);
     const files = statSync(base).isDirectory() ? [...walk(base)] : [base];
     for (const file of files.sort()) {
       const shown = relative(root, file).split('\\').join('/');
@@ -142,7 +143,7 @@ export async function scanRoots(root: string, roots: string[]): Promise<ScanResu
 
 async function main(args: string[]): Promise<number> {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const roots = args.length > 0 ? args.map((a) => (isAbsolute(a) ? relative(root, a) : a)) : defaultRoots(root);
+  const roots = args.length > 0 ? args : defaultRoots(root);
   const res = await scanRoots(root, roots);
   for (const note of res.notes) process.stdout.write(`check:secrets note: ${note}\n`);
   if (res.findings.length > 0) {
