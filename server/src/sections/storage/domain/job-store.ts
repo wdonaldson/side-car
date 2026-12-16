@@ -46,8 +46,12 @@ export interface JobTx {
   findOpenByDedupe(key: string): JobRow | undefined;
   /** The next job to lease: state queued, deferred or waiting, `notBefore <= now`, one of `kinds`; lowest priority number, then `notBefore`, then `createdAt`, then id. */
   nextReady(kinds: readonly string[], now: number): JobRow | undefined;
+  /** The next ready jobs in lease order (same rules as `nextReady`), up to `limit`, without leasing them. */
+  readyList(kinds: readonly string[], now: number, limit: number): JobRow[];
   /** Held jobs whose lease ran out (`leaseExpiresAt <= now`). */
   expiredLeases(now: number): JobRow[];
+  /** Every held job (leased, running or cancel_requested), expired or not. */
+  held(): JobRow[];
   /** Open jobs whose dedupe key starts with `prefix` (plain text: no wildcards). */
   openByDedupePrefix(prefix: string): JobRow[];
   list(filter: { state?: JobState; kind?: string }): JobRow[];

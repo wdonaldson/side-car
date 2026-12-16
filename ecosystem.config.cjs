@@ -27,6 +27,8 @@ const common = {
   max_restarts: 50,
   out_file: nowhere,
   time: false,
+  // A second instance on the same data dir exits with 75 (ADR-0009): stop it, do not restart it in a loop.
+  stop_exit_codes: [75],
 };
 
 module.exports = {

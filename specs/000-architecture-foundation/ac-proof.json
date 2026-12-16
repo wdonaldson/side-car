@@ -73,10 +73,22 @@
         "ref": "server/src/sections/activity/test/diagnostics.test.ts"
       }
     ],
+    "AC-F00-9.2": [
+      {
+        "kind": "integration",
+        "ref": "server/src/sections/service/test/recovery.test.ts"
+      }
+    ],
     "AC-F00-9.3": [
       {
         "kind": "unit",
-        "ref": "server/src/sections/agent-runner/test/cost.test.ts"
+        "ref": "server/src/sections/agent-runner/test/cost-ledger.test.ts"
+      }
+    ],
+    "AC-F00-9.4": [
+      {
+        "kind": "integration",
+        "ref": "server/src/sections/service/test/background-pm2.test.ts"
       }
     ]
   }

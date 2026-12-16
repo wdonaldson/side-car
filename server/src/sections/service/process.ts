@@ -1,32 +1,72 @@
 import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
-import type { JobRecord } from '@prdash/contracts';
+import type { ActivityData, BackgroundGate, GateDecision, JobAdmission, JobHandler, JobRecord, Lease, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AddressInfo } from 'node:net';
 import { buildApp } from '../../app.js';
-import { MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, openStorage } from '../storage/index.js';
+import { CancelRequestedError, LeaseLostError, MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, dispatchLease, openStorage, readPrincipalId, type Db, type JobQueueAdmin } from '../storage/index.js';
+import { alwaysOpen } from './background-gate.js';
+import { startupCleanup, type CleanupReport } from './cleanup.js';
 import { runDir, serviceInfoPath } from './data-dir.js';
+import { acquireLock } from './lock.js';
+import { isPaused } from './pause.js';
+import { realProcessOps, type ProcessOps } from './processes.js';
 
 /** The bodies of the two PM2 apps (ADR-0008): `bin/service.ts` and `bin/worker.ts` only read the environment and call these. */
 
 
 export const HEARTBEAT_MS = 15_000;
 
+export interface WorkerHandler extends JobHandler {
+  /**
+   * The gate scope when this job is unattended work that must respect active hours (sync, an auto-review), or null for
+   * a manual action, which never goes through the gate (owner decision on #152).
+   */
+  gate?(job: JobRecord): ScopeRef | null;
+  /** The cost admission for a job about to start: reserve in the ledger, or defer or skip it with a reason. Runs in the lease transaction. */
+  admit?(job: JobRecord): JobAdmission;
+  /** False for work that continues while everything is paused (sync, by setting). Default true: pause cancels it. */
+  pausable?: boolean;
+}
+
 export interface WorkerDeps {
   dataDir: string;
   appVersion: string;
   now: () => number;
   logs: LoggerFactory;
+  handlers?: WorkerHandler[];
+  /** Handlers that need the worker's database (a cost ledger on the same connection as the queue, so settling joins the job's transaction). */
+  handlerFactory?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => WorkerHandler[];
+  gate?: BackgroundGate;
+  /** Jobs run at once. Default 1, at most 4. */
+  concurrency?: number;
+  leaseMs?: number;
   heartbeatMs?: number;
+  pollMs?: number;
   /** Runs `fn` every `ms` and returns a function that stops it. Replaced in tests. */
   schedule?: (fn: () => void, ms: number) => () => void;
+  processes?: ProcessOps;
+  pid?: number;
+  worktreeRoot?: string;
+  registeredWorktrees?: () => readonly string[];
+  /** Where the worker's Activity entries go (`system: paused`, `worker-recovered`, a locked credential). */
+  activity?: (data: ActivityData) => Promise<void>;
 }
 
 export interface WorkerHandle {
-  /** Jobs whose lease had expired, put back on the queue (or failed) at start-up. */
+  /** Jobs a dead worker held, put back on the queue (or failed as poison) at start-up. */
   recovered: JobRecord[];
-  stop(): Promise<void>;
+  cleanup: CleanupReport;
+  queue: JobQueueAdmin;
+  register(handler: WorkerHandler): void;
+  /** One scheduling pass: pause, wake, drain and gate checks, then leases up to the concurrency. The timer calls it. */
+  poll(): Promise<void>;
+  /** Resolves when no job is running. */
+  idle(): Promise<void>;
+  /** Stops leasing, lets running jobs finish for `graceMs`, aborts the rest (their leases are recovered on the next start), releases the lock. */
+  stop(opts?: { graceMs?: number }): Promise<void>;
 }
 
 const everyReal = (fn: () => void, ms: number): (() => void) => {
@@ -34,30 +74,203 @@ const everyReal = (fn: () => void, ms: number): (() => void) => {
   return () => clearInterval(t);
 };
 
+const MAX_CONCURRENCY = 4;
+const WAKE_FACTOR = 3;
+const DEFAULT_LEASE_MS = 60_000;
+const DEFAULT_GRACE_MS = 15_000;
+const HOUR_MS = 3_600_000;
+
 export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   const log = deps.logs.log('prdash:service:worker');
-  // The launcher migrated the database before PM2 started this process; a worker never migrates.
-  const { db } = await openStorage({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion, now: deps.now, migrate: false, logs: deps.logs });
-  const ulid = createUlids({ now: deps.now });
-  const queue = createJobQueue({ store: createSqliteJobStore(db), now: deps.now, ulid });
+  const processes = deps.processes ?? realProcessOps;
+  const pid = deps.pid ?? process.pid;
+  const schedule = deps.schedule ?? everyReal;
+  const gate = deps.gate ?? alwaysOpen;
+  const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS;
+  const leaseMs = deps.leaseMs ?? DEFAULT_LEASE_MS;
+  const concurrency = Math.max(1, Math.min(deps.concurrency ?? 1, MAX_CONCURRENCY));
+  const now = deps.now;
+  const note = (data: ActivityData): void => void deps.activity?.(data).catch((e: unknown) => log.warn('activity.failed', { error: e instanceof Error ? e.message : String(e) }));
 
-  // Start-up cleanup, first step (ADR-0009): expired leases go back to queued once, or fail as poison.
-  const recovered = await queue.recoverExpired('worker-start');
+  // One worker per data dir. A second one throws AnotherInstanceError; the bin exits with EXIT_ANOTHER_INSTANCE.
+  mkdirSync(runDir(deps.dataDir), { recursive: true });
+  const lock = acquireLock({ path: join(runDir(deps.dataDir), 'worker.lock'), name: 'worker', pid, processes, now });
+  let db: Db;
+  try {
+    // The launcher migrated the database before PM2 started this process; a worker never migrates.
+    ({ db } = await openStorage({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion, now, migrate: false, logs: deps.logs }));
+  } catch (e) {
+    lock.release();
+    throw e;
+  }
+  const ulid = createUlids({ now });
+  const queue = createJobQueue({ store: createSqliteJobStore(db), now, ulid });
+  const handlers = [...(deps.handlers ?? []), ...(deps.handlerFactory?.({ db, ulid, principal: { id: readPrincipalId(db), kind: 'local' } }) ?? [])];
+
+  // Start-up cleanup, before anything is leased (ADR-0009).
+  const cleanup = await startupCleanup({
+    queue, processes, now, log,
+    worktreeRoot: deps.worktreeRoot ?? join(deps.dataDir, 'worktrees'),
+    registeredWorktrees: deps.registeredWorktrees ?? (() => []),
+    tempRoots: [join(deps.dataDir, 'tmp')],
+  });
+  const recovered = cleanup.recoveredJobs;
   log.info('worker.recovered', { count: recovered.length, jobs: recovered.map((j) => ({ id: j.id, state: j.state, attempt: j.attempt })) });
+  const cleaned = [
+    recovered.length > 0 && `${recovered.length} job${recovered.length === 1 ? '' : 's'} recovered`,
+    cleanup.killedOrphans.length > 0 && `${cleanup.killedOrphans.length} orphan process${cleanup.killedOrphans.length === 1 ? '' : 'es'} stopped`,
+    cleanup.removedWorktrees.length > 0 && `${cleanup.removedWorktrees.length} worktree${cleanup.removedWorktrees.length === 1 ? '' : 's'} removed`,
+    cleanup.removedTemp.length > 0 && `${cleanup.removedTemp.length} temp folder${cleanup.removedTemp.length === 1 ? '' : 's'} removed`,
+  ].filter((x): x is string => typeof x === 'string');
+  if (cleaned.length > 0) note({ kind: 'system', event: 'worker-recovered', detail: cleaned.join(', ') });
 
   const instanceId = ulid();
-  const heartbeat = createHeartbeatWriter(db, deps.now);
-  heartbeat.register(instanceId, process.pid, deps.appVersion);
-  const cancel = (deps.schedule ?? everyReal)(() => heartbeat.beat(instanceId), deps.heartbeatMs ?? HEARTBEAT_MS);
-  log.info('worker.started', { instanceId, pid: process.pid });
+  const heartbeat = createHeartbeatWriter(db, now);
+  heartbeat.register(instanceId, pid, deps.appVersion);
+
+  interface Running { lease: Lease; handler: WorkerHandler; controller: AbortController; done: Promise<void> }
+  const active = new Map<string, Running>();
+  let lastPoll = now();
+  let paused = isPaused(deps.dataDir);
+  let stopped = false;
+  let polling: Promise<void> | null = null;
+  const byKind = (kind: string): WorkerHandler | undefined => handlers.find((h) => h.kind === kind);
+
+  const beat = (): void => {
+    heartbeat.beat(instanceId);
+    for (const run of active.values()) {
+      run.lease.heartbeat().catch((e: unknown) => {
+        if (e instanceof CancelRequestedError || e instanceof LeaseLostError) run.controller.abort();
+        else log.warn('lease.heartbeat-failed', { job: run.lease.job.id, error: e instanceof Error ? e.message : String(e) });
+      });
+    }
+  };
+  const cancelBeat = schedule(beat, heartbeatMs);
+
+  /**
+   * The gate's answers for this pass, by scope key. The gate is asked (async) before the lease, for the jobs that are next
+   * in line; the lease transaction itself is synchronous and only reads the answers.
+   */
+  let decisions = new Map<string, GateDecision>();
+  async function askGate(kinds: readonly string[]): Promise<void> {
+    decisions = new Map();
+    for (const job of await queue.peekReady(kinds, 25)) {
+      const scope = byKind(job.kind)?.gate?.(job);
+      if (!scope || decisions.has(scope.key)) continue;
+      const decision = await gate.allow(now(), scope);
+      decisions.set(scope.key, decision);
+      if (decision.allowed && decision.catchUp) log.info('gate.catch-up', { scope: scope.key });
+    }
+  }
+
+  /** Gate first (active hours), then the handler's own admission (cost). Both run inside the lease transaction. */
+  const admit = (job: JobRecord): JobAdmission => {
+    const handler = byKind(job.kind);
+    if (!handler) return { run: false, action: 'skip', reason: `no handler for ${job.kind}` };
+    const scope = handler.gate?.(job);
+    if (scope) {
+      const decision = decisions.get(scope.key);
+      if (decision === undefined) return { run: false, action: 'defer', reason: 'checking active hours', notBefore: now() + 1000 }; // queued since the gate was asked
+      if (!decision.allowed) return { run: false, action: 'defer', reason: 'outside active hours', notBefore: decision.until ?? now() + HOUR_MS };
+    }
+    return handler.admit?.(job) ?? { run: true };
+  };
+
+  function start(lease: Lease, handler: WorkerHandler): void {
+    const controller = new AbortController();
+    const entry: Running = { lease, handler, controller, done: Promise.resolve() };
+    entry.done = dispatchLease(lease, handler, controller.signal, {
+      now,
+      onWaiting: (job, reason, first) => {
+        log.info('job.waiting', { job: job.id, kind: job.kind, reason, first });
+        if (first && reason === 'credential') note({ kind: 'credentials', ref: job.kind, event: 'unavailable' });
+      },
+    })
+      .catch((e: unknown) => log.error('job.dispatch-failed', { job: lease.job.id, kind: lease.job.kind, error: e instanceof Error ? e.message : String(e) }))
+      .finally(() => {
+        active.delete(lease.job.id);
+      });
+    active.set(lease.job.id, entry);
+  }
+
+  async function pass(): Promise<void> {
+    const t = now();
+    // A gap over three heartbeats means the machine slept: keep our leases, and let waits that sleep may have cured retry.
+    if (t - lastPoll > WAKE_FACTOR * heartbeatMs) {
+      log.info('worker.woke', { gapMs: t - lastPoll, running: active.size });
+      heartbeat.beat(instanceId);
+      await Promise.all([...active.values()].map((r) => r.lease.heartbeat().catch(() => undefined)));
+      await queue.wakeWaiting('network');
+      await queue.wakeWaiting('power');
+    }
+    lastPoll = t;
+
+    const nowPaused = isPaused(deps.dataDir);
+    if (nowPaused && !paused) {
+      const pausable = [...active.values()].filter((r) => r.handler.pausable !== false);
+      for (const r of pausable) {
+        await queue.cancel(r.lease.job.id, 'paused');
+        r.controller.abort();
+      }
+      log.info('worker.paused', { cancelled: pausable.length });
+      note({ kind: 'system', event: 'paused', detail: `Background work paused (PAUSE file): ${pausable.length} running ${pausable.length === 1 ? 'job' : 'jobs'} cancelled` });
+    } else if (!nowPaused && paused) {
+      await queue.wakeWaiting('paused');
+      log.info('worker.resumed', {});
+      note({ kind: 'system', event: 'resumed', detail: 'Background work resumed' });
+    }
+    paused = nowPaused;
+
+    if (stopped || heartbeat.isDraining(instanceId)) return;
+    const kinds = handlers.filter((h) => !paused || h.pausable === false).map((h) => h.kind);
+    if (kinds.length === 0) return;
+    await askGate(kinds);
+    while (active.size < concurrency) {
+      const lease = await queue.lease(kinds, `worker-${instanceId}`, leaseMs, admit);
+      if (!lease) break;
+      const handler = byKind(lease.job.kind);
+      if (handler) start(lease, handler);
+    }
+  }
+
+  const poll = (): Promise<void> => {
+    polling ??= pass().finally(() => {
+      polling = null;
+    });
+    return polling;
+  };
+  const cancelPoll = schedule(() => void poll().catch((e: unknown) => log.error('worker.poll-failed', { error: e instanceof Error ? e.message : String(e) })), deps.pollMs ?? 1000);
+  log.info('worker.started', { instanceId, pid, handlers: handlers.map((h) => h.kind) });
+
+  const idle = async (): Promise<void> => {
+    for (;;) {
+      await polling;
+      if (active.size === 0) return;
+      await Promise.all([...active.values()].map((r) => r.done));
+    }
+  };
 
   return {
     recovered,
-    async stop() {
-      cancel();
+    cleanup,
+    queue,
+    register: (h) => void handlers.push(h),
+    poll,
+    idle,
+    async stop(opts = {}) {
+      if (stopped) return;
+      stopped = true;
+      cancelPoll();
+      await polling;
+      const grace = opts.graceMs ?? DEFAULT_GRACE_MS;
+      const finished = Promise.all([...active.values()].map((r) => r.done));
+      await Promise.race([finished, new Promise<void>((r) => setTimeout(r, grace))]);
+      for (const r of active.values()) r.controller.abort(); // still running: the lease stays held and the next start recovers the job
+      await Promise.race([finished, new Promise<void>((r) => setTimeout(r, 1000))]);
+      cancelBeat();
       db.close();
+      lock.release();
       log.info('worker.stopped', { instanceId });
-      return Promise.resolve();
     },
   };
 }
@@ -70,6 +283,8 @@ export interface ServiceDeps {
   webRoot: string;
   now: () => number;
   logs: LoggerFactory;
+  pid?: number;
+  processes?: ProcessOps;
 }
 
 export interface ServiceHandle {
@@ -81,8 +296,16 @@ export interface ServiceHandle {
 export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   const log = deps.logs.log('prdash:service:http');
   const token = deps.token ?? randomBytes(24).toString('base64url');
+  // One service per data dir: it owns the port and the token file (ADR-0009).
+  mkdirSync(runDir(deps.dataDir), { recursive: true });
+  const lock = acquireLock({ path: join(runDir(deps.dataDir), 'service.lock'), name: 'service', pid: deps.pid ?? process.pid, processes: deps.processes ?? realProcessOps, now: deps.now });
   const app = await buildApp({ token, webRoot: deps.webRoot });
-  await app.listen({ host: LOOPBACK_HOST, port: deps.port });
+  try {
+    await app.listen({ host: LOOPBACK_HOST, port: deps.port });
+  } catch (e) {
+    lock.release();
+    throw e;
+  }
   const { port } = app.server.address() as AddressInfo;
   const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;
 
@@ -98,6 +321,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
     async stop() {
       rmSync(info, { force: true });
       await app.close();
+      lock.release();
       log.info('service.stopped', { port });
     },
   };

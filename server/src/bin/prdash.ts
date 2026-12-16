@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage } from '../sections/storage/index.js';
 import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
+import { isPaused, setPaused } from '../sections/service/pause.js';
+import { formatStatus, readStatus } from '../sections/service/status.js';
 import { APP_VERSION } from '../version.js';
 
 /**
@@ -130,6 +132,19 @@ async function logs(args: string[]): Promise<void> {
   }
 }
 
+/** Pause all: one file, read by the worker before every lease, so it works with the service down. Running agent jobs are cancelled. */
+function pauseAll(paused: boolean): void {
+  if (isPaused(dataDir) === paused) out(paused ? 'Background work is already paused.' : 'Background work is not paused.');
+  else {
+    setPaused(dataDir, paused);
+    out(paused ? 'Background work paused. Running agent reviews are being stopped. Run `prdash resume` to continue.' : 'Background work resumed.');
+  }
+}
+
+function status(): void {
+  out(formatStatus(readStatus({ dataDir, now: Date.now })));
+}
+
 const [command, ...rest] = process.argv.slice(2);
 switch (command) {
   case 'start':
@@ -141,7 +156,16 @@ switch (command) {
   case 'logs':
     await logs(rest);
     break;
+  case 'pause':
+    pauseAll(true);
+    break;
+  case 'resume':
+    pauseAll(false);
+    break;
+  case 'status':
+    status();
+    break;
   default:
-    fail('Usage: prdash <start|stop|logs [-n N] [-f]>');
+    fail('Usage: prdash <start|stop|status|pause|resume|logs [-n N] [-f]>');
 }
 process.exit(0);

@@ -29,12 +29,17 @@ export function createMemoryJobStore(): JobStore {
       return r && copy(r);
     },
     nextReady(kinds, now) {
-      const ready = [...rows.values()]
+      return tx.readyList(kinds, now, 1)[0];
+    },
+    readyList(kinds, now, limit) {
+      return [...rows.values()]
         .filter((r) => READY_STATES.includes(r.state) && r.notBefore <= now && kinds.includes(r.kind))
-        .sort((a, b) => a.priority - b.priority || a.notBefore - b.notBefore || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-      return ready[0] && copy(ready[0]);
+        .sort((a, b) => a.priority - b.priority || a.notBefore - b.notBefore || a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map(copy);
     },
     expiredLeases: (now) => [...rows.values()].filter((r) => HELD_STATES.includes(r.state) && r.leaseExpiresAt !== null && r.leaseExpiresAt <= now).map(copy),
+    held: () => [...rows.values()].filter((r) => HELD_STATES.includes(r.state)).map(copy),
     openByDedupePrefix: (prefix) => [...rows.values()].filter((r) => isOpen(r.state) && r.dedupeKey?.startsWith(prefix) === true).map(copy),
     list: (f) =>
       [...rows.values()]
