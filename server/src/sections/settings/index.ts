@@ -13,3 +13,4 @@ export { DEFAULT_ACTIVE_HOURS, DEFAULT_BUSINESS_HOURS, TIME_KEYS, createTimeMode
 export type { Detected, TimeModel } from './domain/time.js';
 export { createBackgroundGate, createCatchUpTracker, createFakeGate } from './domain/gate.js';
 export type { FakeGate } from './domain/gate.js';
+export { registerExtension } from './domain/extension.js';

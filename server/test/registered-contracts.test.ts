@@ -59,7 +59,8 @@ const wirings = [
 ];
 
 for (const wiring of wirings) {
-  const registries = Object.values(await createRegistrations(wiring.env)) as Registry<Registrable>[];
+  const { connectors, engines } = await createRegistrations(wiring.env);
+  const registries = [connectors, engines] as Registry<Registrable>[];
   const found = registries.flatMap((r) => r.list().map((e) => `${r.contract}:${e.id}`));
 
   describe(`registered implementations, ${wiring.name}`, () => {

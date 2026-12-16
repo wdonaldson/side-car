@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectors, createRegistrations, engines } from '../src/registrations.js';
+import { connectors, createRegistrations, engines, settingKeys } from '../src/registrations.js';
 
 describe('registrations', () => {
   it('exports one registry per wired contract, empty unless the mock engine is asked for', () => {
@@ -26,5 +26,11 @@ describe('registrations', () => {
     const before = process.env['PRDASH_ENGINE'];
     await createRegistrations({ PRDASH_ENGINE: 'mock' });
     expect(process.env['PRDASH_ENGINE']).toBe(before);
+  });
+
+  it('wires the settings keys: the time model\'s are there, and an extension\'s join them', async () => {
+    expect(settingKeys.list().map((d) => d.key)).toEqual(expect.arrayContaining(['time.activeHours', 'time.timeZone', 'time.businessHours', 'time.holidays']));
+    const { settingKeys: keys } = await createRegistrations({ PRDASH_ENGINE: 'mock' });
+    expect(keys.list().map((d) => d.key)).toEqual(settingKeys.list().map((d) => d.key)); // the mock engine adds none
   });
 });
