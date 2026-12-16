@@ -6,12 +6,14 @@ import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
 import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
-import { installLaunchGuard } from './sections/service/index.js';
+import { installLaunchGuard, type LaunchVerifier } from './sections/service/index.js';
 import { APP_VERSION, LICENCE } from './version.js';
 
 export interface AppOptions {
   /** Launch token; every request must carry it (query once, then cookie). */
   readonly token: string;
+  /** Accepts a one-time launch code (`prdash open`) in place of the token. */
+  readonly launch?: LaunchVerifier;
   /** Folder holding the built web shell (web/dist). */
   readonly webRoot: string;
   /** The write path. Without it the service has no write routes at all. Composed by the caller, never by a worker. */
@@ -30,7 +32,7 @@ export interface AppOptions {
 /** Builds the local service. Callers bind it to the loopback address only. */
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
-  await installLaunchGuard(app, { token: opts.token });
+  await installLaunchGuard(app, { token: opts.token, ...(opts.launch === undefined ? {} : { launch: opts.launch }) });
 
   app.get('/api/health', async () => ({ ok: true }));
   mountRoutes(app, [
