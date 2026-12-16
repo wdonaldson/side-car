@@ -19,4 +19,3 @@ test-results/
 .env.*
 .DS_Store
 reports/
-web/.storybook/storybook.lock
