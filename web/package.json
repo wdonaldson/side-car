@@ -8,7 +8,8 @@
     "build:harness": "vite build --mode harness",
     "build:watch": "vite build --watch",
     "storybook": "storybook dev -p 6006 --no-open",
-    "build-storybook": "storybook build -o dist/storybook"
+    "build-storybook": "storybook build -o dist/storybook",
+    "test:stories": "vitest run --config vitest.stories.config.ts"
   },
   "dependencies": {
     "@prdash/shared": "^0.0.0",
@@ -17,10 +18,13 @@
   },
   "devDependencies": {
     "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-vitest": "^11.0.7",
     "@storybook/react-vite": "^11.0.7",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
     "jsdom": "^31.3.0",
     "storybook": "^11.0.7"
   }

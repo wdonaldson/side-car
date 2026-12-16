@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useRef, type MouseEvent, type ReactNode } from 'react';
 import { LayoutModeContext, useWindowLayoutMode, type LayoutMode } from './layout-mode.js';
 import './ui.css';
 import './AppFrame.css';
@@ -8,14 +8,15 @@ export interface AppFrameProps {
   topBar: ReactNode;
   /** The screen. A SplitView placed directly inside fills the area. */
   children: ReactNode;
-  /** Pins the layout mode for everything inside (stories and tests); by default it follows the window. */
+  /** Pins the layout mode for everything inside (stories and tests); by default an outer pin, else the window. */
   mode?: LayoutMode;
 }
 
 /** The frame every screen sits in: a top bar slot and the main area, with a skip link and the layout mode. */
 export function AppFrame({ topBar, children, mode }: AppFrameProps) {
   const windowMode = useWindowLayoutMode();
-  const current = mode ?? windowMode;
+  const outer = useContext(LayoutModeContext);
+  const current = mode ?? outer ?? windowMode;
   const main = useRef<HTMLElement>(null);
   // Not an in-page hash link: the hash belongs to the app's own navigation (F18).
   const skip = (e: MouseEvent) => {

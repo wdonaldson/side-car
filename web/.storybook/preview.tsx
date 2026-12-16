@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import { useEffect } from 'react';
+import { LayoutModeContext, type LayoutMode } from '../src/shell/layout-mode.js';
 import '../src/theme/tokens.css';
 
 // Viewports are the three Playwright projects (phone 390, tablet 768, desktop 1440; constitution XII).
@@ -36,7 +37,15 @@ const preview: Preview = {
       useEffect(() => {
         document.documentElement.dataset['theme'] = theme;
       }, [theme]);
-      return <Story />;
+      // A story can pin the layout (parameters.layoutMode) so it renders the same whatever size the preview is.
+      const pinned = context.parameters['layoutMode'] as LayoutMode | undefined;
+      return pinned === undefined ? (
+        <Story />
+      ) : (
+        <LayoutModeContext.Provider value={pinned}>
+          <Story />
+        </LayoutModeContext.Provider>
+      );
     },
   ],
 };
