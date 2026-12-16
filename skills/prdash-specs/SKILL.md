@@ -38,7 +38,7 @@ An issue with an open dependency also gets `blocked`. Ready to pick = `agent-rea
 
 - Created only by `/speckit-github-pull <epic>` (folder number = feature number). The `github/` snapshot is never edited by hand.
 - `spec.md` follows `.specify/templates/overrides/spec-template.md`: Source, Constitution check, Visuals, user stories with the epic's AC IDs, requirements, Platform notes, Backlog, Out of scope.
-- Then `/speckit-clarify` → `/speckit-plan` (must pass the constitution check) → `/speckit-tasks` → `/speckit-implement` → `/speckit-converge`. `/speckit-github-sync` runs after tasks, implement and converge: tasks become sub-issues, bugs are filed, the board and the epic's Execution block are updated.
+- Then `/speckit-clarify` → spec gate (PO approves) → `/speckit-plan` (must pass the constitution check) → plan gate (PO approves) → `/speckit-tasks` → `/speckit-analyze` (no CRITICAL findings) → `/speckit-implement` → `/speckit-converge`, repeating implement and converge until converge reports Converged. A feature is not done until then. No feature code before its tasks are synced; every feature PR names its task id (`T###`) and issue. `/speckit-github-sync` runs after tasks, implement and converge: tasks become sub-issues, bugs are filed, the board and the epic's Execution block are updated.
 - A PR that changes behaviour updates `spec.md` in the same PR. A change of scope goes to the epic first.
 - Status: Draft → Specified → In progress → Shipped (vX.Y).
 
