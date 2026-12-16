@@ -1,0 +1,53 @@
+{
+  "id": "bug-wrong-comparison",
+  "category": "bug",
+  "description": "Comparison is inverted",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9004
+  },
+  "pr": {
+    "title": "Expire sessions",
+    "body": "Sessions older than the TTL expire.",
+    "files": [
+      {
+        "path": "src/auth/session.ts",
+        "patch": "@@ -31,1 +31,2 @@\n export const expired = (s: Session, now: number) =>\n+  s.createdAt + TTL_MS > now;"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/auth/session.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/auth/session.ts",
+        "line": 32,
+        "severity": "error",
+        "title": "Comparison is inverted",
+        "body": "This is true while the session is still valid, so live sessions are treated as expired."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/auth/session.ts",
+        "line": 32,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Comparison is inverted"
+      }
+    ]
+  }
+}

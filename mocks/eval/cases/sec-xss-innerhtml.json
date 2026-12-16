@@ -1,0 +1,53 @@
+{
+  "id": "sec-xss-innerhtml",
+  "category": "security",
+  "description": "Untrusted HTML is inserted",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9016
+  },
+  "pr": {
+    "title": "Render comment text",
+    "body": "Shows the comment body.",
+    "files": [
+      {
+        "path": "src/comments/render.ts",
+        "patch": "@@ -7,2 +7,3 @@\n export function show(el: HTMLElement, c: Comment) {\n+  el.innerHTML = c.body;\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 11000,
+      "out": 650
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/comments/render.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/comments/render.ts",
+        "line": 8,
+        "severity": "error",
+        "title": "Untrusted HTML is inserted",
+        "body": "Comment bodies come from users; innerHTML runs any script in them. Use textContent or sanitise."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/comments/render.ts",
+        "line": 8,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Untrusted HTML is inserted"
+      }
+    ]
+  }
+}

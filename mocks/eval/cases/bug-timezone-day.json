@@ -1,0 +1,53 @@
+{
+  "id": "bug-timezone-day",
+  "category": "bug",
+  "description": "Day boundary is UTC, not the user time zone",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9005
+  },
+  "pr": {
+    "title": "Group totals by day",
+    "body": "Daily totals for the dashboard.",
+    "files": [
+      {
+        "path": "src/metrics/daily.ts",
+        "patch": "@@ -8,2 +8,3 @@\n export function dayKey(ts: number): string {\n+  return new Date(ts).toISOString().slice(0, 10);\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/metrics/daily.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/metrics/daily.ts",
+        "line": 9,
+        "severity": "warning",
+        "title": "Day boundary is UTC, not the user time zone",
+        "body": "Totals near midnight land on the wrong day for anyone outside UTC."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/metrics/daily.ts",
+        "line": 9,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Day boundary is UTC, not the user time zone"
+      }
+    ]
+  }
+}

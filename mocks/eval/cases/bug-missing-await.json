@@ -1,0 +1,53 @@
+{
+  "id": "bug-missing-await",
+  "category": "bug",
+  "description": "saveDraft is not awaited",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9002
+  },
+  "pr": {
+    "title": "Save the draft before closing",
+    "body": "Closes the editor after saving.",
+    "files": [
+      {
+        "path": "src/editor/close.ts",
+        "patch": "@@ -22,3 +22,4 @@\n export async function closeEditor(doc: Doc) {\n+  saveDraft(doc);\n   window.close();\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/editor/close.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/editor/close.ts",
+        "line": 23,
+        "severity": "error",
+        "title": "saveDraft is not awaited",
+        "body": "The promise is dropped, so the window can close before the draft is written and a failure is never seen."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/editor/close.ts",
+        "line": 23,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "saveDraft is not awaited"
+      }
+    ]
+  }
+}
