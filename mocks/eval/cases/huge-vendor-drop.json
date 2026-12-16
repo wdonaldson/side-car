@@ -1,0 +1,27 @@
+{
+  "id": "huge-vendor-drop",
+  "category": "huge",
+  "description": "Over the size limit: skipped before the engine runs, with the reason.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9029
+  },
+  "pr": {
+    "title": "Vendor the charting library",
+    "body": "Large mechanical change.",
+    "files": [
+      {
+        "path": "vendor/index.js"
+      }
+    ],
+    "size": {
+      "files": 84,
+      "lines": 2300
+    }
+  },
+  "expect": {
+    "skip": {
+      "reasonIncludes": "too large"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "bug-leaked-handle",
+  "category": "bug",
+  "description": "File handle is never closed",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9006
+  },
+  "pr": {
+    "title": "Read the export file",
+    "body": "Streams rows from disk.",
+    "files": [
+      {
+        "path": "src/export/read.py",
+        "patch": "@@ -14,2 +14,3 @@\n def rows(path):\n+    f = open(path)\n     return [line.split(\",\") for line in f]"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/export/read.py"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/export/read.py",
+        "line": 15,
+        "severity": "warning",
+        "title": "File handle is never closed",
+        "body": "open() without a with-block leaves the descriptor open when the list is built; use a context manager."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/export/read.py",
+        "line": 15,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "File handle is never closed"
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@
     { "path": "packages/shared" },
     { "path": "mocks/shared" },
     { "path": "mocks/engine" },
+    { "path": "mocks/eval" },
     { "path": "mocks/ado" },
     { "path": "mocks/github" },
     { "path": "scripts" },

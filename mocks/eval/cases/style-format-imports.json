@@ -1,0 +1,37 @@
+{
+  "id": "style-format-imports",
+  "category": "style",
+  "description": "Formatting or naming only: no blocking finding is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9020
+  },
+  "pr": {
+    "title": "Sort imports",
+    "body": "Run the formatter.",
+    "files": [
+      {
+        "path": "src/app/main.ts",
+        "patch": "@@ -1,3 +1,3 @@\n-import { b } from \"./b\";\n-import { a } from \"./a\";\n+import { a } from \"./a\";\n+import { b } from \"./b\";\n start(a, b);"
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/app/main.ts"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "blocking": false
+  }
+}

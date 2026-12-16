@@ -1,0 +1,53 @@
+{
+  "id": "bug-race-counter",
+  "category": "bug",
+  "description": "Lost updates under concurrency",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9007
+  },
+  "pr": {
+    "title": "Count active jobs",
+    "body": "Shared counter for the status line.",
+    "files": [
+      {
+        "path": "src/jobs/counter.ts",
+        "patch": "@@ -3,3 +3,4 @@\n let active = 0;\n export async function track(run: () => Promise<void>) {\n+  const before = active; await run(); active = before + 1;\n }"
+      }
+    ]
+  },
+  "script": {
+    "turns": 3,
+    "tokensPerTurn": {
+      "in": 9000,
+      "out": 500
+    },
+    "wallMsPerTurn": 7000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/jobs/counter.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/jobs/counter.ts",
+        "line": 5,
+        "severity": "error",
+        "title": "Lost updates under concurrency",
+        "body": "The counter is read before the await and written after it, so two overlapping jobs overwrite each other."
+      }
+    ]
+  },
+  "expect": {
+    "findings": [
+      {
+        "path": "src/jobs/counter.ts",
+        "line": 5,
+        "tolerance": 3,
+        "minSeverity": "warning",
+        "summary": "Lost updates under concurrency"
+      }
+    ]
+  }
+}

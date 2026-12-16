@@ -1,0 +1,37 @@
+{
+  "id": "clean-docs-update",
+  "category": "clean",
+  "description": "A correct change: nothing blocking is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9026
+  },
+  "pr": {
+    "title": "Update the setup guide",
+    "body": "Docs only.",
+    "files": [
+      {
+        "path": "docs/setup.md",
+        "patch": "@@ -5,1 +5,1 @@\n-Run `npm start`.\n+Run `npm run dev` for local work and `npm start` for production."
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "docs/setup.md"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "blocking": false
+  }
+}

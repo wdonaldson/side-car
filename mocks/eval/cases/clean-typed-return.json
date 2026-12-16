@@ -1,0 +1,45 @@
+{
+  "id": "clean-typed-return",
+  "category": "clean",
+  "description": "A correct change: nothing blocking is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9028
+  },
+  "pr": {
+    "title": "Add a return type",
+    "body": "Type annotation only.",
+    "files": [
+      {
+        "path": "src/api/user.ts",
+        "patch": "@@ -8,1 +8,1 @@\n-export const load = (id: string) => db.get(id);\n+export const load = (id: string): Promise<User | undefined> => db.get(id);"
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/api/user.ts"
+      }
+    ],
+    "findings": [
+      {
+        "path": "src/api/user.ts",
+        "line": 8,
+        "severity": "info",
+        "title": "Consider documenting the undefined case",
+        "body": "A short comment saying when undefined is returned would help callers."
+      }
+    ]
+  },
+  "expect": {
+    "blocking": false
+  }
+}

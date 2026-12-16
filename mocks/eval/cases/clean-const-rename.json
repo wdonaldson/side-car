@@ -1,0 +1,37 @@
+{
+  "id": "clean-const-rename",
+  "category": "clean",
+  "description": "A correct change: nothing blocking is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9027
+  },
+  "pr": {
+    "title": "Name a magic number",
+    "body": "Same value.",
+    "files": [
+      {
+        "path": "src/jobs/timeout.ts",
+        "patch": "@@ -1,1 +1,2 @@\n+const TIMEOUT_MS = 30_000;\n-setTimeout(run, 30000);\n+setTimeout(run, TIMEOUT_MS);"
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/jobs/timeout.ts"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "blocking": false
+  }
+}

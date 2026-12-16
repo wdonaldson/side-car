@@ -1,0 +1,37 @@
+{
+  "id": "clean-add-test",
+  "category": "clean",
+  "description": "A correct change: nothing blocking is expected.",
+  "target": {
+    "repo": "acme/eval-set",
+    "number": 9023
+  },
+  "pr": {
+    "title": "Add a test for slugify",
+    "body": "Test only.",
+    "files": [
+      {
+        "path": "src/slug/slugify.test.ts",
+        "patch": "@@ -1,0 +1,2 @@\n+import { slugify } from \"./slugify\";\n+it(\"lowercases and dashes\", () => expect(slugify(\"Hello World\")).toBe(\"hello-world\"));"
+      }
+    ]
+  },
+  "script": {
+    "turns": 2,
+    "tokensPerTurn": {
+      "in": 6000,
+      "out": 250
+    },
+    "wallMsPerTurn": 5000,
+    "tools": [
+      {
+        "name": "Read",
+        "target": "src/slug/slugify.test.ts"
+      }
+    ],
+    "findings": []
+  },
+  "expect": {
+    "blocking": false
+  }
+}
