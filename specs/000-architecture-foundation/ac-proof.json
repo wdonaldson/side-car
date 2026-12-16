@@ -59,6 +59,16 @@
         "ref": "check:styles"
       }
     ],
+    "AC-F00-6.2": [
+      {
+        "kind": "check",
+        "ref": "check:budgets"
+      },
+      {
+        "kind": "unit",
+        "ref": "server/test/sync-rate-budget.test.ts"
+      }
+    ],
     "AC-F00-8.1": [
       {
         "kind": "check",
