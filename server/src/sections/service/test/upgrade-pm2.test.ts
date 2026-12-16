@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, openStorage, readDatabaseVersions, readWorkerHeartbeats } from '../../storage/index.js';
 import { serviceInfoPath } from '../data-dir.js';
-import { launcherEnv, prdashCli, until } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // ADR-0020: `prdash upgrade` and `prdash rollback`, through the real launcher and the real PM2, on a temp data dir.
 
@@ -22,6 +22,8 @@ const fresh = (): { dataDir: string; env: Record<string, string> } => {
 type Failure = { stdout?: string; stderr?: string; code?: number };
 const failure = (p: Promise<unknown>): Promise<Failure> => p.then(() => ({ code: 0 }), (e: Failure) => e);
 
+serialPm2();
+
 // Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
 describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollback', () => {
   it('upgrades an older database with a backup, restarts on the new code, and rolls back to the backup', async () => {
@@ -32,8 +34,8 @@ describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollbac
 
     const up = await prdashCli(env, 'upgrade', '--drain-timeout', '10');
     started.push(env);
-    expect(up.stdout).toMatch(/needs upgrading to schema 4/);
-    expect(up.stdout).toMatch(/Upgraded the database from version 2 to 4/);
+    expect(up.stdout).toMatch(new RegExp(`needs upgrading to schema ${MIGRATIONS.length}`));
+    expect(up.stdout).toMatch(new RegExp(`Upgraded the database from version 2 to ${MIGRATIONS.length}`));
     expect(up.stdout).toMatch(/prdash rollback --yes/);
     expect(readDatabaseVersions(dbPath)?.schema).toBe(MIGRATIONS.length);
     const backups = readdirSync(join(dataDir, 'backups'));
@@ -65,8 +67,8 @@ describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollbac
     expect(back.stdout).toMatch(/Install version 0\.0\.1/);
     expect(readDatabaseVersions(dbPath)).toEqual({ schema: 2, appVersion: '0.0.1' });
     expect(existsSync(serviceInfoPath(dataDir))).toBe(false);
-    expect(readdirSync(join(dataDir, 'backups')).some((f) => f.startsWith('prdash-rolledback-4-2-'))).toBe(true);
-  }, 120_000);
+    expect(readdirSync(join(dataDir, 'backups')).some((f) => f.startsWith(`prdash-rolledback-${MIGRATIONS.length}-2-`))).toBe(true);
+  }, scaled(120_000));
 
   it('refuses a database newer than this build, in start and in upgrade, before it stops or changes anything', async () => {
     const { dataDir, env } = fresh();
@@ -78,14 +80,14 @@ describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollbac
     for (const command of ['start', 'upgrade']) {
       const refused = await failure(prdashCli(env, command));
       expect(refused.code, command).toBe(1);
-      expect(refused.stderr, command).toMatch(/schema version 5 but this build only knows version 4/);
+      expect(refused.stderr, command).toMatch(new RegExp(`schema version ${MIGRATIONS.length + 1} but this build only knows version ${MIGRATIONS.length}`));
       expect(refused.stderr, command).toContain('9.9.9');
       expect(refused.stderr, command).toMatch(/Nothing was changed/);
       expect(existsSync(serviceInfoPath(dataDir)), command).toBe(false);
-      expect(readDatabaseVersions(dbPath)).toEqual({ schema: 5, appVersion: '9.9.9' });
+      expect(readDatabaseVersions(dbPath)).toEqual({ schema: MIGRATIONS.length + 1, appVersion: '9.9.9' });
     }
     expect(existsSync(join(dataDir, 'backups')) ? readdirSync(join(dataDir, 'backups')) : []).toEqual([]);
     const version = await prdashCli(env, 'version');
-    expect(version.stdout).toMatch(/schema 5.*newer than this build knows \(4\).*9\.9\.9/s);
-  }, 60_000);
+    expect(version.stdout).toMatch(new RegExp(`schema ${MIGRATIONS.length + 1}.*newer than this build knows \\(${MIGRATIONS.length}\\).*9\\.9\\.9`, 's'));
+  }, scaled(60_000));
 });

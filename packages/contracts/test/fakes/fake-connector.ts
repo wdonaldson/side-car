@@ -7,7 +7,7 @@ import {
   SOURCE_CONNECTOR_CONTRACT_VERSION,
   type ConnectorCapabilities,
   type ConnectorWrites,
-  type PrDetailDto,
+  type PullRequestDetail,
   type SourceConnector,
   type SourceRef,
 } from '../../src/source-connector.js';
@@ -29,10 +29,22 @@ export function createFakeConnector(overrides: Partial<ConnectorCapabilities> = 
   let writes = 0;
   let refs = 0;
 
-  const detail: PrDetailDto = {
-    prKey, platformId: 'pr-1', repo: file.repo, state: 'open', headSha: file.sha, updatedAt: 1_700_000_000_000,
-    threads: [], votes: [], checks: [], policies: [], revisions: [], files: [], workItems: [],
+  const scope = 'fake:fake.example.test/acme/api';
+  const missingPrKey = 'fake:fake.example.test/acme/api#404' as PrKey;
+  let exhausted = false;
+  const me = { platformUserId: 'user-1', login: 'fake-user', kind: 'person' as const };
+  const detail: PullRequestDetail = {
+    prKey, platformId: 'pr-1', repo: file.repo, number: 1, state: 'open', draft: false, title: 'Fake change', body: 'A fake change.',
+    author: me, baseRef: 'main', headRef: 'feature/fake', headSha: file.sha, createdAt: 1_699_999_000_000, updatedAt: 1_700_000_000_000, labels: [],
+    reviewers: [{ reviewerRef: 'user-1', kind: 'account', login: 'fake-user', required: false }],
+    threads: [{ platformId: 'thread-1', kind: 'review', path: 'README.md', line: 1, side: 'head', resolved: false, outdated: false,
+      comments: [{ platformId: 'comment-1', author: me, body: 'A fake comment.', createdAt: 1_699_999_500_000 }] }],
+    votes: [], checks: [{ name: 'build', state: 'success', required: true, revisionId: file.sha }], policies: [],
+    revisions: [{ revisionId: file.sha, kind: 'head-sha', sha: file.sha, pushedAt: 1_699_999_100_000, forcePush: false }],
+    files: [{ path: 'README.md', status: 'modified', additions: 1, deletions: 0, revisionId: file.sha }], workItems: [],
   };
+  const connectorError = (code: 'rate-limited' | 'not-found', message: string): Error =>
+    Object.assign(new Error(message), { code, ...(code === 'rate-limited' ? { retryAt: 1_700_000_900_000 } : {}) });
 
   const requireContext = (ctx: ActionContext | undefined, op: string): void => {
     if (ctx === undefined || ctx === null || ctx.__brand === undefined || !ctx.actionId) {
@@ -87,25 +99,34 @@ export function createFakeConnector(overrides: Partial<ConnectorCapabilities> = 
             yield { level: 'org', platformId: 'org-1', naturalKey: 'fake:fake.example.test/acme', name: 'acme' };
             yield { level: 'repo', platformId: 'repo-1', naturalKey: 'fake:fake.example.test/acme/api', name: 'api', parent: 'org-1' };
           },
-          changeSource: (s) => ({
+          changeSource: (s, scopes) => ({
             sourceId: s.sourceId,
             async *poll(signal) {
-              if (signal.aborted) return;
-              yield { sourceId: s.sourceId, eventKey: 'fake-event-1', kind: 'pr.discovered', prKey, backfill: true, payload: {} };
+              if (signal.aborted || !scopes.includes(scope)) return;
+              yield { sourceId: s.sourceId, eventKey: `upd:${prKey}:${detail.updatedAt}`, kind: 'pr.updated', prKey, backfill: false, payload: {} };
             },
           }),
-          getPrDetail: () => authed(detail),
-          getFileContent: () => authed(new TextEncoder().encode('# fake\n')),
-          getOwnershipRules: () => authed(capabilities.ownershipSource === 'none' ? [] : [{ pattern: '*', owners: ['fake-user'] }]),
-          getIdentity: () => authed({ platformUserId: 'user-1', login: 'fake-user', kind: 'person' as const }),
-          async *listTeams() {
-            yield { id: 'team-1', name: 'core' };
+          async *involvement(_s, scopes, signal) {
+            if (signal.aborted || !scopes.includes(scope)) return;
+            await authed(null);
+            yield { prKey, reasons: ['review-requested'], updatedAt: detail.updatedAt };
           },
-          rateBudget: () => ({ remaining: 5000, resetAt: 1_700_000_900_000 }),
+          getPrDetail: (key) => {
+            if (exhausted) return Promise.reject(connectorError('rate-limited', 'rate limited, try again later'));
+            if (key !== prKey) return Promise.reject(connectorError('not-found', 'no such pull request'));
+            return authed(detail);
+          },
+          getFileContent: () => authed(new TextEncoder().encode('# fake\n')),
+          getOwnershipRules: () => authed(capabilities.ownershipSource === 'none' ? [] : [{ pattern: '*', owners: ['fake-user'], source: capabilities.ownershipSource, order: 0, required: false }]),
+          getIdentity: () => authed({ ...me, email: 'fake-user@example.test', emailVerified: true, displayName: 'Fake User', groupsReadable: true }),
+          async *listTeams() {
+            yield { platformId: 'team-1', name: 'core', kind: 'team' as const, memberLogins: ['fake-user'] };
+          },
+          rateBudget: () => ({ remaining: exhausted ? 0 : 5000, resetAt: 1_700_000_900_000, limit: 5000 }),
         },
       };
     },
   };
 
-  return { connector, src, prKey, file, threadId: 'thread-1', writeCount: () => writes };
+  return { connector, src, prKey, scope, missingPrKey, exhaustBudget: () => { exhausted = true; }, file, threadId: 'thread-1', writeCount: () => writes };
 }

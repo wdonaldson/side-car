@@ -4,6 +4,7 @@
  *   - carry a `- Status:` line that starts with Accepted, Superseded or Proposed, and agree with the README;
  *   - if Proposed, link the decision that will settle it; if Superseded, name the ADR that replaces it;
  *   - have non-empty "Consequences" and "Alternatives considered" sections.
+ *   - ADR-0001 (the tech stack) is listed and is Accepted or Superseded, which unblocks the scaffold (AC-F00-3.2).
  * Every problem names the ADR and ends with the fix.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -129,6 +130,8 @@ export function checkAdrs(input: AdrInput): string[] {
     }
   }
 
+  if (!listed.has('0001')) problems.push(`ADR-0001 (the tech stack) is not listed in ${DIR}/README.md. Fix: list it; the scaffold depends on it being Accepted (AC-F00-3.2).`);
+
   for (const row of rows) {
     const id = `ADR-${row.number}`;
     const path = `${DIR}/${row.file}`;
@@ -139,6 +142,10 @@ export function checkAdrs(input: AdrInput): string[] {
     }
     const adr = parseAdr(text);
     const where = `${id} (${path})`;
+
+    if (row.number === '0001' && adr.status === 'Proposed') {
+      problems.push(`${where} is Proposed, but the scaffold waits for the tech stack to be Accepted (AC-F00-3.2). Fix: have the owner accept it (or supersede it with an Accepted ADR).`);
+    }
 
     if (adr.number !== undefined && adr.number !== row.number) {
       problems.push(`${id}: the title says ${adr.number} but the file is ${row.file}. Fix: make the title number and the file name agree.`);

@@ -6,7 +6,7 @@ description: "Tasks for F01 Sources and sync"
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md)
 
-**Epic**: [#2](https://github.com/wdonaldson/side-car/issues/2). **Proposed, not synced.** This file is the plan's task breakdown for the owner's review. No sub-issue has been created or changed. A task ends with `(#N)` when an existing sub-issue already covers it, and with `(new: <issue title>)` when the plan proposes a slice the epic does not have yet. After review, `/speckit-github-sync` creates the new issues, attaches them to the epic and writes their numbers here ([constitution III](../../.specify/memory/constitution.md)). A task is done when the PR that says `Closes #N` merges.
+**Epic**: [#2](https://github.com/wdonaldson/side-car/issues/2). **Synced 2026-12-16** by `/speckit-github-sync`: every task ends with its issue. New sub-issues are #230 to #247 (the numbers #240 and the gaps belong to other work); #35 to #38 and #154 are reused, and #145 (T032) keeps its existing parent #101. Issue #38 is now the poll job only (T017) ([constitution III](../../.specify/memory/constitution.md)). A task is done when the PR that says `Closes #N` merges.
 
 **Tests**: required. Pure logic is written test-first by section; every AC gets a tagged proof `@AC-F01-x.y` (Playwright against the mocks by default; `unit`, `integration` or `check` as declared in `ac-proof.json`, added by T033). Do not tag a test with an AC until the spec is pulled and merged (it is, with this PR).
 
@@ -21,13 +21,13 @@ description: "Tasks for F01 Sources and sync"
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T001 [US5] Contract 1.1.0, additive: the typed neutral model (`PullRequest`, `Thread`, `Comment`, `Check`, `Reviewer`, `Vote`, `Iteration`, `WorkItemLink`, `ChangedPath`, `PolicyRequirement`, `TeamDto`) as exported types in `packages/contracts/src/source-connector.ts`; optional `IdentityDto.email`, `displayName`, `groupsReadable`; typed errors (`RateLimitedError` with reset time, `NoAccessError`, `SsoRequiredError`); `npm run contracts:update`. Decide additive 1.1.0 versus 2.0.0 with `check:contracts` ([plan D7](plan.md#d7-contract-changes-are-additive)). (#35)
-- [ ] T002 [US5] `connectors` section scaffold under `server/src/sections/connectors/`: TypeBox schemas that validate every platform response before mapping, the `prdash:connectors` logger, the neutral model documented in `docs/architecture.md`. Test first for the schemas on scrubbed recordings. (#35)
-- [ ] T003 [US5] Extend the contract kit (`packages/contracts/src/source-connector.kit.ts`) to the typed shapes: paging, a rate-limit error carries its reset time, a read cycle makes no write call (`writeCount`), the token canary never comes back out. (#35)
-- [ ] T004 [P] Request log in the mocks: `GET /__mock/requests` (method, path, status, latency, auth kind, never a credential) and `DELETE` to clear, in `mocks/shared`, wired into `mocks/github` and `mocks/ado`, with tests. Needed to prove AC-F01-4.1 and SC-F01-2 ([plan D8](plan.md#d8-the-mocks-are-the-recorded-fixtures-add-a-request-log)). (new: Mock platforms: request log for "no request was made" and rate counting)
-- [ ] T005 [P] The event log in `storage`: migration for `change_event` and `consumer_cursor`, the `EventLog` port (SQLite and in-memory), `UNIQUE (source_id, event_key)` with `ON CONFLICT DO NOTHING`, consumers read in `seq` order, a retention prune job. Test first. (new: Change-event log: store, ordering and retention)
-- [ ] T006 Sync schema migration and repositories for the tables in [data-model.md](data-model.md) (owner: sync), registered in the `UnitOfWork`; round-trip tests; no JSON1 queries outside `storage`. (new: Sync cache schema and repositories)
-- [ ] T007 [P] `sync` settings: `registerSyncSettings` with `sync.intervalMinutes`, `sync.excluded`, `sync.rateReservePercent`, `sync.eventRetentionDays`, `sync.fullRefreshEvery`, added in `server/src/registrations.ts`; the resolver is the only reader. Default interval 5 minutes, Global, only inside active hours (owner decision). (#38)
+- [x] T001 [US5] Contract 1.1.0, additive: the typed neutral model (`PullRequest`, `Thread`, `Comment`, `Check`, `Reviewer`, `Vote`, `Iteration`, `WorkItemLink`, `ChangedPath`, `PolicyRequirement`, `TeamDto`) as exported types in `packages/contracts/src/source-connector.ts`; optional `IdentityDto.email`, `displayName`, `groupsReadable`; typed errors (`RateLimitedError` with reset time, `NoAccessError`, `SsoRequiredError`); `npm run contracts:update`. Decide additive 1.1.0 versus 2.0.0 with `check:contracts` ([plan D7](plan.md#d7-contract-changes-are-additive)). (#35)
+- [x] T002 [US5] `connectors` section scaffold under `server/src/sections/connectors/`: TypeBox schemas that validate every platform response before mapping, the `prdash:connectors` logger, the neutral model documented in `docs/architecture.md`. Test first for the schemas on scrubbed recordings. (#35)
+- [x] T003 [US5] Extend the contract kit (`packages/contracts/src/source-connector.kit.ts`) to the typed shapes: paging, a rate-limit error carries its reset time, a read cycle makes no write call (`writeCount`), the token canary never comes back out. (#35)
+- [x] T004 [P] Request log in the mocks: `GET /__mock/requests` (method, path, status, latency, auth kind, never a credential) and `DELETE` to clear, in `mocks/shared`, wired into `mocks/github` and `mocks/ado`, with tests. Needed to prove AC-F01-4.1 and SC-F01-2 ([plan D8](plan.md#d8-the-mocks-are-the-recorded-fixtures-add-a-request-log)). (#230)
+- [ ] T005 [P] The event log in `storage`: migration for `change_event` and `consumer_cursor`, the `EventLog` port (SQLite and in-memory), `UNIQUE (source_id, event_key)` with `ON CONFLICT DO NOTHING`, consumers read in `seq` order, a retention prune job. Test first. (#231)
+- [ ] T006 Sync schema migration and repositories for the tables in [data-model.md](data-model.md) (owner: sync), registered in the `UnitOfWork`; round-trip tests; no JSON1 queries outside `storage`. (#233)
+- [x] T007 [P] `sync` settings: `registerSyncSettings` with `sync.intervalMinutes`, `sync.excluded`, `sync.rateReservePercent`, `sync.eventRetentionDays`, `sync.fullRefreshEvery`, added in `server/src/registrations.ts`; the resolver is the only reader. Default interval 5 minutes, Global, only inside active hours (owner decision). (#232)
 
 **Checkpoint**: the contract, the section, the event log, the schema and the keys exist; both connectors can start.
 
@@ -42,9 +42,9 @@ description: "Tasks for F01 Sources and sync"
 - [ ] T010 [P] [US1] GitHub PR reads: the five involvement searches, `getPrDetail` (GraphQL review threads, issue comments, reviews, requested reviewers and teams, check runs and statuses, required checks from branch protection or rulesets, files, linked issues), `changeSource` hints by `updated:>=`, `rateBudget` from `x-ratelimit-*` and GraphQL cost. Mapping tests first, from scrubbed fixtures. (#36)
 - [ ] T011 [P] [US1] Azure DevOps PR reads: reviewer and creator searches, mentions parsed from threads, `getPrDetail` (threads with `threadContext`, iterations, policy evaluations, changes, linked work items), `changeSource` hints by status and `minTime`, `rateBudget` from `Retry-After` and `X-RateLimit-*`. Mapping tests first. (#37)
 - [ ] T012 [P] [US1] Ownership rules in the connectors: GitHub CODEOWNERS parse with last-match-wins and team resolution; ADO required-reviewer policies with path filters and group resolution, returned through `getOwnershipRules`. Matching a PR to its rules is `facts` (F04), not here. Unit tests first with the CODEOWNERS corpus. (#36, #37)
-- [ ] T013 [US1] Sources service and API in `sync`: add a source (validate with `getIdentity` and one `discover`, store `source` and `scope_node`, and the credential's identity in `source_identity` so mentions can be matched before the directory exists), list, rediscover, remove; `access` states per node (`no-access`, `sso-required`); the settings `ScopeTree` over `scope_node` replacing `createKeyScopeTree` in `server/src/worker-handlers.ts`. Proof `@AC-F01-1.1` (within 30 s on fixture data). Needs #29 for the token. (new: Sources: add, discover and list, with the scope tree)
-- [ ] T014 [US1] The PR cache: normalise and upsert one PR with its children in one transaction, involvement as a union across searches, one row per PR however many searches find it; a rename or transfer keeps the row and the old key (`pr_alias`), and a force push keeps the old revision. Test first. Proof `@AC-F01-1.2`, `@AC-F01-1.3`. (#38)
-- [ ] T015 [US1] Sources panel in `web/src/sections/sync`: the source list with platform badge, add flow, discovered tree, access states; Storybook stories for each state; Playwright at 390, 768 and 1440 against the mocks. Screenshots as evidence. (new: Sources panel: add, discover and list)
+- [ ] T013 [US1] Sources service and API in `sync`: add a source (validate with `getIdentity` and one `discover`, store `source` and `scope_node`, and the credential's identity in `source_identity` so mentions can be matched before the directory exists), list, rediscover, remove; `access` states per node (`no-access`, `sso-required`); the settings `ScopeTree` over `scope_node` replacing `createKeyScopeTree` in `server/src/worker-handlers.ts`. Proof `@AC-F01-1.1` (within 30 s on fixture data). Needs #29 for the token. (#234)
+- [ ] T014 [US1] The PR cache: normalise and upsert one PR with its children in one transaction, involvement as a union across searches, one row per PR however many searches find it; a rename or transfer keeps the row and the old key (`pr_alias`), and a force push keeps the old revision. Test first. Proof `@AC-F01-1.2`, `@AC-F01-1.3`. (#235)
+- [ ] T015 [US1] Sources panel in `web/src/sections/sync`: the source list with platform badge, add flow, discovered tree, access states; Storybook stories for each state; Playwright at 390, 768 and 1440 against the mocks. Screenshots as evidence. (#236)
 
 **Checkpoint**: US1 works on both platforms with fixture data.
 
@@ -52,11 +52,11 @@ description: "Tasks for F01 Sources and sync"
 
 ## Phase 4: User Story 2 - Freshness and change events (P1)
 
-- [ ] T016 [US2] `derive-events.ts`, pure: the diff of a fetched detail against the stored snapshot to the events and keys in [data-model.md](data-model.md#event-keys), `backfill` on a source's first sync, `pr.discovered` instead of `pr.opened`, `pr.moved` for a rename or transfer. Test first, with a replay property test (running the same details twice, or in two orders, appends the same set). Proof `@AC-F01-2.3`, `@AC-F01-2.4`. (#38)
+- [ ] T016 [US2] `derive-events.ts`, pure: the diff of a fetched detail against the stored snapshot to the events and keys in [data-model.md](data-model.md#event-keys), `backfill` on a source's first sync, `pr.discovered` instead of `pr.opened`, `pr.moved` for a rename or transfer. Test first, with a replay property test (running the same details twice, or in two orders, appends the same set). Proof `@AC-F01-2.3`, `@AC-F01-2.4`. (#237)
 - [ ] T017 [US2] The poll job: one recurring `sync.poll` row per source with a jittered first run, `gate(job)` at source scope with the catch-up poll, `pausable`, `JobWaitError` on a missing credential; the cycle of [plan D3](plan.md#d3-the-cycle-step-by-step) with the cursor overlap, per-PR transactions, the Activity `sync` entry and `sync.cycle.*` events; a test that a cycle makes no platform write (the mock write log stays empty, FR-010); registered in `workerCompose`. Integration tests over both mocks with fixture timelines. (#38)
-- [ ] T018 [US2] Sync now and status: `POST /api/sync/now` (a manual job per source, bypasses the gate, joins a running poll), `GET /api/sync/status` (per source: last good sync, state, partial reason, resume time, stale age), and a WebSocket invalidation when a cycle ends (change event to UI under 1 s). Proof `@AC-F01-2.2`. (#38)
-- [ ] T019 [US2] The Synced chip in `web/src/sections/sync`: states synced (time since), syncing, partial ("retrying at hh:mm"), stale (age), failed; Sync now; stories per state; Playwright at three viewports; screenshots of every state (the issue's evidence). Re-take `docs/visuals/F01-sources-and-sync/` with `scripts/shoot-visuals.sh`. Proof `@AC-F01-2.1`. (#38)
-- [ ] T020 [P] [US2] Event timeline integration tests: for each of the nine kinds in AC-F01-2.4, play it on both mocks and assert exactly one event of that kind, and exactly one event for a new comment across two polls. `server/test/sync-events.test.ts`. Proof `@AC-F01-2.3`, `@AC-F01-2.4`. (#38)
+- [ ] T018 [US2] Sync now and status: `POST /api/sync/now` (a manual job per source, bypasses the gate, joins a running poll), `GET /api/sync/status` (per source: last good sync, state, partial reason, resume time, stale age), and a WebSocket invalidation when a cycle ends (change event to UI under 1 s). Proof `@AC-F01-2.2`. (#238)
+- [ ] T019 [US2] The Synced chip in `web/src/sections/sync`: states synced (time since), syncing, partial ("retrying at hh:mm"), stale (age), failed; Sync now; stories per state; Playwright at three viewports; screenshots of every state (the issue's evidence). Re-take `docs/visuals/F01-sources-and-sync/` with `scripts/shoot-visuals.sh`. Proof `@AC-F01-2.1`. (#239)
+- [ ] T020 [P] [US2] Event timeline integration tests: for each of the nine kinds in AC-F01-2.4, play it on both mocks and assert exactly one event of that kind, and exactly one event for a new comment across two polls. `server/test/sync-events.test.ts`. Proof `@AC-F01-2.3`, `@AC-F01-2.4`. (#237)
 
 **Checkpoint**: US1 and US2 together are the M1 spine: both platforms, one cache, change events, Sync now.
 
@@ -64,16 +64,16 @@ description: "Tasks for F01 Sources and sync"
 
 ## Phase 5: User Story 3 - Rate limits and offline (P2)
 
-- [ ] T021 [US3] Budgets: read each platform's headers into `rate_budget`, keep the reserve (`sync.rateReservePercent`), stop a cycle at the reserve or on a `Retry-After`, record `resume_at`, show "partial sync, retrying at hh:mm"; one source's limit never delays another. Test first for the budget arithmetic; integration on the `rate-limited` scenario and the secondary-limit fault. Proof `@AC-F01-3.1`. (#38)
-- [ ] T022 [US3] Offline: start with the network down (`offline` scenario, reset and refused), open from the cache, mark data stale with its age, retry on the next tick, never block start-up on a request. Proof `@AC-F01-3.2`. (#38)
-- [ ] T023 [P] [US3] Budgets as tests: replace the stand-in poll in `server/test/sync-rate-budget.test.ts` with the real poller, keeping its numbers; add SC-F01-1 (50 PRs, 5 orgs, under 30 s, on the fixture set from #24 or a generated scenario) and SC-F01-2 (steady-state share of the hourly allowance); turn the `change-event` and `offline-cache` entries in `docs/architecture/budgets.json` from coming to active. (#38)
+- [ ] T021 [US3] Budgets: read each platform's headers into `rate_budget`, keep the reserve (`sync.rateReservePercent`), stop a cycle at the reserve or on a `Retry-After`, record `resume_at`, show "partial sync, retrying at hh:mm"; one source's limit never delays another. Test first for the budget arithmetic; integration on the `rate-limited` scenario and the secondary-limit fault. Proof `@AC-F01-3.1`. (#241)
+- [ ] T022 [US3] Offline: start with the network down (`offline` scenario, reset and refused), open from the cache, mark data stale with its age, retry on the next tick, never block start-up on a request. Proof `@AC-F01-3.2`. (#242)
+- [ ] T023 [P] [US3] Budgets as tests: replace the stand-in poll in `server/test/sync-rate-budget.test.ts` with the real poller, keeping its numbers; add SC-F01-1 (50 PRs, 5 orgs, under 30 s, on the fixture set from #24 or a generated scenario) and SC-F01-2 (steady-state share of the hourly allowance); turn the `change-event` and `offline-cache` entries in `docs/architecture/budgets.json` from coming to active. (#243)
 
 ---
 
 ## Phase 6: User Story 4 - Exclusions (P2)
 
-- [ ] T024 [US4] Exclusions in sync: resolve `sync.excluded` per node through the settings cascade, drop excluded nodes before any request, hide their PRs in every read, keep their rows. Proof `@AC-F01-4.1` from the request log (needs T004). (new: Exclusions: org, project and repo, never fetched)
-- [ ] T025 [US4] Exclude controls in the Sources panel (a toggle per node, inherited state shown, "Excluded by <scope>" text), stories, Playwright at three viewports. (new: Exclusions: org, project and repo, never fetched)
+- [ ] T024 [US4] Exclusions in sync: resolve `sync.excluded` per node through the settings cascade, drop excluded nodes before any request, hide their PRs in every read, keep their rows. Proof `@AC-F01-4.1` from the request log (needs T004). (#244)
+- [ ] T025 [US4] Exclude controls in the Sources panel (a toggle per node, inherited state shown, "Excluded by <scope>" text), stories, Playwright at three viewports. (#245)
 
 ---
 
@@ -91,8 +91,8 @@ description: "Tasks for F01 Sources and sync"
 
 - [ ] T031 [US5] Register both connectors in `server/src/registrations.ts` and add their entries to `CONNECTOR_PLATFORMS` in `server/test/registered-contracts.test.ts`, so the kit runs for GitHub and Azure DevOps in `npm run ci`. Proof `@AC-F01-5.1`. (#35, #36, #37)
 - [ ] T032 [P] Editions and networks (#145): GitHub.com, Enterprise Cloud (data-residency hosts), Enterprise Server through the mock's `/api/v3` (AC-F01-1.4) and ADO Services in v0.1; ADO Server (the mock's `server` flavour) is a separate task after v0.1; HTTPS proxy and custom CA bundle honoured by one shared dispatcher in `connectors/adapters/http.ts` (decide `undici` `ProxyAgent` here and justify the dependency); an SSO-required 403 says what to do; IP allow-list documented. (#145)
-- [ ] T033 Write `specs/001-sources-and-sync/ac-proof.json` for the ACs whose proofs are not Playwright tests (integration, unit, check), add the AC owner rules if any are missing, and confirm `npm run check:ac` lists every F01 AC as proven. (#38)
-- [ ] T034 Run `/speckit-converge`, file gaps as sub-issues and bugs as `type:bug` with the failed AC id, record the result in the epic's Execution block, and set the spec Status to Shipped when it reports Converged. (new: F01 converge)
+- [ ] T033 Write `specs/001-sources-and-sync/ac-proof.json` for the ACs whose proofs are not Playwright tests (integration, unit, check), add the AC owner rules if any are missing, and confirm `npm run check:ac` lists every F01 AC as proven. (#246)
+- [ ] T034 Run `/speckit-converge`, file gaps as sub-issues and bugs as `type:bug` with the failed AC id, record the result in the epic's Execution block, and set the spec Status to Shipped when it reports Converged. (#247)
 
 ---
 
@@ -104,15 +104,33 @@ description: "Tasks for F01 Sources and sync"
 - **T031** can land as soon as one connector passes the kit, and again for the second.
 - Order for one agent: T001 to T003, T005, T006, T007, then T008, T010, T013, T014, T016, T017, T018, then the same for ADO (T009, T011), then T019, T021 to T025, T026 to T030, T031 to T034.
 
-## Sizing against the existing sub-issues
+## Issues
 
-| Issue | Today | Proposed split |
+| Issue | Role | Tasks |
 |---|---|---|
-| #35 (M) | contract and suite | T001 to T003 (one PR each, or T001 with T003) and the registration half of T031 |
-| #36 (L) | GitHub connector | T008, T010, T012 (GitHub half), T031 |
-| #37 (L) | Azure DevOps connector | T009, T011, T012 (ADO half), T031 |
-| #38 (M, too big) | sync scheduler | T007, T014, T016 to T023, T033: four to six PRs |
-| #154 (M) | directory | T026 to T030: three to four PRs |
-| (none) | request log, event log, sync schema, sources, exclusions, panel, converge | six new slices as marked `(new: …)` |
+| #35 | contract and suite (reused) | T001 to T003, registration half of T031 |
+| #36, #37 | GitHub and Azure DevOps connectors (reused) | T008, T010, T012, T031 / T009, T011, T012, T031 |
+| #38 | the poll job only, after the split (reused) | T017 |
+| #154 | directory (reused) | T026 to T030 |
+| #145 | editions and networks (existing, parent #101) | T032 |
+| #230 | mock request log | T004 |
+| #231 | change-event log | T005 |
+| #233 | sync cache schema | T006 |
+| #232 | sync settings keys | T007 |
+| #234 | sources service and scope tree | T013 |
+| #235 | PR cache | T014 |
+| #236 | Settings → Sources panel | T015 |
+| #237 | event derivation and timeline tests | T016, T020 |
+| #238 | Sync now and status API | T018 |
+| #239 | Synced chip | T019 |
+| #241 | rate budgets and partial sync | T021 |
+| #242 | offline and stale | T022 |
+| #243 | budget tests | T023 |
+| #244 | exclusion engine | T024 |
+| #245 | exclude controls | T025 |
+| #246 | AC proofs | T033 |
+| #247 | converge | T034 |
 
-**Format check**: every task line above ends with an issue reference or a proposed new issue. None carries scope that is not in the epic's ACs or in a prerequisite it names.
+Blockers are written in each issue (`Blocked by #N`) and carried by the `blocked` label; #29 (credentials) blocks #234, #36, #37 and #38. Run `/speckit-converge` at the end of each user-story phase; what it appends is built before the next phase.
+
+**Format check**: every task line above ends with its issue reference. None carries scope that is not in the epic's ACs or in a prerequisite it names.

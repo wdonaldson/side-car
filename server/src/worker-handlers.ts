@@ -10,12 +10,12 @@ import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createKeyScopeTree, createSettings, createTimeModel } from './sections/settings/index.js';
-import { createSqliteActivityStore, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, type Db } from './sections/storage/index.js';
+import { DEFAULT_EVENT_RETENTION_DAYS, createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, pruneEvents, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
  * the breaker and the Activity log share one transaction with the job queue. Today: `review.run` and the daily Activity
- * prune. Sync and the rest join as their sections land.
+ * and change-event prunes. Sync and the rest join as their sections land.
  */
 export interface WorkerWiring {
   engines: Registry<ReviewEngine>;
@@ -42,6 +42,9 @@ export const localDay = (at: number): string => {
 
 export const ACTIVITY_PRUNE_KIND = 'activity.prune';
 export const ACTIVITY_PRUNE_EVERY_MS = 24 * 3_600_000;
+
+export const EVENTS_PRUNE_KIND = 'events.prune';
+export const EVENTS_PRUNE_EVERY_MS = 24 * 3_600_000;
 
 export const QUOTA_KIND = 'service.quota';
 export const QUOTA_EVERY_MS = 3_600_000;
@@ -110,6 +113,20 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
+    // Housekeeping: prune the change-event log once a day (ADR-0011). The age is 90 days until `sync.eventRetentionDays` is
+    // registered (F01 T007), which then supplies it through the resolver. Runs while paused.
+    const eventLog = createSqliteEventLog({ db, now, ulid });
+    const eventsPrune: RecurringSpec = { kind: EVENTS_PRUNE_KIND, payloadVersion: 1, payload: {}, everyMs: EVENTS_PRUNE_EVERY_MS };
+    const eventsPruneJob = recurringHandler(
+      eventsPrune,
+      async () => {
+        const removed = await pruneEvents({ log: eventLog, now, retentionDays: () => Promise.resolve(DEFAULT_EVENT_RETENTION_DAYS) });
+        log.info('events.pruned', { removed });
+      },
+      now,
+      { pausable: false },
+    );
+
     // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
     let nice: number = SERVICE_DEFAULTS.engineNice;
     const guard = createResourceGuard({
@@ -159,6 +176,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, quotaJob], gate, activity: record, recurring: [prune, quota], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, eventsPruneJob, quotaJob], gate, activity: record, recurring: [prune, eventsPrune, quota], guard, niceLevel: () => nice };
   };
 }
