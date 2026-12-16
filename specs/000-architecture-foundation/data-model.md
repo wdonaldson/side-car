@@ -481,6 +481,7 @@ CREATE TABLE job (
   not_before       INTEGER NOT NULL,
   priority         INTEGER NOT NULL,
   attempt          INTEGER NOT NULL DEFAULT 0,
+  interruptions    INTEGER NOT NULL DEFAULT 0,   -- times a worker died holding the lease; the second makes the job poison
   max_attempts     INTEGER NOT NULL,
   lease_owner      TEXT, lease_expires_at INTEGER,
   child_pid        INTEGER, child_started_at INTEGER,

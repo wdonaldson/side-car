@@ -15,11 +15,15 @@
     "@prdash/contracts": "^0.0.0",
     "@prdash/core": "^0.0.0",
     "@prdash/shared": "^0.0.0",
-    "fastify": "^5.12.10"
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.10",
+    "pino-roll": "4.0.0",
+    "pm2": "7.1.4"
   },
   "devDependencies": {
     "@prdash/mock-ado": "^0.0.0",
     "@prdash/mock-engine": "^0.0.0",
-    "@prdash/mock-github": "^0.0.0"
+    "@prdash/mock-github": "^0.0.0",
+    "@types/better-sqlite3": "^9.6.0"
   }
 }

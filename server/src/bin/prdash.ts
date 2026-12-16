@@ -1,0 +1,147 @@
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage } from '../sections/storage/index.js';
+import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
+import { APP_VERSION } from '../version.js';
+
+/**
+ * The `prdash` launcher (ADR-0020): the only code that imports `pm2`. PM2 is AGPL-3.0, so it is a pinned local
+ * dependency, driven unmodified through its public API with the repo's `ecosystem.config.cjs`, and never linked
+ * into the rest of the app (docs/practices/dependencies-and-licences.md). It gets its own PM2 home under the data
+ * dir, so it never touches a PM2 the user runs for something else.
+ */
+
+const dataDir = resolveDataDir(process.env);
+process.env['PM2_HOME'] ??= join(dataDir, 'pm2');
+const { default: pm2 } = (await import('pm2')) as { default: typeof import('pm2') };
+
+const APPS = ['prdash-service', 'prdash-worker'] as const;
+const ecosystem = fileURLToPath(new URL('../../../ecosystem.config.cjs', import.meta.url));
+const out = (s: string): void => void process.stdout.write(`${s}\n`);
+const fail = (s: string, code = 1): never => {
+  process.stderr.write(`${s}\n`);
+  process.exit(code);
+};
+
+const call = <T>(fn: (cb: (err: Error | null, value: T) => void) => void): Promise<T> =>
+  new Promise((resolve, reject) => fn((err, value) => (err ? reject(err) : resolve(value))));
+const connect = (): Promise<void> => new Promise((resolve, reject) => pm2.connect((e) => (e ? reject(e) : resolve())));
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+interface ServiceInfo { pid: number; url: string }
+const readInfo = (): ServiceInfo | undefined => {
+  try {
+    return JSON.parse(readFileSync(serviceInfoPath(dataDir), 'utf8')) as ServiceInfo;
+  } catch {
+    return undefined;
+  }
+};
+
+async function running(): Promise<string[]> {
+  const list = await call<{ name?: string; pm2_env?: { status?: string } }[]>((cb) => pm2.list(cb as never));
+  return list.filter((p) => p.pm2_env?.status === 'online' && APPS.includes(p.name as never)).map((p) => p.name as string);
+}
+
+async function start(): Promise<void> {
+  // Migrate first, here and only here: a failed migration is restored from its backup and reported before any
+  // process starts (ADR-0010). The service and the worker refuse a database that is not current.
+  try {
+    const { db, from, to } = await openStorage({ dataDir, migrations: MIGRATIONS, appVersion: APP_VERSION, now: Date.now });
+    db.close();
+    if (from !== to) out(`Upgraded the database from version ${from} to ${to}. The backup is in ${join(dataDir, 'backups')}.`);
+  } catch (e) {
+    if (e instanceof MigrationFailedError || e instanceof NewerDatabaseError) return fail(e.message);
+    throw e;
+  }
+
+  await connect();
+  try {
+    if ((await running()).length === APPS.length && readInfo()) {
+      out(`PR Review Dash is already running: ${readInfo()?.url}`);
+      return;
+    }
+    rmSync(serviceInfoPath(dataDir), { force: true });
+    await call((cb) => pm2.start(ecosystem, cb as never));
+    for (let i = 0; i < 200; i++) {
+      const info = readInfo();
+      if (info) {
+        out(`PR Review Dash: ${info.url}`);
+        return;
+      }
+      await sleep(150);
+    }
+    fail(`The service did not start. Look in ${logsDir(dataDir)} and run \`prdash logs\`.`);
+  } finally {
+    pm2.disconnect();
+  }
+}
+
+async function stop(): Promise<void> {
+  await connect();
+  try {
+    for (const name of APPS) await call((cb) => pm2.delete(name, cb as never)).catch(() => undefined);
+    // The daemon is this app's own (its PM2 home is under the data dir); leave none behind.
+    await call((cb) => pm2.killDaemon(cb as never)).catch(() => undefined);
+  } finally {
+    pm2.disconnect();
+  }
+  rmSync(serviceInfoPath(dataDir), { force: true });
+  out('PR Review Dash stopped.');
+}
+
+/** The newest rotated file of each process, last `n` lines, oldest first. `--follow` keeps printing new lines. */
+async function logs(args: string[]): Promise<void> {
+  const n = Number(args[args.indexOf('-n') + 1] || 50) || 50;
+  const follow = args.includes('-f') || args.includes('--follow');
+  const dir = logsDir(dataDir);
+  const newest = (name: string): string | undefined =>
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((f) => f.startsWith(name) && f.endsWith('.log'))
+          .map((f) => join(dir, f))
+          .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
+      : undefined;
+  const files = (['prdash-service', 'prdash-worker'] as const).flatMap((name) => {
+    const f = newest(name);
+    return f ? [{ name, file: f, pos: statSync(f).size }] : [];
+  });
+  if (files.length === 0) return fail(`No logs yet in ${dir}.`);
+  for (const f of files) {
+    const lines = readFileSync(f.file, 'utf8').split('\n').filter(Boolean).slice(-n);
+    for (const line of lines) out(`${f.name.replace('prdash-', '')} ${line}`);
+  }
+  if (!follow) return;
+  for (;;) {
+    await sleep(500);
+    for (const f of files) {
+      const size = statSync(f.file).size;
+      if (size <= f.pos) continue;
+      const buf = Buffer.alloc(size - f.pos);
+      const fd = openSync(f.file, 'r');
+      try {
+        readSync(fd, buf, 0, buf.length, f.pos);
+      } finally {
+        closeSync(fd);
+      }
+      f.pos = size;
+      for (const line of buf.toString('utf8').split('\n').filter(Boolean)) out(`${f.name.replace('prdash-', '')} ${line}`);
+    }
+  }
+}
+
+const [command, ...rest] = process.argv.slice(2);
+switch (command) {
+  case 'start':
+    await start();
+    break;
+  case 'stop':
+    await stop();
+    break;
+  case 'logs':
+    await logs(rest);
+    break;
+  default:
+    fail('Usage: prdash <start|stop|logs [-n N] [-f]>');
+}
+process.exit(0);
