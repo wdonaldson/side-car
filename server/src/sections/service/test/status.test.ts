@@ -93,3 +93,15 @@ describe('prdash status', () => {
     expect(text).toMatch(/draining/i);
   });
 });
+
+describe('the version a running service reports (ADR-0020)', () => {
+  it('shows it when service.json carries one, and not when it does not (an older service)', () => {
+    const dir = tmp();
+    mkdirSync(join(dir, 'run'), { recursive: true });
+    const write = (extra: object): void => writeFileSync(join(dir, 'run', 'service.json'), JSON.stringify({ pid: 4242, port: 5173, startedAt: T0, ...extra }));
+    write({ version: '0.2.0' });
+    expect(formatStatus(readStatus({ dataDir: dir, now: () => T0, processes: aliveOps(4242) }))).toContain('service  running (pid 4242, port 5173, version 0.2.0)');
+    write({});
+    expect(formatStatus(readStatus({ dataDir: dir, now: () => T0, processes: aliveOps(4242) }))).toContain('service  running (pid 4242, port 5173)');
+  });
+});

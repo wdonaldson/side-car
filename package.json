@@ -21,6 +21,7 @@
     "eval:agent": "tsx mocks/eval/src/bin/eval-agent.ts",
     "baseline": "tsx server/src/bin/baseline.ts",
     "build": "npm run build -w @prdash/web",
+    "release": "npm run build && tsx server/src/bin/release.ts",
     "build:harness": "npm run build:harness -w @prdash/web",
     "storybook": "npm run storybook -w @prdash/web",
     "build-storybook": "npm run build-storybook -w @prdash/web",

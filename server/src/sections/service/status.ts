@@ -11,7 +11,7 @@ import type { BreakerStatus } from '../agent-runner/index.js';
 export const WORKER_STALE_MS = 45_000;
 
 export interface Status {
-  service: { running: boolean; pid?: number; port?: number; startedAt?: number };
+  service: { running: boolean; pid?: number; port?: number; startedAt?: number; version?: string };
   worker: { running: boolean; pid?: number; version?: string; beatAgeMs?: number; draining?: boolean };
   paused: boolean;
   /** Automatic review, stopped or not, by the cost breaker (ADR-0015). */
@@ -29,8 +29,8 @@ export function readStatus(deps: StatusDeps): Status {
 
   let service: Status['service'] = { running: false };
   try {
-    const info = JSON.parse(readFileSync(serviceInfoPath(deps.dataDir), 'utf8')) as { pid: number; port: number; startedAt: number };
-    if (processes.alive(info.pid)) service = { running: true, pid: info.pid, port: info.port, startedAt: info.startedAt };
+    const info = JSON.parse(readFileSync(serviceInfoPath(deps.dataDir), 'utf8')) as { pid: number; port: number; startedAt: number; version?: string };
+    if (processes.alive(info.pid)) service = { running: true, pid: info.pid, port: info.port, startedAt: info.startedAt, ...(info.version === undefined ? {} : { version: info.version }) };
   } catch {
     /* no service file: stopped */
   }
@@ -49,7 +49,7 @@ const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
 
 export function formatStatus(s: Status): string {
   const lines: string[] = [];
-  lines.push(s.service.running ? `service  running (pid ${s.service.pid}, port ${s.service.port})` : 'service  stopped. Run `prdash start`.');
+  lines.push(s.service.running ? `service  running (pid ${s.service.pid}, port ${s.service.port}${s.service.version === undefined ? '' : `, version ${s.service.version}`})` : 'service  stopped. Run `prdash start`.');
   if (s.worker.running) lines.push(`worker   running (pid ${s.worker.pid}, version ${s.worker.version}, heartbeat ${seconds(s.worker.beatAgeMs ?? 0)} ago)${s.worker.draining ? ', draining for an upgrade' : ''}`);
   else if (s.worker.pid !== undefined) lines.push(`worker   not running: the last heartbeat was ${seconds(s.worker.beatAgeMs ?? 0)} ago (pid ${s.worker.pid}). Run \`prdash start\`.`);
   else lines.push('worker   stopped. Run `prdash start`.');

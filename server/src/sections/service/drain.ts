@@ -44,7 +44,7 @@ export async function drainBeforeMigrate(deps: DrainDeps): Promise<DrainResult> 
 
   if (!workerRunning()) return { kind: 'none' };
   requestDrain(dbPath);
-  deps.say('The database needs upgrading. Asking the background worker to finish its work and stop taking more...');
+  deps.say('Asking the background worker to finish its work and stop taking more...');
 
   const start = deps.now();
   let told = -1;
