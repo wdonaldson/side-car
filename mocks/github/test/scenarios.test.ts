@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { loadScenario, scenarioNames } from '@prdash/mock-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { start } from './helpers.js';
