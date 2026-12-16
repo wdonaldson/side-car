@@ -178,6 +178,14 @@ describe('CardList global keys', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('a key the list handled is not handled again by the page, even when the event cannot be cancelled', () => {
+    const onSelect = vi.fn();
+    list({ globalKeys: true, onSelect, selectedKey: 'a' });
+    fireEvent.keyDown(screen.getAllByRole('option')[0] as HTMLElement, { key: 'j', cancelable: false });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith('b', prs[1]);
+  });
+
   it('is off unless asked for', () => {
     const onSelect = vi.fn();
     list({ onSelect, selectedKey: 'a' });
