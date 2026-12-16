@@ -1,10 +1,10 @@
-import { engines } from '../registrations.js';
+import { engines, settingKeys } from '../registrations.js';
 import { EXIT_ANOTHER_INSTANCE, AnotherInstanceError } from '../sections/service/lock.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
 import { startWorker } from '../sections/service/process.js';
 import { APP_VERSION } from '../version.js';
-import { workerHandlers } from '../worker-handlers.js';
+import { workerCompose } from '../worker-handlers.js';
 
 // The prdash-worker PM2 app (ADR-0008, ADR-0009): background jobs. It never migrates the database; the launcher does that
 // before PM2 starts anything. A second worker on the same data dir exits with a code PM2 does not restart.
@@ -13,7 +13,7 @@ const rotating = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
 const log = rotating.factory.log('prdash:service:process');
 let worker;
 try {
-  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, handlerFactory: workerHandlers({ engines, now: Date.now }) });
+  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, now: Date.now }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
   log.error(another ? 'worker.another-instance' : 'worker.start-failed', { error: e instanceof Error ? e.message : String(e) });

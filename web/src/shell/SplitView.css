@@ -1,0 +1,153 @@
+/* Wide: left, middle, right in a grid with zero-width tracks for the dividers. Medium: the right pane is a
+   drawer. Narrow: one pane at a time. The mode comes from `data-mode`, set from the layout mode in JS. */
+.split-view {
+  --col-left: minmax(var(--pane-left-min), var(--w-left, var(--pane-left-default)));
+  --col-right: minmax(var(--pane-right-min), var(--w-right, var(--pane-right-default)));
+  position: relative;
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split-view[data-layout='lmr'] {
+  grid-template-columns: var(--col-left) 0 minmax(var(--pane-middle-min), 1fr) 0 var(--col-right);
+}
+
+.split-view[data-layout='lm'] {
+  grid-template-columns: var(--col-left) 0 minmax(var(--pane-middle-min), 1fr);
+}
+
+.split-view[data-layout='mr'] {
+  grid-template-columns: minmax(var(--pane-middle-min), 1fr) 0 var(--col-right);
+}
+
+.split-view[data-layout='m'],
+.split-view[data-layout='one'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.split-view[data-dragging] {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.split-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+
+.split-pane[hidden] {
+  display: none;
+}
+
+.split-middle {
+  background: var(--bg);
+}
+
+/* Dividers: a zero-width grid item whose handle straddles the boundary. */
+.split-divider {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.split-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--divider-hit) / -2);
+  width: var(--divider-hit);
+  padding: 0;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.split-view[data-mode='medium'] .split-handle {
+  inset-inline-start: calc(var(--divider-hit-touch) / -2);
+  width: var(--divider-hit-touch);
+}
+
+@media (pointer: coarse) {
+  .split-handle {
+    inset-inline-start: calc(var(--divider-hit-touch) / -2);
+    width: var(--divider-hit-touch);
+  }
+}
+
+.split-handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - var(--border-width) / 2);
+  width: var(--border-width);
+  background: var(--line);
+}
+
+.split-handle:hover::after,
+.split-handle[data-active]::after,
+.split-handle:focus-visible::after {
+  inset-inline-start: calc(50% - var(--handle-width) / 2);
+  width: var(--handle-width);
+  background: var(--accent);
+}
+
+.split-handle:focus-visible {
+  outline: none;
+}
+
+/* Medium: the right pane slides over the middle one. */
+.split-view[data-mode='medium'] .split-right {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: var(--z-drawer);
+  width: var(--drawer-width);
+  border-inline-start: var(--border-width) solid var(--line);
+  box-shadow: var(--shadow);
+  /* Opening shows it at once (so focus can move in); closing hides it after the slide-out. */
+  transition:
+    transform var(--motion),
+    visibility 0s;
+}
+
+.split-view[data-mode='medium'] .split-right[data-open='false'] {
+  visibility: hidden;
+  transform: translateX(105%);
+  transition:
+    transform var(--motion),
+    visibility 0s linear var(--motion);
+}
+
+.split-view[data-mode='medium'] .split-right[data-open='false']:dir(rtl) {
+  transform: translateX(-105%);
+}
+
+.split-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-drawer) - 1);
+  background: var(--scrim);
+}
+
+.split-drawer-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2);
+  border-bottom: var(--border-width) solid var(--line);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-view[data-mode='medium'] .split-right {
+    transition: none;
+  }
+}

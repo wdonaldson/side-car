@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { Principal } from '@prdash/contracts';
 import {
-  MIGRATIONS, createJobQueue, createSqliteJobStore, createSqliteLedgerStore, createUlids, openStorage, readPrincipalId,
+  MIGRATIONS, createJobQueue, createSqliteJobStore, createSqliteLedgerStore, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId,
   type Db, type JobQueueAdmin,
 } from '../../storage/index.js';
 
@@ -40,10 +40,19 @@ export const alive = (pid: number): boolean => {
   }
 };
 
-/** A second connection to the running app's database, for enqueueing a job and reading the ledger from the test. */
+/**
+ * A second connection to the running app's database, for enqueueing a job and reading the ledger from the test. The
+ * worker honours the active-hours setting (US Eastern, weekdays, by default), so a test of the worker's behaviour that
+ * must not depend on the day it runs on first sets Global active hours to every hour of every day, the way a user would.
+ */
 export async function openTestDb(dataDir: string): Promise<{ db: Db; queue: JobQueueAdmin; principal: Principal; ledger: ReturnType<typeof createSqliteLedgerStore> }> {
   const { db } = await openStorage({ dataDir, migrations: MIGRATIONS, appVersion: 'test', now: Date.now, migrate: false });
   const ulid = createUlids({ now: Date.now });
+  const principalId = readPrincipalId(db);
+  void createSqliteSettingsStore(db).put({
+    id: ulid(), ownerId: principalId, scopeKey: 'global', layer: 'global', key: 'time.activeHours', itemId: '',
+    value: { timeZone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], start: '00:00', end: '24:00' }, updatedAt: Date.now(), updatedBy: principalId,
+  });
   return {
     db,
     queue: createJobQueue({ store: createSqliteJobStore(db), now: Date.now, ulid }),

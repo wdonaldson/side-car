@@ -7,6 +7,7 @@ const SEMVER = /^\d+\.\d+\.\d+$/;
 const VERSIONS = {
   actions: ['ACTIONS_CONTRACT_VERSION'],
   activity: ['ACTIVITY_CONTRACT_VERSION'],
+  'activity-store': ['ACTIVITY_STORE_CONTRACT_VERSION'],
   'background-gate': ['BACKGROUND_GATE_CONTRACT_VERSION'],
   'change-events': ['CHANGE_EVENTS_CONTRACT_VERSION'],
   'cost-ledger-store': ['COST_LEDGER_STORE_CONTRACT_VERSION'],
@@ -18,6 +19,7 @@ const VERSIONS = {
   'ranking-and-focus': ['RANKING_SIGNAL_CONTRACT_VERSION', 'FOCUS_REASON_CONTRACT_VERSION'],
   'review-engine': ['REVIEW_ENGINE_CONTRACT_VERSION'],
   settings: ['SETTINGS_CONTRACT_VERSION'],
+  'settings-store': ['SETTINGS_STORE_CONTRACT_VERSION'],
   'source-connector': ['SOURCE_CONNECTOR_CONTRACT_VERSION'],
   storage: ['STORAGE_CONTRACT_VERSION'],
   'theme-pack': ['THEME_PACK_SCHEMA_VERSION'],

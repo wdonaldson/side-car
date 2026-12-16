@@ -306,3 +306,19 @@ describe('a process that died mid-migration', () => {
     expect(e.report.restored).toBe(false);
   });
 });
+
+describe('the activity and settings tables (migrations 3 and 4)', () => {
+  it('upgrade a version 2 database in one step, with a backup, and keep what was there', async () => {
+    const dir = tmp();
+    const first = await openStorage(options(dir, ALL_MIGRATIONS.slice(0, 2)));
+    first.db.prepare("INSERT INTO meta (key, value) VALUES ('probe', 'kept')").run();
+    first.db.close();
+    const up = await openStorage(options(dir, ALL_MIGRATIONS, { appVersion: '0.0.2' }));
+    expect([up.from, up.to]).toEqual([2, 4]);
+    expect(up.backupPath).toMatch(/prdash-2-4-/);
+    const tables = (up.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
+    expect(tables).toEqual(expect.arrayContaining(['activity_entry', 'setting_override']));
+    expect(up.db.prepare("SELECT value FROM meta WHERE key = 'probe'").get()).toEqual({ value: 'kept' });
+    up.db.close();
+  });
+});

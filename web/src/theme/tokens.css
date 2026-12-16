@@ -1,15 +1,160 @@
-/* The only place literal styles live (F16 adds theme packs). */
+/* The only place literal styles live (F16 adds theme packs and the full semantic set).
+   Light is the default; Dark follows the OS unless `<html data-theme="light">` forces Light, and
+   `<html data-theme="dark">` forces Dark (Storybook and the theme setting use the attribute). */
 :root {
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-size: clamp(14px, 0.55vw + 10.4px, 15px);
+  --font-size-small: 0.875rem;
+  --line-height: 1.45;
+
+  --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
-  --bg: #ffffff;
+  --space-4: clamp(16px, 2vw, 24px);
+  --space-5: clamp(24px, 3vw, 40px);
+
+  --radius-1: 6px;
+  --radius-2: 10px;
+  --border-width: 1px;
+  --focus-width: 3px;
+  --handle-width: 3px;
+
+  /* Touch targets are at least this tall and wide (constitution XII). */
+  --target: 44px;
+
+  /* Layout sizes. Pane widths are fluid defaults; the user's drags override them (SplitView). */
+  --pane-left-default: clamp(150px, 14vw, 230px);
+  --pane-left-min: 140px;
+  --pane-middle-min: 360px;
+  --pane-right-default: clamp(320px, 27vw, 440px);
+  --pane-right-min: 280px;
+  --pane-step: 16px;
+  --pane-step-large: 64px;
+  --drawer-width: min(440px, 92%);
+  --sheet-width: min(480px, 100%);
+  --sheet-max-height: 85%;
+  --divider-hit: 12px;
+  --divider-hit-touch: var(--target);
+  --top-bar-height: 52px;
+  --icon-size: 1.25em;
+  --tooltip-max: 280px;
+  --tooltip-gap: 8px;
+  --tooltip-margin: 8px;
+
+  /* Layout breakpoints. CSS cannot read these in a media query; the layout code reads them from
+     here in tests and from `layout-mode.ts`, which a test keeps in step. */
+  --bp-medium: 768px;
+  --bp-wide: 1280px;
+
+  --z-bar: 10;
+  --z-drawer: 20;
+  --z-sheet: 30;
+  --z-tooltip: 40;
+
+  --motion: 160ms;
+
+  --bg: #f6f7f9;
+  --surface: #ffffff;
   --fg: #1d2330;
-  --muted: #5b6577;
-  --line: #e3e6ec;
+  --muted: #566272;
+  --line: #d9dee6;
+  --accent: #2f5fc4;
+  --accent-ink: #ffffff;
+  --selection: #eef4ff;
+  --selection-line: #2f5fc4;
+  --bar-bg: #1b1f24;
+  --bar-fg: #e6edf3;
+  --scrim: rgb(20 24 31 / 0.45);
+  --skeleton: #e6e9ef;
+  --shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  --hover: #eef1f5;
+  --danger: #c62828;
+  --danger-bg: #fdecec;
+  --danger-ink: #ffffff;
+  --warning: #8a5300;
+  --warning-bg: #fff4e0;
+  --success: #1f6b24;
+  --success-bg: #e9f6ea;
+  --ai: #6b4fc8;
+  --ai-bg: #f1edfc;
+  --tooltip-bg: #1b1f24;
+  --tooltip-fg: #ffffff;
   color-scheme: light dark;
 }
+
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #14171d; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2a2f39; }
+  :root:not([data-theme='light']) {
+    --bg: #14171d;
+    --surface: #1a1e26;
+    --fg: #e6e9ef;
+    --muted: #9aa6b4;
+    --line: #2a2f39;
+    --accent: #88a7e7;
+    --accent-ink: #0d1117;
+    --selection: #0f2347;
+    --selection-line: #88a7e7;
+    --bar-bg: #0e1116;
+    --scrim: rgb(0 0 0 / 0.6);
+    --skeleton: #262c36;
+    --hover: #232a33;
+    --danger: #e16969;
+    --danger-bg: #390606;
+    --danger-ink: #14171d;
+    --warning: #ed9a21;
+    --warning-bg: #432d05;
+    --success: #4abd50;
+    --success-bg: #153317;
+    --ai: #a695de;
+    --ai-bg: #150936;
+    --tooltip-bg: #e6e9ef;
+    --tooltip-fg: #14171d;
+  }
 }
-body { margin: 0; }
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #14171d;
+  --surface: #1a1e26;
+  --fg: #e6e9ef;
+  --muted: #9aa6b4;
+  --line: #2a2f39;
+  --accent: #88a7e7;
+  --accent-ink: #0d1117;
+  --selection: #0f2347;
+  --selection-line: #88a7e7;
+  --bar-bg: #0e1116;
+  --scrim: rgb(0 0 0 / 0.6);
+  --skeleton: #262c36;
+  --hover: #232a33;
+  --danger: #e16969;
+  --danger-bg: #390606;
+  --danger-ink: #14171d;
+  --warning: #ed9a21;
+  --warning-bg: #432d05;
+  --success: #4abd50;
+  --success-bg: #153317;
+  --ai: #a695de;
+  --ai-bg: #150936;
+  --tooltip-bg: #e6e9ef;
+  --tooltip-fg: #14171d;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
