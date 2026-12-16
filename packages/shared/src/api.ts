@@ -26,6 +26,35 @@ export type AboutItem = Static<typeof AboutItem>;
  * `GET /version`: what is running. `version`, `dataDir`, `licence`, `sources` and `engines` are what About shows
  * (AC-F18-6.2); none of them is a secret.
  */
+/** Where the database stands against this build (ADR-0020): current, behind it (an upgrade will migrate), or ahead of it (this build must not open it). */
+export const DATABASE_STATES = ['current', 'migrations-pending', 'newer'] as const;
+export const DatabaseState = Type.Union(DATABASE_STATES.map((k) => Type.Literal(k)));
+export type DatabaseState = Static<typeof DatabaseState>;
+
+/** One applied migration, from `migration_history`. The backup path is left out: it is a local path. */
+export const MigrationRecord = Type.Object(
+  { version: Type.Integer({ minimum: 1 }), section: Type.String(), appliedAt: Type.Number(), appVersion: Type.String() },
+  { additionalProperties: false },
+);
+export type MigrationRecord = Static<typeof MigrationRecord>;
+
+/** The database schema as About and Settings show it. */
+export const SchemaInfo = Type.Object(
+  {
+    /** The schema version the database is at. */
+    version: Type.Integer({ minimum: 0 }),
+    /** The schema version this build knows. */
+    known: Type.Integer({ minimum: 0 }),
+    state: DatabaseState,
+    /** The app version that last opened the database, when it recorded one. */
+    lastOpenedBy: Type.Optional(Type.String()),
+    /** The latest migrations, newest first. */
+    migrations: Type.Array(MigrationRecord),
+  },
+  { additionalProperties: false },
+);
+export type SchemaInfo = Static<typeof SchemaInfo>;
+
 export const VersionResponse = Type.Object(
   {
     api: Type.Literal('v1'),
@@ -40,6 +69,8 @@ export const VersionResponse = Type.Object(
     sources: Type.Array(AboutItem),
     /** The registered review engines. */
     engines: Type.Array(AboutItem),
+    /** The database schema against this build. Absent when there is no database (a development server). */
+    schema: Type.Optional(SchemaInfo),
   },
   { additionalProperties: false },
 );

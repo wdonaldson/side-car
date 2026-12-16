@@ -135,3 +135,55 @@ export const ThemeMenu: Story = {
     await userEvent.keyboard('{Escape}');
   },
 };
+
+const schemaOf = (over: Partial<NonNullable<VersionResponse['schema']>> = {}): NonNullable<VersionResponse['schema']> => ({
+  version: 3,
+  known: 3,
+  state: 'current',
+  lastOpenedBy: '0.1.0',
+  migrations: [
+    { version: 3, section: 'jobs', appliedAt: Date.UTC(2026, 2, 2), appVersion: '0.1.0' },
+    { version: 2, section: 'activity', appliedAt: Date.UTC(2026, 1, 20), appVersion: '0.1.0' },
+  ],
+  ...over,
+});
+
+export const SettingsVersionCurrent: Story = {
+  args: { api: api(() => Promise.resolve({ ...info, schema: schemaOf() })) },
+  beforeEach: at('#tab=settings'),
+  parameters: { layoutMode: 'wide' },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText('Running version')).toBeInTheDocument();
+    await expect(c.getByText('Current')).toBeInTheDocument();
+    await expect(c.getByRole('heading', { name: 'Latest database migrations' })).toBeInTheDocument();
+  },
+};
+
+export const SettingsMigrationsPending: Story = {
+  args: { api: api(() => Promise.resolve({ ...info, schema: schemaOf({ version: 2, state: 'migrations-pending' }) })) },
+  beforeEach: at('#tab=settings'),
+  parameters: { layoutMode: 'narrow' },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText('Migrations pending')).toBeInTheDocument();
+  },
+};
+
+export const SettingsDatabaseNewerThanBuild: Story = {
+  tags: ['snapshot'],
+  args: { api: api(() => Promise.resolve({ ...info, schema: schemaOf({ version: 4, state: 'newer', lastOpenedBy: '2.0.0' }) })) },
+  beforeEach: at('#tab=settings'),
+  parameters: { layoutMode: 'medium' },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText('Newer than this build')).toBeInTheDocument();
+  },
+};
+
+export const AboutWithDatabase: Story = {
+  args: { api: api(() => Promise.resolve({ ...info, schema: schemaOf() })) },
+  beforeEach: at('#tab=about'),
+  parameters: { layoutMode: 'wide' },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByTestId('schema-version')).toHaveTextContent('Schema 3');
+  },
+};

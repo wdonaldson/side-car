@@ -1,6 +1,8 @@
 import type { Ref } from 'react';
+import type { ApiClient } from '@prdash/shared';
 import { Button } from '../Button.js';
-import { EmptyState } from '../states.js';
+import { EmptyState, ErrorState, LoadingRows } from '../states.js';
+import { DatabaseRows, MigrationList, useVersion } from './InstallInfo.js';
 import { ScreenHeader } from './ScreenHeader.js';
 import { TAB_LABEL, type Place } from './routes.js';
 
@@ -61,7 +63,8 @@ export function HealthScreen({ titleRef, go, back, backTo }: ScreenProps) {
   );
 }
 
-export function SettingsScreen({ titleRef, go, back, backTo }: ScreenProps) {
+export function SettingsScreen({ api, titleRef, go, back, backTo }: ScreenProps & { api: ApiClient }) {
+  const [load, retry] = useVersion(api);
   return (
     <section className="app-screen">
       <ScreenHeader title={TAB_LABEL.settings} titleRef={titleRef} backTo={backTo} onBack={back} />
@@ -70,6 +73,32 @@ export function SettingsScreen({ titleRef, go, back, backTo }: ScreenProps) {
           About this tool
         </Button>
       </EmptyState>
+      <div className="app-about">
+        <section className="app-card" aria-labelledby="settings-install">
+          <h2 id="settings-install">This install</h2>
+          {load.state === 'loading' ? (
+            <LoadingRows count={2} label="Loading the running version" />
+          ) : load.state === 'failed' ? (
+            <ErrorState tone="warning" title="Could not read the running version" hint={load.message}>
+              <Button variant="primary" onClick={retry}>
+                Try again
+              </Button>
+            </ErrorState>
+          ) : (
+            <dl>
+              <dt>Running version</dt>
+              <dd>{load.info.version}</dd>
+              <DatabaseRows schema={load.info.schema} />
+            </dl>
+          )}
+        </section>
+        {load.state === 'ready' ? (
+          <section className="app-card" aria-labelledby="settings-migrations">
+            <h2 id="settings-migrations">Latest database migrations</h2>
+            <MigrationList schema={load.info.schema} headingId="settings-migrations" />
+          </section>
+        ) : null}
+      </div>
     </section>
   );
 }

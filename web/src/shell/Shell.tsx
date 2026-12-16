@@ -88,7 +88,7 @@ export function Shell({ api }: ShellProps) {
       {place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
       ) : place.tab === 'settings' ? (
-        <SettingsScreen {...screen} />
+        <SettingsScreen api={client} {...screen} />
       ) : place.tab === 'health' ? (
         <HealthScreen {...screen} />
       ) : place.tab === 'queue' ? (

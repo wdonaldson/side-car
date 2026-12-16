@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type Ref } from 'react';
-import { ApiError, type ApiClient, type VersionResponse } from '@prdash/shared';
+import type { Ref } from 'react';
+import type { ApiClient } from '@prdash/shared';
 import { Button } from '../Button.js';
 import { ErrorState, LoadingRows } from '../states.js';
+import { DatabaseRows, MigrationList, useVersion } from './InstallInfo.js';
 import { ScreenHeader } from './ScreenHeader.js';
 
 export const README_URL = 'https://github.com/wdonaldson/side-car/blob/main/README.md';
@@ -18,8 +19,6 @@ const NAMES: Readonly<Record<string, string>> = {
 };
 export const nameOf = (id: string): string => NAMES[id] ?? id;
 
-type Load = { state: 'loading' } | { state: 'ready'; info: VersionResponse } | { state: 'failed'; message: string };
-
 export interface AboutScreenProps {
   api: ApiClient;
   titleRef: Ref<HTMLHeadingElement>;
@@ -29,22 +28,7 @@ export interface AboutScreenProps {
 
 /** About (AC-F18-6.1, 6.2): the helper-tool statement, word for word the README section, then this install. */
 export function AboutScreen({ api, titleRef, backTo, onBack }: AboutScreenProps) {
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    setLoad({ state: 'loading' });
-    api.version().then(
-      (info) => current && setLoad({ state: 'ready', info }),
-      (e: unknown) => current && setLoad({ state: 'failed', message: e instanceof ApiError ? e.message : 'The service did not answer.' }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, attempt]);
-
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const [load, retry] = useVersion(api);
 
   return (
     <section className="app-screen" aria-labelledby="about-what">
@@ -98,11 +82,16 @@ export function AboutScreen({ api, titleRef, backTo, onBack }: AboutScreenProps)
               <dl>
                 <dt>Version</dt>
                 <dd>{load.info.version}</dd>
+                <DatabaseRows schema={load.info.schema} />
                 <dt>Data folder</dt>
                 <dd className="app-path">{load.info.dataDir === '' ? 'Not reported' : load.info.dataDir}</dd>
                 <dt>Licence</dt>
                 <dd>{load.info.licence}. Free to use, change and share.</dd>
               </dl>
+            </section>
+            <section className="app-card" aria-labelledby="about-migrations">
+              <h2 id="about-migrations">Latest database migrations</h2>
+              <MigrationList schema={load.info.schema} headingId="about-migrations" />
             </section>
             <section className="app-card" aria-labelledby="about-links">
               <h2 id="about-links">Read more</h2>

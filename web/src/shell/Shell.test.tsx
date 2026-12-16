@@ -315,3 +315,71 @@ describe('About (AC-F18-6.1, 6.2)', () => {
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
   });
 });
+
+describe('the running version and the database (AC-F00-6.1, T049)', () => {
+  const schema = (over: Partial<NonNullable<VersionResponse['schema']>> = {}): NonNullable<VersionResponse['schema']> => ({
+    version: 3,
+    known: 3,
+    state: 'current',
+    lastOpenedBy: '1.2.3',
+    migrations: [
+      { version: 3, section: 'jobs', appliedAt: Date.UTC(2026, 2, 2), appVersion: '1.2.3' },
+      { version: 2, section: 'activity', appliedAt: Date.UTC(2026, 1, 20), appVersion: '1.2.0' },
+    ],
+    ...over,
+  });
+  const withSchema = (s: NonNullable<VersionResponse['schema']> | undefined) => fakeApi(() => Promise.resolve(s === undefined ? info : { ...info, schema: s }));
+
+  it('Settings shows the running version, the schema and the latest migrations', async () => {
+    startAt('#tab=settings');
+    render(<Shell api={withSchema(schema())} />);
+    expect(await screen.findByText('Running version')).toBeInTheDocument();
+    expect(screen.getByText('1.2.3', { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByTestId('schema-version')).toHaveTextContent('Schema 3');
+    expect(screen.getByText('Current')).toBeInTheDocument();
+    const list = screen.getByRole('heading', { name: 'Latest database migrations' }).closest('section') as HTMLElement;
+    const items = within(list).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items[0]).toMatch(/^Schema 3 \(jobs\), applied .+ by version 1\.2\.3$/);
+    expect(items[1]).toMatch(/^Schema 2 \(activity\)/);
+  });
+
+  it('About shows the same', async () => {
+    startAt('#tab=about');
+    render(<Shell api={withSchema(schema())} />);
+    expect(await screen.findByTestId('schema-version')).toHaveTextContent('Schema 3');
+    expect(screen.getByRole('heading', { name: 'Latest database migrations' })).toBeInTheDocument();
+  });
+
+  it('says migrations are pending and what to run, in words and not by colour alone', async () => {
+    startAt('#tab=settings');
+    render(<Shell api={withSchema(schema({ version: 2, known: 3, state: 'migrations-pending' }))} />);
+    expect(await screen.findByText('Migrations pending')).toBeInTheDocument();
+    expect(screen.getByTestId('schema-detail')).toHaveTextContent('The database is at schema 2 and this build expects 3. Run "prdash upgrade": it backs up first, then migrates.');
+  });
+
+  it('says the database is newer than this build, who opened it last, and what to do', async () => {
+    startAt('#tab=settings');
+    render(<Shell api={withSchema(schema({ version: 4, known: 3, state: 'newer', lastOpenedBy: '2.0.0' }))} />);
+    expect(await screen.findByText('Newer than this build')).toBeInTheDocument();
+    const detail = screen.getByTestId('schema-detail');
+    expect(detail).toHaveTextContent('does not know; it was last opened by 2.0.0');
+    expect(detail).toHaveTextContent('This build will not open it. Install that version again, or run "prdash rollback".');
+  });
+
+  it('says there is no database yet when the service reports none, and no migrations', async () => {
+    startAt('#tab=settings');
+    render(<Shell api={withSchema(undefined)} />);
+    expect(await screen.findByText(/No database yet/)).toBeInTheDocument();
+    expect(screen.getByText('No migrations are recorded yet.')).toBeInTheDocument();
+  });
+
+  it('Settings says the version could not be read, and tries again', async () => {
+    startAt('#tab=settings');
+    const version = vi.fn().mockRejectedValueOnce(new ApiError(503, 'unavailable', 'GET /api/v1/version answered 503')).mockResolvedValue({ ...info, schema: schema() });
+    const user = userEvent.setup();
+    render(<Shell api={fakeApi(version)} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the running version');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('schema-version')).toBeInTheDocument();
+  });
+});
