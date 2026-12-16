@@ -1,0 +1,40 @@
+# Claiming (skills/prdash-contributing): a draft PR claims an issue before any code is written, and the lowest-numbered
+# open PR for an issue wins. This fails a PR when a lower-numbered open PR names the same issue in its title.
+# It only reads pull requests. Untrusted text goes through environment variables.
+name: claim
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  lowest-open-pr-wins:
+    name: lowest-numbered open PR wins
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look for an earlier claim on the same issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -eu
+          n=$(printf '%s' "$TITLE" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
+          if [ -z "$n" ]; then
+            echo "No (#N) in the title: pr-checks reports that."
+            exit 0
+          fi
+          earlier=$(gh api --paginate "repos/${REPO}/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.number < ${PR}) | select(.title | test(\"\\\\(#${n}\\\\)\$\")) | .number" | head -n 1)
+          if [ -n "$earlier" ]; then
+            echo "::error title=Issue already claimed::PR #${earlier} (open, lower number) already claims #${n}. Close this PR with a link to it, or work on another issue."
+            exit 1
+          fi
+          echo "No earlier open PR claims #${n}."

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { trapTarget, focusableIn } from './focus.js';
+import { currentOpener, focusableIn, trapTarget } from './focus.js';
 import { useLayoutMode } from './layout-mode.js';
 import './ui.css';
 import './Sheet.css';
@@ -47,7 +47,7 @@ function OpenSheet({ onClose, title, children, footer, initialFocus, dismissOnSc
   const opener = useRef<Element | null>(null);
 
   useLayoutEffect(() => {
-    opener.current = document.activeElement;
+    opener.current = currentOpener();
     const el = panel.current;
     if (el !== null) {
       const body = el.querySelector<HTMLElement>('.sheet-body');
@@ -66,11 +66,8 @@ function OpenSheet({ onClose, title, children, footer, initialFocus, dismissOnSc
         e.preventDefault();
         close.current();
       } else if (e.key === 'Tab') {
-        const target = trapTarget(el, document.activeElement, e.shiftKey);
-        if (target !== null) {
-          e.preventDefault();
-          target.focus();
-        }
+        e.preventDefault();
+        trapTarget(el, document.activeElement, e.shiftKey).focus();
       }
     };
     // A pointer or script can still move focus out; bring it back.
