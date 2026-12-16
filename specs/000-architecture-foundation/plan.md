@@ -1,6 +1,6 @@
 # Implementation Plan: F00 Architecture foundation
 
-**Branch**: `f00-architecture` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md) | **Epic**: [#101](https://github.com/wdonaldson/pr-review-dash/issues/101)
+**Branch**: `f00-architecture` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md) | **Epic**: [#101](https://github.com/wdonaldson/side-car/issues/101)
 
 **Input**: Feature specification from `specs/000-architecture-foundation/spec.md`, the four research reports in [research/](research/), and the owner's direction (Node + PM2, criteria engine F17, app shell F18).
 
@@ -21,7 +21,7 @@ Decisions are in [research.md](research.md) and ADRs [0007](../../docs/adr/0007-
 - Processes: `execa` for git and engine CLIs (confined to two sections).
 - Logging: pino, `pino-roll` for app-owned rotation.
 - UI: React, Vite, TanStack Query, a virtualized list and diff view; a component library developed in **Storybook** ([ADR-0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md)).
-- Platform editions: GitHub.com, Enterprise Cloud and Enterprise Server; Azure DevOps Services and Server. Auth: ADO PATs, GitHub SSH keys for git and a token (`gh` login or PAT) for the API; HTTPS proxy and custom CA bundles ([#145](https://github.com/wdonaldson/pr-review-dash/issues/145)).
+- Platform editions: GitHub.com, Enterprise Cloud and Enterprise Server; Azure DevOps Services and Server. Auth: ADO PATs, GitHub SSH keys for git and a token (`gh` login or PAT) for the API; HTTPS proxy and custom CA bundles ([#145](https://github.com/wdonaldson/side-car/issues/145)).
 - Runner: PM2 (fork mode, one instance per app), pinned as a local dependency and driven only by the `prdash` launcher.
 - Ids: ULID.
 - Checks: ESLint, stylelint, dependency-cruiser, API Extractor.

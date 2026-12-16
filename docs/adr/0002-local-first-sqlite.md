@@ -18,5 +18,5 @@ Reviewers need access to their own GitHub and Azure DevOps credentials, their lo
 ## Consequences
 
 - No server to run or secure; each user's data stays on their machine.
-- Team health ([F14](https://github.com/wdonaldson/pr-review-dash/issues/15)) starts from what each user can see. A shared, team-wide view needs a later decision (export, or a small shared service).
-- Backup, export and vacuum are user features ([F13](https://github.com/wdonaldson/pr-review-dash/issues/14)).
+- Team health ([F14](https://github.com/wdonaldson/side-car/issues/15)) starts from what each user can see. A shared, team-wide view needs a later decision (export, or a small shared service).
+- Backup, export and vacuum are user features ([F13](https://github.com/wdonaldson/side-car/issues/14)).

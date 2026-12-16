@@ -1,6 +1,6 @@
 ---
 name: prdash-connectors
-description: Use when writing or changing GitHub or Azure DevOps API code in pr-review-dash - the connectors, the platform-neutral PR model, sync, polling, rate limits, CODEOWNERS or ADO branch policies.
+description: Use when writing or changing GitHub or Azure DevOps API code in side-car - the connectors, the platform-neutral PR model, sync, polling, rate limits, CODEOWNERS or ADO branch policies.
 ---
 
 # GitHub and Azure DevOps connectors

@@ -1,6 +1,6 @@
 ---
 name: prdash-tests
-description: Use when writing, placing or running tests, or creating or updating fixture data, in pr-review-dash.
+description: Use when writing, placing or running tests, or creating or updating fixture data, in side-car.
 ---
 
 # Tests and fixtures

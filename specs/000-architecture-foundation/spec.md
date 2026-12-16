@@ -10,7 +10,7 @@
 
 ## Source *(mandatory)*
 
-- **Epic**: [#101](https://github.com/wdonaldson/pr-review-dash/issues/101), pulled 2026-12-16T16:00:15Z (snapshot in `github/`)
+- **Epic**: [#101](https://github.com/wdonaldson/side-car/issues/101), pulled 2026-12-16T16:00:15Z (snapshot in `github/`)
 - **Milestone(s)**: M0 Foundations, before any feature work
 - **Walkthrough**: not applicable (no screens); diagrams go in `docs/architecture.md`
 

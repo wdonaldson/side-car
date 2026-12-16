@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Feature specs
-    url: https://github.com/wdonaldson/pr-review-dash/blob/main/docs/features/README.md
+    url: https://github.com/wdonaldson/side-car/blob/main/docs/features/README.md
     about: Check whether the behaviour is already specified before asking for it.

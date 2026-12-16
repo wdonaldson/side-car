@@ -1,6 +1,6 @@
 ---
 name: prdash-specs
-description: Use when writing or refining a feature epic, an issue or a spec for pr-review-dash; pulling a feature into specs/ with spec-kit; running /speckit-* commands; or deciding whether an issue is agent-ready.
+description: Use when writing or refining a feature epic, an issue or a spec for side-car; pulling a feature into specs/ with spec-kit; running /speckit-* commands; or deciding whether an issue is agent-ready.
 ---
 
 # Epics, issues and specs

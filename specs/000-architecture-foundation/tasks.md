@@ -6,11 +6,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md), [owner-decisions.md](owner-decisions.md)
 
-**Epic**: [#101](https://github.com/wdonaldson/pr-review-dash/issues/101). Every task ends with its GitHub issue `(#N)`; tasks that ship in one PR share an issue. A task is done when the PR that says `Closes #N` merges ([constitution III](../../.specify/memory/constitution.md)).
+**Epic**: [#101](https://github.com/wdonaldson/side-car/issues/101). Every task ends with its GitHub issue `(#N)`; tasks that ship in one PR share an issue. A task is done when the PR that says `Closes #N` merges ([constitution III](../../.specify/memory/constitution.md)).
 
 **Tests**: required. Logic is written test-first by section, and every AC has a tagged proof `@AC-F00-x.y`: Playwright against the mocks by default, or `unit`, `integration` or `check` when `ac-proof.json` declares it (constitution X, 1.5.0).
 
-**Prerequisite outside this feature**: the scaffold [#18](https://github.com/wdonaldson/pr-review-dash/issues/18) (`npm run ci`, workspace layout), the CI workflow #19 and the repo checks #20. Phase 2 onward needs #18.
+**Prerequisite outside this feature**: the scaffold [#18](https://github.com/wdonaldson/side-car/issues/18) (`npm run ci`, workspace layout), the CI workflow #19 and the repo checks #20. Phase 2 onward needs #18.
 
 ## Format: `[ID] [P?] [Story] Description (#issue)`
 

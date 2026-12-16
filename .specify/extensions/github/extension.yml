@@ -5,8 +5,8 @@ extension:
   name: "GitHub Project loop"
   version: "0.1.0"
   description: "The GitHub project is the source of truth for scope and outstanding work. Pull a feature (epic) down into specs/ for spec-kit execution, and close the loop back: tasks become and close as GitHub issues, bugs are filed in GitHub, and the epic and board show execution status."
-  author: pr-review-dash
-  repository: https://github.com/wdonaldson/pr-review-dash
+  author: side-car
+  repository: https://github.com/wdonaldson/side-car
   license: MIT
 
 requires:

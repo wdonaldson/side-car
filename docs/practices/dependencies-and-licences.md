@@ -1,6 +1,6 @@
 # Dependencies and licences
 
-Decided by the owner on 2026-12-16 ([#151](https://github.com/wdonaldson/pr-review-dash/issues/151)).
+Decided by the owner on 2026-12-16 ([#151](https://github.com/wdonaldson/side-car/issues/151)).
 
 ## Licences
 
