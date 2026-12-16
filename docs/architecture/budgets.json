@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "comment": "The quality budgets (AC-F00-6.2). docs/architecture/quality-attributes.md shows them; npm run check:budgets keeps this file, that page, plan.md and package.json in step. Status 'active': the check exists and runs where `runs` says. Status 'coming': the check is named and waits for the section named in `after`.",
+  "budgets": [
+    { "id": "queue-render", "name": "Queue re-render, 500 PRs", "target": "< 100 ms (median of 20 selection changes, to next paint)", "limit": 100, "unit": "ms", "check": "perf:queue-render", "file": "e2e/perf/queue-render.perf.ts", "status": "coming", "after": "the ?cards=500 sample in the layout harness (one line in web/src/shell/sample); the check is written and skips until then", "runs": "perf" },
+    { "id": "diff-open", "name": "Open a 2,000-file diff", "target": "< 2 s", "limit": 2000, "unit": "ms", "check": "perf:diff-open", "status": "coming", "after": "F06 in-app review (the diff viewer)", "runs": "perf" },
+    { "id": "criteria", "name": "Evaluate every criterion over 500 PRs", "target": "< 50 ms in the worker", "limit": 50, "unit": "ms", "check": "bench:criteria", "status": "coming", "after": "F17 criteria engine", "runs": "perf" },
+    { "id": "read-api", "name": "Read API p95 on 500 PRs", "target": "< 50 ms", "limit": 50, "unit": "ms", "check": "bench:api", "status": "coming", "after": "F02 queue read API", "runs": "perf" },
+    { "id": "change-event", "name": "Change event to UI invalidation", "target": "< 1 s (250 ms tail)", "limit": 1000, "unit": "ms", "check": "e2e/sync timing assertion", "status": "coming", "after": "F01 sync and the change-event pipeline", "runs": "e2e" },
+    { "id": "sync-rate", "name": "Sync within the platform rate budget", "target": "one poll cycle over 500 PRs in 50 repos <= 100 requests; at the default interval <= 25% of the hourly limit", "limit": 100, "unit": "requests", "check": "server/test/sync-rate-budget.test.ts", "file": "server/test/sync-rate-budget.test.ts", "status": "active", "runs": "ci" },
+    { "id": "cold-start", "name": "Cold start to first paint", "target": "< 3 s", "limit": 3000, "unit": "ms", "check": "perf:cold-start", "file": "e2e/perf/service.perf.ts", "status": "active", "runs": "perf" },
+    { "id": "memory-service", "name": "Memory, service process", "target": "< 300 MB (PM2 max_memory_restart 300M)", "limit": 300, "unit": "MB", "check": "perf:memory", "file": "e2e/perf/service.perf.ts", "status": "active", "runs": "perf", "pm2": { "app": "prdash-service", "restart": "300M" } },
+    { "id": "memory-worker", "name": "Memory, worker process", "target": "< 600 MB (PM2 max_memory_restart 600M)", "limit": 600, "unit": "MB", "check": "check:budgets (PM2 ceiling); perf:memory under load", "status": "coming", "after": "F01 sync and F09 agentic review (a worker with real load)", "runs": "perf", "pm2": { "app": "prdash-worker", "restart": "600M" } },
+    { "id": "gate", "name": "Per-PR gate, one-section change", "target": "npm run ci < 90 s; e2e:affected < 3 min", "limit": 90, "unit": "s", "check": "scripts/affected.ts budgets", "file": "scripts/affected.ts", "status": "active", "runs": "ci" }
+  ],
+  "behaviours": [
+    { "id": "offline", "name": "Offline: the service keeps running, queued work waits with reason network and resumes", "check": "server/test/offline.test.ts", "file": "server/test/offline.test.ts", "status": "active" },
+    { "id": "offline-cache", "name": "Offline: cached PRs stay readable and are marked stale", "check": "e2e/sync offline scenario", "status": "coming", "after": "F01 sync and the PR cache" },
+    { "id": "a11y", "name": "Accessibility: axe in light and dark, keyboard, labels", "check": "e2e/shell/primitives.spec.ts; e2e/shell/components.spec.ts", "file": "e2e/shell/primitives.spec.ts", "status": "active" },
+    { "id": "redaction", "name": "Logs and diagnostics bundle: no secret", "check": "server/src/sections/activity/test (diagnostics) and packages/core tests", "file": "server/src/sections/activity/diagnostics.ts", "status": "active" }
+  ]
+}

@@ -146,7 +146,7 @@ description: "Tasks for F00 Architecture foundation"
 **Independent test**: fresh install and upgrade on fixture data; each budget has a named check.
 
 - [ ] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
-- [ ] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109)
+- [X] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109). Registry docs/architecture/budgets.json, held by `check:budgets` in ci; the timing checks are in e2e/perf/ (`npm run perf`, not ci). Live now: cold start, memory, sync rate, gate; `perf:queue-render` waits for the `?cards=500` harness sample; the diff, criteria and API checks are named and wait for their sections
 - [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#109)
 - [ ] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#109)
 
