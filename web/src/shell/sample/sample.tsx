@@ -28,6 +28,12 @@ export const MANY_PRS: readonly SamplePr[] = Array.from({ length: 40 }, (_, i) =
   return { ...base, id: `many-${i}`, title: `${base.title} (${i + 1})` };
 });
 
+/** The queue at its stated size (AC-F00-6.2: 500 pull requests), for the render-time check and the harness's `?cards=500`. */
+export const QUEUE_500_PRS: readonly SamplePr[] = Array.from({ length: 500 }, (_, i) => {
+  const base = SAMPLE_PRS[i % SAMPLE_PRS.length] as SamplePr;
+  return { ...base, id: `q500-${i}`, title: `${base.title} (${i + 1})` };
+});
+
 export const LONG_PRS: readonly SamplePr[] = [
   {
     id: 'long-1',
