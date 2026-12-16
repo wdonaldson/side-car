@@ -104,6 +104,21 @@ describe('checkAdrs', () => {
     expect(checkAdrs(good())).toEqual([]);
   });
 
+  it('requires ADR-0001, the tech stack, to be listed and not Proposed @AC-F00-3.2', () => {
+    const proposed = input(
+      [['0001', 'Proposed']],
+      { '0001-thing.md': adrText('0001', { status: 'Proposed, see [#17](https://example.test/17)' }) },
+    );
+    expect(checkAdrs(proposed)).toEqual([expect.stringContaining('ADR-0001 (docs/adr/0001-thing.md) is Proposed, but the scaffold waits for the tech stack to be Accepted (AC-F00-3.2)')]);
+    const missing = input([['0002', 'Accepted']], { '0002-thing.md': adrText('0002') });
+    expect(checkAdrs(missing)).toEqual([expect.stringContaining('ADR-0001 (the tech stack) is not listed')]);
+    const superseded = input(
+      [['0001', 'Superseded by 0002'], ['0002', 'Accepted']],
+      { '0001-thing.md': adrText('0001', { status: 'Superseded by [ADR-0002](0002-thing.md)' }), '0002-thing.md': adrText('0002') },
+    );
+    expect(checkAdrs(superseded)).toEqual([]);
+  });
+
   it('names a listed ADR whose file does not exist', () => {
     const i = good();
     delete i.files['0002-thing.md'];
@@ -151,10 +166,11 @@ describe('checkAdrs', () => {
   });
 
   it('requires Proposed to link its decision', () => {
-    const i = input([['0001', 'Proposed']], { '0001-thing.md': adrText('0001', { status: 'Proposed' }) });
-    expect(checkAdrs(i)[0]).toMatch(/ADR-0001 is Proposed but its status line links no decision/);
-    const linked = input([['0001', 'Proposed']], {
-      '0001-thing.md': adrText('0001', { status: 'Proposed; decision [owner decision 4](../../specs/000-architecture-foundation/owner-decisions.md)' }),
+    const i = input([['0001', 'Accepted'], ['0003', 'Proposed']], { '0001-thing.md': adrText('0001'), '0003-thing.md': adrText('0003', { status: 'Proposed' }) });
+    expect(checkAdrs(i)[0]).toMatch(/ADR-0003 is Proposed but its status line links no decision/);
+    const linked = input([['0001', 'Accepted'], ['0003', 'Proposed']], {
+      '0001-thing.md': adrText('0001'),
+      '0003-thing.md': adrText('0003', { status: 'Proposed; decision [owner decision 4](../../specs/000-architecture-foundation/owner-decisions.md)' }),
     });
     expect(checkAdrs(linked)).toEqual([]);
   });
@@ -173,8 +189,8 @@ describe('checkAdrs', () => {
 
   it('requires the README status to agree with the file', () => {
     const i = good();
-    i.files['0001-thing.md'] = adrText('0001', { status: 'Proposed; [owner decision](../../specs/x.md)' });
-    expect(checkAdrs(i)[0]).toMatch(/ADR-0001: docs\/adr\/README\.md says Accepted but the file says Proposed/);
+    i.files['0002-thing.md'] = adrText('0002', { status: 'Proposed; [owner decision](../../specs/x.md)' });
+    expect(checkAdrs(i)[0]).toMatch(/ADR-0002: docs\/adr\/README\.md says Accepted but the file says Proposed/);
   });
 
   it('requires the title number to match the file number', () => {
