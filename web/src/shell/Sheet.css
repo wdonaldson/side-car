@@ -1,0 +1,102 @@
+/* Narrow: a bottom sheet. Medium and wide: a side panel on the inline-end edge. */
+.sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.sheet-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.sheet-panel:focus {
+  outline: none;
+}
+
+.sheet-root[data-mode='narrow'] .sheet-panel {
+  inset-inline: 0;
+  inset-block-end: 0;
+  max-height: var(--sheet-max-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-start-start-radius: var(--radius-2);
+  border-start-end-radius: var(--radius-2);
+  animation: sheet-up var(--motion) ease-out;
+}
+
+.sheet-root:not([data-mode='narrow']) .sheet-panel {
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--sheet-width);
+  border-inline-start: var(--border-width) solid var(--line);
+  animation: sheet-in var(--motion) ease-out;
+}
+
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--line);
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 1.1em;
+  overflow-wrap: anywhere;
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.sheet-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--line);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel {
+    animation: none !important;
+  }
+}

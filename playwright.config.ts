@@ -35,7 +35,7 @@ export default defineConfig({
   })),
   // The built web shell served by the local service, on a fixed launch token, without opening a browser.
   webServer: {
-    command: 'npm run build && npx tsx server/src/bin/dev.ts',
+    command: 'npm run build:harness && npx tsx server/src/bin/dev.ts',
     url: `http://127.0.0.1:${PORT}/?token=${TOKEN}`,
     env: { PRDASH_NO_OPEN: '1', PRDASH_TOKEN: TOKEN, PRDASH_PORT: String(PORT) },
     reuseExistingServer: process.env.CI === undefined,
