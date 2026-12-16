@@ -10,3 +10,6 @@ modal-approve-focus.png	1440x900	#review=2&viewall=1&modal=approve	Confirmation 
 # phone-phone-files.png	390x844	#review=2	Phone: the file list as a bottom sheet
 # phone-settings.png	390x844	#tab=settings	Phone: Settings with the scope picker
 # tablet-review-drawer.png	1024x768	#review=2	Tablet: the action column as a slide-over drawer
+about.png	1440x900	#tab=about	About: the helper-tool statement first, then version, data folder, licence, connected sources (no secrets), engines and links
+about-tablet.png	768x1024	#tab=about	Tablet: About
+# about-phone.png	390x844	#tab=about	Phone: About
