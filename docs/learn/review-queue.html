@@ -1060,6 +1060,53 @@
     .mode.q.sized,.mode.r.sized{grid-template-columns:minmax(0,1fr)}
     .split{display:none}
   }
+
+  /* History: closed PRs you took part in (read-only) */
+  .hfilters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-top:8px;font-size:12px;color:var(--muted)}
+  .hfilters label{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 130px}
+  .hfilters select,.hfilters input{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--panel);color:var(--ink);font:inherit;min-height:32px;max-width:100%}
+  .hfilters .hq{flex:1 1 100%}.hfilters .hq input{width:100%;box-sizing:border-box}
+  .hfilters select{width:100%}
+  .hfilters .btn{flex:none}
+  .hlist{list-style:none;margin:0;padding:8px 0 16px}
+  .hlist li{border-bottom:1px solid var(--line)}
+  .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;width:100%;box-sizing:border-box;text-align:left;border:0;background:var(--panel);color:inherit;font:inherit;padding:10px 16px;cursor:pointer;min-height:44px}
+  .hrow:hover{background:var(--c-fafbfc)}
+  .hrow.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--selline)}
+  .hrow .title{overflow-wrap:anywhere}
+  .hrow .hwhen{text-align:right;color:var(--muted);font-size:12px;white-space:nowrap}
+  .hrow .hdid{grid-column:1 / -1;font-size:12px;color:var(--ink);display:flex;flex-wrap:wrap;gap:2px 6px}
+  .hrow .hdid span+span::before{content:"·";margin-right:6px;color:var(--faint)}
+  .hrow .hnone{color:var(--faint)}
+  .hrow.sel .hwhen{color:var(--selline)}
+  .hlist .pill.out{font-weight:600}
+  .hclosed{margin:0;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--c-f6f8fa);font-size:12px}
+  .hclosed b{display:block;font-size:13px}
+  .hclosed .ro{display:inline-block;border:1px solid var(--faint);border-radius:4px;padding:0 6px;margin-right:6px;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  .hfoot{padding:4px 16px 12px;font-size:12px;color:var(--faint)}
+  .hdl{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px}
+  .hdl li{display:flex;gap:8px}
+  .hdl li::before{content:"✓";color:var(--lo);font-weight:700}
+  .hdl li.no::before{content:"–";color:var(--faint)}
+  .thread.ro textarea,.thread.ro .tacts{display:none}
+  /* About */
+  .about{position:absolute;inset:0;overflow:auto;display:none;background:var(--bg);padding:clamp(10px,2vw,24px)}
+  .about.on{display:block}
+  .about .wrap{max-width:900px;margin:0 auto;display:grid;gap:14px}
+  .about h2{margin:0;font-size:18px}
+  .about .stmt{border:1px solid var(--line);border-left:4px solid var(--selline);border-radius:8px;background:var(--panel);padding:14px 16px;font-size:14px;line-height:1.5}
+  .about .stmt p{margin:0 0 8px}.about .stmt ul{margin:6px 0 0;padding-left:20px}.about .stmt li{margin:4px 0}
+  .about .stmt h3{margin:0 0 6px;font-size:15px}
+  .about .acard{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px 16px;min-width:0}
+  .about .acard h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+  .about dl{margin:0;display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr);gap:6px 12px;font-size:13px}
+  .about dt{color:var(--muted)}.about dd{margin:0;overflow-wrap:anywhere}
+  .about .alinks{display:flex;gap:8px;flex-wrap:wrap}
+  .about .alinks a{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--selline);text-decoration:none;font-weight:600}
+  .about .srcs{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+  .about .srcs li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .about .agrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+  @media (max-width:767px){ .about .alinks a{min-height:44px} .about dl{grid-template-columns:minmax(0,1fr)} .about dt{margin-top:6px} }
 </style>
 </head>
 <body>
@@ -1077,6 +1124,7 @@
     <button type="button" class="chip" id="statusChip" aria-haspopup="dialog" aria-expanded="false" title="Sync and local agent status"><span class="spin" style="display:none"></span><i></i><span id="statusTxt"></span></button>
     <button type="button" class="iconbtn" id="awayBtn" data-do="awaymenu" aria-haspopup="menu" aria-expanded="false" aria-label="Away" title="Set yourself away"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     <button type="button" class="iconbtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="themeIcon"></svg></button>
+    <button type="button" class="iconbtn" data-tab="about" id="aboutBtn" aria-label="About" title="About this tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
     <button type="button" class="iconbtn" data-tab="settings" id="gearBtn" aria-label="Settings" title="Settings (,)"><svg class="gear" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 </div>
@@ -1103,6 +1151,8 @@
       <button type="button" class="view" data-view="ado"><span><span class="plat ado">ADO</span>&nbsp; Azure DevOps</span> <span class="n" data-count="ado"></span></button>
       <button type="button" class="view" data-view="agent"><span><span class="agent">agent</span>&nbsp; Agent-authored</span> <span class="n" data-count="agent"></span></button>
       <button type="button" class="view" data-view="all">All open <span class="n" data-count="all"></span></button>
+      <h4>Closed</h4>
+      <button type="button" class="view" data-view="history" title="Closed PRs you took part in through this app">History <span class="n" data-count="history"></span></button>
     </nav>
     <section id="qcenter"></section>
     <aside class="act" id="qact" aria-label="Actions for the selected PR"></aside>
@@ -1145,6 +1195,8 @@
     </div>
   </section>
 
+  <section class="about" id="about" aria-labelledby="aboutTitle"></section>
+
   <section class="settings" id="settings">
     <nav class="stree" id="stree" aria-label="Settings scope"></nav>
     <div class="sright"><div class="shead" id="shead"></div><div class="sbody" id="sbody"></div></div>
@@ -1160,7 +1212,7 @@
 <div class="modal" id="modal"><div class="box" id="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle"></div></div>
 
 <script>
-const ME = 'Wes D.';
+const ME = 'Alex K.';
 
 const PRS = [
   {id:1, plat:'ado', org:'contoso-eng', repo:'Billing/billing-api', num:4821, title:'Add proration to mid-cycle plan changes',
@@ -1369,7 +1421,7 @@ const PRS = [
 +if __name__ == "__main__":
 +    run()`}]}]},
   {id:9, plat:'gh', org:'contoso', repo:'web-portal', num:2301, title:'Invoice list: virtualize rows for large accounts',
-   author:{human:'Wes D.'}, risk:'med', riskWhy:'src/billing-ui/**', add:154, del:61, files:6,
+   author:{human:'Alex K.'}, risk:'med', riskWhy:'src/billing-ui/**', add:154, del:61, files:6,
    checks:'pass', appr:[1,1], conflict:false, ageH:15, slaH:18, aiLow:0, wi:'#2277',
    stack:null, team:'Billing', views:['authored'],
    summary:'Your PR. Approved, but 2 reviewer threads are waiting on you.',
@@ -1413,13 +1465,13 @@ const THREADS = [
   {id:'t4', pr:1, file:null, kind:'bot', status:'info',
    comments:[{who:'Azure Pipelines', when:'2h', body:'build ✓ · test ✓ · lint ✓ · security scan ✓ · coverage 91% (+0.4%)'}]},
   {id:'t5', pr:1, file:null, kind:'human', status:'open', waiting:'me',
-   comments:[{who:'Priya N.', when:'3h', body:'@Wes can you take the ledger half? Sam has the handler.'}]},
+   comments:[{who:'Priya N.', when:'3h', body:'@Alex can you take the ledger half? Sam has the handler.'}]},
   {id:'t6', pr:2, file:'src/auth/tokenRefresh.ts', line:19, kind:'human', status:'open', waiting:'me',
-   comments:[{who:'Wes D.', when:'2d', body:'What happens to inFlight if refresh rejects? Looks like it stays set forever.'},{who:'Marcus L.', when:'3h', body:'Fixed in iteration 4: finally() clears it on reject too. Added a test for it.'}]},
+   comments:[{who:'Alex K.', when:'2d', body:'What happens to inFlight if refresh rejects? Looks like it stays set forever.'},{who:'Marcus L.', when:'3h', body:'Fixed in iteration 4: finally() clears it on reject too. Added a test for it.'}]},
   {id:'t7', pr:2, file:'src/auth/tokenRefresh.ts', line:12, kind:'ai', sev:'m', status:'suggested',
    comments:[{who:'Claude review', when:'3h', body:'A module-level lock only covers one tab. Two tabs can still refresh in parallel; consider the Web Locks API or a BroadcastChannel.'}]},
   {id:'t8', pr:4, file:'infra/prod/storage.tf', line:72, kind:'human', status:'open', waiting:'me',
-   comments:[{who:'Dana K.', when:'6h', body:'Wes, you wrote the original module. Is turning off shared keys in the same apply safe for the invoice exporter?'}]},
+   comments:[{who:'Dana K.', when:'6h', body:'Alex, you wrote the original module. Is turning off shared keys in the same apply safe for the invoice exporter?'}]},
   {id:'t9', pr:4, file:'infra/prod/storage.tf', line:78, kind:'human', status:'open', waiting:'author',
    comments:[{who:'Leo T.', when:'8h', body:'principal_id should be the exporter identity, not the app identity.'}]},
   {id:'t10', pr:4, file:'infra/prod/storage.tf', line:76, kind:'ai', sev:'m', status:'suggested',
@@ -1437,6 +1489,182 @@ const THREADS = [
   {id:'t16', pr:11, file:null, kind:'human', status:'info',
    comments:[{who:'Priya N.', when:'30h', body:'Stacked on !4821. Review that one first.'}]},
 ];
+
+// ---------- History: closed PRs you took part in through this app (sample data, read-only) ----------
+// Only PRs you interacted with appear here (reviewed, commented, voted, merged, ran an AI review, snoozed, pinned or assigned).
+// Each keeps its final state, when it closed and what you did; fetched once, never polled.
+const HIST = [
+  {id:1, plat:'gh', org:'contoso', repo:'web-portal', num:2310, title:'Replace moment with date-fns in the invoice list', outcome:'merged', days:1, at:'Dec 15, 16:42', by:'Leo T.', author:'Leo T.', files:14, add:212, del:187, checks:'pass', appr:[2,2], vote:'Approved', viewed:[12,14], extra:[],
+   summary:'Swaps moment for date-fns in the invoice list and the due-date picker. Bundle drops by 62 KB.',
+   mine:[{file:'src/billing-ui/InvoiceList.tsx', line:31, when:'Dec 14', body:'format() takes a different pattern string than moment. Please check the due-date column.'},{file:'src/billing-ui/DuePicker.tsx', line:12, when:'Dec 14', body:'nit: import the single function, not the whole package.'},{file:null, line:0, when:'Dec 14', body:'Looks good once the pattern is fixed.'}],
+   ai:[{sev:'m', file:'src/billing-ui/InvoiceList.tsx', line:31, body:'The pattern DD/MM/YYYY is a moment token; date-fns expects dd/MM/yyyy, so days and years print wrongly.', state:'Posted by you'},{sev:'m', file:'src/billing-ui/DuePicker.tsx', line:44, body:'parseISO returns Invalid Date for an empty string and the picker does not guard it.', state:'Dismissed as noise'}]},
+  {id:2, plat:'ado', org:'contoso-eng', repo:'Billing/billing-api', num:4790, title:'Add idempotency key to refund requests', outcome:'completed', days:2, at:'Dec 14, 11:05', by:'Priya N.', author:'Claude Code for Priya N.', files:7, add:140, del:22, checks:'pass', appr:[2,2], vote:'Approved with suggestions', viewed:[7,7], extra:[],
+   summary:'Refund requests carry a client-generated key so a retried call cannot refund twice.',
+   mine:[{file:'src/billing/refunds/RefundHandler.cs', line:58, when:'Dec 13', body:'Keep the key for at least the retry window, not 5 minutes.'},{file:'src/billing/refunds/RefundHandler.cs', line:77, when:'Dec 13', body:'Return the original result for a repeated key, not a 409.'}],
+   ai:[{sev:'h', file:'src/billing/refunds/RefundHandler.cs', line:58, body:'The key store has a 5 minute expiry; a slow retry after that refunds again.', state:'Marked useful'}]},
+  {id:3, plat:'gh', org:'contoso', repo:'docs-site', num:611, title:'Document the offline mode limits', outcome:'merged', days:3, at:'Dec 13, 09:18', by:'Ana R.', author:'Ana R.', files:2, add:48, del:6, checks:'pass', appr:[1,1], vote:'Approved', viewed:[2,2], extra:['Pinned'],
+   summary:'Adds a page on what works offline and what waits for the next sync.', mine:[], ai:null},
+  {id:4, plat:'gh', org:'contoso', repo:'mobile-app', num:1204, title:'Spike: SwiftUI for the settings screen', outcome:'closed', days:4, at:'Dec 12, 17:30', by:'Marcus L.', author:'Marcus L.', files:22, add:640, del:310, checks:'fail', appr:[0,1], vote:null, viewed:[9,22], extra:['Snoozed 2 days'],
+   summary:'Experiment only. Closed without merging after the team chose to keep UIKit for now.',
+   mine:[{file:null, line:0, when:'Dec 9', body:'Is this meant to ship, or only to compare build times?'}],
+   ai:[{sev:'h', file:'ios/Settings/SettingsView.swift', line:19, body:'The notification toggle is no longer wired to the permission check.', state:'Not posted'},{sev:'m', file:'ios/Settings/SettingsView.swift', line:88, body:'State is stored in a global, so two windows on iPad share it.', state:'Not posted'},{sev:'m', file:'ios/Settings/Theme.swift', line:6, body:'Hard-coded colours bypass the shared tokens.', state:'Dismissed as noise'}]},
+  {id:5, plat:'ado', org:'contoso-eng', repo:'Platform/infra-terraform', num:812, title:'Move shared keys off the exporter storage account', outcome:'abandoned', days:6, at:'Dec 10, 14:12', by:'Dana K.', author:'Dana K.', files:9, add:132, del:204, checks:'pass', appr:[0,2], vote:'Waiting for author', viewed:[5,9], extra:[],
+   summary:'Abandoned: replaced by !829, which splits the change into two applies.',
+   mine:[{file:'infra/prod/storage.tf', line:72, when:'Dec 8', body:'Is turning off shared keys in the same apply safe for the invoice exporter?'},{file:'infra/prod/storage.tf', line:78, when:'Dec 8', body:'principal_id should be the exporter identity, not the app identity.'},{file:null, line:0, when:'Dec 9', body:'Please split this so the key change lands after the identity change.'}],
+   ai:[{sev:'m', file:'infra/prod/storage.tf', line:76, body:'Role scope is the resource group. Scope it to the storage account instead.', state:'Posted by you'},{sev:'m', file:'infra/prod/storage.tf', line:90, body:'No dependency ordering between the role and the key rotation.', state:'Not posted'}]},
+  {id:6, plat:'ado', org:'contoso-ops', repo:'Data/etl-pipelines', num:301, title:'Backfill March invoices with a dedup key', outcome:'completed', days:9, at:'Dec 7, 10:40', by:'You', author:'Claude Code for Ana R.', files:5, add:240, del:12, checks:'pass', appr:[2,2], vote:'Approved', viewed:[5,5], extra:['You completed it'],
+   summary:'One-off backfill with an idempotency key so a rerun does not duplicate rows.',
+   mine:[{file:'jobs/backfill_march.py', line:7, when:'Dec 6', body:'Add the date range to the key.'}],
+   ai:[{sev:'m', file:'jobs/backfill_march.py', line:7, body:'No idempotency key. Rerunning the job duplicates rows.', state:'Posted by you'}]},
+  {id:7, plat:'gh', org:'contoso-labs', repo:'search-service', num:97, title:'Cache tokenizer output between queries', outcome:'merged', days:12, at:'Dec 4, 15:55', by:'Sam K.', author:'Sam K.', files:6, add:96, del:30, checks:'pass', appr:[2,2], vote:'Requested changes, then approved', viewed:[6,6], extra:[],
+   summary:'Keeps tokenizer output in a small LRU so repeated queries skip the work.',
+   mine:[{file:'src/tokenizer/cache.ts', line:22, when:'Dec 2', body:'The cache key ignores the locale. Results differ by locale.'},{file:'src/tokenizer/cache.ts', line:40, when:'Dec 2', body:'What bounds the memory? I only see a count limit.'},{file:null, line:0, when:'Dec 3', body:'Thanks, approved.'}],
+   ai:[]},
+  {id:8, plat:'gh', org:'contoso', repo:'web-portal', num:2288, title:'Add a dark theme preview to the settings page', outcome:'closed', days:15, at:'Dec 1, 12:03', by:'Leo T.', author:'Leo T.', files:8, add:120, del:15, checks:'pass', appr:[0,1], vote:null, viewed:[3,8], extra:['Assigned to you'],
+   summary:'Closed as a duplicate of #2271.', mine:[{file:null, line:0, when:'Nov 30', body:'This overlaps #2271. Can we merge the two?'}], ai:null},
+  {id:9, plat:'ado', org:'contoso-eng', repo:'Billing/billing-web', num:1560, title:'Show proration lines on the invoice preview', outcome:'completed', days:21, at:'Nov 25, 13:20', by:'Sam K.', author:'Sam K.', files:11, add:330, del:41, checks:'pass', appr:[2,2], vote:'Approved', viewed:[11,11], extra:[],
+   summary:'Adds proration credit and charge lines to the invoice preview page.',
+   mine:[{file:'src/preview/ProrationLines.tsx', line:17, when:'Nov 24', body:'Negative amounts should use the same format as credits elsewhere.'},{file:null, line:0, when:'Nov 24', body:'Approving after the format fix.'}],
+   ai:[{sev:'m', file:'src/preview/ProrationLines.tsx', line:17, body:'Credits render as -$4.00 here and ($4.00) in the PDF.', state:'Posted by you'},{sev:'m', file:'src/preview/ProrationLines.tsx', line:52, body:'Key uses the array index, so reordering lines flickers.', state:'Dismissed as noise'}]},
+  {id:10, plat:'gh', org:'contoso', repo:'mobile-app', num:1180, title:'Bump the camera library to 4.2', outcome:'merged', days:34, at:'Nov 12, 08:47', by:'Marcus L.', author:'Dependabot', files:4, add:30, del:28, checks:'pass', appr:[1,1], vote:'Approved', viewed:[4,4], extra:[],
+   summary:'Dependency update with a changelog check.', mine:[],
+   ai:[{sev:'m', file:'package.json', line:18, body:'Minor version bump drops support for iOS 14.', state:'Marked useful'}]},
+  {id:11, plat:'ado', org:'contoso-eng', repo:'Platform/service-mesh', num:77, title:'Retry budget for the billing gateway route', outcome:'abandoned', days:58, at:'Oct 19, 16:10', by:'Leo T.', author:'Leo T.', files:3, add:74, del:10, checks:'pass', appr:[0,1], vote:'Waiting for author', viewed:[3,3], extra:[],
+   summary:'Abandoned by the author after the gateway moved.', mine:[{file:'mesh/config/gateway.yaml', line:14, when:'Oct 15', body:'A 20% retry budget is high for a payment route.'},{file:null, line:0, when:'Oct 16', body:'Waiting on your numbers before I vote.'}], ai:null},
+  {id:12, plat:'gh', org:'contoso', repo:'docs-site', num:540, title:'Fix broken anchors in the setup guide', outcome:'merged', days:96, at:'Sep 11, 10:22', by:'Ana R.', author:'Ana R.', files:1, add:9, del:9, checks:'pass', appr:[1,1], vote:'Approved', viewed:[1,1], extra:[],
+   summary:'Docs-only fix.', mine:[{file:'docs/setup.md', line:44, when:'Sep 10', body:'The anchor for step 3 is still wrong.'}], ai:[]},
+  {id:13, plat:'gh', org:'contoso-labs', repo:'search-service', num:64, title:'Replace the ranking loop with a heap', outcome:'closed', days:140, at:'Jul 29, 17:05', by:'Sam K.', author:'Sam K.', files:12, add:260, del:190, checks:'fail', appr:[0,2], vote:null, viewed:[8,12], extra:[],
+   summary:'Closed by the author: the approach was superseded.', mine:[{file:'src/rank/heap.ts', line:30, when:'Jul 27', body:'Ties are not stable with a heap. Is that fine for paging?'},{file:null, line:0, when:'Jul 27', body:'I stopped at file 8; will return after the tie question.'}],
+   ai:[{sev:'h', file:'src/rank/heap.ts', line:30, body:'Unstable ordering of equal scores breaks pagination between pages.', state:'Posted by you'}]},
+];
+const HOUT = {gh:{merged:'Merged', closed:'Closed'}, ado:{completed:'Completed', abandoned:'Abandoned'}};
+const houtLabel = h => HOUT[h.plat][h.outcome];
+const hDone = h => h.outcome === 'merged' || h.outcome === 'completed';
+const HOUTF = [['all','Any outcome'],['done','Merged or completed'],['dropped','Closed or abandoned']];
+const HSRC = [['all','GitHub and Azure DevOps'],['gh','GitHub'],['ado','Azure DevOps']];
+const HDAYS = [['all','Any time'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days']];
+let hf = {out:'all', src:'all', repo:'all', days:'all', q:''}, hSel = null;
+const hById = id => HIST.find(h => h.id === id);
+function histList(){
+  const q = hf.q.trim().toLowerCase();
+  return HIST.filter(h => (hf.out === 'all' || (hf.out === 'done') === hDone(h)) && (hf.src === 'all' || h.plat === hf.src) && (hf.repo === 'all' || h.repo === hf.repo)
+    && (hf.days === 'all' || h.days <= +hf.days) && (!q || h.title.toLowerCase().includes(q))).sort((a, b) => a.days - b.days || b.id - a.id);
+}
+function whenText(h){ return h.days === 0 ? 'today' : h.days === 1 ? 'yesterday' : h.days < 60 ? h.days + ' days ago' : Math.round(h.days / 30) + ' months ago'; }
+function didParts(h){
+  const parts = [];
+  if (h.vote) parts.push(h.vote);
+  if (h.mine.length) parts.push(pl(h.mine.length, 'comment'));
+  if (h.ai) parts.push(h.ai.length ? 'AI review: ' + pl(h.ai.length, 'finding') : 'AI review: no findings');
+  parts.push(`Files viewed ${h.viewed[0]}/${h.viewed[1]}`);
+  h.extra.forEach(x => parts.push(x));
+  return parts;
+}
+const hPlat = h => `<span class="plat ${h.plat}">${h.plat === 'gh' ? 'GH' : 'ADO'}</span>`;
+const hPill = h => `<span class="pill out ${hDone(h) ? 'ok' : ''}">${houtLabel(h)}</span>`;
+function histRowsHTML(L){
+  if (!L.length) return `<li><div class="qempty"><b>No closed PRs match.</b><div>History only lists PRs you took part in through this app.</div><div class="next"><button class="btn primary" data-do="hclear">Clear filters</button></div></div></li>`;
+  return L.map(h => `<li><button type="button" class="hrow ${h.id === hSel ? 'sel' : ''}" data-hid="${h.id}" aria-current="${h.id === hSel}">
+      <div><div class="title">${esc(h.title)}</div><div class="meta">${hPlat(h)}${esc(h.repo)} ${h.plat === 'gh' ? '#' : '!'}${h.num} ${hPill(h)}</div></div>
+      <div class="hwhen" title="${esc(h.at)}">closed ${whenText(h)}</div>
+      <div class="hdid">${didParts(h).map(x => `<span>${esc(x)}</span>`).join('')}</div></button></li>`).join('');
+}
+function histCountText(L){ return `${L.length} of ${HIST.length} closed PRs · newest first`; }
+function histPick(){ const L = histList(); if (!L.find(h => h.id === hSel)) hSel = L[0]?.id ?? null; return L; }
+function renderHistoryCenter(){
+  const L = histPick(), repos = [...new Set(HIST.map(h => h.repo))].sort();
+  const opt = (arr, v) => arr.map(([k, l]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const active = hf.out !== 'all' || hf.src !== 'all' || hf.repo !== 'all' || hf.days !== 'all' || hf.q;
+  $('#qcenter').innerHTML = `<div class="qhead">
+      <div class="qrow"><h2 class="tipx" tabindex="0" data-tip="${esc(VIEWS.history[1])}">History</h2><span style="margin-left:auto"></span>
+        <button class="btn drawer-btn" data-do="drawer" aria-expanded="${drawerOpen}" aria-controls="qact">Details</button></div>
+      <div class="sub" id="hcount" aria-live="polite">${histCountText(L)}</div>
+      <div class="hfilters" id="hfilters" role="group" aria-label="Filter History">
+        <label class="hq">Search titles<input type="search" id="hq" data-hf="q" value="${esc(hf.q)}" placeholder="Search closed PRs…" autocomplete="off"></label>
+        <label>Outcome<select data-hf="out">${opt(HOUTF, hf.out)}</select></label>
+        <label>Source<select data-hf="src">${opt(HSRC, hf.src)}</select></label>
+        <label>Repo<select data-hf="repo">${opt([['all','All repos'], ...repos.map(r => [r, r])], hf.repo)}</select></label>
+        <label>Closed<select data-hf="days">${opt(HDAYS, hf.days)}</select></label>
+        ${active ? '<button class="btn sm" data-do="hclear">Clear filters</button>' : ''}
+      </div></div>
+    <ul class="hlist" id="hlist" aria-label="Closed pull requests">${histRowsHTML(L)}</ul>
+    <div class="hfoot">Kept for 180 days (a setting). Only PRs you took part in through this app appear here. A closed PR's final state is fetched once, never polled.</div>`;
+}
+function updateHistList(){
+  const L = histPick();
+  $('#hlist').innerHTML = histRowsHTML(L); $('#hcount').textContent = histCountText(L);
+  const act = hf.out !== 'all' || hf.src !== 'all' || hf.repo !== 'all' || hf.days !== 'all' || hf.q, bar = $('#hfilters'), cb = bar.querySelector('[data-do="hclear"]');
+  if (act && !cb) bar.insertAdjacentHTML('beforeend', '<button class="btn sm" data-do="hclear">Clear filters</button>'); else if (!act && cb) cb.remove();
+  renderQueueActions(); syncHash();
+}
+function histThreadHTML(m, h){
+  const loc = m.file ? `${m.file.split('/').pop()}:${m.line}` : 'PR conversation';
+  return `<div class="thread ro k-human"><div class="th"><span class="locbtn plain">${esc(loc)}</span><span class="stt">your comment · ${esc(m.when)}</span></div>
+    <div class="cm"><div class="cmh"><span class="av me">${initials(ME)}</span><b>${esc(ME)}</b></div><div class="cmb">${esc(m.body)}</div></div></div>`;
+}
+function histFindingHTML(f){
+  return `<div class="thread ro k-ai"><div class="th"><span class="tier ${f.sev === 'h' ? 'high' : 'med'}">${f.sev === 'h' ? 'HIGH' : 'MED'}</span><span class="locbtn plain">${esc(f.file.split('/').pop())}:${f.line}</span><span class="stt ai">AI suggestion · may be wrong</span></div>
+    <div class="cm"><div class="cmh"><span class="av ai">AI</span><b>Claude review</b><span class="when">${esc(f.state)}</span></div><div class="cmb">${esc(f.body)}</div></div></div>`;
+}
+function renderHistoryDetail(){
+  const el = $('#qact'), h = hById(hSel);
+  if (!h){ el.innerHTML = '<div class="phoneonly backrow">' + backBtn() + '</div><div class="sec" style="color:var(--muted)">Select a closed PR</div>'; return; }
+  const sym = h.plat === 'gh' ? '#' : '!', cls = (ok, t) => `<li class="${ok ? '' : 'no'}">${t}</li>`;
+  el.innerHTML = `
+    <div class="phoneonly backrow">${backBtn()}</div><div class="drawerhead"><button class="btn sm" data-do="drawer">✕ Close details</button></div>
+    <div class="ahead"><div class="meta">${hPlat(h)}${esc(h.org)} / ${esc(h.repo)} ${sym}${h.num} ${hPill(h)}</div><h3>${esc(h.title)}</h3>
+      <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm ghost openin ${h.plat}" data-hweb="${h.id}" title="Open this PR in ${platName(h)} in a new tab">Open in ${platName(h)} <span aria-hidden="true">↗</span></button></div></div>
+    <div class="hclosed" role="status"><b><span class="ro">Closed: read-only</span>${houtLabel(h)} ${esc(whenText(h))}</b>
+      ${esc(h.at)} · ${hDone(h) ? (h.outcome === 'merged' ? 'merged' : 'completed') : (h.outcome === 'closed' ? 'closed' : 'abandoned')} by ${h.by === 'You' ? 'you' : esc(h.by)}<br>This is the PR as it was when it closed: nothing here can be changed, and nothing is posted. If it is reopened on ${platName(h)} it returns to your queue.</div>
+    <div class="sec"><h5>What you did <span>${esc(h.viewed[0] + '/' + h.viewed[1])} files viewed</span></h5>
+      <ul class="hdl">${[
+        cls(!!h.vote, h.vote ? 'Vote: ' + esc(h.vote) : 'No vote'),
+        cls(h.mine.length > 0, pl(h.mine.length, 'comment') + ' by you'),
+        cls(!!h.ai, h.ai ? (h.ai.length ? 'Ran an AI review: ' + pl(h.ai.length, 'finding') : 'Ran an AI review: no findings') : 'AI review not run'),
+        cls(h.viewed[0] === h.viewed[1], `Viewed ${h.viewed[0]} of ${pl(h.viewed[1], 'file')}`),
+        ...h.extra.map(x => cls(true, esc(x)))].join('')}</ul></div>
+    <details class="sec" open><summary><span>Summary</span></summary><div class="summary">${esc(h.summary)}</div>
+      <div class="note">By ${esc(h.author)} · ${pl(h.files, 'file')} · +${h.add} −${h.del} · checks ${h.checks === 'pass' ? 'passed' : 'failed'} · approvals ${h.appr[0]}/${h.appr[1]}</div></details>
+    <div class="sec"><h5>Your comments <span>${h.mine.length}</span></h5>${h.mine.length ? h.mine.map(m => histThreadHTML(m, h)).join('') : '<div class="note">You did not comment on this PR.</div>'}</div>
+    <div class="sec"><h5>AI findings, as they were <span>${h.ai ? h.ai.length : 'not run'}</span></h5>${h.ai ? (h.ai.length ? h.ai.map(histFindingHTML).join('') : '<div class="note">The AI review found nothing.</div>') : '<div class="note">No AI review was run on this PR.</div>'}</div>`;
+}
+
+// ---------- About: what this tool is, and what it is not (wording matches the README section of the same name) ----------
+const APP_VERSION = '0.1.0';
+const REPO_URL = 'https://github.com/wdonaldson/side-car';
+function renderAbout(){
+  const eng = ENGINES.find(e => e.k === SET.engine), dbDir = SET.dbPath.replace(/\/[^/]*$/, '');
+  const srcs = SCOPES.filter(x => x.level === 'source').map(x => {
+    const orgs = SCOPES.filter(k => k.parent === x.id && k.level === 'project').map(k => k.name).join(', '), cn = CRED_NOTE[x.id], exp = cn && cn[0] === 'exp';
+    return `<li>${platChip({plat:x.plat})}<b>${esc(x.name)}</b> <span style="color:var(--muted)">${x.plat === 'gh' ? 'orgs' : 'projects'}: ${esc(orgs)}</span> <span class="pill ${exp ? 'run' : 'ok'}">${exp ? 'credential expires soon' : 'connected'}</span></li>`; }).join('');
+  const engs = ENGINES.map(e => `<li><b>${esc(e.name)}</b>${e.k === SET.engine ? ' <span class="pill me">default</span>' : e.k === 'local' ? ' <span class="pill ok">in use for contoso-ops / Data</span>' : ' <span class="pill">not set up</span>'}</li>`).join('');
+  $('#about').innerHTML = `<div class="wrap">
+    <div class="hhead">${backBtn()}<h2 id="aboutTitle">About PR Review Dash</h2></div>
+    <section class="stmt" aria-labelledby="aboutWhat">
+      <h3 id="aboutWhat">What this tool is, and what it is not</h3>
+      <p>PR Review Dash is a <b>helper tool</b>. Your repositories and the platforms that host them, GitHub and Azure DevOps, are the <b>systems of record</b>. Every pull request, review, vote, comment, policy and merge lives there and stays there.</p>
+      <p>The app does not replace them. It is a harness for the load that comes from working across many systems, organisations, projects and repositories at once. It brings everything into one queue, ranks it, helps you review it, and sends your actions back to the platform. Things to know:</p>
+      <ul>
+        <li><b>The platform decides.</b> Branch policies, required reviewers, checks and permissions are enforced by GitHub and Azure DevOps, not by this app. If the two ever disagree, the platform is right.</li>
+        <li><b>Your actions happen on the platform.</b> An approval, comment or merge made here is posted to GitHub or Azure DevOps under your own account, only when you click. You can always open the PR there and carry on.</li>
+        <li><b>Local data is a working copy.</b> The SQLite file holds a cache of PRs plus your own notes, review progress, history and AI findings. Deleting it loses those notes and that history, but no pull request or review.</li>
+        <li><b>Nothing changes for your team.</b> Colleagues who don't use the app see normal reviews and comments on the platform.</li>
+      </ul></section>
+    <div class="agrid">
+      <section class="acard" aria-labelledby="aboutThis"><h3 id="aboutThis">This install</h3><dl>
+        <dt>Version</dt><dd>${APP_VERSION}</dd>
+        <dt>Data folder</dt><dd><span class="mono">${esc(dbDir)}</span> · ${esc(SET.dbPath.split('/').pop())}, 48 MB <button class="linkbtn" data-scope="global" data-stab="storage">Local storage settings</button></dd>
+        <dt>Licence</dt><dd>MIT. Free to use, change and share.</dd></dl></section>
+      <section class="acard" aria-labelledby="aboutLinks"><h3 id="aboutLinks">Read more</h3><div class="alinks">
+        <a href="${REPO_URL}/blob/main/README.md" target="_blank" rel="noopener">README ↗</a>
+        <a href="${REPO_URL}/blob/main/docs/onboarding.md" target="_blank" rel="noopener">Onboarding guide ↗</a></div>
+        <div class="note">Both open in a new tab.</div></section>
+      <section class="acard" aria-labelledby="aboutSrc"><h3 id="aboutSrc">Connected sources</h3><ul class="srcs">${srcs}</ul>
+        <div class="note">Only the platforms you connected. Tokens, keys and passwords are never shown here or stored in the database: only where to find them.</div></section>
+      <section class="acard" aria-labelledby="aboutEng"><h3 id="aboutEng">Review engines</h3><ul class="srcs">${engs}</ul>
+        <div class="note">The default is ${esc(eng.name)}. An engine runs only on a PR you chose, or one your auto-review rules match, and nothing it finds is posted without your click.</div></section>
+    </div></div>`;
+}
 
 // ---------- agentic review config (Settings) ----------
 const MODELS = [
@@ -1603,8 +1831,8 @@ const OWN = {
 };
 // ...and PRs where someone @mentioned me
 const MENTIONS = {
-  10:{who:'Leo T.', when:'3h', where:'mesh/config/retry.yaml:14', body:'@Wes D. is a 20% retry budget OK for payments traffic, or do you want it per route?'},
-  8:{who:'Sam P.', when:'5h', where:'PR conversation', body:'@Wes D. need your sign-off to run this backfill in Thursday\'s maintenance window. Nobody owns this agent PR yet.'},
+  10:{who:'Leo T.', when:'3h', where:'mesh/config/retry.yaml:14', body:'@Alex K. is a 20% retry budget OK for payments traffic, or do you want it per route?'},
+  8:{who:'Sam P.', when:'5h', where:'PR conversation', body:'@Alex K. need your sign-off to run this backfill in Thursday\'s maintenance window. Nobody owns this agent PR yet.'},
 };
 PRS.forEach(p => { p.own = OWN[p.id]; p.mention = MENTIONS[p.id]; });
 // signals used by Critical
@@ -1641,6 +1869,7 @@ const VIEWS = {
   ado:['Azure DevOps','All open PRs from 7 ADO projects'],
   agent:['Agent-authored','PRs opened by coding agents'],
   all:['All open','Every open PR across both platforms'],
+  history:['History','Closed PRs you took part in through this app: merged, closed, completed or abandoned. Read-only.'],
 };
 // ---------- criteria: views as data, not code ----------
 // Facts are typed and documented; criteria are conditions over facts, stored as settings (scope cascade), versioned, exportable.
@@ -2211,7 +2440,7 @@ function renderSettings(){
     + (showAdv ? node(scope('global'), 0) : simple()) + `<div style="margin:8px"><label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="advScopes" ${showAdv ? 'checked' : ''} ${needAdv ? 'disabled title="This level only shows with Advanced on"' : ''}> Advanced: source and org/project levels${needAdv ? ' (on, because this level lives there)' : ''}</label></div>` + `<div class="note" style="margin:10px 8px"><span class="sn" style="display:inline;padding:0"><span class="oc">2</span></span> = settings overridden at that level</div><div style="margin:8px"><button class="btn sm" data-stab="creds" data-scope="global">+ Add source</button></div>`;
   const ch = chain(sScope).reverse(), n = ovrKeys(s).length;
   const allScopes = []; (function walk(x, d){ allScopes.push([x, d]); SCOPES.filter(k => k.parent === x.id).forEach(k => walk(k, d + 1)); })(scope('global'), 0);
-  $('#shead').innerHTML = `<div class="backrow">${backBtn()}</div><nav class="crumbs" aria-label="Breadcrumb">${ch.map(c => c.id === sScope ? esc(c.short || c.name) : `<button type="button" class="linkbtn" data-scope="${c.id}">${esc(c.short || c.name)}</button>`).join(' › ')}</nav>
+  $('#shead').innerHTML = `<div class="backrow">${backBtn()} <button type="button" class="linkbtn" data-tabgo="about">About this tool</button></div><nav class="crumbs" aria-label="Breadcrumb">${ch.map(c => c.id === sScope ? esc(c.short || c.name) : `<button type="button" class="linkbtn" data-scope="${c.id}">${esc(c.short || c.name)}</button>`).join(' › ')}</nav>
     <label class="scopepick-l">Scope <select id="scopePick" class="scopepick" aria-label="Settings scope">${allScopes.map(([x, d]) => `<option value="${x.id}" ${x.id === sScope ? 'selected' : ''}>${'\u00a0\u00a0'.repeat(d)}${esc(x.short || x.name)}</option>`).join('')}</select></label>
     <h2>${esc(s.name)} <span class="lvl">${levelName(s)}</span></h2>
     <div class="ssub">${G ? 'Defaults for every source, project and repo. Anything set lower down overrides these.' : `Effective settings for this ${(({source:'source', repo:'repository'})[s.level] || levelName(s))}. ${n ? `<b>${n}</b> overridden here` : 'Nothing overridden here yet'}; every other value shows where it comes from. Change a value to override it here.`}</div>
@@ -2311,6 +2540,7 @@ function whyHTML(p){
 function renderQueueCenter(){
   if (sys === 'loading'){ $('#qcenter').innerHTML = `<div class="qhead"><div class="qrow"><h2>Loading…</h2></div></div><div style="padding:0 16px">${skeletonRows(5)}</div>`; return; }
   if (sys === 'error'){ $('#qcenter').innerHTML = `<div style="padding:16px">${errorPane()}</div>`; return; }
+  if (view === 'history'){ renderHistoryCenter(); return; }
   const L = list();
   if (!L.find(p => p.id === selId)) selId = L[0]?.id ?? null;
   const qsN = Object.fromEntries(Object.entries(QS).map(([k, f]) => [k, L.filter(f).length]));
@@ -2427,6 +2657,7 @@ function renderBulk(){
 function renderQueueActions(){
   const el = $('#qact');
   if (sys === 'loading' || sys === 'error'){ el.innerHTML = `<div class="phoneonly backrow">${backBtn()}</div><div class="sec" style="color:var(--muted)">${sys === 'loading' ? 'Loading…' : 'Could not load pull requests.'}</div>`; return; }
+  if (view === 'history'){ histPick(); renderHistoryDetail(); return; }
   if (checked.size >= 2){ el.innerHTML = renderBulk(); return; }
   const p = PR(selId);
   if (!p){ el.innerHTML = '<div class="phoneonly backrow">' + backBtn() + '</div><div class="sec" style="color:var(--muted)">Select a PR</div>'; return; }
@@ -2725,6 +2956,7 @@ function renderFocus(){
 }
 
 // ---------- render root ----------
+let lastViewOn = null;
 function render(){ withFocus(renderInner); }
 function renderInner(){
   for (const id of [...checked]) if (!PR(id)) checked.delete(id);
@@ -2732,18 +2964,22 @@ function renderInner(){
   const ae = document.activeElement, typing = ae && ae.tagName === 'TEXTAREA' ? (ae.id ? '#' + ae.id : ae.dataset.rin ? `[data-rin="${ae.dataset.rin}"]` : ae.dataset.frin ? `[data-frin="${ae.dataset.frin}"]` : null) : null, caret = ae?.selectionStart;
   document.querySelectorAll('[data-count]').forEach(el => {
     const v = el.dataset.count;
-    el.textContent = v === 'convo' ? THREADS.filter(waitingMe).length : PRS.filter(p => inView(p, v)).length;
+    el.textContent = v === 'convo' ? THREADS.filter(waitingMe).length : v === 'history' ? HIST.length : PRS.filter(p => inView(p, v)).length;
   });
   $('#focusN').textContent = focusList().length;
   const work = curTab === 'focus' || curTab === 'queue';
   $('#health').classList.toggle('on', curTab === 'health');
   $('#settings').classList.toggle('on', curTab === 'settings');
+  $('#about').classList.toggle('on', curTab === 'about');
+  if (curTab === 'about') renderAbout();
   if (curTab === 'health'){ $('#hhead').innerHTML = `${backBtn()}<h2>Team health</h2>`; renderHealthData(); }
   $('#focus').classList.toggle('on', curTab === 'focus' && mode !== 'review');
   $('#qmode').classList.toggle('hide', !(curTab === 'queue' && mode === 'queue'));
   $('#rmode').classList.toggle('hide', !(work && mode === 'review'));
   renderStatus(); syncDrawer();
+  document.querySelectorAll('#side .view').forEach(v => v.classList.toggle('on', v.dataset.view === view));
   document.querySelectorAll('.view').forEach(v => v.setAttribute('aria-current', v.classList.contains('on') ? 'page' : 'false'));
+  if (lastViewOn !== view){ lastViewOn = view; const on = document.querySelector('#side .view.on'), sd = $('#side'); if (on && sd.scrollWidth > sd.clientWidth && sd.clientHeight < 80) sd.scrollLeft = Math.max(0, on.offsetLeft - 16); }
   if (work && mode === 'review'){ renderMini(); renderDiff(); renderReviewActions(); }
   else if (curTab === 'focus') renderFocus();
   else if (curTab === 'queue'){ renderQueueCenter(); renderQueueActions(); }
@@ -3184,7 +3420,7 @@ const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 10 
 
 // ---------- queue views, filter, selection ----------
 function setView(v){
-  view = v; checked.clear(); pendingBulk = null; qFilter = '';
+  view = v; checked.clear(); pendingBulk = null; qFilter = ''; hSel = null;
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.dataset.view === v)); selId = null; render();
 }
 function openQueueView(v, filter){
@@ -3297,6 +3533,7 @@ function keysHTML(){
     h = K('j', '/<kbd>k</kbd> prev/next PR') + K('[', '/<kbd>]</kbd> prev/next file') + K('v', 'toggle viewed') + K('c', 'comment') + (mine ? '' : K('a', 'approve') + K('r', 'request changes') + K('s', 'snooze')) + K('esc', 'back'); }
   else if (curTab === 'focus'){ const cur = focusOrder()[fSel], pr = cur && cur.p, can = pr && !isMine(pr);
     h = K('j', '/<kbd>k</kbd> move') + K('enter', 'review') + (can ? K('s', 'snooze') + K('d', 'not me') : '') + K('1', '–<kbd>5</kbd> filter') + K('q', 'full queue'); }
+  else if (view === 'history') h = K('j', '/<kbd>k</kbd> move') + K('f', 'focus');
   else { const p = PR(selId), mine = p && isMine(p);
     h = K('j', '/<kbd>k</kbd> move') + K('x', 'tick') + K('g', 'group by') + K('enter', 'review') + (p && !mine ? K('a', 'approve') + K('r', 'request changes') + K('s', 'snooze') : '') + (checked.size || pendingBulk ? K('esc', 'clear selection') : '') + K('f', 'focus'); }
   return h + K('/', 'search') + `<span style="margin-left:auto"><button class="linkbtn" data-do="help"><kbd>?</kbd> shortcuts</button></span>`;
@@ -3459,6 +3696,7 @@ document.addEventListener('click', e => {
   if (dd === 'setaside'){ asideOpen = true; renderFocus(); document.getElementById('setaside')?.scrollIntoView({block:'center'}); return; }
   if (dd === 'drawer'){ drawerOpen = !drawerOpen; syncDrawer(); return; }
   if (dd === 'qfclear'){ qFilter = ''; render(); return; }
+  if (dd === 'hclear'){ hf = {out:'all', src:'all', repo:'all', days:'all', q:''}; hSel = null; render(); return; }
   if (dd === 'exitreview'){ exitReview(); return; }
   if (dd === 'intentclear'){ delete DR.intent[selId]; renderReviewActions(); return; }
   if (dd === 'prlist'){ if (!$('#pop').hidden && popKind === 'prl'){ hidePop(true); return; } showPop(dEl, `<div class="mh">Pull requests in this list</div>` + navList().map(p => `<button role="menuitem" data-mi="${p.id}" ${p.id === selId ? 'aria-current="true"' : ''}>${esc(p.title)}<small style="color:var(--muted)">${esc(p.repo)} !${p.num}</small></button>`).join(''), {kind:'prl', label:'Pull requests in this list'}); return; }
@@ -3525,6 +3763,8 @@ document.addEventListener('click', e => {
   }
   if (t.id === 'allBox'){ list().forEach(p => t.checked ? checked.add(p.id) : checked.delete(p.id)); pendingBulk = null; render(); return; }
   const fcs = t.closest('[data-fidx]'); if (fcs && !t.closest('button,a,summary,textarea,input,select,label')){ fSel = +fcs.dataset.fidx; document.querySelectorAll('[data-fidx]').forEach(c => c.classList.toggle('fsel', c === fcs)); return; }
+  const hr = t.closest('[data-hid]'); if (hr){ const id = +hr.dataset.hid; if (isPhone()) nav(() => { hSel = id; detail = true; render(); }); else { hSel = id; render(); document.querySelector('.hrow.sel')?.focus(); } return; }
+  const hw = t.closest('[data-hweb]'); if (hw){ const h = hById(+hw.dataset.hweb); toast(`Opening ${h.repo} ${h.plat === 'gh' ? '#' : '!'}${h.num} in ${platName(h)} (new tab)`); return; }
   const row = t.closest('tr.row'); if (row && !t.closest('label,button,a')){ const id = +row.dataset.id; if (isPhone()) nav(() => { selId = id; detail = true; render(); }); else { selId = id; render(); } return; }
   if (row) return;
   const qs = t.closest('[data-qs]'); if (qs){ quickSelect(qs.dataset.qs); return; }
@@ -3578,6 +3818,7 @@ document.addEventListener('change', e => {
   if (d.critName !== undefined){ cc.name = e.target.value || cc.name; critChanged(); return; }
   if (d.critDesc !== undefined){ cc.desc = e.target.value; critChanged(); return; }
   if (e.target.id === 'groupSel'){ groupBy = e.target.value; render(); }
+  if (e.target.dataset?.hf && e.target.dataset.hf !== 'q'){ hf[e.target.dataset.hf] = e.target.value; hSel = null; render(); return; }
   if (e.target.id === 'advScopes'){ showAdv = e.target.checked; renderSettings(); }
   if (e.target.id === 'scopePick'){ goScope(e.target.value); return; }
   if (e.target.dataset?.set){ const k = e.target.dataset.set, v = ['concurrency','perHour','perDay'].includes(k) ? +e.target.value : e.target.value; const lab = (e.target.closest('.fctl')?.previousElementSibling?.textContent || k).trim(); setValU(k, v, lab); renderSettings(); render(); return; }
@@ -3596,11 +3837,11 @@ const visible = el => !!(el && el.offsetParent !== null);
 function snap(){
   const scroll = {...(history.state?.snap?.scroll || {})};
   SCROLLERS.forEach(q => { const el = document.querySelector(q); if (visible(el)) scroll[q] = el.scrollTop; });
-  return {tab:curTab, mode, selId, curFile, view, detail, qf:qFilter, checked:[...checked], pendingBulk, ff:fFilter, fSel, sTab, sScope, showAdv, critSel, groupBy, convFilter, composer:composer ? {...composer} : null, scroll};
+  return {tab:curTab, mode, selId, curFile, view, detail, qf:qFilter, checked:[...checked], pendingBulk, ff:fFilter, fSel, sTab, sScope, showAdv, critSel, groupBy, convFilter, composer:composer ? {...composer} : null, hs:hSel, hf:{...hf}, scroll};
 }
 function placeLabel(x){
   if (x.mode === 'review' && (x.tab === 'focus' || x.tab === 'queue')){ const p = PR(x.selId); return p ? `review of ${p.repo} !${p.num}` : 'review'; }
-  return x.tab === 'queue' ? (x.view && x.view !== 'mine' && VIEWS[x.view] ? 'Full queue: ' + VIEWS[x.view][0] : 'Full queue') : (x.tab === 'settings' && x.sScope && x.sScope !== 'global' ? 'Settings: ' + (scope(x.sScope).short || scope(x.sScope).name) : ({focus:'Focus', health:'Team health', settings:'Settings'})[x.tab]);
+  return x.tab === 'queue' ? (x.view && x.view !== 'mine' && VIEWS[x.view] ? 'Full queue: ' + VIEWS[x.view][0] : 'Full queue') : (x.tab === 'settings' && x.sScope && x.sScope !== 'global' ? 'Settings: ' + (scope(x.sScope).short || scope(x.sScope).name) : ({focus:'Focus', health:'Team health', settings:'Settings', about:'About'})[x.tab]);
 }
 function hashOf(x){
   const p = new URLSearchParams(), rev = x.mode === 'review' && (x.tab === 'focus' || x.tab === 'queue');
@@ -3609,6 +3850,7 @@ function hashOf(x){
   if (rev) p.set('review', x.selId); else if (x.tab === 'queue' && x.selId) p.set('sel', x.selId);
   if (x.tab === 'queue' && x.detail && !rev) p.set('detail', '1');
   if (x.tab === 'queue' && x.qf) p.set('q', x.qf);
+  if (x.tab === 'queue' && x.view === 'history'){ if (x.hs && !rev) p.set('hsel', x.hs); if (x.hf.out !== 'all') p.set('hout', x.hf.out); if (x.hf.src !== 'all') p.set('hsrc', x.hf.src); if (x.hf.repo !== 'all') p.set('hrepo', x.hf.repo); if (x.hf.days !== 'all') p.set('hdays', x.hf.days); if (x.hf.q) p.set('hq', x.hf.q); }
   if (sys !== 'ok' && !syncBusy) p.set('state', sys);
   if (x.tab === 'focus' && !rev && x.ff !== 'all') p.set('ff', x.ff);
   if (x.tab === 'settings'){ p.set('scope', x.sScope); p.set('stab', x.sTab); if (x.showAdv) p.set('adv', '1'); if (x.sTab === 'criteria') p.set('crit', x.critSel); }
@@ -3655,7 +3897,7 @@ function restore(x){
     if ($('#modal').classList.contains('on')) closeModal();
     curTab = x.tab; mode = x.mode; selId = x.selId; curFile = x.curFile; view = x.view; checked = new Set(x.checked); pendingBulk = x.pendingBulk;
     fFilter = x.ff; fSel = x.fSel; sTab = x.sTab; sScope = x.sScope; showAdv = x.showAdv; critSel = x.critSel; groupBy = x.groupBy; convFilter = x.convFilter; composer = x.composer; fMenu = null;
-    tempOpen.clear(); userOpen.clear(); detail = !!x.detail; qFilter = x.qf || ''; drawerOpen = false; hidePop(false);
+    tempOpen.clear(); userOpen.clear(); detail = !!x.detail; qFilter = x.qf || ''; hSel = x.hs ?? null; if (x.hf) hf = {...x.hf}; drawerOpen = false; hidePop(false);
     if (mode === 'review' && !PR(selId)) mode = 'queue';
     if (wasReview && mode !== 'review' && PR(prevSel)){ // coming back from a review: the highlight goes to the PR you were last in
       if (curTab === 'queue' && list().some(p => p.id === prevSel)) selId = prevSel;
@@ -3679,7 +3921,7 @@ function goBack(){
   const st = history.state;
   if (st && st.i > 0){ history.back(); return; }
   // no earlier place in this session (opened by a link, or reloaded at the first entry): go to the parent list
-  nav(() => { if (curTab === 'settings' || curTab === 'health') showTab('focus'); else { mode = 'queue'; detail = false; composer = null; render(); } }, true);
+  nav(() => { if (curTab === 'settings' || curTab === 'health' || curTab === 'about') showTab('focus'); else { mode = 'queue'; detail = false; composer = null; render(); } }, true);
 }
 function exitReview(){ // the active top tab, or "up to the list": leave the whole chain of reviews
   if (guardDiscard(exitReview)) return;
@@ -3717,12 +3959,13 @@ function onEscape(){
     if (checked.size){ checked.clear(); render(); return true; }
     if (qFilter){ qFilter = ''; render(); return true; }
   }
-  if (curTab === 'settings' || curTab === 'health'){ goBack(); return true; }
+  if (curTab === 'settings' || curTab === 'health' || curTab === 'about'){ goBack(); return true; }
   return false;
 }
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'gsearch'){ renderSearch(); return; }
+  if (t.dataset?.hf === 'q'){ hf.q = t.value; hSel = null; updateHistList(); return; }
   if (t.id === 'reviewBody') DR.review[selId] = t.value;
   else if (t.id === 'compText') DR.comp = t.value;
   else if (t.id === 'promptText') PROMPTS[E('preset')] = t.value;
@@ -3787,6 +4030,10 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (curTab !== 'focus' && curTab !== 'queue') return;
+  if (mode === 'queue' && view === 'history'){
+    if (k === 'j' || k === 'k'){ const L = histList(), i = L.findIndex(h => h.id === hSel), n = L[Math.max(0, Math.min(L.length - 1, i + (k === 'j' ? 1 : -1)))]; if (n){ hSel = n.id; render(); document.querySelector('.hrow.sel')?.scrollIntoView({block:'nearest'}); } }
+    return;
+  }
   if (mode === 'queue'){
     if (k === 'j') moveSel(1); else if (k === 'k') moveSel(-1); else if (k === 'n') nextPR();
     else if (k === 'Enter' && selId) openReview(selId);
@@ -3824,6 +4071,8 @@ $('#spark').innerHTML = sp.map((v, i) => `<span class="${i === sp.length - 1 ? '
   if (h.get('q')) qFilter = h.get('q');
   if (h.get('detail')) detail = true;
   if (h.get('sel')) selId = +h.get('sel');
+  if (h.get('hsel')) hSel = +h.get('hsel');
+  hf = {out:h.get('hout') || 'all', src:h.get('hsrc') || 'all', repo:h.get('hrepo') || 'all', days:h.get('hdays') || 'all', q:h.get('hq') || ''};
   if (h.get('ff')) fFilter = h.get('ff');
   if (h.get('theme')) SET.theme = h.get('theme');
   if (h.get('brand')) SET.brand = h.get('brand');
