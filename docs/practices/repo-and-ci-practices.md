@@ -53,4 +53,6 @@ The app supports these practices directly: risk tiers ([F04](https://github.com/
 | `pr-checks.yml` | pull request opened or edited | title is `<summary> (#N)`, body says `Closes #N` or `Refs #N` |
 | `claim.yml` | pull request opened or edited | fails when a lower-numbered open PR names the same issue (the lowest wins) |
 
+Vitest timeouts are stretched three times on Windows, whose runners are slower at SQLite, git and temp-directory work (#258); set `PRDASH_TEST_TIME_SCALE` (for example `2`) to stretch them further on any slow machine. The PM2 waits read the same variable.
+
 Branch protection on `main` (a repository setting, set by the owner): require pull requests, require the status checks `gate (ubuntu-latest)`, `gate (macos-latest)`, `gate (windows-latest)`, `browser (chromium)`, `browser (firefox)`, `browser (webkit)`, `title and body` and `lowest-numbered open PR wins`, require branches to be up to date, block force pushes and deletions, and apply to administrators. Do not require `perf` or `visual`: they are skipped on a pull request without the label.
