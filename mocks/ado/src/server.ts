@@ -1,15 +1,21 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
-import { resolveListen, type ListenOptions } from '@prdash/mock-shared';
+import {
+  LoopbackListener, SCENARIO_DIR, ScenarioError, WriteLog, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
+  type GitStore, type ListenOptions,
+} from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
-import { FaultSet, parseFaultHeader, type Fault } from './faults.js';
+import { FaultSet, faultFromJson, parseFaultHeader, type Fault } from './faults.js';
+import { repoSpecs } from './git-specs.js';
 import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
   applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
   policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, type Ctx,
 } from './shapes.js';
+import { parseAdoScenario } from './scenario.js';
 import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
+import { writeHandlers, type WriteCall } from './writes.js';
 
 export type Flavor = 'services' | 'server';
 
@@ -26,14 +32,31 @@ export interface MockAdoOptions {
   /** Where log lines go. Default: standard error. */
   logDestination?: LogDestination;
   logLevel?: LogLevel;
+  /**
+   * Back the repos with real git: bare repos built from the scenario (one branch per PR source), served over smart HTTP
+   * at `/{org}/{project}/_git/{repo}`, with PR commits taken from them and completions merged in them. Default off.
+   */
+  git?: boolean;
+  /** Where `/__mock/scenario` finds named scenarios. Default: `mocks/scenarios`. */
+  scenarioDir?: string;
 }
 
 export interface MockAdo {
   app: FastifyInstance;
-  world: World;
+  /** The scenario's state now; it changes when a write lands and is replaced when the scenario is switched. */
+  readonly world: World;
   faults: FaultSet;
   clock: MockClock;
   flavor: Flavor;
+  /** Every write received, applied or refused (also at `/__mock/writes`). */
+  writeLog: WriteLog;
+  /** The git repos, when started with `git: true`. */
+  readonly git: GitStore | undefined;
+  /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
+  loadScenario(scenario: unknown): void;
+  /** Stops listening so a connect is refused, until `restore()` (or `forMs` passes). */
+  refuse(forMs?: number): void;
+  restore(): Promise<void>;
   /** Listens on loopback only. Port 0 picks a free port; returns the base URL. */
   listen(options?: number | ListenOptions): Promise<string>;
   close(): Promise<void>;
@@ -49,22 +72,56 @@ type Q = Record<string, string | undefined>;
 interface Call { req: FastifyRequest; reply: FastifyReply; project: WorldProject | undefined; params: Record<string, string>; q: Q; ctx: Ctx; cap: number | undefined }
 interface RouteOptions { preview?: boolean; noVersion?: boolean; orgOnly?: boolean }
 
+interface Loaded { world: World; git: GitStore | undefined; faults: Fault[] }
+
+/** The faults a scenario starts with: `faults.ado` in the file. */
+function scenarioFaults(file: unknown): Fault[] {
+  const section = typeof file === 'object' && file !== null ? (file as Record<string, unknown>)['faults'] : undefined;
+  const list = typeof section === 'object' && section !== null && !Array.isArray(section) ? (section as Record<string, unknown>)['ado'] : undefined;
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) throw new ScenarioError(['/faults/ado: expected a list']);
+  try {
+    return list.flatMap(faultFromJson);
+  } catch (e) {
+    throw new ScenarioError([`/faults/ado: ${e instanceof Error ? e.message : String(e)}`]);
+  }
+}
+
 export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
-  const world = buildWorld(options.scenario);
+  const scenarioDir = options.scenarioDir ?? SCENARIO_DIR;
+  const load = (json: unknown): Loaded => {
+    const parsed = parseAdoScenario(json);
+    const faults = scenarioFaults(json);
+    const git = options.git === true ? openGitStore(repoSpecs(parsed)) : undefined;
+    return { world: buildWorld(parsed, git), git, faults };
+  };
+  let cur = load(options.scenario);
   const flavor = options.flavor ?? 'services';
   const versions = flavor === 'services' ? SERVICES_VERSIONS : SERVER_VERSIONS;
   const latest = versions.at(-1) ?? '7.0';
-  const clock = options.clock ?? createFixedClock(world.now);
-  const faults = new FaultSet(options.faults);
+  const clock = options.clock ?? createFixedClock(cur.world.now);
+  const faults = new FaultSet([...cur.faults, ...(options.faults ?? [])]);
+  const writes = new WriteLog(clock);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const log = createLoggerFactory({ destination: options.logDestination ?? process.stderr, level: options.logLevel ?? 'info' }).log('prdash:mocks:ado');
 
   const app = Fastify({ logger: false, routerOptions: { ignoreTrailingSlash: true } });
+  const listener = new LoopbackListener(app);
+  // git sends its bodies as these types; the handlers want the bytes. Some clients send a PATCH as json-patch.
+  app.addContentTypeParser(/^application\/x-git-/, { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser('application/json-patch+json', { parseAs: 'string' }, (_req, body, done) => {
+    try {
+      done(null, JSON.parse(String(body)));
+    } catch {
+      done(Object.assign(new Error('Problems parsing JSON'), { statusCode: 400 }), undefined);
+    }
+  });
   const state = new WeakMap<FastifyRequest, ReqState>();
   const st = (req: FastifyRequest): ReqState => state.get(req) ?? {};
-  const HEALTH_PATH = '/__mock/health';
+  const GIT_PATH = /^\/[^/]+\/[^/]+\/_git\/[^/]+\/(?:info\/refs|git-upload-pack|git-receive-pack)$/;
+  const isGitPath = (p: string): boolean => GIT_PATH.test(p);
   const pathOf = (req: FastifyRequest): string => req.url.split('?')[0] ?? '/';
-  const ctxOf = (req: FastifyRequest): Ctx => ({ base: `http://${req.headers.host ?? 'localhost'}`, world });
+  const ctxOf = (req: FastifyRequest): Ctx => ({ base: `http://${req.headers.host ?? 'localhost'}`, world: cur.world });
 
   // ---- errors, shaped like the service's -------------------------------------------------
   const fail = (reply: FastifyReply, status: number, message: string, typeKey = 'VssServiceException'): FastifyReply =>
@@ -132,7 +189,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   app.addHook('onRequest', async (req, reply) => {
     const s: ReqState = {};
     state.set(req, s);
-    if (pathOf(req) === HEALTH_PATH) return undefined;
+    if (pathOf(req).startsWith('/__mock/')) return undefined;
 
     let header: Fault[] = [];
     const raw = req.headers['x-mock-fault'];
@@ -145,9 +202,19 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
       }
     }
 
+    // The network is down: nothing answers, so this comes before credentials, faults and the rest.
+    const down = [...faults.take(pathOf(req), (f) => f.kind === 'offline'), ...header].find((f) => f.kind === 'offline');
+    if (down?.kind === 'offline') {
+      reply.hijack();
+      req.raw.socket.destroy();
+      if (down.mode === 'refused') listener.refuse(down.forMs ?? 5000);
+      return reply;
+    }
+
     const authorization = req.headers.authorization;
     if (authorization === undefined) {
-      if (flavor === 'server') return unauthorized(reply);
+      // git asks for credentials the way git expects: a 401 with a Basic challenge.
+      if (flavor === 'server' || isGitPath(pathOf(req))) return unauthorized(reply);
       // The hosted service redirects an unauthenticated API call to its sign-in page and answers 203.
       return reply
         .header('x-tfs-fedauthredirect', `http://${req.headers.host ?? 'localhost'}/_signin?realm=mock`)
@@ -158,12 +225,12 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const basic = /^Basic (\S+)$/i.exec(authorization);
     const decoded = basic?.[1] === undefined ? '' : Buffer.from(basic[1], 'base64').toString('utf8');
     const pat = decoded.includes(':') ? decoded.slice(decoded.indexOf(':') + 1) : undefined;
-    const token = pat === undefined ? undefined : world.tokens.get(pat);
+    const token = pat === undefined ? undefined : cur.world.tokens.get(pat);
     if (!token) return unauthorized(reply);
     if (token.expiresAt !== null && clock.now() >= token.expiresAt) return unauthorized(reply, ' The personal access token has expired.');
     s.login = token.identity;
 
-    const active = [...faults.take(pathOf(req)), ...header];
+    const active = [...faults.take(pathOf(req), (f) => f.kind !== 'offline'), ...header].filter((f) => f.kind !== 'offline');
     for (const f of active) if (f.kind === 'latency') await sleep(f.ms);
     const cap = active.find((f) => f.kind === 'partial-pages');
     if (cap) s.pageCap = cap.perPage ?? 1;
@@ -180,6 +247,18 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
 
   app.addHook('onResponse', (req, reply, done) => {
     const s = st(req);
+    const path = pathOf(req);
+    // A push is a write from its first request, the discovery GET.
+    const push = isGitPath(path) && (path.endsWith('/git-receive-pack') || /(?:^|&)service=git-receive-pack(?:&|$)/.test(req.url.split('?')[1] ?? ''));
+    if (push || isWrite(req.method, path, path.endsWith('/git-upload-pack'))) {
+      writes.record({
+        method: req.method,
+        url: req.url,
+        status: reply.statusCode,
+        ...(s.login === undefined ? {} : { login: s.login }),
+        ...(typeof req.body === 'object' && req.body !== null && !Buffer.isBuffer(req.body) ? { body: req.body } : {}),
+      });
+    }
     withCorrelation(req.id, () =>
       log.info('mock.ado.request', {
         method: req.method,
@@ -192,22 +271,22 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     done();
   });
 
-  // Not part of the Azure DevOps API: lets a launcher check the mock is up. No PAT, no faults.
-  app.get(HEALTH_PATH, () => ({ ok: true, mock: 'ado', scenario: world.name }));
   app.setNotFoundHandler((req, reply) => unimplemented(req, reply));
   app.setErrorHandler((e, _req, reply) => {
     if (e instanceof BadRequest) return fail(reply, 400, e.message, 'ArgumentException');
+    const status = (e as { statusCode?: unknown }).statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) return fail(reply, status, e instanceof Error ? e.message : String(e), 'ArgumentException');
     return fail(reply, 500, e instanceof Error ? e.message : String(e), 'ServerErrorException');
   });
 
   // ---- routes: /{org}/_apis/... and /{org}/{project}/_apis/... -------------------------------
-  function route(path: string, handler: (c: Call) => unknown, o: RouteOptions = {}): void {
+  function route(path: string, handler: (c: Call) => unknown, o: RouteOptions = {}, method: 'get' | 'post' | 'put' | 'patch' | 'delete' = 'get'): void {
     const wrapped = async (req: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
       const params = req.params as Record<string, string>;
-      if ((params['org'] ?? '').toLowerCase() !== world.org.toLowerCase()) return notFound(reply, `The organization or collection "${params['org']}"`);
+      if ((params['org'] ?? '').toLowerCase() !== cur.world.org.toLowerCase()) return notFound(reply, `The organization or collection "${params['org']}"`);
       let project: WorldProject | undefined;
       if (params['project'] !== undefined) {
-        project = world.project(params['project']);
+        project = cur.world.project(params['project']);
         if (!project) {
           return fail(reply, 404, `TF200016: The following project does not exist: ${params['project']}. Verify that the name of the project is correct and that the project exists on the specified Azure DevOps Server instance.`, 'ProjectDoesNotExistWithNameException');
         }
@@ -222,8 +301,8 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const spellings = new Set<string>();
     for (const a of [path, path.replaceAll('pullRequests', 'pullrequests')]) for (const b of [a, a.replaceAll('workitems', 'workItems')]) spellings.add(b);
     for (const p of spellings) {
-      app.get(`/:org/_apis${p}`, wrapped);
-      if (o.orgOnly !== true) app.get(`/:org/:project/_apis${p}`, wrapped);
+      app[method](`/:org/_apis${p}`, wrapped);
+      if (o.orgOnly !== true) app[method](`/:org/:project/_apis${p}`, wrapped);
     }
   }
   const list = <T>(value: readonly T[]): { count: number; value: readonly T[] } => ({ count: value.length, value });
@@ -233,7 +312,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const me = identityJson(ctx, st(req).login ?? '');
     return {
       authenticatedUser: me, authorizedUser: me,
-      instanceId: world.orgId, deploymentId: world.orgId, deploymentType: flavor === 'services' ? 'hosted' : 'onPremises',
+      instanceId: cur.world.orgId, deploymentId: cur.world.orgId, deploymentType: flavor === 'services' ? 'hosted' : 'onPremises',
       locationServiceData: { serviceOwner: '00025394-6065-48ca-87d9-7f5672854ef7', defaultAccessMappingMoniker: 'PublicAccessMapping', lastChangeId: 1, lastChangeId64: 1 },
     };
   }, { noVersion: true, orgOnly: true });
@@ -242,19 +321,19 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const ids = q['identityIds']?.split(',').filter((x) => x !== '');
     const text = q['filterValue']?.toLowerCase();
     if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds or searchFilter and filterValue.', 'ArgumentException');
-    const people = [...world.identities.values()]
+    const people = [...cur.world.identities.values()]
       .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
       .map((i) => identityJson(ctx, i.key));
-    const groups = ids === undefined ? [] : world.projects.flatMap((p) => p.teams.filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
+    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => p.teams.filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
     return list([...people, ...groups]);
   }, { preview: true, orgOnly: true });
 
   // --- projects and teams
   route('/projects', ({ req, reply, ctx, cap }) => {
-    const page = continuation(req, reply, world.projects, cap);
+    const page = continuation(req, reply, cur.world.projects, cap);
     return list(page.map((p) => projectJson(ctx, p)));
   }, { orgOnly: true });
-  const projectOf = (key: string | undefined): WorldProject | undefined => (key === undefined ? undefined : world.project(key));
+  const projectOf = (key: string | undefined): WorldProject | undefined => (key === undefined ? undefined : cur.world.project(key));
   route('/projects/:projectId', ({ params, reply, ctx }) => {
     const p = projectOf(params['projectId']);
     return p ? projectJson(ctx, p) : fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
@@ -279,9 +358,9 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   }, { orgOnly: true });
 
   // --- repositories, items
-  const repoIn = (project: WorldProject | undefined, key: string | undefined): WorldRepo | undefined => (key === undefined ? undefined : world.repo(key, project));
+  const repoIn = (project: WorldProject | undefined, key: string | undefined): WorldRepo | undefined => (key === undefined ? undefined : cur.world.repo(key, project));
   route('/git/repositories', ({ project, ctx }) => {
-    const repos = (project ? [project] : world.projects).flatMap((p) => p.repos);
+    const repos = (project ? [project] : cur.world.projects).flatMap((p) => p.repos);
     return list(repos.map((r) => repoJson(ctx, r)));
   });
   route('/git/repositories/:repo', ({ project, params, reply, ctx }) => {
@@ -299,7 +378,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     return {
       objectId: Buffer.from(path).toString('hex').padEnd(40, '0').slice(0, 40), gitObjectType: 'blob', commitId, path: `/${path.replace(/^\//, '')}`,
       isFolder: false, ...(q['includeContent'] === 'true' ? { content: text } : {}),
-      url: `${ctx.base}/${world.org}/${r.project.id}/_apis/git/repositories/${r.id}/items?path=${encodeURIComponent(path)}`,
+      url: `${ctx.base}/${cur.world.org}/${r.project.id}/_apis/git/repositories/${r.id}/items?path=${encodeURIComponent(path)}`,
     };
   });
 
@@ -308,10 +387,10 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const { project, q, ctx, reply, req, cap } = call;
     const status = q['searchCriteria.status'] ?? 'active';
     if (!PR_STATUSES.includes(status)) return fail(reply, 400, `The value "${status}" is not valid for searchCriteria.status.`, 'ArgumentException');
-    const scope = repo ? repo.prs.map((pr) => ({ pr, repo })) : world.allPrs(project);
+    const scope = repo ? repo.prs.map((pr) => ({ pr, repo })) : cur.world.allPrs(project);
     const rows = scope
       .filter(({ pr }) => status === 'all' || pr.status === status)
-      .filter(({ pr }) => q['searchCriteria.creatorId'] === undefined || world.identities.get(pr.createdBy)?.id === q['searchCriteria.creatorId'])
+      .filter(({ pr }) => q['searchCriteria.creatorId'] === undefined || cur.world.identities.get(pr.createdBy)?.id === q['searchCriteria.creatorId'])
       .filter(({ pr }) => q['searchCriteria.reviewerId'] === undefined || pr.reviewers.some((r) => r.id === q['searchCriteria.reviewerId']))
       .filter(({ pr }) => q['searchCriteria.sourceRefName'] === undefined || pr.sourceRefName === q['searchCriteria.sourceRefName'])
       .filter(({ pr }) => q['searchCriteria.targetRefName'] === undefined || pr.targetRefName === q['searchCriteria.targetRefName'])
@@ -334,13 +413,39 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
       const pr = r.prs.find((x) => x.id === id);
       return pr ? { repo: r, pr } : void noPr(c.reply);
     }
-    const found = world.allPrs(c.project).find((x) => x.pr.id === id);
+    const found = cur.world.allPrs(c.project).find((x) => x.pr.id === id);
     return found ? { repo: found.repo, pr: found.pr } : void noPr(c.reply);
   };
   const pr = (suffix: string, handler: (c: Call, f: { repo: WorldRepo; pr: WorldPr }) => unknown): void => {
     route(`/git/repositories/:repo/pullRequests/:prId${suffix}`, (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
     if (suffix === '') route('/git/pullRequests/:prId', (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
   };
+
+  // --- writes: each changes the world, so the next read sees it
+  const wh = writeHandlers({
+    world: () => cur.world,
+    git: () => cur.git,
+    now: () => new Date(clock.now()).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    login: (req) => st(req).login ?? '',
+    fail,
+  });
+  const PR_BASE = '/git/repositories/:repo/pullRequests/:prId';
+  const write = (method: 'post' | 'put' | 'patch' | 'delete', suffix: string, handler: (c: WriteCall) => unknown): void => {
+    const run = (c: Call): unknown => {
+      const f = prOf(c);
+      return f ? handler({ req: c.req, reply: c.reply, ctx: c.ctx, repo: f.repo, pr: f.pr, params: c.params }) : undefined;
+    };
+    route(`${PR_BASE}${suffix}`, run, {}, method);
+    if (suffix === '') route('/git/pullRequests/:prId', run, {}, method);
+  };
+  write('post', '/threads', wh.createThread);
+  write('patch', '/threads/:threadId', wh.updateThread);
+  write('post', '/threads/:threadId/comments', wh.createComment);
+  write('patch', '/threads/:threadId/comments/:commentId', wh.updateComment);
+  write('post', '/reviewers', wh.addReviewers);
+  write('put', '/reviewers/:reviewerId', wh.putReviewer);
+  write('delete', '/reviewers/:reviewerId', wh.deleteReviewer);
+  write('patch', '', wh.updatePr);
 
   pr('', (c, f) => prJson(c.ctx, f.repo, f.pr));
   pr('/reviewers', (c, f) => list(f.pr.reviewers.map((r) => reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo))));
@@ -350,7 +455,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const r = f.pr.reviewers.find((x) => x.id === c.params['reviewerId']);
     return r ? reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo) : notFound(c.reply, `The reviewer "${c.params['reviewerId']}"`);
   });
-  pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${world.org}/_apis/wit/workItems/${id}` }))));
+  pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${cur.world.org}/_apis/wit/workItems/${id}` }))));
 
   pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
   const iterationOf = (c: Call, f: { pr: WorldPr }) => f.pr.iterations.find((x) => x.id === Number(c.params['iterId']));
@@ -393,7 +498,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   });
 
   // --- policies
-  const projectsOf = (p: WorldProject | undefined): WorldProject[] => (p ? [p] : world.projects);
+  const projectsOf = (p: WorldProject | undefined): WorldProject[] => (p ? [p] : cur.world.projects);
   route('/policy/configurations', ({ project, q, req, reply, ctx, cap }) => {
     const rows = projectsOf(project).flatMap((p) => p.policies.map((pol) => ({ p, pol }))).filter(({ p, pol }) => {
       const repoId = pol.repo === null ? null : p.repos.find((r) => r.name === pol.repo)?.id;
@@ -414,23 +519,98 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   route('/policy/evaluations', ({ project, q, reply, ctx }) => {
     const wanted = q['artifactId'];
     if (wanted === undefined || wanted === '') return fail(reply, 400, 'The artifactId query parameter is required.', 'ArgumentException');
-    for (const { pr: x, repo } of world.allPrs(project)) {
+    for (const { pr: x, repo } of cur.world.allPrs(project)) {
       if (artifactId(repo.project, x) !== wanted) continue;
       return list(applicablePolicies(repo.project, repo, x).map((pol) => evaluationJson(ctx, repo, x, pol)));
     }
     return noPr(reply);
   }, { preview: true });
 
+  // ---- git over smart HTTP: /{org}/{project}/_git/{repo}, for clone and fetch ---------------------
+  const gitRoute = async (req: FastifyRequest, reply: FastifyReply, subpath: string): Promise<unknown> => {
+    const params = req.params as { org: string; project: string; repo: string };
+    const project = params.org.toLowerCase() === cur.world.org.toLowerCase() ? cur.world.project(params.project) : undefined;
+    const repo = project ? cur.world.repo(params.repo, project) : undefined;
+    if (!project || !repo) return noRepo(reply, params.repo);
+    const query = req.url.split('?')[1] ?? '';
+    if (subpath === '/git-receive-pack' || /(?:^|&)service=git-receive-pack(?:&|$)/.test(query)) {
+      return fail(reply, 403, `TF401019: Mock Azure DevOps never accepts a push: ${repo.name} is read-only here.`, 'GitRepositoryAccessException');
+    }
+    const key = `${project.name}/${repo.name}`;
+    if (cur.git?.has(key) !== true) return fail(reply, 501, 'This mock was started without git repositories. Start it with git: true.', 'MockNotImplementedException');
+    if (!isGitFetch(subpath, query)) return noRepo(reply, repo.name);
+    const res = await gitHttp(cur.git, key, {
+      method: req.method,
+      subpath,
+      query,
+      headers: {
+        'content-type': String(req.headers['content-type'] ?? '') || undefined,
+        'git-protocol': typeof req.headers['git-protocol'] === 'string' ? req.headers['git-protocol'] : undefined,
+        'content-encoding': typeof req.headers['content-encoding'] === 'string' ? req.headers['content-encoding'] : undefined,
+      },
+      ...(Buffer.isBuffer(req.body) ? { body: req.body } : {}),
+    });
+    for (const [k, v] of Object.entries(res.headers)) reply.header(k, v);
+    return reply.code(res.status).send(res.body);
+  };
+  app.get('/:org/:project/_git/:repo/info/refs', (req, reply) => gitRoute(req, reply, '/info/refs'));
+  app.post('/:org/:project/_git/:repo/git-upload-pack', (req, reply) => gitRoute(req, reply, '/git-upload-pack'));
+  app.post('/:org/:project/_git/:repo/git-receive-pack', (req, reply) => gitRoute(req, reply, '/git-receive-pack'));
+
+  // ---- /__mock/*: writes log, scenario switch, faults ---------------------------------------------
+  const apply = (next: Loaded): void => {
+    const old = cur;
+    cur = next;
+    old.git?.dispose();
+    faults.clear();
+    for (const f of next.faults) faults.add(f);
+    writes.clear();
+  };
+  registerControl(app, {
+    mock: 'ado',
+    writeLog: writes,
+    scenario: {
+      current: () => cur.world.name,
+      names: () => scenarioNames(scenarioDir),
+      switchTo: (input) => {
+        apply(load('name' in input ? loadScenario(input.name, scenarioDir) : input.scenario));
+        return Promise.resolve();
+      },
+    },
+    faults: {
+      list: () => faults.list(),
+      add: (raw) => {
+        for (const f of faultFromJson(raw)) {
+          // Refusing connections drops the one that asked, so it waits a moment to let the answer out.
+          if (f.kind === 'offline' && f.mode === 'refused' && f.times === undefined) setTimeout(() => listener.refuse(f.forMs ?? 5000), 50).unref();
+          else faults.add(f);
+        }
+      },
+      clear: () => faults.clear(),
+    },
+  });
+
   await app.ready();
   return {
-    app, world, faults, clock, flavor,
+    app,
+    get world() { return cur.world; },
+    get git() { return cur.git; },
+    faults,
+    clock,
+    flavor,
+    writeLog: writes,
+    loadScenario: (scenario) => apply(load(scenario)),
+    refuse: (forMs) => listener.refuse(forMs),
+    restore: () => listener.restore(),
     async listen(options) {
-      await app.listen(resolveListen(options));
-      const addr = app.server.address();
-      const url = typeof addr === 'object' && addr ? `http://127.0.0.1:${addr.port}` : '';
-      log.info('mock.ado.listening', { url, scenario: world.name, flavor });
+      const url = await listener.listen(options);
+      log.info('mock.ado.listening', { url, scenario: cur.world.name, flavor });
       return url;
     },
-    close: () => app.close(),
+    async close() {
+      listener.dispose();
+      await app.close();
+      cur.git?.dispose();
+    },
   };
 }

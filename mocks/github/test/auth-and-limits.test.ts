@@ -103,16 +103,17 @@ describe('unknown endpoints fail loudly', () => {
     expect(res.json<{ message: string }>().message).toBe('Mock GitHub does not implement GET /repos/contoso/web-app/branches/main/protection');
   });
 
-  it('refuses every write, including on endpoints that exist for reading', async () => {
+  it('refuses a write the mock has no endpoint for, and logs the attempt', async () => {
     const { mock } = await start();
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
-      const url = '/repos/contoso/web-app/pulls/101/reviews';
+      const url = '/repos/contoso/web-app/pulls/101/labels';
       const res = await (method === 'DELETE'
         ? mock.app.inject({ method, url, headers: AUTH })
         : mock.app.inject({ method, url, headers: AUTH, payload: {} }));
       expect(res.statusCode, method).toBe(501);
-      expect(res.json<{ message: string }>().message).toContain(`${method} /repos/contoso/web-app/pulls/101/reviews`);
+      expect(res.json<{ message: string }>().message).toContain(`${method} /repos/contoso/web-app/pulls/101/labels`);
     }
+    expect(mock.writeLog.list().map((w) => [w.method, w.status])).toEqual([['POST', 501], ['PUT', 501], ['PATCH', 501], ['DELETE', 501]]);
   });
 
   it('still asks for credentials before reporting 501', async () => {

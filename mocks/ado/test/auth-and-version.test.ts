@@ -163,16 +163,17 @@ describe('unknown endpoints fail loudly', () => {
     expect(res.json().message).toBe('Mock Azure DevOps does not implement GET /contoso/Billing%20Platform/_apis/build/builds');
   });
 
-  it('refuses every write, including on endpoints that exist for reading', async () => {
+  it('refuses a write the mock has no endpoint for, and logs the attempt', async () => {
     const { mock } = await start();
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
-      const url = `${REPO}/pullrequests/2001/threads?api-version=7.1`;
+      const url = `${REPO}/pullrequests/2001/labels?api-version=7.1`;
       const res = await (method === 'DELETE'
         ? mock.app.inject({ method, url, headers: AUTH })
         : mock.app.inject({ method, url, headers: AUTH, payload: {} }));
       expect(res.statusCode, method).toBe(501);
-      expect(res.json().message).toContain(`${method} ${REPO}/pullrequests/2001/threads`);
+      expect(res.json().message).toContain(`${method} ${REPO}/pullrequests/2001/labels`);
     }
+    expect(mock.writeLog.list().map((w) => [w.method, w.status])).toEqual([['POST', 501], ['PUT', 501], ['PATCH', 501], ['DELETE', 501]]);
   });
 
   it('asks for credentials before reporting 501', async () => {

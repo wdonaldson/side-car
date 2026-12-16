@@ -30,18 +30,46 @@ function threadsOf(pr: WorldPr): Thread[] {
     .map((root) => ({ root, comments: pr.reviewComments.filter((c) => rootOf(c) === root.id) }));
 }
 
-export function handleGraphql(world: World, body: unknown): GraphqlResult {
+/** Is this GraphQL request a mutation? Reads are POSTs too, so the write log needs to tell them apart. */
+export const isMutation = (body: unknown): boolean => {
+  const query = typeof body === 'object' && body !== null && 'query' in body ? (body as { query: unknown }).query : '';
+  return typeof query === 'string' && /^\s*mutation\b/.test(query);
+};
+
+const MUTATION = /\b(resolveReviewThread|unresolveReviewThread)\b/;
+
+/** `resolveReviewThread` and `unresolveReviewThread`: the thread id is `PRRT_<id of its first comment>`. */
+function setResolved(world: World, query: string, v: Record<string, unknown>, login: string, resolved: boolean, now: string): GraphqlResult {
+  const input = typeof v['input'] === 'object' && v['input'] !== null ? (v['input'] as Record<string, unknown>) : {};
+  const given = v['threadId'] ?? input['threadId'] ?? /threadId:\s*"([^"]+)"/.exec(query)?.[1];
+  const id = /^PRRT_(\d+)$/.exec(String(given))?.[1];
+  const found = id === undefined ? undefined : world.repos.flatMap((r) => r.prs).map((pr) => ({ pr, root: pr.reviewComments.find((c) => c.id === Number(id) && c.replyTo === undefined) })).find((x) => x.root);
+  if (!found?.root) {
+    return { status: 200, body: { data: null, errors: [{ type: 'NOT_FOUND', path: [resolved ? 'resolveReviewThread' : 'unresolveReviewThread'], message: `Could not resolve to a node with the global id of '${String(given)}'.` }] } };
+  }
+  found.root.resolved = resolved;
+  if (resolved) found.root.resolvedBy = login;
+  else delete found.root.resolvedBy;
+  found.pr.updatedAt = now;
+  const field = resolved ? 'resolveReviewThread' : 'unresolveReviewThread';
+  return { status: 200, body: { data: { [field]: { thread: { id: `PRRT_${found.root.id}`, isResolved: resolved } } } } };
+}
+
+/** `now` is the mock clock as `YYYY-MM-DDTHH:MM:SSZ`, for the time a write is stamped with. */
+export function handleGraphql(world: World, body: unknown, login = '', now = world.now): GraphqlResult {
   const b = (typeof body === 'object' && body !== null ? body : {}) as { query?: unknown; variables?: Record<string, unknown> };
   const query = typeof b.query === 'string' ? b.query : '';
-  const isMutation = /^\s*mutation\b/.test(query);
+  const mutation = MUTATION.exec(query)?.[1];
 
-  if (isMutation || !/\breviewThreads\b/.test(query)) {
+  if (isMutation(b) && mutation !== undefined) return setResolved(world, query, b.variables ?? {}, login, mutation === 'resolveReviewThread', now);
+
+  if (isMutation(b) || !/\breviewThreads\b/.test(query)) {
     const name = OPERATION.exec(query)?.[1] ?? 'anonymous';
     return {
       status: 501,
       body: {
         message: `Mock GitHub does not implement GraphQL operation "${name}"`,
-        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only the review threads query is served.` }],
+        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only the review threads query and the resolveReviewThread and unresolveReviewThread mutations are served.` }],
       },
     };
   }
@@ -68,7 +96,7 @@ export function handleGraphql(world: World, body: unknown): GraphqlResult {
     line: t.root.line,
     originalLine: t.root.line,
     diffSide: 'RIGHT',
-    resolvedBy: t.root.resolved ? { login: t.comments.at(-1)?.user ?? t.root.user } : null,
+    resolvedBy: t.root.resolved ? { login: t.root.resolvedBy ?? t.comments.at(-1)?.user ?? t.root.user } : null,
     comments: {
       totalCount: t.comments.length,
       nodes: t.comments.map((c) => ({
