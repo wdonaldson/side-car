@@ -51,7 +51,7 @@ A reviewer adds each GitHub host or organisation and each Azure DevOps organisat
 - **AC-F01-1.1** **Given** valid credentials for a GitHub source and an ADO source, **when** the user adds them, **then** their orgs or projects and repos are listed within 30 seconds on fixture data.
 - **AC-F01-1.2** **Given** both sources are connected, **when** sync completes, **then** open PRs from both platforms appear in one list with their platform badge.
 - **AC-F01-1.3** **Given** the same PR is fetched by several searches (requested, mentioned, code owner), **when** sync runs repeatedly, **then** it appears exactly once.
-- **AC-F01-1.4** *(after v0.1: cloud only in v0.1)* **Given** a GitHub Enterprise Server URL, **when** it is added as a source, **then** it syncs the same way as github.com.
+- **AC-F01-1.4** **Given** a GitHub Enterprise Server URL, **when** it is added as a source, **then** it syncs the same way as github.com.
 
 ---
 
@@ -141,7 +141,7 @@ The app records who the user is on every source, and the groups and teams they b
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST model a source as a GitHub host (v0.1: github.com or Enterprise Cloud, including data-residency hosts; later: a GitHub Enterprise Server URL) or an Azure DevOps organisation (v0.1: Services; later: Server), and discover the organisations or projects and repositories its credential can see.
+- **FR-001**: The system MUST model a source as a GitHub host (github.com, Enterprise Cloud including data-residency hosts, or a GitHub Enterprise Server URL) or an Azure DevOps organisation (v0.1: Services; later: Server), and discover the organisations or projects and repositories its credential can see.
 - **FR-002**: Users MUST be able to exclude any organisation, project or repository, and an excluded scope MUST cause no request.
 - **FR-003**: Sync MUST poll each source on its own schedule (a Global setting, default every 5 minutes), only inside active hours, incrementally by platform timestamps, and MUST honour the background gate (active hours) for unattended polls while a manual "Sync now" bypasses it.
 - **FR-004**: Sync MUST store, for each open PR, the PR, its reviewers and votes, threads and comments, checks and policies, iterations or head SHAs, linked work items and changed paths, and record why it is in the user's world (reviewer, team reviewer, author, mentioned, code owner).
@@ -179,7 +179,7 @@ See [data-model.md](data-model.md): `source`, `scope_node`, `pull_request` and i
 | Identity | `/user` (login, node id, email if public or `user:email` scope), org teams | `connectionData` (authenticated user), identities and group memberships need the Graph or identities scope |
 | Editions | github.com, Enterprise Cloud (data residency), Enterprise Server (`/api/v3`) | Services; Server (collections, api-version 5.0 to 7.0) |
 
-**Editions and auth (owner's decision, 2026-12-16, [#145](https://github.com/wdonaldson/side-car/issues/145); narrowed the same day to cloud only in v0.1)**: v0.1 is GitHub.com, Enterprise Cloud and Azure DevOps Services; Enterprise Server and Azure DevOps Server are later, and the connectors stay edition-aware. ADO PATs by file path or keychain; GitHub SSH keys for git and a token for the API. HTTPS proxy, custom CA bundles, SSO-authorised tokens (a 403 asking for SSO says what to do). Every v0.1 edition and auth path is proven against the mocks.
+**Editions and auth (owner's decision, 2026-12-16, [#145](https://github.com/wdonaldson/side-car/issues/145); narrowed to cloud only, then widened again the same day)**: v0.1 is GitHub.com, Enterprise Cloud, GitHub Enterprise Server and Azure DevOps Services; only Azure DevOps Server is later, and the connectors stay edition-aware. ADO PATs by file path or keychain; GitHub SSH keys for git and a token for the API. HTTPS proxy, custom CA bundles, SSO-authorised tokens (a 403 asking for SSO says what to do). Every v0.1 edition and auth path is proven against the mocks.
 
 ## Backlog *(mandatory)*
 
@@ -188,7 +188,7 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 | Issue | Slice | Milestone | ACs |
 |---|---|---|---|
 | #35 | Connector contract: neutral PR model and contract test suite | M1 | AC-F01-5.1 |
-| #36 | GitHub connector (read): orgs, repos, PRs, threads, checks, CODEOWNERS | M1 | AC-F01-1.1, AC-F01-1.2, AC-F01-5.1 (AC-F01-1.4 is after v0.1) |
+| #36 | GitHub connector (read): orgs, repos, PRs, threads, checks, CODEOWNERS | M1 | AC-F01-1.1, AC-F01-1.2, AC-F01-1.4, AC-F01-5.1 |
 | #37 | Azure DevOps connector (read): projects, repos, PRs, threads, iterations, policies | M1 | AC-F01-1.1, AC-F01-1.2, AC-F01-5.1 |
 | #38 | Sync scheduler: polling, incremental updates, rate-limit budgets, change events | M1 | AC-F01-1.3, AC-F01-2.1 to 2.4, AC-F01-3.1, AC-F01-3.2 |
 | #154 | Directory: identity per source and one person across GitHub and Azure DevOps | M1 | AC-F01-6.1, AC-F01-6.2, AC-F01-6.3 (the issue body still cites 5.1 to 5.3; being corrected on GitHub) |
@@ -199,7 +199,7 @@ Not covered by any sub-issue today: AC-F01-4.1 (exclusions), the add-a-source an
 
 - Webhooks: the local-first app cannot receive them. The `ChangeSource` port keeps the door open (ADR-0011).
 - Fetching code beyond diffs: [F09](https://github.com/wdonaldson/side-car/issues/10) (clones and worktrees).
-- GitHub Enterprise Server and Azure DevOps Server (AC-F01-1.4 and the on-premises half of #145): after v0.1.
+- Azure DevOps Server (the on-premises half of #145): after v0.1.
 - Posting, voting, merging and re-running checks: M2, through `actions` and the connector write port.
 - Credential references, the credential form and Test: F12 ([#13](https://github.com/wdonaldson/side-car/issues/13)).
 - The queue list, ranking and the "Sources" sidebar group: F02. App teams spanning platforms: F02 US6 ([#155](https://github.com/wdonaldson/side-car/issues/155)).
@@ -216,7 +216,7 @@ Not covered by any sub-issue today: AC-F01-4.1 (exclusions), the add-a-source an
 
 None open. Decided by the owner on 2026-12-16 and relayed by the coordinator; the epic carries each:
 
-- **Editions in v0.1: cloud only.** v0.1 covers github.com, GitHub Enterprise Cloud (including data-residency hosts) and Azure DevOps Services. GitHub Enterprise Server and Azure DevOps Server come in a later release, and AC-F01-1.4 is marked "after v0.1". The connectors keep edition-aware seams (base URL, API path and version, collection prefix, an `edition` on each source) so adding them later is configuration plus proof, not a rewrite.
+- **Editions in v0.1.** v0.1 covers github.com, GitHub Enterprise Cloud (including data-residency hosts), GitHub Enterprise Server (AC-F01-1.4 is v0.1 again: "yes, we need to support enterprise github") and Azure DevOps Services. Only Azure DevOps Server comes later. The connectors keep edition-aware seams (base URL, API path and version, collection prefix, an `edition` on each source) so adding it is configuration plus proof, not a rewrite.
 - **Poll interval**: every 5 minutes, a Global setting, only inside active hours (AC-F00-9.5). This matches `docs/architecture/quality-attributes.md` and `server/test/sync-rate-budget.test.ts`.
 - **AC ids on #154**: the directory ACs are AC-F01-6.1 to 6.3. The issue body still cites 5.1 to 5.3 and is being corrected on GitHub; this spec uses 6.x throughout.
 - **Who records "me"**: credentials (F12) records the authenticated identity per source (AC-F12-6.1); the F01 directory consumes it. AC-F01-6.1 reads it and does not own it.

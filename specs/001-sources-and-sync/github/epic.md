@@ -44,7 +44,7 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F01-1.1** **Given** valid credentials for a GitHub source and an ADO source, **when** the user adds them, **then** their orgs or projects and repos are listed within 30 seconds on fixture data.
 - [ ] **AC-F01-1.2** **Given** both sources are connected, **when** sync completes, **then** open PRs from both platforms appear in one list with their platform badge.
 - [ ] **AC-F01-1.3** **Given** the same PR is fetched by several searches (requested, mentioned, code owner), **when** sync runs repeatedly, **then** it appears exactly once.
-- [ ] **AC-F01-1.4** *(after v0.1: cloud only in v0.1)* **Given** a GitHub Enterprise Server URL, **when** it is added as a source, **then** it syncs the same way as github.com.
+- [ ] **AC-F01-1.4** **Given** a GitHub Enterprise Server URL, **when** it is added as a source, **then** it syncs the same way as github.com.
 
 ### US2 Freshness
 - [ ] **AC-F01-2.1** **Given** a completed sync, **when** the user looks at the top bar, **then** the Synced chip shows the time since the last successful sync.
@@ -82,7 +82,7 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 | Checks | check runs and statuses, required checks from branch protection or rulesets | policy evaluations (build, reviewers, work items, comments) |
 
 **Editions and auth (owner's decision, 2026-12-16, [#145](https://github.com/wdonaldson/side-car/issues/145)):**
-- v0.1: GitHub.com, GitHub Enterprise Cloud (including data-residency hosts) and Azure DevOps Services. Later: GitHub Enterprise Server and Azure DevOps Server (on-premises collections).
+- v0.1: GitHub.com, GitHub Enterprise Cloud (including data-residency hosts), GitHub Enterprise Server and Azure DevOps Services. Later: Azure DevOps Server (on-premises collections).
 - Azure DevOps: PATs, referenced by file path or keychain entry. GitHub: SSH keys for git operations; the API needs a token (an existing `gh` login, a fine-grained PAT, or a GitHub App later), because GitHub's API doesn't accept SSH keys.
 - Corporate networks: HTTPS proxy, custom CA bundles, SSO-authorised tokens (a 403 asking for SSO says what to do), IP allow-lists documented.
 - Every edition and auth path is proven against the mock servers ([ADR-0022](https://github.com/wdonaldson/side-car/blob/main/docs/adr/0022-mock-platforms-engine-and-storybook.md)).
@@ -98,7 +98,7 @@ Webhooks; the local-first app can't receive them. Fetching code beyond diffs is 
 
 ## Open questions
 
-- ~~Should Azure DevOps Server (on-premises) be in v0.1 or Later?~~ **Decided 2026-12-16 by the owner: "Cloud only in v0.1".** v0.1 supports github.com, GitHub Enterprise Cloud and Azure DevOps Services. GitHub Enterprise Server and Azure DevOps Server follow in a later release.
+- ~~Should Azure DevOps Server (on-premises) be in v0.1 or Later?~~ **Decided 2026-12-16 by the owner: "Cloud only in v0.1", then "yes, we need to support enterprise github".** v0.1 supports github.com, GitHub Enterprise Cloud, GitHub Enterprise Server and Azure DevOps Services. Azure DevOps Server follows in a later release.
 
 ## Slices
 
@@ -109,6 +109,7 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 <!-- speckit:execution:start -->
 Not pulled yet.
 <!-- speckit:execution:end -->
+
 
 
 

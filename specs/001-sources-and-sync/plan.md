@@ -148,7 +148,7 @@ AC-F01-4.1 asks for "recorded requests" and SC-F01-2 asks for request counts, bu
 
 ### D9. Editions: cloud in v0.1, seams for the rest
 
-v0.1 supports github.com, GitHub Enterprise Cloud (data-residency hosts included) and Azure DevOps Services (owner decision, 2026-12-16). GitHub Enterprise Server and Azure DevOps Server (AC-F01-1.4, #145's on-premises half) come later. To keep that later step to configuration and proof, the connectors are built edition-aware from the start: the REST and GraphQL base URLs, the API path prefix (`/api/v3`), the ADO `api-version` and collection prefix are parameters of an `edition` profile on `source` (`github.com`, `ghec`, `ghes`, `ado-services`, `ado-server`), never `if` branches in the mapping code. Only the cloud profiles are registered, tested and offered in the add-source flow in v0.1; the `ghes` and `ado-server` profiles exist as data and are exercised by no v0.1 test. The mocks already serve both flavours.
+v0.1 supports github.com, GitHub Enterprise Cloud (data-residency hosts included), GitHub Enterprise Server (AC-F01-1.4) and Azure DevOps Services (owner decisions, 2026-12-16). Only Azure DevOps Server (#145's on-premises half) comes later. The connectors are built edition-aware from the start, so that later step is configuration and proof: the REST and GraphQL base URLs, the API path prefix (`/api/v3`), the ADO `api-version` and collection prefix are parameters of an `edition` profile on `source` (`github.com`, `ghec`, `ghes`, `ado-services`, `ado-server`), never `if` branches in the mapping code. The `github.com`, `ghec`, `ghes` and `ado-services` profiles are registered, tested and offered in the add-source flow in v0.1. The `ghes` profile is tested against the mock GitHub at its GHES-style base path (`/api/v3` for REST, `/api/graphql` for GraphQL, both already served); the `ado-server` profile exists as data and is exercised by no v0.1 test (the ADO mock already serves its `server` flavour).
 
 ### D10. Settings keys (registered by `sync`, through the registry)
 
@@ -186,7 +186,7 @@ Smallest useful release inside F01 (the M1 spine): T001 to T003, T005 to T011, T
 | 1.1 | e2e (Sources panel add and list) and integration (discover both mocks within 30 s) | `e2e/sync/sources.spec.ts`; `server/test/sync-discover.test.ts` |
 | 1.2 | e2e (PRs of both platforms with badge, through the API the queue will use) | `e2e/sync/queue-data.spec.ts` |
 | 1.3 | unit (involvement union and upsert) and integration (repeat cycles) | `sync/test/cache.test.ts`; `server/test/sync-dedupe.test.ts` |
-| 1.4 (after v0.1) | integration (GHES base path through the kit and a cycle on the mock's `/api/v3`); not required for v0.1, the seams below keep it cheap | `connectors/test/contract/github-ghes.test.ts` |
+| 1.4 | integration (the kit and a full cycle on the mock GitHub's GHES-style base path: REST `/api/v3`, GraphQL `/api/graphql`) | `connectors/test/contract/github-ghes.test.ts` |
 | 2.1, 2.2 | e2e (chip shows age; Sync now runs one poll and the chip updates) | `e2e/sync/chip.spec.ts` |
 | 2.3, 2.4 | integration (fixture timeline per event kind, both mocks, exactly one event each) plus unit property tests (replay) | `server/test/sync-events.test.ts`; `sync/test/derive-events.test.ts` |
 | 3.1 | integration (`rate-limited` scenario: one source partial, the other syncs) and e2e (chip text) | `server/test/sync-rate-limit.test.ts`; `e2e/sync/partial.spec.ts` |
