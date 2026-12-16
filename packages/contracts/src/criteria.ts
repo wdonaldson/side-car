@@ -2,9 +2,9 @@
 // Code extension points: FactProvider, CriteriaOperator, SystemAlertSource.
 // Data contract: Criterion (JSON, validated by schemaVersion).
 
-import type { Extension, Explanation } from './extension';
-import type { ScopeRef } from './settings';
-import type { PrKey, Principal } from './storage';
+import type { Extension, Explanation } from './extension.js';
+import type { ScopeRef } from './settings.js';
+import type { PrKey, Principal } from './storage.js';
 
 export const CRITERIA_SCHEMA_VERSION = '1.0.0';   // the criteria language
 export const FACT_CATALOG_VERSION = '1.0.0';      // facts are deprecated, never silently removed

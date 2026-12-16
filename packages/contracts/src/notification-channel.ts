@@ -1,7 +1,7 @@
 // Notification channel extension point. Section: notifications. See ADR-0013.
 // Channels deliver; they never post to a platform (a nudge is an action, through `actions`).
 
-import type { Extension, Explanation } from './extension';
+import type { Extension, Explanation } from './extension.js';
 
 export const NOTIFICATION_CHANNEL_CONTRACT_VERSION = '1.0.0';
 

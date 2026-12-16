@@ -1,2 +1,19 @@
-/** @prdash/contracts: extension-point interfaces with a VERSION each (filled in by #103, task T010). */
-export {};
+/**
+ * @prdash/contracts: extension-point interfaces, one file per contract, each with a semver
+ * `*_CONTRACT_VERSION` (or `*_SCHEMA_VERSION` for data contracts) per ADR-0013.
+ * Types only apart from the version constants.
+ */
+export * from './actions.js';
+export * from './activity.js';
+export * from './change-events.js';
+export * from './criteria.js';
+export * from './extension.js';
+export * from './job-queue.js';
+export * from './logger.js';
+export * from './notification-channel.js';
+export * from './ranking-and-focus.js';
+export * from './review-engine.js';
+export * from './settings.js';
+export * from './source-connector.js';
+export * from './storage.js';
+export * from './theme-pack.js';

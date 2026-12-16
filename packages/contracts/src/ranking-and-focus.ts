@@ -1,7 +1,7 @@
 // Ranking signal (section: ranking) and Focus reason (section: focus). See ADR-0013, ADR-0014.
 
-import type { Extension, Explanation } from './extension';
-import type { FactSnapshot } from './criteria';
+import type { Extension, Explanation } from './extension.js';
+import type { FactSnapshot } from './criteria.js';
 
 export const RANKING_SIGNAL_CONTRACT_VERSION = '1.0.0';
 export const FOCUS_REASON_CONTRACT_VERSION = '1.0.0';
