@@ -29,6 +29,7 @@ export function userJson(ctx: Ctx, login: string): Json {
 export const authedUserJson = (ctx: Ctx, login: string): Json => ({
   ...userJson(ctx, login),
   name: ctx.world.users.get(login)?.name ?? null,
+  email: ctx.world.users.get(login)?.emailPublic === true ? (ctx.world.users.get(login)?.email ?? null) : null,
 });
 
 export function orgJson(ctx: Ctx, org: WorldOrg): Json {
