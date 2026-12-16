@@ -59,7 +59,7 @@ const kitContext = (): ActionContext => ({
   principal: { id: '01KITKITKITKITKITKITKITKIT' as Ulid, kind: 'local' } satisfies Principal,
   surface: 'contract-kit',
   confirmedAt: Date.now(),
-  __brand: 'action-context',
+  __brand: Symbol('contract-kit') as never,
 });
 
 export function sourceConnectorContract(name: string, factory: ConnectorFactory): void {

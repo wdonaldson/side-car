@@ -96,8 +96,15 @@ describe('loopback binding @AC-F00-4.1', () => {
 });
 
 describe('Host header @AC-F00-4.1', () => {
-  it('accepts the loopback names, with or without the port the socket has', () => {
-    for (const h of ['127.0.0.1:4317', 'localhost:4317', '[::1]:4317', 'LOCALHOST:4317', '127.0.0.1']) expect(hostAllowed(h, 4317), h).toBe(true);
+  it('accepts the loopback names with the port the socket has', () => {
+    for (const h of ['127.0.0.1:4317', 'localhost:4317', '[::1]:4317', 'LOCALHOST:4317']) expect(hostAllowed(h, 4317), h).toBe(true);
+  });
+
+  it('treats a Host with no port as port 80, so it only matches a service that listens on 80 @TM-LOOP-HOST', () => {
+    expect(hostAllowed('127.0.0.1', 4317)).toBe(false);
+    expect(hostAllowed('localhost', 4317)).toBe(false);
+    expect(hostAllowed('127.0.0.1', 80)).toBe(true);
+    expect(hostAllowed('localhost:80', 80)).toBe(true);
   });
 
   it('rejects every other name, including look-alikes and a missing header @TM-LOOP-HOST', () => {
@@ -121,6 +128,7 @@ describe('Host header @AC-F00-4.1', () => {
     try {
       expect((await raw(port, { host: `rebind.example:${port}` })).status).toBe(403);
       expect((await raw(port, { host: `127.0.0.1:${port + 1}` })).status).toBe(403);
+      expect((await raw(port, { host: '127.0.0.1' })).status).toBe(403);
       expect((await raw(port, { host: `localhost:${port}` })).status).toBe(200);
     } finally {
       await server.close();

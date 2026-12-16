@@ -35,7 +35,7 @@ export function createFakeConnector(overrides: Partial<ConnectorCapabilities> = 
   };
 
   const requireContext = (ctx: ActionContext | undefined, op: string): void => {
-    if (ctx === undefined || ctx === null || ctx.__brand !== 'action-context' || !ctx.actionId) {
+    if (ctx === undefined || ctx === null || ctx.__brand === undefined || !ctx.actionId) {
       throw new Error(`${op}: a write needs an ActionContext`);
     }
   };

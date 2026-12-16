@@ -7,3 +7,6 @@ export const DEFAULT_PORT = 4317;
 /** Query parameter and cookie that carry the launch token. */
 export const TOKEN_PARAM = 'token';
 export const TOKEN_COOKIE = 'prdash_token';
+
+export * from './api.js';
+export * from './client.js';

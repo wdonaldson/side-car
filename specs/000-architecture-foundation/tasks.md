@@ -120,7 +120,7 @@ description: "Tasks for F00 Architecture foundation"
 - [x] T039 [US4] STRIDE threat model for the loopback server, credentials, worktrees and agent runs, PR content and the UI in docs/security/threat-model.md; each row names its control and test id (#108)
 - [x] T040 [US4] Table of structural controls for principles IV and V (a type, a boundary or a single code path) in docs/security/threat-model.md (#108)
 - [x] T041 [US4] Test first, then scripts/check-threats.ts: every test id in the threat model exists; `check` proofs `@AC-F00-4.1` and `@AC-F00-4.2` (#108)
-- [ ] T042 [P] [US4] Write-path tests: a write without an `ActionContext` is rejected and no agent run or criterion can reach `ConnectorWrites`, in server/src/sections/actions/test/write-path.test.ts (#106)
+- [x] T042 [P] [US4] Write-path tests: a write without an `ActionContext` is rejected and no agent run or criterion can reach `ConnectorWrites`, in server/src/sections/actions/test/write-path.test.ts (#106)
 - [x] T043 [P] [US4] Loopback tests: binds only to 127.0.0.1 and ::1, rejects a bad Host, Origin or launch token, in server/src/sections/service/test/loopback.test.ts (#108)
 
 ---
