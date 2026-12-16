@@ -5,7 +5,7 @@ import { APP_VERSION } from '../version.js';
 
 // The prdash-worker PM2 app (ADR-0008): background jobs. It never migrates the database; the launcher does that
 // before PM2 starts anything. Draining on upgrade and the single-instance lock are T064 (ADR-0009).
-const dataDir = resolveDataDir();
+const dataDir = resolveDataDir(process.env);
 const rotating = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
 const log = rotating.factory.log('prdash:service:process');
 let worker;

@@ -7,7 +7,7 @@ import { APP_VERSION } from '../version.js';
 
 // The prdash-service PM2 app (ADR-0008): the local HTTP service. It writes `run/service.json` (port, launch token,
 // owner-only) for the launcher. The worker is a separate process; SQLite is the only channel between them.
-const dataDir = resolveDataDir();
+const dataDir = resolveDataDir(process.env);
 const rotating = await createRotatingLogs({ dataDir, name: 'prdash-service' });
 const log = rotating.factory.log('prdash:service:process');
 const service = await startService({

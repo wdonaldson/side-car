@@ -131,11 +131,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: open the sample violating fixtures; each check fails and names the fix.
 
-- [ ] T044 [P] [US5] scripts/gen-depcruise.ts generates .dependency-cruiser.cjs from sections.json; a violating fixture fails naming the import; proof `@AC-F00-5.1` (#112)
-- [ ] T045 [P] [US5] ESLint rule in tools/eslint-rules/no-raw-setting.ts: setting reads outside `settings` fail; fixture test; proof `@AC-F00-5.2` (#112)
-- [ ] T046 [P] [US5] scripts/check-secrets.ts scans logs, the database and exports for token-shaped values; fixture test; proof `@AC-F00-5.2` (#112)
-- [ ] T047 [P] [US5] stylelint and ESLint rules: literal colour, font, radius and fixed layout widths outside web/src/theme/tokens fail and name the token; proof `@AC-F00-5.3` (#112)
-- [ ] T048 [US5] CI runs the contract kit for every registered implementation, from server/src/registrations.ts (#112)
+- [x] T044 [P] [US5] scripts/gen-depcruise.ts generates .dependency-cruiser.cjs from sections.json; a violating fixture fails naming the import; proof `@AC-F00-5.1` (#112)
+- [x] T045 [P] [US5] ESLint rule in tools/eslint-rules/no-raw-setting.ts: setting reads outside `settings` fail; fixture test; proof `@AC-F00-5.2` (#112)
+- [x] T046 [P] [US5] scripts/check-secrets.ts scans logs, the database and exports for token-shaped values; fixture test; proof `@AC-F00-5.2` (#112)
+- [x] T047 [P] [US5] stylelint and ESLint rules: literal colour, font, radius and fixed layout widths outside web/src/theme/tokens fail and name the token; proof `@AC-F00-5.3` (#112)
+- [x] T048 [US5] CI runs the contract kit for every registered implementation, from server/src/registrations.ts (#112)
 
 ---
 

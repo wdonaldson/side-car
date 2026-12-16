@@ -12,7 +12,7 @@ import { APP_VERSION } from '../version.js';
  * dir, so it never touches a PM2 the user runs for something else.
  */
 
-const dataDir = resolveDataDir();
+const dataDir = resolveDataDir(process.env);
 process.env['PM2_HOME'] ??= join(dataDir, 'pm2');
 const { default: pm2 } = (await import('pm2')) as { default: typeof import('pm2') };
 

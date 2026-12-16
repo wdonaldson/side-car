@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal, Ulid } from '@prdash/contracts';
 import { createLoggerFactory, memoryDestination } from '@prdash/core';
-import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NeedsMigrationError, createJobQueue, createSqliteJobStore, createUlids, openStorage, MIGRATIONS } from '../../storage/index.js';
+import { NeedsMigrationError, createJobQueue, createSqliteJobStore, createUlids, openStorage, readWorkerHeartbeats, MIGRATIONS } from '../../storage/index.js';
 import { serviceInfoPath } from '../data-dir.js';
 import { startService, startWorker } from '../process.js';
 
@@ -50,14 +49,8 @@ describe('the worker', () => {
     const clock = { now: T0 };
     const sched = manualSchedule();
     const worker = await startWorker({ dataDir: dir, appVersion: '0.0.1', now: () => clock.now, schedule: sched.schedule, heartbeatMs: 15_000, logs: createLoggerFactory({ destination: memoryDestination() }) });
-    const read = (): { pid: number; beat_at: number; app_version: string; draining: number; started_at: number }[] => {
-      const db = new Database(join(dir, 'review-queue.db'), { readonly: true });
-      try {
-        return db.prepare('SELECT pid, beat_at, started_at, app_version, draining FROM worker_heartbeat').all() as never;
-      } finally {
-        db.close();
-      }
-    };
+    const read = (): { pid: number; beat_at: number; app_version: string; draining: number; started_at: number }[] =>
+      readWorkerHeartbeats(join(dir, 'review-queue.db')).map((h) => ({ pid: h.pid, beat_at: h.beatAt, started_at: h.startedAt, app_version: h.appVersion, draining: h.draining ? 1 : 0 }));
     expect(read()).toEqual([{ pid: process.pid, beat_at: T0, started_at: T0, app_version: '0.0.1', draining: 0 }]);
     clock.now = T0 + 15_000;
     sched.tick();
@@ -73,7 +66,7 @@ describe('the worker', () => {
     const dir = tmp();
     await migrated(dir);
     const clock = { now: T0 };
-    const db = new Database(join(dir, 'review-queue.db'));
+    const { db } = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => T0 });
     const queue = createJobQueue({ store: createSqliteJobStore(db), now: () => clock.now, ulid: createUlids({ now: () => clock.now }) });
     const job = await queue.enqueue('review.run', 1, {}, who);
     await queue.lease(['review.run'], 'old-worker', 60_000);

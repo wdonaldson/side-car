@@ -51,6 +51,8 @@ const EVERYTHING_FILES = new Set([
   'scripts/lib/repo-fs.ts',
   'server/src/registrations.ts',
 ]);
+/** Config files for the fitness checks (ADR-0007); scripts/test proves them. */
+const FITNESS_CONFIGS = new Set(['.dependency-cruiser.cjs', '.stylelintrc.json']);
 const EVERYTHING_PREFIXES = ['packages/core/', 'packages/contracts/', 'packages/shared/', 'fixtures/', 'mocks/'];
 
 const under = (path: string, dir: string): boolean => path === dir || path.startsWith(`${dir}/`);
@@ -83,7 +85,8 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
         .sort((a, b) => b.path.length - a.path.length)[0];
       if (owner !== undefined) changed.add(owner.id);
       else if (under(file, 'e2e')) everythingBecause = file;
-      else if (under(file, 'scripts')) extras.add('scripts');
+      // The fitness checks and their tests live in scripts/, their rule files in tools/ and at the root.
+      else if (under(file, 'scripts') || under(file, 'tools') || FITNESS_CONFIGS.has(file)) extras.add('scripts');
       else if (under(file, 'server')) {
         extras.add('server');
         allE2e = true;

@@ -5,7 +5,7 @@ import type { JobRecord } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AddressInfo } from 'node:net';
 import { buildApp } from '../../app.js';
-import { MIGRATIONS, createJobQueue, createSqliteJobStore, createUlids, openStorage } from '../storage/index.js';
+import { MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, openStorage } from '../storage/index.js';
 import { runDir, serviceInfoPath } from './data-dir.js';
 
 /** The bodies of the two PM2 apps (ADR-0008): `bin/service.ts` and `bin/worker.ts` only read the environment and call these. */
@@ -46,13 +46,9 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   log.info('worker.recovered', { count: recovered.length, jobs: recovered.map((j) => ({ id: j.id, state: j.state, attempt: j.attempt })) });
 
   const instanceId = ulid();
-  const startedAt = deps.now();
-  db.prepare(
-    `INSERT INTO worker_heartbeat (instance_id, pid, started_at, beat_at, app_version, draining) VALUES (?, ?, ?, ?, ?, 0)
-     ON CONFLICT(instance_id) DO UPDATE SET beat_at = excluded.beat_at`,
-  ).run(instanceId, process.pid, startedAt, startedAt, deps.appVersion);
-  const beat = db.prepare('UPDATE worker_heartbeat SET beat_at = ? WHERE instance_id = ?');
-  const cancel = (deps.schedule ?? everyReal)(() => void beat.run(deps.now(), instanceId), deps.heartbeatMs ?? HEARTBEAT_MS);
+  const heartbeat = createHeartbeatWriter(db, deps.now);
+  heartbeat.register(instanceId, process.pid, deps.appVersion);
+  const cancel = (deps.schedule ?? everyReal)(() => heartbeat.beat(instanceId), deps.heartbeatMs ?? HEARTBEAT_MS);
   log.info('worker.started', { instanceId, pid: process.pid });
 
   return {

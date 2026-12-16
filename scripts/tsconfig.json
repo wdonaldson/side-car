@@ -1,5 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "rootDir": ".", "outDir": "dist/types", "tsBuildInfoFile": "dist/.tsbuildinfo", "types": ["node"] },
-  "include": ["*.ts", "lib", "test"]
+  "compilerOptions": { "rootDir": "..", "outDir": "dist/types", "tsBuildInfoFile": "dist/.tsbuildinfo", "types": ["node"], "allowImportingTsExtensions": true },
+  "include": ["*.ts", "lib", "test", "../tools"],
+  "references": [{ "path": "../packages/core" }]
 }

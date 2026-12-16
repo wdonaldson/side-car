@@ -1,5 +1,7 @@
 export { MigrationFailedError, NeedsMigrationError, NewerDatabaseError, openStorage } from './adapters/migration-runner.js';
 export type { MigrationReport, OpenedStorage, StorageOptions } from './adapters/migration-runner.js';
+export { createHeartbeatWriter, readWorkerHeartbeats } from './adapters/heartbeat-store.js';
+export type { WorkerHeartbeat } from './adapters/heartbeat-store.js';
 export { createMemoryJobStore } from './adapters/memory-job-store.js';
 export { createSqliteJobStore } from './adapters/sqlite-job-store.js';
 export { CancelRequestedError, LeaseLostError, createJobQueue, defaultBackoff, dispatchLease } from './domain/job-queue.js';

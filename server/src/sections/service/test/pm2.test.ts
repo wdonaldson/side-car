@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import Database from 'better-sqlite3';
+import { readWorkerHeartbeats } from '../../storage/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { logsDir, serviceInfoPath } from '../data-dir.js';
 
@@ -31,17 +31,7 @@ const until = async <T>(what: string, probe: () => T | undefined | false, ms = 3
   }
 };
 
-const heartbeat = (): { pid: number }[] => {
-  if (!existsSync(join(dataDir, 'review-queue.db'))) return [];
-  const db = new Database(join(dataDir, 'review-queue.db'), { readonly: true });
-  try {
-    return db.prepare('SELECT pid FROM worker_heartbeat ORDER BY started_at').all() as { pid: number }[];
-  } catch {
-    return [];
-  } finally {
-    db.close();
-  }
-};
+const heartbeat = (): { pid: number }[] => readWorkerHeartbeats(join(dataDir, 'review-queue.db'));
 const info = (): { pid: number; port: number; url: string } | undefined =>
   existsSync(serviceInfoPath(dataDir)) ? (JSON.parse(readFileSync(serviceInfoPath(dataDir), 'utf8')) as { pid: number; port: number; url: string }) : undefined;
 
