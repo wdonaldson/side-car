@@ -14,11 +14,11 @@ The tables F01 adds to schema v1 of [F00's data model](../000-architecture-found
 | `source_identity`, `source_group` | sync | T006 | what each credential says about itself; directory reads it |
 | `platform_account`, `person`, `team`, `membership`, `repo_access` | directory | directory schema (T026) | **owner_id** on `person`, `team` and links |
 
-Settings are not tables here: the `sync.*` keys live in `setting_override` ([plan D9](plan.md#d9-settings-keys-registered-by-sync-through-the-registry)).
+Settings are not tables here: the `sync.*` keys live in `setting_override` ([plan D10](plan.md#d10-settings-keys-registered-by-sync-through-the-registry)).
 
 ## Keys
 
-- **Source** (`source.id`): `gh:github.com`, `gh:ghe.contoso.com`, `ado:dev.azure.com/contoso`, `ado:tfs.contoso.com/DefaultCollection` (Server, if built). The natural key carries the platform host, so one GitHub host with several organisations is one source with many `scope_node` children.
+- **Source** (`source.id`): `gh:github.com`, `gh:ghe.contoso.com`, `ado:dev.azure.com/contoso`, `ado:tfs.contoso.com/DefaultCollection` (Server, after v0.1). The natural key carries the platform host, so one GitHub host with several organisations is one source with many `scope_node` children.
 - **Scope node** (`scope_node.natural_key`): the settings scope key. Org: `gh:github.com/acme`; project: `ado:dev.azure.com/contoso/Payments`; repo: `gh:github.com/acme/api`, `ado:dev.azure.com/contoso/Payments/ledger`. `platform_id` holds the stable id (GitHub node id, ADO GUID) so a rename or a transfer updates the label, not the identity. These are the same strings `createKeyScopeTree` parses today; sync's tree replaces it.
 - **PR** (`pull_request.id` = `pr_key`): `gh:github.com/acme/api#123`, `ado:dev.azure.com/contoso/Payments/ledger!456`, with `platform_id` alongside. A transfer or rename keeps the row, rewrites `pr_key` through a `pr.moved` event and keeps the old key in `pr_alias` (a column of old keys, so a link or a viewed mark made under the old key still resolves).
 

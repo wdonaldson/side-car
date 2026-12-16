@@ -41,7 +41,7 @@ Everything F01 needs from F00 exists: the contract and its kit (`packages/contra
 | Principle | Status | How |
 |---|---|---|
 | I, II | N/A | no approvals, no AI input or output |
-| III | Pass, with 5 questions | AC ids and wording are the epic's; drift is listed in the spec, not fixed in a file |
+| III | Pass | AC ids and wording are the epic's; drift is listed in the spec, not fixed in a file |
 | IV | Pass | connectors are built read-only here; a test asserts the mock write log is empty after a cycle |
 | V | Pass | `TokenSource` only; recordings scrubbed; PR text never logged; responses validated with TypeBox before mapping |
 | VI | Pass | one contract, one kit, the same integration tests over both mocks; platform differences are named in the spec |
@@ -82,7 +82,7 @@ server/src/sections/directory/                 tier 4
   domain/   linking.ts, degrade.ts      app/ identity.ts      api/ people routes      test/
 server/src/sections/storage/migrations/        event log (T005), sync schema (T006), directory schema (T026)
 server/test/                                   cross-section integration: sync over both mocks, SC-F01-1/2, sync-rate-budget (updated)
-web/src/sections/sync/                         SyncChip, SourcesPanel, ScopeTree, stories, tests
+web/src/sections/sync/                         SyncChip, Settings → Sources (F11's scope tree), first-run entry from the empty Focus state, stories, tests
 web/src/sections/directory/                    IdentityPanel, stories, tests
 e2e/sync/  e2e/directory/                      Playwright, tagged with AC ids, three viewports
 mocks/github  mocks/ado  mocks/shared         request log (T004)
@@ -136,7 +136,7 @@ Per ADR-0011: current state lives in the cache tables; the log feeds consumers (
 - Each cycle, sync stores what the connector says in sync-owned `source_identity` (the credential's identity: login, platform id, email, kind, `groups_readable`) and `source_group` (teams and groups the account belongs to; the full team list is `listTeams`).
 - `directory` reads them through `sync`'s `index.ts` and maintains `platform_account`, `person`, `team`, `membership`, `repo_access` and `is_me_for`. It links two accounts when a **verified** email matches, or when the user confirms in Settings; it never links by display name. Unlink is a first-class action.
 - Where a credential cannot read groups (`groups_readable = false`), `directory/degrade.ts` returns the list of features that degrade and how (team review requests are not recognised as mine; CODEOWNERS team rules do not match; load by team is blank) and the Sources panel shows it (AC-F01-6.3).
-- A service-account credential is recorded as its own account (`kind = 'service'`) and never as "me". Who "me" is comes from the user-confirmed personal account (F12 US6), which F12's Test displays and `directory` records ([NEEDS CLARIFICATION] 4).
+- A service-account credential is recorded as its own account (`kind = 'service'`) and never as "me". Who "me" is comes from the user-confirmed personal account (F12 US6), which F12 records as the authenticated identity per source (AC-F12-6.1). `directory` reads it and does not own it (owner decision, 2026-12-16).
 
 ### D7. Contract changes are additive
 
@@ -146,11 +146,15 @@ Per ADR-0011: current state lives in the cache tables; the log feeds consumers (
 
 AC-F01-4.1 asks for "recorded requests" and SC-F01-2 asks for request counts, but neither mock records requests (only writes). T004 adds a read-side request log (`GET /__mock/requests`, `DELETE` to clear: method, path, status, latency, auth kind, never the token) to `mocks/shared`, used by both servers. Contract tests and the exclusion proof read it. Real-platform recordings stay opt-in and out of CI.
 
-### D9. Settings keys (registered by `sync`, through the registry)
+### D9. Editions: cloud in v0.1, seams for the rest
+
+v0.1 supports github.com, GitHub Enterprise Cloud (data-residency hosts included) and Azure DevOps Services (owner decision, 2026-12-16). GitHub Enterprise Server and Azure DevOps Server (AC-F01-1.4, #145's on-premises half) come later. To keep that later step to configuration and proof, the connectors are built edition-aware from the start: the REST and GraphQL base URLs, the API path prefix (`/api/v3`), the ADO `api-version` and collection prefix are parameters of an `edition` profile on `source` (`github.com`, `ghec`, `ghes`, `ado-services`, `ado-server`), never `if` branches in the mapping code. Only the cloud profiles are registered, tested and offered in the add-source flow in v0.1; the `ghes` and `ado-server` profiles exist as data and are exercised by no v0.1 test. The mocks already serve both flavours.
+
+### D10. Settings keys (registered by `sync`, through the registry)
 
 | Key | Default | Scope | Combine | Note |
 |---|---|---|---|---|
-| `sync.intervalMinutes` | 2 ([NEEDS CLARIFICATION] 1) | source (override per source) | nearest | integer 1 to 60 |
+| `sync.intervalMinutes` | 5 (owner decision, 2026-12-16) | global | nearest | integer 1 to 60; unattended polls run only inside active hours |
 | `sync.excluded` | false | source, org, repo | nearest | D4 |
 | `sync.rateReservePercent` | 10 | global | nearest | headroom kept for the user's own tools |
 | `sync.eventRetentionDays` | 90 | global | nearest | ADR-0011 |
@@ -182,7 +186,7 @@ Smallest useful release inside F01 (the M1 spine): T001 to T003, T005 to T011, T
 | 1.1 | e2e (Sources panel add and list) and integration (discover both mocks within 30 s) | `e2e/sync/sources.spec.ts`; `server/test/sync-discover.test.ts` |
 | 1.2 | e2e (PRs of both platforms with badge, through the API the queue will use) | `e2e/sync/queue-data.spec.ts` |
 | 1.3 | unit (involvement union and upsert) and integration (repeat cycles) | `sync/test/cache.test.ts`; `server/test/sync-dedupe.test.ts` |
-| 1.4 | integration (GHES base path through the kit and a cycle on the mock's `/api/v3`) | `connectors/test/contract/github-ghes.test.ts` |
+| 1.4 (after v0.1) | integration (GHES base path through the kit and a cycle on the mock's `/api/v3`); not required for v0.1, the seams below keep it cheap | `connectors/test/contract/github-ghes.test.ts` |
 | 2.1, 2.2 | e2e (chip shows age; Sync now runs one poll and the chip updates) | `e2e/sync/chip.spec.ts` |
 | 2.3, 2.4 | integration (fixture timeline per event kind, both mocks, exactly one event each) plus unit property tests (replay) | `server/test/sync-events.test.ts`; `sync/test/derive-events.test.ts` |
 | 3.1 | integration (`rate-limited` scenario: one source partial, the other syncs) and e2e (chip text) | `server/test/sync-rate-limit.test.ts`; `e2e/sync/partial.spec.ts` |
