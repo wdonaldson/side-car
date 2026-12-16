@@ -25,6 +25,7 @@
     "@prdash/mock-ado": "^0.0.0",
     "@prdash/mock-engine": "^0.0.0",
     "@prdash/mock-github": "^0.0.0",
-    "@types/better-sqlite3": "^9.6.0"
+    "@types/better-sqlite3": "^9.6.0",
+    "esbuild": "^0.28.2"
   }
 }

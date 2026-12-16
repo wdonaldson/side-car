@@ -24,6 +24,17 @@ AC-F00-6.1 and 6.3 require a documented install and upgrade path that runs entir
 - PM2's licence (AGPL-3.0) applies to a dependency we ship unmodified; the owner should confirm this is acceptable (owner decision 12).
 - Windows is best effort until PM2 signals and startup are proven there.
 
+## As built
+
+What the launcher and the release build do today, and what is still to come. The decision above stands.
+
+- **Release**: `npm run release` builds the web and writes `dist/release/prdash-<version>.tgz` (and its `.sha256`): the built web, the server compiled to plain JavaScript with esbuild (no tsx, no build step on the user's machine), `ecosystem.config.cjs` pointing PM2 at the compiled files, and a `package.json` whose dependencies are the packages the bundles import (better-sqlite3 is native, so npm installs it for the user's platform). `npm install -g <tarball>` installs it. The version is `server/package.json`'s, which must equal the root's and be semver. Publishing to a registry is separate and not done here.
+- **Upgrade**: install the new version, then `prdash upgrade`: check the database is not newer than this build, drain the worker (running reviews finish; on a timeout nothing is changed), stop, back up and migrate (a failed migration is restored from its backup, ADR-0010), start. The worker is drained before it is stopped because a stopped worker cannot finish its reviews. `prdash start` still migrates and starts, but leaves a running service alone and says to run `prdash upgrade`.
+- **Rollback**: `prdash rollback --list` shows the pre-migration backups; `prdash rollback --yes` stops everything, puts the newest back (or `--backup <name>`), keeps the database it replaced beside it as `prdash-rolledback-*.db`, and says which version to install again.
+- **Version guard**: `start` and `upgrade` refuse a database whose schema is newer than the build, before anything is drained, stopped or backed up, naming the version that last opened it. The service and the worker refuse it too, and exit with 78, which PM2 does not restart (`stop_exit_codes`), so a stale build left under PM2 stops with its reason in the log instead of looping. `prdash version` and `prdash status` show the app version, the schema version and the version of the running service.
+- **Start at login**: `prdash autostart on|off|status` installs and removes one entry for this user, marked as ours and said plainly: a launchd agent (macOS), a systemd user unit (Linux) or a Task Scheduler logon task (Windows, best effort and not yet proven on a real machine). `disable` and `uninstall` remove only that entry; a same-named entry we did not write is left alone.
+- **Not built yet**: `open`, `run`, `diag` and the token file (the launcher prints the URL, and `run/service.json` holds the token, owner-only), the export, and the About panel in Settings (the API's version route reports only `app` and `api`).
+
 ## Alternatives considered
 
 | Option | Why it lost |

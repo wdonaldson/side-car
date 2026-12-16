@@ -2,6 +2,7 @@ import { engines, settingKeys } from '../registrations.js';
 import { EXIT_ANOTHER_INSTANCE, AnotherInstanceError } from '../sections/service/lock.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
+import { EXIT_DATABASE_VERSION, isDatabaseVersionError } from '../sections/service/version-guard.js';
 import { startWorker } from '../sections/service/process.js';
 import { APP_VERSION } from '../version.js';
 import { workerCompose } from '../worker-handlers.js';
@@ -16,9 +17,10 @@ try {
   worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, now: Date.now }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
-  log.error(another ? 'worker.another-instance' : 'worker.start-failed', { error: e instanceof Error ? e.message : String(e) });
+  const wrongVersion = isDatabaseVersionError(e);
+  log.error(another ? 'worker.another-instance' : wrongVersion ? 'worker.database-version' : 'worker.start-failed', { error: e instanceof Error ? e.message : String(e) });
   await rotating.close();
-  process.exit(another ? EXIT_ANOTHER_INSTANCE : 1);
+  process.exit(another ? EXIT_ANOTHER_INSTANCE : wrongVersion ? EXIT_DATABASE_VERSION : 1);
 }
 void worker.poll();
 

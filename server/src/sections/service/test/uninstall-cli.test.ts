@@ -5,8 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { launcherEnv, prdashCli } from './pm2-helpers.js';
 
 // `prdash disable` and `prdash uninstall` through the real launcher, on a temp data dir and a temp HOME. Only the paths that
-// cannot reach the real launchd are run here: nothing in this file turns start-at-login on (that is the fake launchd's job,
-// in autostart.test.ts), and the temp HOME has no LaunchAgents, so `off` finds nothing and calls nothing.
+// cannot reach the real launchd, systemd or Task Scheduler are run here: nothing in this file turns start-at-login on (that is
+// the fakes' job, in autostart.test.ts), and the temp HOME has no entry, so `off` finds nothing and changes nothing.
 
 const home = mkdtempSync(join(tmpdir(), 'prdash-home-'));
 const dataDir = join(home, '.review-queue');
@@ -20,7 +20,7 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, 'review-queue.db'), 'not really a database');
     const status = (await prdashCli(env, 'autostart', 'status')).stdout;
-    expect(status).toMatch(process.platform === 'darwin' ? /Start at login: off/ : /not supported on this system yet/);
+    expect(status).toMatch(['darwin', 'linux', 'win32'].includes(process.platform) ? /Start at login: off/ : /not supported on this system/);
     expect(existsSync(join(home, 'Library'))).toBe(false);
     const bad = await fails('autostart', 'maybe');
     expect(bad?.code).toBe(1);
@@ -30,7 +30,7 @@ describe('prdash autostart, disable and uninstall (ADR-0009, ADR-0020)', () => {
   it('disable stops everything, takes the login entry away if it is ours, and keeps the data folder', async () => {
     const out = (await prdashCli(env, 'disable')).stdout;
     expect(out).toMatch(/stopped/i);
-    expect(out).toMatch(process.platform === 'darwin' ? /Start at login was not on/ : /./);
+    expect(out).toMatch(['darwin', 'linux', 'win32'].includes(process.platform) ? /Start at login was not on/ : /./);
     expect(out).toMatch(/Your data is untouched in/);
     expect(existsSync(join(dataDir, 'review-queue.db'))).toBe(true);
   }, 60_000);
