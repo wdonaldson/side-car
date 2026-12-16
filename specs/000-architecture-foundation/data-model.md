@@ -513,18 +513,25 @@ Review-run jobs use `dedupe_key = sha256(pr_key, head_sha, engine, model, preset
 
 ### `cost_ledger` (agent-runner; `CostMeter` is the only writer)
 
+Owned (G17: `owner_id`). Migration 2, tagged `agent-runner`. `pr_key`, `trigger`, `note` and `resets_at` come from the ledger domain (PO decision on #179); `cost_basis` and `engine_id` stay empty until the runner passes them at settlement.
+
 ```sql
 CREATE TABLE cost_ledger (
-  id TEXT PRIMARY KEY, run_id TEXT NOT NULL,
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, run_id TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('reserve','settle','release','adjust')),
   micros INTEGER NOT NULL,
   tokens_in INTEGER, tokens_out INTEGER, tokens_cache_r INTEGER, tokens_cache_w INTEGER, wall_ms INTEGER,
-  cost_basis TEXT NOT NULL,      -- engine-estimate, computed-list-price, user-rate, none
+  cost_basis TEXT,               -- engine-estimate, computed-list-price, user-rate, none; set when the runner settles
   billing_src TEXT NOT NULL,     -- subscription, api-key, azure, local-compute, ci, unknown
-  engine_id TEXT NOT NULL, model TEXT, rule_ids TEXT,
-  scope_path TEXT NOT NULL,      -- prefix-queryable: gh:github.com/contoso/payments
-  local_day TEXT NOT NULL, created_at INTEGER NOT NULL
+  engine_id TEXT, model TEXT, rule_ids TEXT,
+  scope_path TEXT NOT NULL,      -- the run's scope keys joined with ' > ', global first: global > source:gh > project:gh/web > repo:contoso/web-app
+  local_day TEXT NOT NULL, created_at INTEGER NOT NULL,
+  pr_key TEXT NOT NULL,          -- org/repo#number, for the per-PR cap
+  "trigger" TEXT NOT NULL CHECK ("trigger" IN ('unattended','manual')),
+  note TEXT CHECK (note IS NULL OR note IN ('lost','plan-limit')),
+  resets_at INTEGER              -- plan-limit events: when the plan resets, or null when unknown
 );
+CREATE INDEX cost_ledger_run ON cost_ledger(run_id);
 CREATE INDEX cost_ledger_day_scope ON cost_ledger(local_day, scope_path);
 ```
 

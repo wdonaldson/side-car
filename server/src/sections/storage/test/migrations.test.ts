@@ -6,7 +6,10 @@ import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MigrationFailedError, NeedsMigrationError, NewerDatabaseError, openStorage, type StorageOptions } from '../adapters/migration-runner.js';
-import { MIGRATIONS } from '../migrations/index.js';
+import { MIGRATIONS as ALL_MIGRATIONS } from '../migrations/index.js';
+
+/** These tests add their own fixture migrations after the first (storage) one, so they start from version 1 alone. */
+const MIGRATIONS = ALL_MIGRATIONS.slice(0, 1);
 
 // ADR-0010: a failed migration is backed up, verified, restored and reported (AC-F13-1.2 and AC-F00-6.1, test first).
 

@@ -6,6 +6,7 @@
 export * from './actions.js';
 export * from './activity.js';
 export * from './change-events.js';
+export * from './cost-ledger-store.js';
 export * from './criteria.js';
 export * from './extension.js';
 export * from './job-queue.js';

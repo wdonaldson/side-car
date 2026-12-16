@@ -35,6 +35,7 @@ export function createMemoryJobStore(): JobStore {
       return ready[0] && copy(ready[0]);
     },
     expiredLeases: (now) => [...rows.values()].filter((r) => HELD_STATES.includes(r.state) && r.leaseExpiresAt !== null && r.leaseExpiresAt <= now).map(copy),
+    held: () => [...rows.values()].filter((r) => HELD_STATES.includes(r.state)).map(copy),
     openByDedupePrefix: (prefix) => [...rows.values()].filter((r) => isOpen(r.state) && r.dedupeKey?.startsWith(prefix) === true).map(copy),
     list: (f) =>
       [...rows.values()]

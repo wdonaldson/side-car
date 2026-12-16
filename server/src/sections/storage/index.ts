@@ -1,11 +1,15 @@
 export { MigrationFailedError, NeedsMigrationError, NewerDatabaseError, openStorage } from './adapters/migration-runner.js';
 export type { MigrationReport, OpenedStorage, StorageOptions } from './adapters/migration-runner.js';
-export { createHeartbeatWriter, readWorkerHeartbeats } from './adapters/heartbeat-store.js';
+export { createHeartbeatWriter, readJobDepth, readPrincipalId, readWorkerHeartbeats, requestDrain } from './adapters/heartbeat-store.js';
 export type { WorkerHeartbeat } from './adapters/heartbeat-store.js';
+export { openMemoryStorage } from './adapters/memory-storage.js';
+export type { Db } from './adapters/memory-storage.js';
+export { SCOPE_SEPARATOR, createSqliteLedgerStore } from './adapters/sqlite-ledger-store.js';
+export type { SqliteLedgerDeps } from './adapters/sqlite-ledger-store.js';
 export { createMemoryJobStore } from './adapters/memory-job-store.js';
 export { createSqliteJobStore } from './adapters/sqlite-job-store.js';
-export { CancelRequestedError, LeaseLostError, createJobQueue, defaultBackoff, dispatchLease } from './domain/job-queue.js';
-export type { JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
+export { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, defaultBackoff, dispatchLease } from './domain/job-queue.js';
+export type { ChildProcessRecord, DispatchOptions, JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
 export type { JobPatch, JobRow, JobStore, JobTx } from './domain/job-store.js';
 export { createUlids } from './domain/ulid.js';
 export { MIGRATIONS } from './migrations/index.js';

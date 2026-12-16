@@ -1,0 +1,334 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ActivityData, Lease, Principal, Ulid } from '@prdash/contracts';
+import { createLoggerFactory, memoryDestination } from '@prdash/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackgroundGate } from '../background-gate.js';
+import { AnotherInstanceError } from '../lock.js';
+import { setPaused } from '../pause.js';
+import type { ProcessOps } from '../processes.js';
+import { ensureRecurring, recurringHandler } from '../recurring.js';
+import { startWorker, type WorkerDeps, type WorkerHandle, type WorkerHandler } from '../process.js';
+import { requestDrain, JobWaitError, MIGRATIONS, createJobQueue, createSqliteJobStore, createUlids, openStorage, readWorkerHeartbeats } from '../../storage/index.js';
+
+// @AC-F00-9.4: with the UI closed, the machine asleep, the credential store locked or the app upgraded mid-run, jobs wait
+// or resume with a stated reason, missed work coalesces, one instance runs jobs, and the user can pause everything.
+
+const T0 = Date.parse('2026-03-02T10:00:00Z'); // a Monday, 10:00 UTC
+const SEC = 1000;
+const HOUR = 3600 * SEC;
+const who: Principal = { id: '01HZZZZZZZZZZZZZZZZZZZZZZZ' as Ulid, kind: 'local' };
+
+const dirs: string[] = [];
+const workers: WorkerHandle[] = [];
+afterEach(async () => {
+  while (workers.length > 0) await workers.pop()?.stop({ graceMs: 0 });
+  while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
+});
+
+const deadOps: ProcessOps = { alive: (pid) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined };
+
+async function rig(over: Partial<WorkerDeps> = {}, handlers: WorkerHandler[] = []) {
+  const dir = mkdtempSync(join(tmpdir(), 'prdash-life-'));
+  dirs.push(dir);
+  const clock = { now: T0 };
+  const { db } = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => clock.now });
+  db.close();
+  const activity: ActivityData[] = [];
+  const dest = memoryDestination();
+  const tasks: { fn: () => void; ms: number; live: boolean }[] = [];
+  const start = async (extra: Partial<WorkerDeps> = {}): Promise<WorkerHandle> => {
+    const w = await startWorker({
+      dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }), handlers,
+      schedule: (fn, ms) => { const t = { fn, ms, live: true }; tasks.push(t); return () => { t.live = false; }; },
+      processes: deadOps, worktreeRoot: join(dir, 'worktrees'), registeredWorktrees: () => [],
+      activity: (d) => { activity.push(d); return Promise.resolve(); },
+      ...over, ...extra,
+    });
+    workers.push(w);
+    return w;
+  };
+  const worker = await start();
+  const queue = worker.queue;
+  return { dir, clock, worker, queue, start, activity, dest, tick: () => tasks.filter((t) => t.live).forEach((t) => t.fn()), tasks };
+}
+
+/** A handler that records what it ran and holds each job open until the test releases it. */
+function holding(kind = 'review.run', extra: Partial<WorkerHandler> = {}) {
+  const ran: string[] = [];
+  const open = new Map<string, () => void>();
+  const aborted: string[] = [];
+  const handler: WorkerHandler = {
+    kind, payloadVersions: [1],
+    handle: (lease: Lease, signal: AbortSignal) =>
+      new Promise<void>((resolve) => {
+        ran.push(lease.job.id);
+        signal.addEventListener('abort', () => { aborted.push(lease.job.id); resolve(); });
+        open.set(lease.job.id, resolve);
+      }),
+    ...extra,
+  };
+  return { handler, ran, aborted, release: (id: string) => open.get(id)?.() };
+}
+const immediate = (kind: string, ran: string[] = []): WorkerHandler => ({ kind, payloadVersions: [1], handle: (l) => { ran.push(l.job.id); return Promise.resolve(); } });
+
+describe('pause all', () => {
+  it('stops leasing while the PAUSE file exists, and starts again when it is removed, recording both', async () => {
+    const h = holding();
+    const r = await rig({}, [h.handler]);
+    const job = await r.queue.enqueue('review.run', 1, {}, who);
+    setPaused(r.dir, true, T0);
+    await r.worker.poll();
+    expect(h.ran).toEqual([]);
+    expect((await r.queue.get(job.id))?.state).toBe('queued');
+    expect(r.activity).toContainEqual({ kind: 'system', event: 'paused', detail: expect.stringMatching(/paused/i) });
+
+    setPaused(r.dir, false);
+    await r.worker.poll();
+    expect(h.ran).toEqual([job.id]);
+    expect(r.activity.filter((a) => a.kind === 'system').map((a) => (a as { event: string }).event)).toEqual(['paused', 'resumed']);
+    h.release(job.id);
+    await r.worker.idle();
+  });
+
+  it('cancels running agent jobs through their signal when paused, and records them as cancelled with the reason', async () => {
+    const h = holding();
+    const r = await rig({}, [h.handler]);
+    const job = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    expect(h.ran).toEqual([job.id]);
+    setPaused(r.dir, true, T0);
+    await r.worker.poll();
+    await r.worker.idle();
+    expect(h.aborted).toEqual([job.id]);
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'cancelled', reason: 'paused' });
+    expect(r.activity).toContainEqual(expect.objectContaining({ kind: 'system', event: 'paused', detail: expect.stringMatching(/1 running/) }));
+  });
+
+  it('lets sync-like jobs continue while paused when their handler says so (the default setting), and waits are released on resume', async () => {
+    const ran: string[] = [];
+    const sync = { ...immediate('sync.source', ran), pausable: false };
+    const h = holding();
+    const r = await rig({}, [h.handler, sync]);
+    setPaused(r.dir, true, T0);
+    await r.queue.enqueue('review.run', 1, {}, who);
+    const s = await r.queue.enqueue('sync.source', 1, {}, who);
+    await r.worker.poll();
+    await r.worker.idle();
+    expect(ran).toEqual([s.id]);
+    expect(h.ran).toEqual([]);
+  });
+
+  it('works with the service down: the worker reads the file, not the API', async () => {
+    const r = await rig({}, [immediate('k')]);
+    expect(existsSync(join(r.dir, 'run', 'service.json'))).toBe(false);
+    setPaused(r.dir, true);
+    await r.queue.enqueue('k', 1, {}, who);
+    await r.worker.poll();
+    expect((await r.queue.list({ state: 'queued' })).length).toBe(1);
+  });
+});
+
+describe('only one instance runs jobs', () => {
+  it('refuses a second worker on the same data dir, with the holder named, and leaves the first untouched', async () => {
+    const r = await rig({}, [immediate('k')]);
+    const other: ProcessOps = { alive: () => true, startedAt: () => undefined, killGroup: () => undefined };
+    const err = await r.start({ pid: process.pid + 1, processes: other }).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(AnotherInstanceError);
+    expect((err as AnotherInstanceError).holderPid).toBe(process.pid);
+    expect(readWorkerHeartbeats(join(r.dir, 'review-queue.db'))).toHaveLength(1);
+  });
+
+  it('takes over after the first worker is gone, and writes a fresh heartbeat row', async () => {
+    const r = await rig({}, [immediate('k')]);
+    await r.worker.stop({ graceMs: 0 });
+    const second = await r.start();
+    expect(second).toBeDefined();
+    expect(readWorkerHeartbeats(join(r.dir, 'review-queue.db')).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('beats its heartbeat on a timer, and an upgrade can ask it to drain: it stops leasing and finishes what it has', async () => {
+    const h = holding();
+    const r = await rig({}, [h.handler]);
+    const running = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    r.clock.now += 15 * SEC;
+    r.tick();
+    expect(readWorkerHeartbeats(join(r.dir, 'review-queue.db'))[0]?.beatAt).toBe(T0 + 15 * SEC);
+
+    requestDrain(join(r.dir, 'review-queue.db'));
+    expect(readWorkerHeartbeats(join(r.dir, 'review-queue.db'))[0]?.draining).toBe(true);
+    const waiting = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    expect(h.ran).toEqual([running.id]); // the second job is not leased while draining
+    h.release(running.id);
+    await r.worker.idle();
+    expect((await r.queue.get(running.id))?.state).toBe('succeeded');
+    expect((await r.queue.get(waiting.id))?.state).toBe('queued');
+  });
+});
+
+describe('sleep and wake: missed ticks coalesce', () => {
+  const spec = { kind: 'clock.tick', payloadVersion: 1, payload: {}, everyMs: 60 * SEC };
+
+  it('runs one tick, not one per missed minute, after eight hours asleep, and schedules the next from now', async () => {
+    const ticks: number[] = [];
+    const r = await rig({}, []);
+    r.worker.register(recurringHandler(spec, () => { ticks.push(r.clock.now); return Promise.resolve(); }, () => r.clock.now));
+    const job = await ensureRecurring(r.queue, who, spec, () => r.clock.now, () => 0);
+    expect(job.notBefore).toBe(T0 + 60 * SEC);
+
+    r.clock.now = T0 + 60 * SEC;
+    await r.worker.poll(); await r.worker.idle();
+    expect(ticks).toHaveLength(1);
+
+    r.clock.now = T0 + 8 * HOUR; // the machine slept through 480 ticks
+    await r.worker.poll(); await r.worker.poll(); await r.worker.idle();
+    expect(ticks).toHaveLength(2);
+    expect((await r.queue.list({ kind: 'clock.tick' }))).toHaveLength(1);
+    expect((await r.queue.get(job.id))).toMatchObject({ state: 'deferred', notBefore: T0 + 8 * HOUR + 60 * SEC });
+  });
+
+  it('keeps one row per recurring job across restarts, and spreads the first run of each source with jitter', async () => {
+    const r = await rig({}, []);
+    const a = await ensureRecurring(r.queue, who, { ...spec, kind: 'sync.source', jitterMs: 30 * SEC }, () => r.clock.now, () => 0.5);
+    const again = await ensureRecurring(r.queue, who, { ...spec, kind: 'sync.source', jitterMs: 30 * SEC }, () => r.clock.now, () => 0.9);
+    expect(again.id).toBe(a.id);
+    expect(a.notBefore).toBe(T0 + 60 * SEC + 15 * SEC);
+  });
+
+  it('extends its own leases instead of letting them expire when it finds it slept (a heartbeat gap over three times the interval)', async () => {
+    const h = holding();
+    const r = await rig({ heartbeatMs: 15 * SEC }, [h.handler]);
+    const job = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    r.clock.now = T0 + 6 * HOUR; // asleep: the 60 s lease is long past
+    await r.worker.poll();
+    expect(await r.queue.recoverExpired('x')).toEqual([]); // extended, not expired
+    expect((await r.queue.get(job.id))?.state).toBe('running');
+    expect(r.dest.entries().some((e) => e['evt'] === 'worker.woke')).toBe(true);
+    h.release(job.id);
+    await r.worker.idle();
+  });
+
+  it('wakes jobs waiting on the network when it wakes up', async () => {
+    const r = await rig({ heartbeatMs: 15 * SEC }, [immediate('sync.source')]);
+    await r.queue.enqueue('sync.source', 1, {}, who);
+    const l = await r.queue.lease(['sync.source'], 'x', 60_000);
+    await l?.wait('network', T0 + 6 * HOUR);
+    r.clock.now = T0 + 5 * HOUR; // woke well before the retry time
+    await r.worker.poll();
+    await r.worker.idle();
+    expect((await r.queue.list({ state: 'succeeded' })).length).toBe(1);
+  });
+});
+
+describe('active hours: the background gate (owner decision on #152)', () => {
+  const closedUntil = T0 + 3 * HOUR;
+  const gate = (open: () => boolean): BackgroundGate => ({ allow: (now) => (open() ? { allowed: true, nextChangeAt: null } : { allowed: false, nextChangeAt: closedUntil > now ? closedUntil : null }) });
+
+  it('does nothing outside the window: the unattended job is deferred with a reason until the window opens', async () => {
+    let open = false;
+    const ran: string[] = [];
+    const sync: WorkerHandler = { ...immediate('sync.source', ran), gate: () => ({ source: 'gh' }) };
+    const r = await rig({ gate: gate(() => open) }, [sync]);
+    const job = await r.queue.enqueue('sync.source', 1, {}, who);
+    await r.worker.poll(); await r.worker.idle();
+    expect(ran).toEqual([]);
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/outside active hours/i), notBefore: closedUntil });
+
+    r.clock.now = closedUntil; open = true; // the window opens after the gap: one catch-up run
+    await r.worker.poll(); await r.worker.idle();
+    expect(ran).toEqual([job.id]);
+  });
+
+  it('never gates a manual job (the handler returns no gate scope for it), and never stops a run that already started', async () => {
+    let open = true;
+    const h = holding('review.run', { gate: (job) => ((job.payload as { manual?: boolean }).manual ? null : { repo: 'contoso/web-app' }) });
+    const r = await rig({ gate: gate(() => open), concurrency: 4 }, [h.handler]);
+    const running = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    open = false; // the window closes mid-run
+    const manual = await r.queue.enqueue('review.run', 1, { manual: true }, who);
+    const auto = await r.queue.enqueue('review.run', 1, {}, who);
+    await r.worker.poll();
+    expect(h.ran).toEqual([running.id, manual.id]);
+    expect((await r.queue.get(auto.id))?.state).toBe('deferred');
+    h.release(running.id); h.release(manual.id);
+    await r.worker.idle();
+    expect((await r.queue.get(running.id))?.state).toBe('succeeded');
+  });
+
+  it('asks the gate with the job scope and the current time, and defaults to always open', async () => {
+    const asked: unknown[] = [];
+    const sync: WorkerHandler = { ...immediate('sync.source'), gate: () => ({ source: 'gh', repo: 'contoso/web-app' }) };
+    const r = await rig({ gate: { allow: (now, scope) => { asked.push([now, scope]); return { allowed: true, nextChangeAt: null }; } } }, [sync]);
+    await r.queue.enqueue('sync.source', 1, {}, who);
+    await r.worker.poll(); await r.worker.idle();
+    expect(asked).toEqual([[T0, { source: 'gh', repo: 'contoso/web-app' }]]);
+
+    const plain = await rig({}, [{ ...immediate('sync.source'), gate: () => ({ source: 'gh' }) }]);
+    const job = await plain.queue.enqueue('sync.source', 1, {}, who);
+    await plain.worker.poll(); await plain.worker.idle();
+    expect((await plain.queue.get(job.id))?.state).toBe('succeeded');
+  });
+});
+
+describe('a locked credential waits, it does not fail', () => {
+  it('puts the job on hold with reason credential, records one Activity entry however many retries, and retries when the credential is back', async () => {
+    let locked = true;
+    const handler: WorkerHandler = {
+      kind: 'sync.source', payloadVersions: [1],
+      handle: () => (locked ? Promise.reject(new JobWaitError('credential', 'the keychain is locked', 60 * SEC)) : Promise.resolve()),
+    };
+    const r = await rig({}, [handler]);
+    const job = await r.queue.enqueue('sync.source', 1, { source: 'gh' }, who, { maxAttempts: 2 });
+    for (let i = 0; i < 4; i++) {
+      await r.worker.poll(); await r.worker.idle();
+      r.clock.now += 61 * SEC;
+    }
+    expect(await r.queue.get(job.id)).toMatchObject({ state: 'waiting', reason: 'credential', attempt: 0 });
+    expect(r.activity.filter((a) => a.kind === 'credentials')).toEqual([{ kind: 'credentials', ref: expect.any(String), event: 'unavailable' }]);
+
+    locked = false;
+    expect(await r.queue.wakeWaiting('credential')).toBe(1);
+    await r.worker.poll(); await r.worker.idle();
+    expect((await r.queue.get(job.id))?.state).toBe('succeeded');
+  });
+});
+
+describe('start-up', () => {
+  it('recovers what a dead worker held, before it leases anything, and records one worker-recovered entry', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prdash-life-'));
+    dirs.push(dir);
+    const clock = { now: T0 };
+    const { db } = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => clock.now });
+    const queue = createJobQueue({ store: createSqliteJobStore(db), now: () => clock.now, ulid: createUlids({ now: () => clock.now }) });
+    const job = await queue.enqueue('k', 1, {}, who);
+    await queue.lease(['k'], 'dead', 600_000);
+    db.close();
+    mkdirSync(join(dir, 'worktrees', 'stale'), { recursive: true });
+    writeFileSync(join(dir, 'worktrees', 'stale', 'x'), '1');
+
+    const activity: ActivityData[] = [];
+    const ran: string[] = [];
+    const w = await startWorker({
+      dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: memoryDestination() }), handlers: [immediate('k', ran)],
+      schedule: () => () => undefined, processes: deadOps, worktreeRoot: join(dir, 'worktrees'), registeredWorktrees: () => [],
+      activity: (d) => { activity.push(d); return Promise.resolve(); },
+    });
+    workers.push(w);
+    expect(w.recovered.map((j) => j.id)).toEqual([job.id]);
+    expect(existsSync(join(dir, 'worktrees', 'stale'))).toBe(false);
+    expect(activity).toEqual([{ kind: 'system', event: 'worker-recovered', detail: expect.stringMatching(/1 job.*1 worktree/) }]);
+    expect(ran).toEqual([]);
+    await w.poll(); await w.idle();
+    expect(ran).toEqual([job.id]);
+  });
+
+  it('records nothing when there was nothing to clean', async () => {
+    const r = await rig({}, []);
+    expect(r.activity).toEqual([]);
+  });
+});

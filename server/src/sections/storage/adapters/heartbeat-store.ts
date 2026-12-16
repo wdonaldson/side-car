@@ -18,13 +18,23 @@ export function createHeartbeatWriter(db: Database.Database, now: () => number) 
      ON CONFLICT(instance_id) DO UPDATE SET beat_at = excluded.beat_at`,
   );
   const beat = db.prepare('UPDATE worker_heartbeat SET beat_at = ? WHERE instance_id = ?');
+  const isDraining = db.prepare('SELECT draining FROM worker_heartbeat WHERE instance_id = ?');
+  const purge = db.prepare('DELETE FROM worker_heartbeat');
   return {
+    /** Writes this worker's row. The single-instance lock is held, so any row already there is a dead worker's: it goes. */
     register(instanceId: Ulid, pid: number, appVersion: string): void {
       const t = now();
-      insert.run(instanceId, pid, t, t, appVersion);
+      db.transaction(() => {
+        purge.run();
+        insert.run(instanceId, pid, t, t, appVersion);
+      }).immediate();
     },
     beat(instanceId: Ulid): void {
       beat.run(now(), instanceId);
+    },
+    /** True once an upgrade asked this worker to drain: stop leasing, finish what is running (ADR-0009). */
+    isDraining(instanceId: Ulid): boolean {
+      return (isDraining.get(instanceId) as { draining: number } | undefined)?.draining === 1;
     },
   };
 }
@@ -43,4 +53,37 @@ export function readWorkerHeartbeats(dbPath: string): WorkerHeartbeat[] {
   } finally {
     db.close();
   }
+}
+
+/** Asks every running worker to drain (an upgrade is coming). Used by the launcher before it migrates. Returns how many were asked. */
+export function requestDrain(dbPath: string): number {
+  if (!existsSync(dbPath)) return 0;
+  const db = new Database(dbPath);
+  try {
+    db.pragma('busy_timeout = 5000');
+    return db.prepare('UPDATE worker_heartbeat SET draining = 1').run().changes;
+  } finally {
+    db.close();
+  }
+}
+
+/** Jobs per state, read-only, for `prdash status` (works with the service and worker down). */
+export function readJobDepth(dbPath: string): Record<string, number> {
+  if (!existsSync(dbPath)) return {};
+  const db = new Database(dbPath, { readonly: true });
+  try {
+    const rows = db.prepare('SELECT state, COUNT(*) AS n FROM job GROUP BY state').all() as { state: string; n: number }[];
+    return Object.fromEntries(rows.map((r) => [r.state, r.n]));
+  } catch {
+    return {};
+  } finally {
+    db.close();
+  }
+}
+
+/** The local principal (`meta.principal_id`, written when the database is created): the owner of every user-owned row. */
+export function readPrincipalId(db: Database.Database): Ulid {
+  const row = db.prepare("SELECT value FROM meta WHERE key = 'principal_id'").get() as { value: string } | undefined;
+  if (!row) throw new Error('This database has no local principal yet. Run `prdash start`, which creates it.');
+  return row.value as Ulid;
 }

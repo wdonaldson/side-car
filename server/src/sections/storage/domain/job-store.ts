@@ -48,6 +48,8 @@ export interface JobTx {
   nextReady(kinds: readonly string[], now: number): JobRow | undefined;
   /** Held jobs whose lease ran out (`leaseExpiresAt <= now`). */
   expiredLeases(now: number): JobRow[];
+  /** Every held job (leased, running or cancel_requested), expired or not. */
+  held(): JobRow[];
   /** Open jobs whose dedupe key starts with `prefix` (plain text: no wildcards). */
   openByDedupePrefix(prefix: string): JobRow[];
   list(filter: { state?: JobState; kind?: string }): JobRow[];

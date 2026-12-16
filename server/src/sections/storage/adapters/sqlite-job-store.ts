@@ -75,6 +75,7 @@ export function createSqliteJobStore(db: Database.Database): JobStore {
       return r && toRow(r);
     },
     expiredLeases: (now) => (expired.all(...HELD_STATES, now) as Raw[]).map(toRow),
+    held: () => (db.prepare(`SELECT * FROM job WHERE state IN (${marks(HELD_STATES)}) ORDER BY created_at, id`).all(...HELD_STATES) as Raw[]).map(toRow),
     openByDedupePrefix: (prefix) => (byPrefix.all(...OPEN_STATES, prefix, prefix) as Raw[]).map(toRow),
     list: (f) => {
       const where = [f.state === undefined ? '' : 'state = @state', f.kind === undefined ? '' : 'kind = @kind'].filter(Boolean).join(' AND ');
