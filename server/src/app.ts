@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { routes } from '@prdash/shared';
+import { routes, type AboutItem, type SchemaInfo } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
+import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
 import { installLaunchGuard, type LaunchVerifier } from './sections/service/index.js';
+import { APP_VERSION, LICENCE } from './version.js';
 
 export interface AppOptions {
   /** Launch token; every request must carry it (query once, then cookie). */
@@ -15,6 +17,13 @@ export interface AppOptions {
   readonly webRoot: string;
   /** The write path. Without it the service has no write routes at all. Composed by the caller, never by a worker. */
   readonly actions?: ActionsDeps;
+  /** The History read routes. Without it the service has no History routes. Composed by the caller. */
+  readonly history?: HistoryHandlerDeps;
+  /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
+  readonly about?: { readonly dataDir?: string; readonly sources?: readonly AboutItem[]; readonly engines?: readonly AboutItem[];
+    /** The database schema against this build, read when asked (it changes on an upgrade). Without it About shows no database line. */
+    readonly database?: () => SchemaInfo | undefined;
+  };
 }
 
 /** Builds the local service. Callers bind it to the loopback address only. */
@@ -24,8 +33,21 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ ok: true }));
   mountRoutes(app, [
-    handler(routes.version, () => ({ api: 'v1' as const, app: 'prdash' })),
+    handler(routes.version, () => {
+      const schema = opts.about?.database?.();
+      return {
+        api: 'v1' as const,
+        app: 'prdash',
+        version: APP_VERSION,
+        dataDir: opts.about?.dataDir ?? '',
+        licence: LICENCE,
+        sources: (opts.about?.sources ?? []).map(({ id }) => ({ id })),
+        engines: (opts.about?.engines ?? []).map(({ id }) => ({ id })),
+        ...(schema === undefined ? {} : { schema }),
+      };
+    }),
     ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
+    ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
   ]);
 
   if (existsSync(opts.webRoot)) {

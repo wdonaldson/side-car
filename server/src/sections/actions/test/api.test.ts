@@ -50,7 +50,7 @@ const anonymous = createApiClient({ fetch: viaApp(undefined) });
 
 describe('typed API @AC-F00-4.2', () => {
   it('answers a read route with a body that matches its schema', async () => {
-    expect(await signedIn.version()).toEqual({ api: 'v1', app: 'prdash' });
+    expect(await signedIn.version()).toEqual({ api: 'v1', app: 'prdash', version: expect.stringMatching(/^\d+\.\d+\.\d+/), dataDir: '', licence: 'MIT', sources: [], engines: [] });
   });
 
   it('refuses every route without the launch token, so only the UI can ask for an action id @TM-WRITE-PATH', async () => {
@@ -112,6 +112,26 @@ describe('typed API @AC-F00-4.2', () => {
     const lying = createApiClient({ fetch: (async () => new Response(JSON.stringify({ api: 'v2' }), { status: 200 })) as typeof fetch });
     await expect(lying.version()).rejects.toBeInstanceOf(ApiError);
     await expect(lying.version()).rejects.toMatchObject({ code: 'bad-response' });
+  });
+});
+
+describe('version route: what About shows (AC-F18-6.2)', () => {
+  it('reports the data folder, the sources and the engines it was composed with, and nothing else', async () => {
+    const about = await buildApp({
+      token,
+      webRoot: '/nonexistent-web-root',
+      about: { dataDir: '/data/prdash', sources: [{ id: 'github', secret: 'never-sent' } as { id: string }], engines: [{ id: 'claude-cli' }] },
+    });
+    const client = createApiClient({
+      fetch: (async (url: string) => {
+        const res = await about.inject({ url, cookies: { prdash_token: token } });
+        return new Response(res.body, { status: res.statusCode });
+      }) as typeof fetch,
+    });
+    const v = await client.version();
+    expect(v).toMatchObject({ dataDir: '/data/prdash', sources: [{ id: 'github' }], engines: [{ id: 'claude-cli' }], licence: 'MIT' });
+    expect(JSON.stringify(v)).not.toContain('never-sent');
+    await about.close();
   });
 });
 
