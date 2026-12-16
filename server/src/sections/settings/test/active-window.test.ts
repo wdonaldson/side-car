@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeWindow, isActive, nextChange, type Window } from '../domain/active-window.js';
+import { activeMsBetween, describeWindow, isActive, nextChange, type Window } from '../domain/active-window.js';
 
 // The time model (#152, AC-F00-5.x settings; owner decision 2026-12-16). Pure and fixed-clock: every instant below is
 // UTC, written as the wall clock it means in the zone named beside it. Intl only, no date library.
@@ -163,5 +163,38 @@ describe('describeWindow: what Settings shows', () => {
 
   it('says so when it never changes', () => {
     expect(describeWindow(z('2026-12-16T15:00:00Z'), { ...eastern, days: [] })).toBe('paused (no active days)');
+  });
+});
+
+describe('time inside the window between two instants (business hours for F14, #147)', () => {
+  const business: Window = { timeZone: ET, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' };
+  const hours = (from: string, to: string, w: Window = business): number => activeMsBetween(z(from), z(to), w) / 3_600_000;
+
+  it('is zero for an empty or backwards interval, and the whole interval inside one window', () => {
+    expect(hours('2026-12-16T15:00:00Z', '2026-12-16T15:00:00Z')).toBe(0);
+    expect(hours('2026-12-16T18:00:00Z', '2026-12-16T15:00:00Z')).toBe(0);
+    expect(hours('2026-12-16T15:00:00Z', '2026-12-16T17:30:00Z')).toBe(2.5); // Wed 10:00-12:30 ET
+  });
+
+  it('counts only the open part: Wed 16:00 to Thu 10:00 is one hour on Wednesday and one on Thursday', () => {
+    expect(hours('2026-12-16T21:00:00Z', '2026-12-17T15:00:00Z')).toBe(2); // Wed 16:00 ET -> Thu 10:00 ET
+  });
+
+  it('skips the weekend: Fri 16:00 to Mon 10:00 is two hours', () => {
+    expect(hours('2026-12-18T21:00:00Z', '2026-12-21T15:00:00Z')).toBe(2);
+  });
+
+  it('counts a full working week as 40 hours, and nothing for a holiday', () => {
+    expect(hours('2026-12-14T00:00:00Z', '2026-12-21T00:00:00Z')).toBe(40);
+    expect(hours('2026-12-14T00:00:00Z', '2026-12-21T00:00:00Z', { ...business, holidays: ['2026-12-16'] })).toBe(32);
+  });
+
+  it('follows the zone across daylight saving: Mon-Fri 09:00-17:00 is 8 hours a day on both sides of the change', () => {
+    // 2026-03-06 05:00Z is Fri 00:00 EST; 2026-03-10 04:00Z is Tue 00:00 EDT (summer time began Sun 8 Mar).
+    expect(hours('2026-03-06T05:00:00Z', '2026-03-10T04:00:00Z')).toBe(16); // Fri and Mon
+  });
+
+  it('is zero with no working days', () => {
+    expect(hours('2026-12-14T00:00:00Z', '2026-12-21T00:00:00Z', { ...business, days: [] })).toBe(0);
   });
 });

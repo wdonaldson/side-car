@@ -87,7 +87,7 @@ Treat these as comparison points, not targets. LinearB's cohort is its own custo
 
 ## 4. Baseline specification
 
-**4.1 Tool.** A read-only local script, `scripts/baseline`, that uses the user's existing credentials through keychain references (ADR-0005). For GitHub that is a read-only token or `gh auth token`; for ADO, a PAT with `vso.code` read access. It sends only GET requests and makes no network calls beyond the configured platforms (ADR-0021). It writes local files only. It never posts, labels or comments.
+**4.1 Tool.** A read-only local command, `npm run baseline` (`server/src/bin/baseline.ts`; the computation is in the metrics section behind a `ReviewFactsSource` port, so the synced data and the mock scenarios feed it alike), that uses the user's existing credentials through keychain references (ADR-0005). For GitHub that is a read-only token or `gh auth token`; for ADO, a PAT with `vso.code` read access. It sends only GET requests and makes no network calls beyond the configured platforms (ADR-0021). It writes local files only. It never posts, labels or comments.
 
 **4.2 Window and population.** By default, the 90 days ending at 00:00 UTC on the run date. Count PRs whose ready time falls in the window and whose target is the default branch or a protected branch. Count PRs still open at the window's end for aging and censoring. Freeze the config and record its SHA-256 in the output, so a post-adoption run uses the same rules.
 
@@ -106,7 +106,7 @@ Treat these as comparison points, not targets. LinearB's cohort is its own custo
 
 **4.7 Metrics per team × origin.** Report p50, p75, p90 and n for: pickup_h, review_h, approve_h, merge_h, time_to_merge_h, pr_cycle_h (each in `_wall` and `_biz` forms), size_lines, files_changed, review_rounds. Report rates for: no_comment_approval, merged_without_human_approval, acceptance_30d, revert_30d. Report human_comments_per_pr and comments_per_100_lines (p50 and mean). Add open_unreviewed_over_1bd and open_unreviewed_over_3bd counts at window end.
 
-**4.8 Output.** `baseline-<runDate>.json` and a flat `baseline-<runDate>.csv`, both in a user-chosen folder.
+**4.8 Output.** `baseline-<runDate>.json` and a flat `baseline-<runDate>.csv`, both in a user-chosen folder (`--out`). The JSON also carries `kind: "review-baseline"` (as the eval scorecard carries `kind`), `source`, `coverage_line` (the line in 4.9), `coverage.biz_hours_teams`, `coverage.metrics_unavailable` (what a platform could not supply, for example size on ADO), a `band` on each cell that has a published band, and an `all` origin that is every origin except dependency bots. A suppressed cell keeps only `n`. Percentiles are nearest-rank. Business hours come from the settings keys `time.businessHours`, `time.timeZone` and `time.holidays`; a team in the config may override them.
 
 CSV columns:
 `run_date, window_start, window_end, config_sha256, platform, team, origin, metric, unit, clock, n, p50, p75, p90, mean, rate, suppressed, benchmark_source, benchmark_band`

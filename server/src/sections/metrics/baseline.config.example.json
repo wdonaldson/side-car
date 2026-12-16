@@ -1,0 +1,10 @@
+{
+  "teams": [
+    { "team": "Web", "repos": ["contoso/web-app"] },
+    { "team": "Billing", "repos": ["contoso/billing-api", "contoso/Billing Platform/"] },
+    { "team": "Data", "repos": ["contoso/jobs"], "calendar": { "timeZone": "Europe/London", "days": ["mon", "tue", "wed", "thu", "fri"], "start": "09:00", "end": "17:00" } }
+  ],
+  "defaultTeam": "Unassigned",
+  "agentLogins": ["autofix-agent"],
+  "minCell": 1
+}
