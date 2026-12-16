@@ -149,6 +149,8 @@ export function prJson(c: Ctx, repo: WorldRepo, pr: WorldPr): Json {
     createdBy: identityRef(c, pr.createdBy),
     creationDate: pr.creationDate,
     ...(pr.closedDate === null ? {} : { closedDate: pr.closedDate }),
+    ...(pr.closedBy === null ? {} : { closedBy: identityRef(c, pr.closedBy) }),
+    ...(pr.mergeFailure === null ? {} : { mergeFailureType: pr.mergeFailure.type, mergeFailureMessage: pr.mergeFailure.message }),
     title: pr.title,
     ...(pr.description === null ? {} : { description: pr.description }),
     sourceRefName: pr.sourceRefName,

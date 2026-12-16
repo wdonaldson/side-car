@@ -1,0 +1,167 @@
+{
+  "name": "empty-org",
+  "now": "2026-03-02T10:00:00Z",
+  "tokens": [
+    {
+      "value": "mock-token-priya",
+      "login": "priya-raman",
+      "scopes": [
+        "repo",
+        "read:org"
+      ]
+    },
+    {
+      "value": "mock-token-tomas",
+      "login": "tomas-berg",
+      "scopes": [
+        "repo",
+        "read:org"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "login": "priya-raman",
+      "name": "Priya Raman"
+    },
+    {
+      "login": "tomas-berg",
+      "name": "Tomas Berg"
+    },
+    {
+      "login": "mina-okafor",
+      "name": "Mina Okafor"
+    },
+    {
+      "login": "jun-takeda",
+      "name": "Jun Takeda"
+    },
+    {
+      "login": "sofia-alvarez",
+      "name": "Sofia Alvarez"
+    },
+    {
+      "login": "autofix-agent[bot]",
+      "name": "Autofix Agent",
+      "type": "Bot"
+    }
+  ],
+  "orgs": [
+    {
+      "login": "contoso",
+      "name": "Contoso",
+      "teams": [
+        {"slug":"web","name":"Web","description":"TypeScript web app","members":["priya-raman","sofia-alvarez","jun-takeda"]},
+        {"slug":"billing","name":"Billing","description":"C# billing API","members":["tomas-berg","jun-takeda"]},
+        {"slug":"data","name":"Data","description":"Python jobs","members":["mina-okafor"]},
+        {"slug":"platform","name":"Platform","description":"Build, CI and infrastructure","members":["jun-takeda"]}
+      ]
+    }
+  ],
+  "repos": [
+    {
+      "org": "contoso",
+      "name": "web-app",
+      "description": "The customer-facing web app",
+      "language": "TypeScript",
+      "private": true,
+      "files": {
+        ".github/CODEOWNERS": "# Owners\n* @contoso/web\n/package.json @contoso/platform\n/package-lock.json @contoso/platform\n/scripts/ @contoso/platform\n/src/billing/ @contoso/billing\n",
+        "README.md": "# web-app\n\nSynthetic sample repository.\n"
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "billing-api",
+      "description": "Invoices, payments and refunds",
+      "language": "C#",
+      "private": true,
+      "files": {
+        "CODEOWNERS": "* @contoso/billing\n/infra/ @contoso/platform\n",
+        "README.md": "# billing-api\n\nSynthetic sample repository.\n"
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "jobs",
+      "description": "Nightly and scheduled data jobs",
+      "language": "Python",
+      "private": true,
+      "files": {
+        ".github/CODEOWNERS": "* @contoso/data\n",
+        "README.md": "# jobs\n\nSynthetic sample repository.\n"
+      }
+    }
+  ],
+  "ado": {
+    "org": "contoso",
+    "identities": [
+      {
+        "key": "tomas-berg",
+        "displayName": "Tomas Berg",
+        "uniqueName": "tomas.berg@contoso.example"
+      },
+      {
+        "key": "priya-raman",
+        "displayName": "Priya Raman",
+        "uniqueName": "priya.raman@contoso.example"
+      },
+      {
+        "key": "jun-takeda",
+        "displayName": "Jun Takeda",
+        "uniqueName": "jun.takeda@contoso.example"
+      },
+      {
+        "key": "mina-okafor",
+        "displayName": "Mina Okafor",
+        "uniqueName": "mina.okafor@contoso.example"
+      },
+      {
+        "key": "sofia-alvarez",
+        "displayName": "Sofia Alvarez",
+        "uniqueName": "sofia.alvarez@contoso.example"
+      },
+      {
+        "key": "autofix-agent",
+        "displayName": "Autofix Agent",
+        "uniqueName": "autofix-agent@contoso.example",
+        "type": "service"
+      }
+    ],
+    "tokens": [
+      {
+        "value": "mock-ado-pat-tomas",
+        "identity": "tomas-berg"
+      },
+      {
+        "value": "mock-ado-pat-priya",
+        "identity": "priya-raman",
+        "expiresAt": "2026-03-02T12:00:00Z"
+      },
+      {
+        "value": "mock-ado-pat-expired",
+        "identity": "jun-takeda",
+        "expiresAt": "2026-02-28T00:00:00Z"
+      }
+    ],
+    "projects": [
+      {
+        "name": "Billing Platform",
+        "description": "Invoices, payments and the jobs that feed them",
+        "teams": [{"name":"Billing Platform Team","description":"The default team","members":["tomas-berg","jun-takeda","priya-raman"]},{"name":"Data Team","members":["mina-okafor","sofia-alvarez"]}],
+        "policies": [{"id":1,"type":"minimum-reviewers","repo":"billing-api","minimumApproverCount":2,"creatorVoteCounts":false,"resetOnSourcePush":true},{"id":2,"type":"required-reviewers","repo":"billing-api","requiredReviewers":["jun-takeda"],"filenamePatterns":["/src/Billing/*"],"message":"Billing owners review invoice code"},{"id":3,"type":"build","repo":"billing-api","buildName":"billing-api-ci"},{"id":4,"type":"comment-requirements"},{"id":5,"type":"work-item-linking","repo":"billing-api","isBlocking":false},{"id":6,"type":"minimum-reviewers","repo":"jobs","minimumApproverCount":1},{"id":7,"type":"build","repo":"jobs","buildName":"jobs-ci"}],
+        "repos": [{"name":"billing-api","files":{"README.md":"# billing-api\n\nSynthetic sample repository.\n","src/Billing/InvoiceCalculator.cs":"namespace Billing;\n\npublic class InvoiceCalculator { }\n"}},{"name":"jobs","defaultBranch":"main","files":{"README.md":"# jobs\n\nSynthetic sample repository.\n"}}]
+      }
+    ]
+  },
+  "engine": {
+    "model": "mock-model",
+    "stepMs": 250,
+    "rates": {
+      "inMicrosPerMTok": 3000000,
+      "outMicrosPerMTok": 15000000
+    },
+    "usageLimitResetsInMs": 10800000,
+    "scripts": []
+  }
+}

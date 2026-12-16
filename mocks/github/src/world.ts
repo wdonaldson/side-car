@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseScenario, type Scenario, type ScenarioPr } from './scenario.js';
 
-/** The scenario with defaults filled in and ids derived, ready to be served. Read-only in this slice. */
+/** The scenario with defaults filled in and ids derived, ready to be served. Writes change it in place. */
 
 export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot' }
 export interface WorldTeam { slug: string; id: number; name: string; description: string | null; members: string[] }
@@ -28,6 +28,9 @@ export interface WorldPr {
   requestedReviewers: string[];
   requestedTeams: string[];
   mergeable: boolean;
+  /** Set when the PR is merged. */
+  mergeCommitSha: string | null;
+  mergedBy: string | null;
   commits: number;
   files: (Required<Pick<NonNullable<ScenarioPr['files']>[number], 'filename' | 'additions' | 'deletions'>> & {
     status: string;
@@ -36,7 +39,7 @@ export interface WorldPr {
     sha: string;
   })[];
   reviews: { id: number; user: string; state: string; body: string; submittedAt: string }[];
-  reviewComments: { id: number; reviewId?: number; user: string; body: string; path: string; line: number; createdAt: string; replyTo?: number; resolved: boolean; outdated: boolean }[];
+  reviewComments: { id: number; reviewId?: number; user: string; body: string; path: string; line: number; createdAt: string; replyTo?: number; resolved: boolean; resolvedBy?: string; outdated: boolean }[];
   issueComments: { id: number; user: string; body: string; createdAt: string }[];
   checks: { id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; app: string }[];
 }
@@ -62,13 +65,20 @@ export interface World {
   orgs: Map<string, WorldOrg>;
   repos: WorldRepo[];
   repo(org: string, name: string): WorldRepo | undefined;
+  /** A fresh id for a review, comment or check the mock creates. */
+  nextId(): number;
   /** The PR whose head is this commit sha or branch name. */
   prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
 }
 
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 
-export function buildWorld(input: Scenario | unknown): World {
+/** Where PR shas come from when real git repos back the mock: the tip of each branch, per `org/name`. */
+export interface BranchSource {
+  branches(fullName: string): ReadonlyMap<string, string>;
+}
+
+export function buildWorld(input: Scenario | unknown, git?: BranchSource): World {
   const s = parseScenario(input);
   let nextId = 90_000_000; // ids for reviews and comments the scenario did not number
 
@@ -91,10 +101,11 @@ export function buildWorld(input: Scenario | unknown): World {
   const repos: WorldRepo[] = s.repos.map((r, ri) => {
     const fullName = `${r.org}/${r.name}`;
     const defaultBranch = r.defaultBranch ?? 'main';
+    const tips = git?.branches(fullName);
     const prs: WorldPr[] = (r.prs ?? []).map((p) => {
       const baseRef = p.baseRef ?? defaultBranch;
       const parent = (r.prs ?? []).find((q) => q.headRef === baseRef);
-      const headShaOf = (q: ScenarioPr): string => q.headSha ?? sha1(`${fullName}:${q.headRef}:${q.number}:head`);
+      const headShaOf = (q: ScenarioPr): string => tips?.get(q.headRef) ?? q.headSha ?? sha1(`${fullName}:${q.headRef}:${q.number}:head`);
       return {
         id: 100_000_000 + (3000 + ri) * 1000 + p.number,
         number: p.number,
@@ -107,7 +118,7 @@ export function buildWorld(input: Scenario | unknown): World {
         headRef: p.headRef,
         baseRef,
         headSha: headShaOf(p),
-        baseSha: p.baseSha ?? (parent ? headShaOf(parent) : sha1(`${fullName}:${baseRef}:base`)),
+        baseSha: tips?.get(baseRef) ?? p.baseSha ?? (parent ? headShaOf(parent) : sha1(`${fullName}:${baseRef}:base`)),
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
         closedAt: p.closedAt ?? ((p.state ?? 'open') === 'closed' ? p.updatedAt : null),
@@ -115,6 +126,8 @@ export function buildWorld(input: Scenario | unknown): World {
         requestedReviewers: p.requestedReviewers ?? [],
         requestedTeams: p.requestedTeams ?? [],
         mergeable: p.mergeable ?? true,
+        mergeCommitSha: p.merged ? sha1(`${fullName}:${p.number}:merge`) : null,
+        mergedBy: null,
         commits: p.commits ?? Math.max(1, (p.files ?? []).length),
         files: (p.files ?? []).map((f) => ({
           filename: f.filename,
@@ -171,6 +184,7 @@ export function buildWorld(input: Scenario | unknown): World {
     users,
     orgs,
     repos,
+    nextId: () => nextId++,
     repo: (org, name) => repos.find((r) => r.org === org && r.name === name),
     prForRef: (repo, ref) => repo.prs.find((p) => p.headSha === ref || p.headRef === ref),
   };

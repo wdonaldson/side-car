@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseAdoScenario, type AdoPolicy, type AdoScenario, type PolicyType } from './scenario.js';
 
-/** The scenario with defaults filled in and ids derived, ready to be served. Read-only in this slice. */
+/** The scenario with defaults filled in and ids derived, ready to be served. Writes change it in place. */
 
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 /** A stable GUID from a seed, so ids are the same on every run. */
@@ -55,6 +55,9 @@ export interface WorldPr {
   scriptedEvaluations: WorldEvaluation[];
   mergeId: string;
   mergeCommit: string;
+  closedBy: string | null;
+  /** Why the last attempt to complete failed; shown on the PR until the next attempt. */
+  mergeFailure: { type: string; message: string } | null;
 }
 
 export interface WorldRepo {
@@ -102,7 +105,12 @@ export interface World {
 
 const refOf = (branch: string): string => (branch.startsWith('refs/') ? branch : `refs/heads/${branch}`);
 
-export function buildWorld(input: unknown): World {
+/** Where PR commits come from when real git repos back the mock: the tip of each branch, per `project/repo`. */
+export interface BranchSource {
+  branches(repoKey: string): ReadonlyMap<string, string>;
+}
+
+export function buildWorld(input: unknown, git?: BranchSource): World {
   const s: AdoScenario = parseAdoScenario(input);
   const a = s.ado;
   const identities = new Map<string, WorldIdentity>(
@@ -127,18 +135,20 @@ export function buildWorld(input: unknown): World {
     project.repos = p.repos.map((r) => {
       const repoId = guid(`repo:${p.name}/${r.name}`);
       const defaultBranch = refOf(r.defaultBranch ?? 'main');
+      const tips = git?.branches(`${p.name}/${r.name}`);
+      const tip = (ref: string): string | undefined => tips?.get(ref.replace(/^refs\/heads\//, ''));
       const repo: WorldRepo = { id: repoId, name: r.name, defaultBranch, files: new Map(Object.entries(r.files ?? {})), prs: [], project };
       repo.prs = (r.prs ?? []).map((pr): WorldPr => {
         const target = refOf(pr.targetBranch ?? defaultBranch);
         const stackedOn = (r.prs ?? []).find((q) => refOf(q.sourceBranch) === target);
-        const targetCommit = stackedOn ? headOf(r.name, stackedOn.sourceBranch, stackedOn.id, 1) : sha1(`${r.name}:${target}:base`);
+        const targetCommit = tip(target) ?? (stackedOn ? headOf(r.name, stackedOn.sourceBranch, stackedOn.id, 1) : sha1(`${r.name}:${target}:base`));
         const rawIterations = pr.iterations && pr.iterations.length > 0 ? pr.iterations : [{ createdDate: pr.creationDate }];
         const iterations: WorldIteration[] = rawIterations.map((it, idx) => ({
           id: idx + 1,
           createdDate: it.createdDate,
           reason: it.reason ?? (idx === 0 ? 'create' : 'push'),
           description: it.description ?? '',
-          sourceCommit: headOf(r.name, pr.sourceBranch, pr.id, idx + 1),
+          sourceCommit: idx === rawIterations.length - 1 ? (tip(pr.sourceBranch) ?? headOf(r.name, pr.sourceBranch, pr.id, idx + 1)) : headOf(r.name, pr.sourceBranch, pr.id, idx + 1),
           targetCommit,
           changes: (('changes' in it ? it.changes : undefined) ?? []).map((c, ci) => ({
             changeId: ci + 1,
@@ -191,6 +201,8 @@ export function buildWorld(input: unknown): World {
           scriptedEvaluations: (pr.policyEvaluations ?? []).map((e) => ({ policyId: e.policyId, status: e.status, buildId: e.buildId ?? null })),
           mergeId: guid(`merge:${pr.id}`),
           mergeCommit: sha1(`${r.name}:${pr.id}:merge`),
+          closedBy: null,
+          mergeFailure: null,
         };
       });
       return repo;
