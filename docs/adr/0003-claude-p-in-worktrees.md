@@ -31,4 +31,4 @@ A review that sees only the diff misses what the change breaks elsewhere. Most r
 | Review the diff only | Misses what the change breaks elsewhere; kept only as the fallback when there is no local clone |
 | A fresh clone per PR | Slower and heavier on disk and network than `git worktree`, which shares the clone's object store |
 | A local branch per PR | Clutters the user's repository; a detached worktree creates none |
-| One engine only | Other engines plug in behind the same interface ([F09](https://github.com/wdonaldson/side-car/issues/10)); `claude -p` is the default |
+| Hard-wire one engine | Other engines (API, licensed CLI, local LLM) must plug in behind the same interface ([F09](https://github.com/wdonaldson/side-car/issues/10)); `claude -p` is only the default |

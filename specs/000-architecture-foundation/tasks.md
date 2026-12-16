@@ -41,11 +41,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Purpose**: contracts, the section manifest, the logger and the build harness. Needs the scaffold #18.
 
-- [ ] T010 Move specs/000-architecture-foundation/contracts/*.ts into packages/contracts/src/ with a `VERSION` constant per contract and a barrel packages/contracts/src/index.ts (#103)
-- [ ] T011 Write sections.json at the repo root with the 21 sections of plan.md (id, tier, paths, dependsOn, epics, namespace, suites) (#157)
-- [ ] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
-- [ ] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
-- [ ] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
+- [X] T010 Move specs/000-architecture-foundation/contracts/*.ts into packages/contracts/src/ with a `VERSION` constant per contract and a barrel packages/contracts/src/index.ts (#103)
+- [X] T011 Write sections.json at the repo root with the 21 sections of plan.md (id, tier, paths, dependsOn, epics, namespace, suites) (#157)
+- [X] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
+- [X] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
+- [X] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
 - [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
 - [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
 - [ ] T017 Build mock repos and PR scenarios from the branches of wdonaldson/pr-reviewer-samplerepo with scripts/build-mock-repos.ts into mocks/scenarios/ (#144)
@@ -80,14 +80,14 @@ description: "Tasks for F00 Architecture foundation"
 
 ### Contract kits first
 
-- [ ] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
-- [ ] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
+- [X] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
+- [X] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
 - [ ] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
 - [ ] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
 
 ### Implementation
 
-- [ ] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
+- [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
 - [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#103)
 - [ ] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)

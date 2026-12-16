@@ -10,7 +10,7 @@ Schema v1 as a design, not migrations. Feature plans add columns and tables thro
   - repo: `gh:github.com/<nodeId>` (GitHub node id), `ado:dev.azure.com/contoso/<repoGuid>`
   - PR (`pr_key`): `gh:github.com/acme/api#123`, `ado:dev.azure.com/acme/Proj/api!456`, with the platform id kept alongside so renames and transfers keep history.
 - **Ownership.** Every table has one owning section, the only one that writes it (enforced by repository ports). Others read through that section's `index.ts`.
-- **Principal.** Every request and job carries a `Principal` (`{ id, kind: 'local' }` in phase 1; a ULID made at first start). **User-owned rows carry `owner_id`** = principal id. Platform cache rows do not. There is no `tenant_id`.
+- **Principal.** Every request and job carries a `Principal` (`{ id, kind: 'local' }` in phase 1; a ULID made at first start). **User-owned rows carry `owner_id`** = principal id: everything the user creates or configures (PO decision, 2026-12-16, G17). Platform cache rows do not, and `clone` and `worktree` are machine-owned, so they carry none. Child rows (`finding`, `credential_status`, `criterion_version` and similar) take their owner from their parent. There is no `tenant_id`.
 - **Time.** UTC, integer milliseconds since epoch, column suffix `_at`. Days for caps use the user's local day as text (`local_day`, `2026-12-16`).
 - **Money.** Integer micro-USD (`*_micros`).
 - **Untrusted text.** PR titles, bodies and comment bodies are stored but never logged, never sent to criteria except as literal `containsAny`, and always fenced in prompts.
@@ -23,9 +23,9 @@ Schema v1 as a design, not migrations. Feature plans add columns and tables thro
 |---|---|---|---|
 | storage | `meta` | `key` | schema_version, app_version, created_at, principal_id |
 | storage | `migration_history` | `version` | applied_at, app_version, backup_path |
-| credentials | `credential_ref` | id | scope_ref, kind (`file`, `keychain`, `env`, `cli-login`, `ssh-key`, `ssh-agent`), locator (path or item name, never the value), purpose (`api`, `git`, `engine`) |
+| credentials | `credential_ref` | id | scope_ref, kind (`file`, `keychain`, `env`, `cli-login`, `ssh-key`, `ssh-agent`), locator (path or item name, never the value), purpose (`api`, `git`, `engine`), **owner_id** |
 | credentials | `credential_status` | credential_ref_id | identity_login, scopes, expires_at, perms_warning, last_test_at, last_result |
-| settings | `setting_override` | id; unique (scope_ref, key, item_id) | value (JSON), layer, updated_at, updated_by (principal) |
+| settings | `setting_override` | id; unique (scope_ref, key, item_id) | **owner_id**, value (JSON), layer, updated_at, updated_by (principal) |
 | settings | key registry | (code) | `SettingDefinition`: key, schema, default, minScope, globalOnly, combine, tab, since |
 | criteria | criteria definitions | stored as the `criteria` collection setting, item id = criterion id | schemaVersion, kind, version, when, then, params, enabled; history rows below |
 | criteria | `criterion_version` | id; unique (criterion_id, scope_ref, version) | definition (JSON), saved_at, saved_by |
@@ -46,17 +46,17 @@ Schema v1 as a design, not migrations. Feature plans add columns and tables thro
 | facts | `pr_facts` | (pr_key, revision) | provenance, risk tier + rule, ownership matches, readiness, content-check flags, file-kind bitsets (derived, cached) |
 | conversations | (derived) | | whose-turn per thread, recomputed |
 | metrics | `metric_sample`, `baseline` | id | team, window, value, n, coverage |
-| agent-runner | `review_run` | id | job_id, pr_key, head_sha, engine_id, model requested/used, preset hash, prompt hash, trigger (rule ids, manual, bulk), billing_src, cost_basis, state, ai_state, stale, canary_ok_at, run_dir |
+| agent-runner | `review_run` | id | **owner_id**, job_id, pr_key, head_sha, engine_id, model requested/used, preset hash, prompt hash, trigger (rule ids, manual, bulk), billing_src, cost_basis, state, ai_state, stale, canary_ok_at, run_dir |
 | agent-runner | `finding`, `finding_feedback` | id | severity, path:line, title, body; feedback Useful/Wrong/Noise, **owner_id** |
-| agent-runner | `cost_ledger` | id | see below |
-| agent-runner | `prompt_preset` | id | name, template, version |
+| agent-runner | `cost_ledger` | id | **owner_id**, see below |
+| agent-runner | `prompt_preset` | id | **owner_id**, name, template, version |
 | review | `viewed_mark` | (owner_id, pr_key, path) | content_hash viewed, viewed_at |
 | review | `review_mark` | (owner_id, pr_key) | last reviewed head_sha |
 | review | `draft` | id | **owner_id**, target, text, caret |
 | ranking | (derived) | | score + contributions, FTS index |
 | focus | `snooze`, `hide`, `follow_up`, `away_state` | id | **owner_id**, subject, until / conditions |
 | actions | `action`, `action_batch`, `action_result` | id (= action id) | see below |
-| notifications | `notification_log`, `nudge_log` | id; unique (kind, subject, local_day) | channel, sent_at |
+| notifications | `notification_log`, `nudge_log` | id; unique (kind, subject, local_day) | **owner_id**, channel, sent_at |
 | service | launch token | not stored in the DB: memory + `<dataDir>/run/token` (0600) | |
 | workspace | `clone`, `worktree` | id | remote match, path, pr_key, last_used_at, size_bytes |
 
@@ -287,6 +287,7 @@ erDiagram
     }
     PROMPT_PRESET {
         text id PK
+        text owner_id FK
     }
     REVIEW_RUN {
         text id PK
@@ -294,6 +295,7 @@ erDiagram
         text pr_key FK
         text head_sha
         text engine_id
+        text owner_id FK
     }
     FINDING {
         text id PK
@@ -308,6 +310,7 @@ erDiagram
         text id PK
         text run_id FK
         text kind "reserve, settle, release, adjust"
+        text owner_id FK
     }
     ENGINE_CANARY {
         text engine_id PK
@@ -330,12 +333,14 @@ erDiagram
         text kind
         text subject
         text local_day
+        text owner_id FK
     }
     NUDGE_LOG {
         text id PK
         text kind
         text subject
         text local_day
+        text owner_id FK
     }
 ```
 
@@ -397,11 +402,13 @@ erDiagram
         text scope_ref
         text key
         text item_id
+        text owner_id FK
     }
     CREDENTIAL_REF {
         text id PK
         text scope_ref
         text kind "locator only, never a value"
+        text owner_id FK
     }
     CREDENTIAL_STATUS {
         text credential_ref_id PK
@@ -431,6 +438,7 @@ erDiagram
     }
     REVIEW_RUN {
         text id PK
+        text owner_id FK
     }
 ```
 
@@ -601,7 +609,7 @@ Schema v1 read against the acceptance criteria of every epic: F01–F18 (issues 
 
 ### Gaps
 
-Severity: **blocks** means an AC cannot be met without the change; **adds** means the AC can be met by deriving the value, but the model does not say how, or the derivation is costly or fragile; **doc** means the data exists elsewhere and this file should say so.
+Severity: **blocks** means an AC cannot be met without the change; **adds** means the AC can be met by deriving the value, but the model does not say how, or the derivation is costly or fragile; **doc** means the data exists elsewhere and this file should say so; **resolved** means decided and applied above.
 
 | # | Epic and AC | Need | Schema v1 today | Proposed fix | Section | Severity |
 |---|---|---|---|---|---|---|
@@ -621,12 +629,12 @@ Severity: **blocks** means an AC cannot be met without the change; **adds** mean
 | G14 | F15 AC-F15-1.2, 2.2 | Exactly one notification per event, and quiet hours | `notification_log` is unique on (`kind`, `subject`, `local_day`) and the table does not say what `subject` holds for a real-time kind; if it is the PR, two different mentions on one PR in a day collapse into one | Make real-time kinds unique on `event_key` (the `change_event` id); keep (`kind`, `subject`, `local_day`) for the digest and for `nudge_log`; add `state` (`sent`, `held`, `suppressed`) and `held_until` for quiet hours | `notifications` | blocks |
 | G15 | F14 AC-F14-2.1, 3.1, 3.2 | Reverts and reopens for the quality pair; the lab protocol's timings and the baseline | `baseline` and `metric_sample` exist; nothing records that a PR reverts another; lab timings have no home | Add `reverts_pr_key` to `pr_facts` (set from the revert commit or title rule); reopens come from `change_event`; add `kind` (`pilot`, `lab`) to `baseline` so the lab timings export with it | `facts`, `metrics` | adds |
 | G16 | F18 AC-F18-3.5, 1.x; F16 AC-F16-1.x, 2.1; F08 AC-F08-1.1 | Where UI state lives: column widths per layout, appearance mode and brand pack, and the navigation stack. F08 also groups by stack | The model has no row for `shell` or `theming`; `pr_facts` has no relations although plan.md lists them | Say so here: appearance and widths are Global-only settings keys (`owner_id` through the cascade); the navigation stack lives in the URL and browser history, never the database; unsent text is a `draft`. Add `relations` (stack parent, children) to `pr_facts` | `settings`, `facts` | doc |
-| G17 | All user-owned rows (ADR-0010, ADR-0019) | Which rows carry `owner_id` | The table above names `owner_id` on feedback, drafts, marks, Focus rows, actions and Activity; not on `credential_ref`, `setting_override`, `review_run`, `cost_ledger`, `notification_log`, `nudge_log` or `prompt_preset` | Decide per table and write it in the entity table. Suggested: all of these are user-owned; `worktree` and `clone` are machine-owned; platform cache rows are not owned | all | adds |
+| G17 | All user-owned rows (ADR-0010, ADR-0019) | Which rows carry `owner_id` | Was unstated for `credential_ref`, `setting_override`, `review_run`, `cost_ledger`, `notification_log`, `nudge_log` and `prompt_preset` | **Resolved, 2026-12-16, PO decision:** everything the user creates or configures is user-owned and carries `owner_id`; the seven tables above now list it in the entity table. `clone` and `worktree` are machine-owned (no `owner_id`); platform cache rows are not owned | all | resolved |
 | G18 | F11 AC-F11-4.1; F17 AC-F17-5.1 | What an export holds | The entity table does not say which entities are exportable. `credential_ref` rows are locators (paths), not secrets, but they are machine-specific | Define the export in `packages/shared`: settings and overrides (which include the `criteria` collection), `criterion_version` history and `prompt_preset`; exclude `credential_ref`, cache, derived and per-user state; scan it with `check:secrets` | `settings` | doc |
 
 ### What this means
 
 - **Blocks** (G1 to G5, G8 to G11, G13, G14) must be settled before the feature plan of the owning section: they change a table the section creates. None needs an owner decision; each changes a column or adds a table and leaves scope and ACs as the epic says.
-- **Adds** (G6, G7, G12, G15, G17) can be settled in the feature plan.
+- **Adds** (G6, G7, G12, G15) can be settled in the feature plan.
 - **Doc** (G16, G18) only need this file to say where the data lives.
-- G17 touches every section; the owner should confirm the suggested rule (everything the user creates or configures is user-owned) before the first migrations are written, because adding `owner_id` later rewrites tables.
+- **Resolved** (G17): the PO decided on 2026-12-16 that everything the user creates or configures is user-owned and carries `owner_id` (see the Principal rule above).

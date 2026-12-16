@@ -12,6 +12,7 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^11.0.0",
+    "@prdash/contracts": "^0.0.0",
     "@prdash/core": "^0.0.0",
     "@prdash/shared": "^0.0.0",
     "fastify": "^5.12.10"

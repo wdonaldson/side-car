@@ -1,7 +1,7 @@
 // The click-only write path. Section: actions. See ADR-0012 and ADR-0004.
 // Only `actions` may import ConnectorWrites (dependency-cruiser rule).
 
-import type { PrKey, Principal, Ulid } from './storage';
+import type { PrKey, Principal, Ulid } from './storage.js';
 
 export const ACTIONS_CONTRACT_VERSION = '1.0.0';
 

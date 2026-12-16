@@ -1,7 +1,7 @@
 // Review engine extension point. Section: agent-runner. See ADR-0015 (cost), ADR-0016 (sandbox).
 // The runner owns the guarantees (cwd, env allowlist, clone snapshot, canary gate), not the engine.
 
-import type { Extension } from './extension';
+import type { Extension } from './extension.js';
 
 export const REVIEW_ENGINE_CONTRACT_VERSION = '1.0.0';
 

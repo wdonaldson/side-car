@@ -1,10 +1,10 @@
 // Source connector extension point. Section: connectors. See ADR-0013, ADR-0012.
 // One contract suite runs against GitHub, Azure DevOps and the fake platform.
 
-import type { Extension } from './extension';
-import type { ActionContext } from './actions';
-import type { ChangeSource } from './change-events';
-import type { PrKey } from './storage';
+import type { Extension } from './extension.js';
+import type { ActionContext } from './actions.js';
+import type { ChangeSource } from './change-events.js';
+import type { PrKey } from './storage.js';
 
 export const SOURCE_CONNECTOR_CONTRACT_VERSION = '1.0.0';
 
