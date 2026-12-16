@@ -10,7 +10,7 @@
  * if one is present. To scan your own data: `npm run check:secrets -- ~/.review-queue`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TOKEN_PATTERNS } from '@prdash/core';
 
@@ -142,7 +142,7 @@ export async function scanRoots(root: string, roots: string[]): Promise<ScanResu
 
 async function main(args: string[]): Promise<number> {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const roots = args.length > 0 ? args.map((a) => (a.startsWith('/') ? relative(root, a) : a)) : defaultRoots(root);
+  const roots = args.length > 0 ? args.map((a) => (isAbsolute(a) ? relative(root, a) : a)) : defaultRoots(root);
   const res = await scanRoots(root, roots);
   for (const note of res.notes) process.stdout.write(`check:secrets note: ${note}\n`);
   if (res.findings.length > 0) {
