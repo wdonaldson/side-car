@@ -95,6 +95,13 @@ describe('planAffected @AC-F00-8.2', () => {
     expect(p.playwright).toEqual([]);
   });
 
+  it.each(['tools/eslint-rules/no-raw-setting.ts', '.dependency-cruiser.cjs', '.stylelintrc.json'])('runs only the scripts project when a fitness-check rule file (%s) changes', (file) => {
+    const p = plan([file]);
+    expect(p.all).toBe(false);
+    expect(p.vitest).toEqual(['scripts', 'core', 'contracts']);
+    expect(p.ignored).toEqual([]);
+  });
+
   it('runs the server project and all e2e when server code outside a section changes', () => {
     const p = plan(['server/src/app.ts']);
     expect(p.all).toBe(false);

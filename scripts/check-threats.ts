@@ -4,7 +4,7 @@
  *     every STRIDE category, each row naming a control and a test;
  *   - a Structural controls table (Principle | Rule | Mechanism | Control | Where | Test) with a row for constitution
  *     principle IV and each of the four rules of principle V, each enforced by a type, a boundary or a single code path.
- * A test is written `@TM-NAME` and exists when a test, spec or contract-kit file (outside scripts/) has `@TM-NAME` in a test name.
+ * A test is written `@TM-NAME` and exists when a test, spec or contract-kit file (outside dependency folders) has `@TM-NAME` in a test name.
  * One that does not exist yet is written `@TM-NAME (planned #N)`, naming the issue that will add it; the check fails
  * once the test exists and the "planned" mark is still there, so the mark cannot go stale.
  */
@@ -18,7 +18,9 @@ export const PRINCIPLE_ROWS: readonly string[] = ['IV', 'V.1', 'V.2', 'V.3', 'V.
 export const MECHANISMS: readonly string[] = ['type', 'boundary', 'single code path'];
 
 const MODEL = 'docs/security/threat-model.md';
-const SKIP = new Set(['node_modules', 'dist', '.git', '.claude', 'coverage', 'playwright-report', 'test-results', 'scripts']);
+const SKIP = new Set(['node_modules', 'dist', '.git', '.claude', 'coverage', 'playwright-report', 'test-results']);
+/** Fixture ids, not tests: the one file that writes `@TM-` ids to exercise this check. */
+const FIXTURE_FILES = new Set(['scripts/test/check-threats.test.ts']);
 const TEST_FILE = /\.(test|spec|kit)\.tsx?$/;
 const TEST_ID = /@(TM-[A-Z0-9-]+)(?:`)?(?:\s*\(planned(?:\s+#(\d+))?\))?/g;
 
@@ -47,14 +49,14 @@ function table(markdown: string, header: readonly string[]): Record<string, stri
   return rows;
 }
 
-/** Ids of the form TM-NAME that a test, spec or contract-kit file names, outside scripts/ and dependency folders. */
+/** Ids of the form TM-NAME that a test, spec or contract-kit file names, outside dependency folders and this check's own fixtures. */
 export function scanTestIds(root: string): Set<string> {
   const found = new Set<string>();
   const walk = (dir: string): void => {
     for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
       if (e.isDirectory()) {
         if (!SKIP.has(e.name)) walk(`${dir}${e.name}/`);
-      } else if (TEST_FILE.test(e.name)) {
+      } else if (TEST_FILE.test(e.name) && !FIXTURE_FILES.has(`${dir}${e.name}`)) {
         for (const m of readFileSync(join(root, dir, e.name), 'utf8').matchAll(/@(TM-[A-Z0-9-]+)/g)) if (m[1] !== undefined) found.add(m[1]);
       }
     }

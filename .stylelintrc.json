@@ -1,0 +1,78 @@
+{
+  "ignoreFiles": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "web/src/theme/tokens*"
+  ],
+  "rules": {
+    "color-no-hex": [
+      true,
+      {
+        "message": "Literal colour. Use a colour token: var(--fg), var(--bg), var(--muted) or var(--line), or add one to web/src/theme/tokens.css (F16)."
+      }
+    ],
+    "color-named": [
+      "never",
+      {
+        "message": "Named colour. Use a colour token: var(--fg), var(--bg), var(--muted) or var(--line), or add one to web/src/theme/tokens.css (F16)."
+      }
+    ],
+    "function-disallowed-list": [
+      [
+        "rgb",
+        "rgba",
+        "hsl",
+        "hsla",
+        "hwb",
+        "lab",
+        "lch",
+        "oklab",
+        "oklch"
+      ],
+      {
+        "message": "Literal colour function. Use a colour token: var(--fg), var(--bg), var(--muted) or var(--line), or add one to web/src/theme/tokens.css (F16)."
+      }
+    ],
+    "declaration-property-value-allowed-list": [
+      {
+        "font-family": [
+          "/^var\\(--font[\\w-]*\\)$/",
+          "inherit",
+          "initial",
+          "unset"
+        ]
+      },
+      {
+        "message": "Literal font. Use font-family: var(--font), or add a font token to web/src/theme/tokens.css."
+      }
+    ],
+    "property-disallowed-list": [
+      [
+        "font"
+      ],
+      {
+        "message": "Literal font. Use font-family: var(--font) and a size token; the font shorthand is not allowed. Add a token to web/src/theme/tokens.css if one is missing."
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^border(-(top|bottom)-(left|right)|-(start|end)-(start|end))?-radius$/": [
+          "/(^|\\s)[0-9]*\\.?[0-9]+(px|rem|em|pt|%)/"
+        ]
+      },
+      {
+        "message": "Literal radius. Use a radius token, var(--radius-1) and the like; add it to web/src/theme/tokens.css if it is missing."
+      }
+    ],
+    "declaration-property-unit-disallowed-list": [
+      {
+        "/^(width|min-width|max-width|flex-basis|inline-size|min-inline-size|max-inline-size|grid-template-columns|grid-template-rows)$/": [
+          "px"
+        ]
+      },
+      {
+        "message": "Fixed width. Use a fluid width: %, fr, ch, rem, min(), clamp() or a size token, not px (constitution XII)."
+      }
+    ]
+  }
+}

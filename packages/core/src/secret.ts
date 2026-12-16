@@ -39,16 +39,22 @@ export class Secret {
 
 export const isSecret = (value: unknown): value is Secret => value instanceof Secret;
 
-/** Token shapes the logger scrubs from any string. Keep in step with `check:secrets`. */
-const TOKEN_PATTERNS: readonly RegExp[] = [
-  /\b(?:gh[pousr])_[A-Za-z0-9]{20,}/g, // GitHub classic and OAuth tokens
-  /\bgithub_pat_[A-Za-z0-9_]{20,}/g, // GitHub fine-grained PAT
-  /\bsk-ant-[A-Za-z0-9_-]{16,}/g, // Anthropic API keys
-  /\b[a-z2-7]{52}\b/g, // Azure DevOps PAT, 52-character format
-  /\b[A-Za-z0-9]{84}\b/g, // Azure DevOps PAT, newer 84-character format
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, // JWT
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, // key blocks
-  /\b(?:Bearer|Basic) [A-Za-z0-9._~+/=-]{12,}/gi, // Authorization header values
+/** A token shape, named so a scan can say which kind it found. */
+export interface TokenPattern {
+  readonly name: string;
+  readonly pattern: RegExp;
+}
+
+/** Token shapes the logger scrubs from any string and `check:secrets` looks for. Shared so the two stay in step. */
+export const TOKEN_PATTERNS: readonly TokenPattern[] = [
+  { name: 'GitHub token', pattern: /\b(?:gh[pousr])_[A-Za-z0-9]{20,}/g }, // classic and OAuth
+  { name: 'GitHub fine-grained PAT', pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
+  { name: 'Anthropic API key', pattern: /\bsk-ant-[A-Za-z0-9_-]{16,}/g },
+  { name: 'Azure DevOps PAT (52 characters)', pattern: /\b[a-z2-7]{52}\b/g },
+  { name: 'Azure DevOps PAT (84 characters)', pattern: /\b[A-Za-z0-9]{84}\b/g },
+  { name: 'JWT', pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g },
+  { name: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g },
+  { name: 'Authorization header value', pattern: /\b(?:Bearer|Basic) [A-Za-z0-9._~+/=-]{12,}/gi },
 ];
 
 /** Property names whose string values are never logged, whatever they contain. */
@@ -60,7 +66,7 @@ const MAX_DEPTH = 12;
 /** Replace every token-shaped substring with `[secret]`. */
 export function redactString(text: string): string {
   let out = text;
-  for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, REDACTED);
+  for (const { pattern } of TOKEN_PATTERNS) out = out.replace(pattern, REDACTED);
   return out;
 }
 

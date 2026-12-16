@@ -103,7 +103,7 @@ describe('structural controls @AC-F00-4.2', () => {
 });
 
 describe('scanTestIds', () => {
-  it('reads @TM- ids from test names in test, spec and kit files only, outside scripts and node_modules', () => {
+  it('reads @TM- ids from test names in test, spec and kit files only, outside node_modules and its own fixtures', () => {
     const root = mkdtempSync(join(tmpdir(), 'threats-'));
     const put = (path: string, text: string): void => {
       mkdirSync(join(root, path, '..'), { recursive: true });
@@ -113,10 +113,11 @@ describe('scanTestIds', () => {
     put('e2e/b.spec.ts', "test('z @TM-THREE', () => {});");
     put('server/not-a-test.ts', '// @TM-NOPE');
     put('packages/x/kit.kit.ts', "it('k @TM-KIT', () => {});");
-    put('scripts/test/c.test.ts', "it('fixture @TM-FIXTURE', () => {});");
+    put('scripts/test/check-threats.test.ts', "it('fixture @TM-FIXTURE', () => {});");
+    put('scripts/test/other.test.ts', "it('real @TM-SCRIPT', () => {});");
     put('server/node_modules/d.test.ts', "it('@TM-DEP', () => {});");
     put('docs/threat-model.md', '`@TM-DOC`');
-    expect([...scanTestIds(root)].sort()).toEqual(['TM-KIT', 'TM-ONE', 'TM-THREE', 'TM-TWO']);
+    expect([...scanTestIds(root)].sort()).toEqual(['TM-KIT', 'TM-ONE', 'TM-SCRIPT', 'TM-THREE', 'TM-TWO']);
   });
 });
 
