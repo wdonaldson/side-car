@@ -27,7 +27,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T002 Accept ADRs 0007–0022, mark ADR-0003 and ADR-0006 amended, update docs/adr/README.md (#141)
 - [X] T003 Amend constitution VII (criteria as data; fact providers and operators) and X (tagged proof per AC) to 1.5.0 in .specify/memory/constitution.md and AGENTS.md (#141)
 - [X] T004 Pull team p75 (#76), the write-path core (#54), the content check (#153) and the directory (#154, #155) into M1 in ROADMAP.md (#142)
-- [X] T005 Give identity, teams and the Activity log home epics (F01 US5, F02 US5, F13 US4) and record it in specs/000-architecture-foundation/owner-decisions.md (#143)
+- [X] T005 Give identity, teams and the Activity log home epics (F01 US6, F02 US6, F13 US4) and record it in specs/000-architecture-foundation/owner-decisions.md (#143)
 - [X] T006 Write ADR-0021 (no telemetry) in docs/adr/0021-no-telemetry.md (#150)
 - [X] T007 Write the dependency and licence policy in docs/practices/dependencies-and-licences.md (#151)
 - [X] T008 Write ADR-0011 (change-event pipeline) with the event schema in specs/000-architecture-foundation/contracts/change-events.ts and its consumers (#105)

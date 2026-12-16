@@ -113,15 +113,20 @@ describe('AC owners @AC-F00-1.2', () => {
       expect(problems).toEqual([expect.stringMatching(/rule AC-F91-9\.\* matches no AC\. Fix: remove it/)]);
     });
 
-    it('uses textIncludes to tell apart two ACs that share an id, and flags the duplicate', () => {
+    it('fails on an AC id defined twice in one epic, naming the id and the epic', () => {
       const dup = snapshot({ F91: [ac('F91-1.1', 'alpha does it'), ac('F91-1.1', 'beta does the other thing')].join('\n') });
-      const r = rules([
-        { match: 'AC-F91-1.1', textIncludes: 'other thing', section: 'beta' },
-        { match: 'AC-F91-1.1', section: 'alpha' },
-      ]);
-      const { owners, problems } = assignOwners({ snapshot: dup, rules: r, manifest });
-      expect(problems).toEqual([]);
-      expect(owners.filter((o) => o.id === 'AC-F91-1.1').map((o) => [o.owner, o.duplicate])).toEqual([['alpha', true], ['beta', true]]);
+      const { problems } = assignOwners({ snapshot: dup, rules: rules([{ match: 'AC-F91-*', section: 'alpha' }]), manifest });
+      expect(problems).toEqual(['AC-F91-1.1 is defined 2 times in F91. Fix: renumber all but one in the epic (AC ids are unique and never change meaning).']);
+    });
+
+    it('tolerates a repeated id only when it is listed as known, and fails when a known id is no longer repeated', () => {
+      const dup = snapshot({ F91: [ac('F91-1.1', 'alpha does it'), ac('F91-1.1', 'beta does the other thing')].join('\n') });
+      const base = { version: 1 as const, rules: [{ match: 'AC-F91-*', section: 'alpha' }] };
+      const known = assignOwners({ snapshot: dup, rules: { ...base, knownDuplicates: ['AC-F91-1.1'] }, manifest });
+      expect(known.problems).toEqual([]);
+      expect(known.owners.filter((o) => o.id === 'AC-F91-1.1')).toHaveLength(2);
+      const stale = assignOwners({ snapshot: snapshot(), rules: { ...goodRules, knownDuplicates: ['AC-F91-1.1'] }, manifest });
+      expect(stale.problems).toEqual(['knownDuplicates lists AC-F91-1.1, which is not repeated in its epic. Fix: remove it from docs/architecture/ac-owner-rules.json.']);
     });
 
     it('takes the first matching rule', () => {
@@ -133,7 +138,7 @@ describe('AC owners @AC-F00-1.2', () => {
 
   describe('renderOwners and checkOwnersFile', () => {
     const { owners } = assignOwners({ snapshot: snapshot(), rules: goodRules, manifest });
-    const text = renderOwners(owners, snapshot());
+    const text = renderOwners(owners, snapshot(), goodRules);
 
     it('lists every AC with its owner, and the counts per section', () => {
       expect(text).toMatch(/6 ACs in 3 epics/);
@@ -145,17 +150,17 @@ describe('AC owners @AC-F00-1.2', () => {
     it('escapes a pipe in a summary', () => {
       const piped = snapshot({ F92: ac('F92-1.1', 'a | b') });
       const out = assignOwners({ snapshot: piped, rules: goodRules, manifest }).owners;
-      expect(renderOwners(out, piped)).toMatch(/a \\\| b/);
+      expect(renderOwners(out, piped, goodRules)).toMatch(/a \\\| b/);
+    });
+
+    it('lists the known repeated ids so the epic can be fixed', () => {
+      const dup = snapshot({ F91: [ac('F91-1.1', 'alpha does it'), ac('F91-1.1', 'again')].join('\n') });
+      const r = { version: 1 as const, rules: [{ match: 'AC-F91-*', section: 'alpha' }], knownDuplicates: ['AC-F91-1.1'] };
+      expect(renderOwners(assignOwners({ snapshot: dup, rules: r, manifest }).owners, dup, r)).toMatch(/## Known repeated AC ids[\s\S]*AC-F91-1\.1/);
     });
 
     it('is the same every time', () => {
-      expect(renderOwners(owners, snapshot())).toBe(text);
-    });
-
-    it('lists repeated AC ids so the owner can fix the epic', () => {
-      const dup = snapshot({ F91: [ac('F91-1.1', 'alpha does it'), ac('F91-1.1', 'beta does it')].join('\n') });
-      const r = rules([{ match: 'AC-F91-1.1', textIncludes: 'beta', section: 'beta' }, { match: 'AC-F91-1.1', section: 'alpha' }]);
-      expect(renderOwners(assignOwners({ snapshot: dup, rules: r, manifest }).owners, dup)).toMatch(/## Repeated AC ids[\s\S]*AC-F91-1\.1/);
+      expect(renderOwners(owners, snapshot(), goodRules)).toBe(text);
     });
 
     it('accepts the committed file when it matches, and says how to refresh when it does not', () => {
@@ -178,7 +183,7 @@ describe('AC owners @AC-F00-1.2', () => {
     });
 
     it('has a committed ac-owners.md that matches', () => {
-      expect(checkOwnersFile(read('docs/architecture/ac-owners.md'), renderOwners(real.owners, snap))).toEqual([]);
+      expect(checkOwnersFile(read('docs/architecture/ac-owners.md'), renderOwners(real.owners, snap, ruleSet))).toEqual([]);
     });
   });
 });

@@ -1,12 +1,13 @@
 {
   "version": 1,
+  "knownDuplicates": ["AC-F03-6.8"],
   "rules": [
     { "match": "AC-F01-1.4", "section": "connectors" },
-    { "match": "AC-F01-5.1", "textIncludes": "contract suite", "section": "connectors" },
-    { "match": "AC-F01-5.*", "section": "directory" },
+    { "match": "AC-F01-5.1", "section": "connectors" },
+    { "match": "AC-F01-6.*", "section": "directory" },
     { "match": "AC-F01-*", "section": "sync" },
     { "match": "AC-F02-5.1", "textIncludes": "500 PRs", "section": "ranking" },
-    { "match": "AC-F02-5.*", "section": "directory" },
+    { "match": "AC-F02-6.*", "section": "directory" },
     { "match": "AC-F02-*", "section": "ranking" },
     { "match": "AC-F03-2.1", "section": "facts" },
     { "match": "AC-F03-2.2", "section": "facts" },

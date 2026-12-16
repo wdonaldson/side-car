@@ -85,7 +85,7 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
 | 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
-| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F01 (US5), F02 (US5), F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F01 (US6), F02 (US6), F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
 | 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02, F03 (ownership matching) | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
 | 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage | whose-turn | `e2e/conversations` | `prdash:conversations` |
 | 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` | `prdash:metrics` |
@@ -274,8 +274,8 @@ Decided on 2026-12-16 ([owner decisions](../specs/000-architecture-foundation/ow
 
 | Behaviour | Section | Home epic |
 |---|---|---|
-| Identity: who the user is on each source, and one person across platforms | `directory` | F01 (US5) |
-| App teams spanning platforms, seeded from platform teams and groups | `directory` | F02 (US5) |
+| Identity: who the user is on each source, and one person across platforms | `directory` | F01 (US6) |
+| App teams spanning platforms, seeded from platform teams and groups | `directory` | F02 (US6) |
 | The Activity log and its view | `activity` | F13 (US4) |
 | The diagnostics bundle | `service` (with `activity` for the entries) | F13 (US4, AC-F13-4.3) |
 
