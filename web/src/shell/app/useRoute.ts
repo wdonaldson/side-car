@@ -118,7 +118,8 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
       restore.current = false;
       setPlace(next);
       setNav(state);
-      setMoves((n) => n + 1);
+      // A change inside the screen (a filter, a selection beside the list) is not a move to a new screen: focus and scroll stay.
+      if (next.tab !== place.tab || options.replace !== true) setMoves((n) => n + 1);
     },
     [place, scroller],
   );

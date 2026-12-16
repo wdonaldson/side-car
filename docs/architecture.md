@@ -81,7 +81,7 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
 | 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
 | 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
-| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5, F13 (US4; owner decision 9) | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
+| 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in) | `activity_entry`, `closed_pr` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
 | 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
@@ -250,7 +250,7 @@ Where a concept has no equivalent on one platform, the connector's capabilities 
 |---|---|---|
 | F00 Architecture | all | `packages/contracts`, CI |
 | F01 Sources and sync | sync, connectors | credentials, storage, shell |
-| F02 Full queue and ranking | ranking | facts, conversations, metrics (p75), directory, criteria |
+| F02 Full queue and ranking | ranking | facts, conversations, metrics (p75), directory, criteria; activity (History, US7) |
 | F03 Focus | focus | ranking, facts, conversations, credentials, actions, notifications, directory |
 | F04 Provenance and ownership | facts | actions, review, directory |
 | F05 Readiness and PR actions | actions, facts | review (approval policy), shell |

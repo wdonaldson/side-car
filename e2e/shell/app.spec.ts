@@ -10,8 +10,8 @@ test.use({ reducedMotion: 'reduce' });
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/123';
-const SCREENS = ['focus', 'queue', 'health', 'settings', 'about'] as const;
-const HEADING: Record<(typeof SCREENS)[number], string> = { focus: 'Focus', queue: 'Full queue', health: 'Team health', settings: 'Settings', about: 'About PR Review Dash' };
+const SCREENS = ['focus', 'queue', 'history', 'health', 'settings', 'about'] as const;
+const HEADING: Record<(typeof SCREENS)[number], string> = { focus: 'Focus', queue: 'Full queue', history: 'History', health: 'Team health', settings: 'Settings', about: 'About PR Review Dash' };
 
 const open = async (page: Page, hash = '') => {
   await page.goto(`/?token=${token}${hash}`);
@@ -171,7 +171,7 @@ test.describe('app shell: keyboard', () => {
   test('[AC-F18-2.3] Tab reaches every control in reading order and each shows a focus ring', async ({ page }) => {
     await open(page);
     const seen: string[] = [];
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       await page.keyboard.press('Tab');
       const info = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
@@ -181,7 +181,7 @@ test.describe('app shell: keyboard', () => {
       expect(info.ring, `${info.name} shows a focus ring`).toBe(true);
       seen.push(info.name);
     }
-    for (const name of ['Focus', 'Full queue', 'Team health', 'About', 'Settings', 'Open Settings']) expect(seen.some((s) => s.startsWith(name)), name).toBe(true);
+    for (const name of ['Focus', 'Full queue', 'History', 'Team health', 'About', 'Settings', 'Open Settings']) expect(seen.some((s) => s.startsWith(name)), name).toBe(true);
     // Reading order is the visual order: the main places come before the tools at the top; on a phone they close the page.
     const at = (name: string) => seen.findIndex((s) => s === name);
     if (modeOf(page) === 'narrow') expect(at('Focus')).toBeGreaterThan(at('Open Settings'));
