@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { routes } from '@prdash/shared';
+import { handler, mountRoutes } from './api.js';
+import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { installLaunchGuard } from './sections/service/index.js';
 
 export interface AppOptions {
@@ -8,6 +11,8 @@ export interface AppOptions {
   readonly token: string;
   /** Folder holding the built web shell (web/dist). */
   readonly webRoot: string;
+  /** The write path. Without it the service has no write routes at all. Composed by the caller, never by a worker. */
+  readonly actions?: ActionsDeps;
 }
 
 /** Builds the local service. Callers bind it to the loopback address only. */
@@ -16,6 +21,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await installLaunchGuard(app, { token: opts.token });
 
   app.get('/api/health', async () => ({ ok: true }));
+  mountRoutes(app, [
+    handler(routes.version, () => ({ api: 'v1' as const, app: 'prdash' })),
+    ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
+  ]);
 
   if (existsSync(opts.webRoot)) {
     await app.register(fastifyStatic, { root: opts.webRoot, index: 'index.html' });

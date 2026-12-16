@@ -9,6 +9,11 @@ export type ActionKind =
   | 'vote' | 'comment' | 'reply' | 'resolve' | 'reopen' | 'merge' | 'auto-merge'
   | 'reviewers' | 'assign' | 'label' | 'close' | 'rerun-checks' | 'nudge' | 'post-finding';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- declared only: the type is the point, there is no value
+declare const actionContextBrand: unique symbol;
+/** A type with no value outside `actions`: nothing else can write down a value of it without a cast (ADR-0012). */
+export type ActionContextBrand = typeof actionContextBrand;
+
 /**
  * Proof that a person asked for this exact write. Minted by the UI for one click or key press,
  * sent with the API call, verified and stored by `actions`, used once.
@@ -22,7 +27,7 @@ export interface ActionContext {
   readonly confirmedAt?: number;     // required for votes, merges, reviewer changes
   readonly confirmationText?: string;// what the user was shown: what happens, who sees it, can it be undone
   readonly headSha?: string;         // the head the user saw; a moved head refuses the write
-  readonly __brand: 'action-context';
+  readonly __brand: ActionContextBrand;
 }
 
 export type ActionOutcome =

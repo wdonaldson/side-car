@@ -8,10 +8,17 @@
  * 1-3 and 401 for 4, with no CORS headers. The token is compared in constant time and never
  * echoed.
  */
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { TOKEN_COOKIE, TOKEN_PARAM } from '@prdash/shared';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Identifies the launch session of an authenticated request (a hash of the launch token). */
+    launchSession: string;
+  }
+}
 
 export interface LaunchGuardOptions {
   /** Launch token; every request must carry it (query once, then cookie). */
@@ -28,11 +35,11 @@ export function isLoopbackAddress(address: string): boolean {
   return a === '::1' || /^127(\.\d{1,3}){3}$/.test(a);
 }
 
-/** Whether a Host header names this machine (and, when given, the port the service listens on). */
+/** Whether a Host header names this machine and, when the port is known, the port the service listens on. */
 export function hostAllowed(header: string | undefined, listenPort?: number): boolean {
   const m = HOST_HEADER.exec((header ?? '').toLowerCase());
   if (m === null) return false;
-  return m[2] === undefined || listenPort === undefined || Number(m[2]) === listenPort;
+  return listenPort === undefined || Number(m[2] ?? 80) === listenPort; // no port in the header means 80
 }
 
 /** Whether an Origin header is absent or is this service's own origin (same port as the Host header). */
@@ -53,6 +60,8 @@ const sameToken = (given: unknown, expected: string): boolean => {
 
 export async function installLaunchGuard(app: FastifyInstance, opts: LaunchGuardOptions): Promise<void> {
   await app.register(cookie);
+  app.decorateRequest('launchSession', '');
+  const session = createHash('sha256').update(opts.token).digest('hex');
 
   app.addHook('onRequest', async (req, reply) => {
     void reply.header('Referrer-Policy', 'no-referrer').header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY');
@@ -65,10 +74,14 @@ export async function installLaunchGuard(app: FastifyInstance, opts: LaunchGuard
 
     const fromQuery = (req.query as Record<string, unknown>)[TOKEN_PARAM];
     if (sameToken(fromQuery, opts.token)) {
+      req.launchSession = session;
       void reply.setCookie(TOKEN_COOKIE, opts.token, { path: '/', httpOnly: true, sameSite: 'strict' });
       return;
     }
-    if (sameToken(req.cookies[TOKEN_COOKIE], opts.token)) return;
+    if (sameToken(req.cookies[TOKEN_COOKIE], opts.token)) {
+      req.launchSession = session;
+      return;
+    }
     return reply.code(401).type('text/plain').send('Open PR Review Dash from the link the service printed.');
   });
 }
