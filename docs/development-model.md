@@ -84,6 +84,10 @@ Views:
 
 A milestone closes when all its P0 and P1 issues are Done. Then the owner tags the release and updates ROADMAP.md, and P2 leftovers move to the next milestone.
 
+## Phase 1: a standalone local tool
+
+The product is a tool each developer runs on their own machine; nothing is hosted. The only server-side automation is this repository's own GitHub Actions, which check contributors' pull requests the same way `npm run ci` does locally.
+
 ## From epic to code (spec-kit)
 
 **GitHub holds the scope; spec-kit builds it; the loop closes in GitHub** ([constitution](../.specify/memory/constitution.md), principle III).

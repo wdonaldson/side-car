@@ -45,7 +45,7 @@ Make it significantly faster for each team member to **see** what needs them, **
 ## Non-goals
 
 - Replacing GitHub or Azure DevOps as the system of record. State lives there; the app caches it.
-- A hosted service, at least at first.
+- A hosted service in phase 1. Each developer runs a standalone copy on their own machine; a hosted mode may come later, and the architecture names where it would attach.
 - Writing code or auto-fixing PRs. Agents review; people decide.
 - Ranking or scoring individual people.
 
