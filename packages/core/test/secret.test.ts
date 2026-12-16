@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { REDACTED, Secret, isSecret, redactSecrets } from '../src/index.js';
+import { REDACTED, Secret, isSecret, redactSecrets, redactString } from '../src/index.js';
 
 // A clearly fake canary: never a real credential.
 const CANARY = 'canary-secret-do-not-use-0000';
@@ -73,6 +73,41 @@ describe('redactSecrets', () => {
     const key = '-----BEGIN PRIVATE KEY-----\nMIIEfake\n-----END PRIVATE KEY-----';
     const out = JSON.stringify(redactSecrets({ msg: `failed with ${ghp} and ${pat}`, list: [ant, key], h: 'Bearer abcdefghijklmnop1234' }));
     for (const leaked of [ghp, pat, ant, 'MIIEfake', 'abcdefghijklmnop1234']) expect(out).not.toContain(leaked);
+  });
+
+  it('redacts the newer 84-character Azure DevOps PAT', () => {
+    const pat = `${'Ab1'.repeat(28)}`; // 84 fake characters
+    expect(pat).toHaveLength(84);
+    const out = JSON.stringify(redactSecrets({ line: `pat=${pat} end`, list: [pat] }));
+    expect(out).not.toContain(pat);
+    expect(out).toContain('pat=[secret] end');
+    expect(redactString('x'.repeat(83))).toBe('x'.repeat(83));
+    expect(redactString('a'.repeat(85))).toBe('a'.repeat(85));
+  });
+
+  it('keeps counts under secret-shaped keys and still redacts their strings', () => {
+    const out = redactSecrets({
+      tokenUsage: { input: 100, output: 20, nested: { cache: 5, label: CANARY }, models: [CANARY, 3] },
+      tokens: 1200,
+      token: { value: CANARY, ttl: 60 },
+      credentials: [CANARY, { id: 7 }],
+      secret: true,
+      password: null,
+    });
+    expect(out).toEqual({
+      tokenUsage: { input: 100, output: 20, nested: { cache: 5, label: '[secret]' }, models: ['[secret]', 3] },
+      tokens: 1200,
+      token: { value: '[secret]', ttl: 60 },
+      credentials: ['[secret]', { id: 7 }],
+      secret: true,
+      password: null,
+    });
+    expect(JSON.stringify(out)).not.toContain(CANARY);
+  });
+
+  it('still redacts a Secret or a Map entry under a secret-shaped key', () => {
+    const out = JSON.stringify(redactSecrets({ token: { inner: new Secret(CANARY) }, apiKey: new Map([['k', CANARY]]) }));
+    expect(out).not.toContain(CANARY);
   });
 
   it('survives cycles, deep structures, Errors and non-plain values', () => {

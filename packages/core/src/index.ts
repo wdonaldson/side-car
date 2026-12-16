@@ -23,3 +23,5 @@ export type {
   LoggerOptions,
   Namespace,
 } from './logger.js';
+export { RegistryError, createRegistry } from './registry.js';
+export type { Registrable, Registry, RegistryErrorCode, RegistryOptions } from './registry.js';
