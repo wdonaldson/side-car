@@ -1,0 +1,15 @@
+/* The only place literal styles live (F16 adds theme packs). */
+:root {
+  --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --space-2: 8px;
+  --space-3: 16px;
+  --bg: #ffffff;
+  --fg: #1d2330;
+  --muted: #5b6577;
+  --line: #e3e6ec;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14171d; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2a2f39; }
+}
+body { margin: 0; }

@@ -1,0 +1,19 @@
+{
+  "name": "@prdash/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/bin/dev.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "@prdash/core": "^0.0.0",
+    "@prdash/shared": "^0.0.0",
+    "fastify": "^5.12.10"
+  }
+}

@@ -10,16 +10,26 @@ Thanks for helping. This page is for people. Coding agents start at [AGENTS.md](
 
 ## Getting it running
 
-There is no code yet. The stack is being decided in [ADR-0001](docs/adr/0001-tech-stack.md), and setup steps will appear here when the M0 scaffold lands. Until then you can:
-- try the [interactive walkthrough](docs/learn/README.md) in a browser;
-- improve a feature's definition by commenting on its epic ([index](docs/features/README.md)); the GitHub project is the source of truth for scope.
+You need Node 22 or later. From the repo root:
+
+```bash
+npm install
+npm run dev     # builds the web shell, starts the service on 127.0.0.1:4317 and opens it
+npm run ci      # lint, typecheck and tests; run before every commit
+```
+
+The service prints a link with a launch token; it refuses any request without that token. Set `PRDASH_NO_OPEN=1` to skip opening the browser and `PRDASH_PORT` to change the port.
+
+Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
+
+You can also try the [interactive walkthrough](docs/learn/README.md) in a browser, or improve a feature's definition by commenting on its epic ([index](docs/features/README.md)); the GitHub project is the source of truth for scope.
 
 ## Sending a change
 
 1. **Claim the issue with a draft PR.** Branch from `main`, make an empty commit `claim: #N`, push it, and open a draft PR titled `<summary> (#N)` whose body includes `Closes #N`. The lowest-numbered open PR for an issue wins. You can also comment `/claim` on the issue to hold it before you have a branch.
 2. **One issue, one topic.** Keep unrelated fixes out. Open a new issue for them.
 3. **Update the spec in the same PR** if you change behaviour, including the spec's status table.
-4. **Run `npm run ci`** before every commit, once the toolchain exists.
+4. **Run `npm run ci`** before every commit.
 5. **Show it.** For anything a user can see, attach screenshots or a short recording made with the fixture data. Never use real company code, names or credentials.
 6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks. Merges are squash merges.
 

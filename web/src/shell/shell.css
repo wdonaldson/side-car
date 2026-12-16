@@ -1,0 +1,5 @@
+.shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font-family: var(--font); }
+.shell-top { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
+.shell-brand { font-weight: 600; }
+.shell-main { flex: 1; display: grid; place-items: center; padding: var(--space-3); }
+.shell-empty { color: var(--muted); text-align: center; }
