@@ -1,0 +1,17 @@
+{
+  "name": "@prdash/mock-github",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/bin/serve.ts"
+  },
+  "dependencies": {
+    "@prdash/core": "^0.0.0",
+    "@sinclair/typebox": "^0.34.52",
+    "fastify": "^5.12.10"
+  }
+}

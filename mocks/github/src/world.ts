@@ -1,0 +1,177 @@
+import { createHash } from 'node:crypto';
+import { parseScenario, type Scenario, type ScenarioPr } from './scenario.js';
+
+/** The scenario with defaults filled in and ids derived, ready to be served. Read-only in this slice. */
+
+export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot' }
+export interface WorldTeam { slug: string; id: number; name: string; description: string | null; members: string[] }
+export interface WorldOrg { login: string; id: number; name: string | null; teams: WorldTeam[] }
+export interface WorldToken { value: string; login: string; scopes: string[] }
+
+export interface WorldPr {
+  id: number;
+  number: number;
+  title: string;
+  body: string | null;
+  author: string;
+  state: 'open' | 'closed';
+  merged: boolean;
+  draft: boolean;
+  headRef: string;
+  baseRef: string;
+  headSha: string;
+  baseSha: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  labels: string[];
+  requestedReviewers: string[];
+  requestedTeams: string[];
+  mergeable: boolean;
+  commits: number;
+  files: (Required<Pick<NonNullable<ScenarioPr['files']>[number], 'filename' | 'additions' | 'deletions'>> & {
+    status: string;
+    patch?: string;
+    previousFilename?: string;
+    sha: string;
+  })[];
+  reviews: { id: number; user: string; state: string; body: string; submittedAt: string }[];
+  reviewComments: { id: number; reviewId?: number; user: string; body: string; path: string; line: number; createdAt: string; replyTo?: number; resolved: boolean; outdated: boolean }[];
+  issueComments: { id: number; user: string; body: string; createdAt: string }[];
+  checks: { id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; app: string }[];
+}
+
+export interface WorldRepo {
+  id: number;
+  org: string;
+  name: string;
+  fullName: string;
+  description: string | null;
+  language: string | null;
+  private: boolean;
+  defaultBranch: string;
+  files: Map<string, string>;
+  prs: WorldPr[];
+}
+
+export interface World {
+  name: string;
+  now: string;
+  tokens: Map<string, WorldToken>;
+  users: Map<string, WorldUser>;
+  orgs: Map<string, WorldOrg>;
+  repos: WorldRepo[];
+  repo(org: string, name: string): WorldRepo | undefined;
+  /** The PR whose head is this commit sha or branch name. */
+  prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
+}
+
+const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
+
+export function buildWorld(input: Scenario | unknown): World {
+  const s = parseScenario(input);
+  let nextId = 90_000_000; // ids for reviews and comments the scenario did not number
+
+  const users = new Map<string, WorldUser>(
+    s.users.map((u, i) => [u.login, { login: u.login, id: 1000 + i, name: u.name ?? null, type: u.type ?? (u.login.endsWith('[bot]') ? 'Bot' : 'User') }]),
+  );
+  const orgs = new Map<string, WorldOrg>(
+    s.orgs.map((o, i) => [
+      o.login,
+      {
+        login: o.login,
+        id: 2000 + i,
+        name: o.name ?? null,
+        teams: o.teams.map((t, j) => ({ slug: t.slug, id: 4000 + i * 100 + j, name: t.name, description: t.description ?? null, members: [...t.members] })),
+      },
+    ]),
+  );
+  const tokens = new Map<string, WorldToken>(s.tokens.map((t) => [t.value, { value: t.value, login: t.login, scopes: t.scopes ?? ['repo'] }]));
+
+  const repos: WorldRepo[] = s.repos.map((r, ri) => {
+    const fullName = `${r.org}/${r.name}`;
+    const defaultBranch = r.defaultBranch ?? 'main';
+    const prs: WorldPr[] = (r.prs ?? []).map((p) => {
+      const baseRef = p.baseRef ?? defaultBranch;
+      const parent = (r.prs ?? []).find((q) => q.headRef === baseRef);
+      const headShaOf = (q: ScenarioPr): string => q.headSha ?? sha1(`${fullName}:${q.headRef}:${q.number}:head`);
+      return {
+        id: 100_000_000 + (3000 + ri) * 1000 + p.number,
+        number: p.number,
+        title: p.title,
+        body: p.body ?? null,
+        author: p.author,
+        state: p.state ?? 'open',
+        merged: p.merged ?? false,
+        draft: p.draft ?? false,
+        headRef: p.headRef,
+        baseRef,
+        headSha: headShaOf(p),
+        baseSha: p.baseSha ?? (parent ? headShaOf(parent) : sha1(`${fullName}:${baseRef}:base`)),
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+        closedAt: p.closedAt ?? ((p.state ?? 'open') === 'closed' ? p.updatedAt : null),
+        labels: p.labels ?? [],
+        requestedReviewers: p.requestedReviewers ?? [],
+        requestedTeams: p.requestedTeams ?? [],
+        mergeable: p.mergeable ?? true,
+        commits: p.commits ?? Math.max(1, (p.files ?? []).length),
+        files: (p.files ?? []).map((f) => ({
+          filename: f.filename,
+          additions: f.additions,
+          deletions: f.deletions,
+          status: f.status ?? 'modified',
+          ...(f.patch === undefined ? {} : { patch: f.patch }),
+          ...(f.previousFilename === undefined ? {} : { previousFilename: f.previousFilename }),
+          sha: sha1(`${fullName}:${p.number}:${f.filename}`),
+        })),
+        reviews: (p.reviews ?? []).map((v) => ({ id: v.id ?? nextId++, user: v.user, state: v.state, body: v.body ?? '', submittedAt: v.submittedAt })),
+        reviewComments: (p.reviewComments ?? []).map((c) => ({
+          id: c.id,
+          ...(c.reviewId === undefined ? {} : { reviewId: c.reviewId }),
+          user: c.user,
+          body: c.body,
+          path: c.path,
+          line: c.line,
+          createdAt: c.createdAt,
+          ...(c.replyTo === undefined ? {} : { replyTo: c.replyTo }),
+          resolved: c.resolved ?? false,
+          outdated: c.outdated ?? false,
+        })),
+        issueComments: (p.issueComments ?? []).map((c) => ({ id: c.id ?? nextId++, user: c.user, body: c.body, createdAt: c.createdAt })),
+        checks: (p.checks ?? []).map((c) => ({
+          id: nextId++,
+          name: c.name,
+          status: c.status,
+          conclusion: c.conclusion ?? null,
+          startedAt: c.startedAt ?? null,
+          completedAt: c.completedAt ?? null,
+          app: c.app ?? 'github-actions',
+        })),
+      };
+    });
+    return {
+      id: 3000 + ri,
+      org: r.org,
+      name: r.name,
+      fullName,
+      description: r.description ?? null,
+      language: r.language ?? null,
+      private: r.private ?? true,
+      defaultBranch,
+      files: new Map(Object.entries(r.files ?? {})),
+      prs,
+    };
+  });
+
+  return {
+    name: s.name,
+    now: s.now,
+    tokens,
+    users,
+    orgs,
+    repos,
+    repo: (org, name) => repos.find((r) => r.org === org && r.name === name),
+    prForRef: (repo, ref) => repo.prs.find((p) => p.headSha === ref || p.headRef === ref),
+  };
+}

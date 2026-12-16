@@ -1,0 +1,210 @@
+{
+  "name": "default",
+  "now": "2026-03-02T10:00:00Z",
+  "tokens": [
+    { "value": "mock-token-priya", "login": "priya-raman", "scopes": ["repo", "read:org"] },
+    { "value": "mock-token-tomas", "login": "tomas-berg", "scopes": ["repo", "read:org"] }
+  ],
+  "users": [
+    { "login": "priya-raman", "name": "Priya Raman" },
+    { "login": "tomas-berg", "name": "Tomas Berg" },
+    { "login": "mina-okafor", "name": "Mina Okafor" },
+    { "login": "jun-takeda", "name": "Jun Takeda" },
+    { "login": "sofia-alvarez", "name": "Sofia Alvarez" },
+    { "login": "autofix-agent[bot]", "name": "Autofix Agent", "type": "Bot" }
+  ],
+  "orgs": [
+    {
+      "login": "harbor-works",
+      "name": "Harbor Works",
+      "teams": [
+        { "slug": "web", "name": "Web", "description": "TypeScript web app", "members": ["priya-raman", "sofia-alvarez", "jun-takeda"] },
+        { "slug": "billing", "name": "Billing", "description": "C# billing API", "members": ["tomas-berg", "jun-takeda"] },
+        { "slug": "data", "name": "Data", "description": "Python jobs", "members": ["mina-okafor"] },
+        { "slug": "platform", "name": "Platform", "description": "Build, CI and infrastructure", "members": ["jun-takeda"] }
+      ]
+    }
+  ],
+  "repos": [
+    {
+      "org": "harbor-works",
+      "name": "web-app",
+      "description": "The customer-facing web app",
+      "language": "TypeScript",
+      "private": true,
+      "files": {
+        ".github/CODEOWNERS": "# Owners\n* @harbor-works/web\n/package.json @harbor-works/platform\n/package-lock.json @harbor-works/platform\n/scripts/ @harbor-works/platform\n/src/billing/ @harbor-works/billing\n",
+        "README.md": "# web-app\n\nSynthetic sample repository.\n"
+      },
+      "prs": [
+        {
+          "number": 101,
+          "title": "Add saved filters to the queue view",
+          "body": "Lets people save a filter and reopen it from the sidebar.\n\nTesting: unit tests added; manual check on the queue view.",
+          "author": "sofia-alvarez",
+          "headRef": "feature/saved-filters",
+          "createdAt": "2026-02-24T09:12:00Z",
+          "updatedAt": "2026-03-01T16:40:00Z",
+          "labels": ["feature"],
+          "requestedReviewers": ["priya-raman"],
+          "requestedTeams": ["web"],
+          "files": [
+            { "filename": "src/queue/filters.ts", "status": "added", "additions": 64, "deletions": 0, "patch": "@@ -0,0 +1,6 @@\n+export interface SavedFilter {\n+  id: string;\n+  name: string;\n+  query: string;\n+}\n+export const defaultFilters: SavedFilter[] = [];" },
+            { "filename": "src/queue/QueueView.tsx", "status": "modified", "additions": 31, "deletions": 8, "patch": "@@ -12,7 +12,9 @@ export function QueueView() {\n-  const rows = useQueue();\n+  const filters = useSavedFilters();\n+  const rows = useQueue(filters.active);\n   return <Table rows={rows} />;" },
+            { "filename": "src/queue/QueueView.test.tsx", "status": "modified", "additions": 22, "deletions": 0 },
+            { "filename": "src/billing/invoice-link.ts", "status": "modified", "additions": 3, "deletions": 1 }
+          ],
+          "reviews": [
+            { "id": 9001, "user": "priya-raman", "state": "CHANGES_REQUESTED", "body": "Two things to fix before this lands.", "submittedAt": "2026-02-27T14:05:00Z" }
+          ],
+          "reviewComments": [
+            { "id": 7001, "reviewId": 9001, "user": "priya-raman", "body": "Should the filter name be trimmed before saving?", "path": "src/queue/filters.ts", "line": 4, "createdAt": "2026-02-27T14:03:00Z", "resolved": false },
+            { "id": 7002, "user": "sofia-alvarez", "body": "Good catch, I will trim and reject empty names.", "path": "src/queue/filters.ts", "line": 4, "createdAt": "2026-02-28T08:30:00Z", "replyTo": 7001 },
+            { "id": 7003, "reviewId": 9001, "user": "priya-raman", "body": "Nit: this hook can move above the early return.", "path": "src/queue/QueueView.tsx", "line": 13, "createdAt": "2026-02-27T14:04:00Z", "resolved": true }
+          ],
+          "issueComments": [
+            { "id": 8001, "user": "jun-takeda", "body": "The invoice link change touches billing paths, so the billing team will be asked too.", "createdAt": "2026-02-25T11:00:00Z" }
+          ],
+          "checks": [
+            { "name": "build", "status": "completed", "conclusion": "success", "startedAt": "2026-03-01T16:41:00Z", "completedAt": "2026-03-01T16:44:00Z", "app": "github-actions" },
+            { "name": "lint", "status": "completed", "conclusion": "success", "startedAt": "2026-03-01T16:41:00Z", "completedAt": "2026-03-01T16:42:00Z", "app": "github-actions" },
+            { "name": "e2e", "status": "completed", "conclusion": "failure", "startedAt": "2026-03-01T16:41:00Z", "completedAt": "2026-03-01T16:52:00Z", "app": "github-actions" }
+          ]
+        },
+        {
+          "number": 102,
+          "title": "WIP: keyboard shortcuts help dialog",
+          "author": "sofia-alvarez",
+          "draft": true,
+          "headRef": "feature/shortcuts-help",
+          "createdAt": "2026-03-01T13:00:00Z",
+          "updatedAt": "2026-03-01T13:30:00Z",
+          "files": [
+            { "filename": "src/help/ShortcutsDialog.tsx", "status": "added", "additions": 48, "deletions": 0 },
+            { "filename": "src/help/shortcuts.ts", "status": "added", "additions": 20, "deletions": 0 }
+          ],
+          "checks": [
+            { "name": "build", "status": "in_progress", "startedAt": "2026-03-01T13:31:00Z", "app": "github-actions" }
+          ]
+        },
+        {
+          "number": 103,
+          "title": "Bump tooling dependencies",
+          "body": "Automated update of build and lint tooling.",
+          "author": "autofix-agent[bot]",
+          "headRef": "autofix/bump-tooling",
+          "createdAt": "2026-03-02T06:00:00Z",
+          "updatedAt": "2026-03-02T06:10:00Z",
+          "labels": ["dependencies", "agent-authored"],
+          "requestedTeams": ["platform"],
+          "files": [
+            { "filename": "package.json", "status": "modified", "additions": 4, "deletions": 4, "patch": "@@ -20,7 +20,7 @@\n-    \"eslint\": \"^9.0.0\",\n+    \"eslint\": \"^10.0.0\"," },
+            { "filename": "package-lock.json", "status": "modified", "additions": 210, "deletions": 188 },
+            { "filename": "scripts/postinstall.js", "status": "added", "additions": 18, "deletions": 0, "patch": "@@ -0,0 +1,3 @@\n+// synthetic: runs after install\n+console.log('setup');" }
+          ],
+          "checks": [
+            { "name": "build", "status": "completed", "conclusion": "success", "startedAt": "2026-03-02T06:11:00Z", "completedAt": "2026-03-02T06:14:00Z", "app": "github-actions" }
+          ]
+        }
+      ]
+    },
+    {
+      "org": "harbor-works",
+      "name": "billing-api",
+      "description": "Invoices, payments and refunds",
+      "language": "C#",
+      "private": true,
+      "files": {
+        "CODEOWNERS": "* @harbor-works/billing\n/infra/ @harbor-works/platform\n",
+        "README.md": "# billing-api\n\nSynthetic sample repository.\n"
+      },
+      "prs": [
+        {
+          "number": 57,
+          "title": "Round invoice totals per line item",
+          "body": "Rounds each line item before summing so totals match the printed invoice.",
+          "author": "tomas-berg",
+          "headRef": "fix/line-item-rounding",
+          "createdAt": "2026-02-20T10:00:00Z",
+          "updatedAt": "2026-03-01T09:15:00Z",
+          "labels": ["bug"],
+          "mergeable": false,
+          "requestedTeams": ["billing"],
+          "files": [
+            { "filename": "src/Billing/InvoiceCalculator.cs", "status": "modified", "additions": 27, "deletions": 9, "patch": "@@ -40,6 +40,10 @@ public decimal Total(Invoice invoice)\n-        return invoice.Lines.Sum(l => l.Amount);\n+        return invoice.Lines.Sum(l => Math.Round(l.Amount, 2));" },
+            { "filename": "tests/Billing.Tests/InvoiceCalculatorTests.cs", "status": "modified", "additions": 40, "deletions": 2 }
+          ],
+          "reviews": [
+            { "id": 9101, "user": "jun-takeda", "state": "COMMENTED", "body": "Looks right; please add a case for negative lines.", "submittedAt": "2026-02-26T15:20:00Z" }
+          ],
+          "reviewComments": [
+            { "id": 7101, "reviewId": 9101, "user": "jun-takeda", "body": "Does this round half away from zero? Refunds use banker's rounding.", "path": "src/Billing/InvoiceCalculator.cs", "line": 43, "createdAt": "2026-02-26T15:18:00Z", "resolved": false }
+          ],
+          "checks": [
+            { "name": "build", "status": "completed", "conclusion": "success", "startedAt": "2026-03-01T09:16:00Z", "completedAt": "2026-03-01T09:20:00Z", "app": "github-actions" },
+            { "name": "unit-tests", "status": "completed", "conclusion": "failure", "startedAt": "2026-03-01T09:16:00Z", "completedAt": "2026-03-01T09:25:00Z", "app": "github-actions" }
+          ]
+        },
+        {
+          "number": 58,
+          "title": "Fix currency rounding in refunds",
+          "author": "tomas-berg",
+          "state": "closed",
+          "merged": true,
+          "headRef": "fix/refund-rounding",
+          "createdAt": "2026-02-10T10:00:00Z",
+          "updatedAt": "2026-02-12T12:00:00Z",
+          "closedAt": "2026-02-12T12:00:00Z",
+          "files": [
+            { "filename": "src/Billing/RefundService.cs", "status": "modified", "additions": 6, "deletions": 3 }
+          ],
+          "reviews": [
+            { "id": 9102, "user": "jun-takeda", "state": "APPROVED", "submittedAt": "2026-02-11T16:00:00Z" }
+          ]
+        }
+      ]
+    },
+    {
+      "org": "harbor-works",
+      "name": "jobs",
+      "description": "Nightly and scheduled data jobs",
+      "language": "Python",
+      "private": true,
+      "files": {
+        ".github/CODEOWNERS": "* @harbor-works/data\n",
+        "README.md": "# jobs\n\nSynthetic sample repository.\n"
+      },
+      "prs": [
+        {
+          "number": 12,
+          "title": "Add retry with backoff to the nightly export",
+          "author": "mina-okafor",
+          "headRef": "feature/retry-backoff",
+          "createdAt": "2026-02-27T08:00:00Z",
+          "updatedAt": "2026-03-01T08:00:00Z",
+          "requestedTeams": ["data"],
+          "files": [
+            { "filename": "jobs/export_nightly.py", "status": "modified", "additions": 34, "deletions": 6, "patch": "@@ -18,5 +18,9 @@ def run():\n-    send(batch)\n+    retry(send, batch, attempts=5)" },
+            { "filename": "jobs/retry.py", "status": "added", "additions": 29, "deletions": 0 }
+          ],
+          "checks": [
+            { "name": "pytest", "status": "completed", "conclusion": "success", "startedAt": "2026-03-01T08:01:00Z", "completedAt": "2026-03-01T08:03:00Z", "app": "github-actions" }
+          ]
+        },
+        {
+          "number": 13,
+          "title": "Export metrics for retry attempts",
+          "body": "Stacked on #12.",
+          "author": "mina-okafor",
+          "headRef": "feature/retry-metrics",
+          "baseRef": "feature/retry-backoff",
+          "createdAt": "2026-02-28T08:00:00Z",
+          "updatedAt": "2026-03-01T08:30:00Z",
+          "files": [
+            { "filename": "jobs/metrics.py", "status": "added", "additions": 41, "deletions": 0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

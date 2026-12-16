@@ -1,0 +1,226 @@
+import type { World, WorldOrg, WorldPr, WorldRepo, WorldTeam, WorldUser } from './world.js';
+
+/** GitHub-shaped JSON for the world's objects. `Ctx` carries the URL bases of the request. */
+
+export interface Ctx {
+  /** `http://host` or `http://host/api/v3`. */
+  api: string;
+  /** `http://host`. */
+  web: string;
+  world: World;
+}
+
+type Json = Record<string, unknown>;
+
+export function userJson(ctx: Ctx, login: string): Json {
+  const u: WorldUser | undefined = ctx.world.users.get(login);
+  return {
+    login,
+    id: u?.id ?? 0,
+    node_id: `U_${u?.id ?? 0}`,
+    avatar_url: `${ctx.web}/avatars/${login}`,
+    url: `${ctx.api}/users/${login}`,
+    html_url: `${ctx.web}/${login}`,
+    type: u?.type ?? 'User',
+    site_admin: false,
+  };
+}
+
+export const authedUserJson = (ctx: Ctx, login: string): Json => ({
+  ...userJson(ctx, login),
+  name: ctx.world.users.get(login)?.name ?? null,
+});
+
+export function orgJson(ctx: Ctx, org: WorldOrg): Json {
+  return {
+    login: org.login,
+    id: org.id,
+    node_id: `O_${org.id}`,
+    url: `${ctx.api}/orgs/${org.login}`,
+    html_url: `${ctx.web}/${org.login}`,
+    description: org.name,
+    type: 'Organization',
+  };
+}
+
+export function teamJson(ctx: Ctx, org: WorldOrg, team: WorldTeam): Json {
+  return {
+    id: team.id,
+    node_id: `T_${team.id}`,
+    name: team.name,
+    slug: team.slug,
+    description: team.description,
+    privacy: 'closed',
+    permission: 'pull',
+    url: `${ctx.api}/orgs/${org.login}/teams/${team.slug}`,
+    html_url: `${ctx.web}/orgs/${org.login}/teams/${team.slug}`,
+    members_url: `${ctx.api}/orgs/${org.login}/teams/${team.slug}/members{/member}`,
+    parent: null,
+  };
+}
+
+export function repoJson(ctx: Ctx, repo: WorldRepo): Json {
+  return {
+    id: repo.id,
+    node_id: `R_${repo.id}`,
+    name: repo.name,
+    full_name: repo.fullName,
+    private: repo.private,
+    owner: { login: repo.org, id: ctx.world.orgs.get(repo.org)?.id ?? 0, type: 'Organization', url: `${ctx.api}/users/${repo.org}` },
+    html_url: `${ctx.web}/${repo.fullName}`,
+    description: repo.description,
+    url: `${ctx.api}/repos/${repo.fullName}`,
+    language: repo.language,
+    default_branch: repo.defaultBranch,
+    archived: false,
+    disabled: false,
+    fork: false,
+  };
+}
+
+const mergedAt = (pr: WorldPr): string | null => (pr.merged ? (pr.closedAt ?? pr.updatedAt) : null);
+
+function mergeableState(pr: WorldPr): string {
+  if (pr.draft) return 'draft';
+  return pr.mergeable ? 'clean' : 'dirty';
+}
+
+export function prJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, detail: boolean): Json {
+  const url = `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}`;
+  const org = ctx.world.orgs.get(repo.org);
+  const base: Json = {
+    url,
+    id: pr.id,
+    node_id: `PR_${pr.id}`,
+    html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}`,
+    number: pr.number,
+    state: pr.state,
+    locked: false,
+    title: pr.title,
+    user: userJson(ctx, pr.author),
+    body: pr.body,
+    labels: pr.labels.map((name, i) => ({ id: pr.id * 10 + i, name, color: 'ededed', default: false })),
+    created_at: pr.createdAt,
+    updated_at: pr.updatedAt,
+    closed_at: pr.closedAt,
+    merged_at: mergedAt(pr),
+    draft: pr.draft,
+    requested_reviewers: pr.requestedReviewers.map((l) => userJson(ctx, l)),
+    requested_teams: pr.requestedTeams.flatMap((slug) => {
+      const t = org?.teams.find((x) => x.slug === slug);
+      return org && t ? [teamJson(ctx, org, t)] : [];
+    }),
+    head: { label: `${repo.org}:${pr.headRef}`, ref: pr.headRef, sha: pr.headSha, user: userJson(ctx, pr.author), repo: repoJson(ctx, repo) },
+    base: { label: `${repo.org}:${pr.baseRef}`, ref: pr.baseRef, sha: pr.baseSha, user: userJson(ctx, repo.org), repo: repoJson(ctx, repo) },
+    author_association: 'MEMBER',
+    _links: {
+      self: { href: url },
+      html: { href: `${ctx.web}/${repo.fullName}/pull/${pr.number}` },
+      comments: { href: `${ctx.api}/repos/${repo.fullName}/issues/${pr.number}/comments` },
+      review_comments: { href: `${url}/comments` },
+    },
+  };
+  if (!detail) return base;
+  return {
+    ...base,
+    merged: pr.merged,
+    mergeable: pr.state === 'open' ? pr.mergeable : null,
+    mergeable_state: pr.state === 'open' ? mergeableState(pr) : 'unknown',
+    merged_by: null,
+    comments: pr.issueComments.length,
+    review_comments: pr.reviewComments.length,
+    commits: pr.commits,
+    additions: pr.files.reduce((n, f) => n + f.additions, 0),
+    deletions: pr.files.reduce((n, f) => n + f.deletions, 0),
+    changed_files: pr.files.length,
+  };
+}
+
+export function fileJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, f: WorldPr['files'][number]): Json {
+  return {
+    sha: f.sha,
+    filename: f.filename,
+    status: f.status,
+    additions: f.additions,
+    deletions: f.deletions,
+    changes: f.additions + f.deletions,
+    blob_url: `${ctx.web}/${repo.fullName}/blob/${pr.headSha}/${f.filename}`,
+    raw_url: `${ctx.web}/${repo.fullName}/raw/${pr.headSha}/${f.filename}`,
+    contents_url: `${ctx.api}/repos/${repo.fullName}/contents/${f.filename}?ref=${pr.headSha}`,
+    ...(f.patch === undefined ? {} : { patch: f.patch }),
+    ...(f.previousFilename === undefined ? {} : { previous_filename: f.previousFilename }),
+  };
+}
+
+export function reviewJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, r: WorldPr['reviews'][number]): Json {
+  return {
+    id: r.id,
+    node_id: `PRR_${r.id}`,
+    user: userJson(ctx, r.user),
+    body: r.body,
+    state: r.state,
+    html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}#pullrequestreview-${r.id}`,
+    pull_request_url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}`,
+    submitted_at: r.submittedAt,
+    commit_id: pr.headSha,
+    author_association: 'MEMBER',
+  };
+}
+
+export function reviewCommentJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, c: WorldPr['reviewComments'][number]): Json {
+  return {
+    id: c.id,
+    node_id: `PRRC_${c.id}`,
+    pull_request_review_id: c.reviewId ?? null,
+    diff_hunk: `@@ -${c.line},1 +${c.line},1 @@`,
+    path: c.path,
+    commit_id: pr.headSha,
+    original_commit_id: pr.headSha,
+    user: userJson(ctx, c.user),
+    body: c.body,
+    created_at: c.createdAt,
+    updated_at: c.createdAt,
+    html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}#discussion_r${c.id}`,
+    pull_request_url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}`,
+    author_association: 'MEMBER',
+    line: c.line,
+    original_line: c.line,
+    side: 'RIGHT',
+    ...(c.replyTo === undefined ? {} : { in_reply_to_id: c.replyTo }),
+  };
+}
+
+export function issueCommentJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, c: WorldPr['issueComments'][number]): Json {
+  return {
+    id: c.id,
+    node_id: `IC_${c.id}`,
+    url: `${ctx.api}/repos/${repo.fullName}/issues/comments/${c.id}`,
+    html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}#issuecomment-${c.id}`,
+    issue_url: `${ctx.api}/repos/${repo.fullName}/issues/${pr.number}`,
+    user: userJson(ctx, c.user),
+    body: c.body,
+    created_at: c.createdAt,
+    updated_at: c.createdAt,
+    author_association: 'MEMBER',
+  };
+}
+
+export function checkRunJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, c: WorldPr['checks'][number]): Json {
+  return {
+    id: c.id,
+    node_id: `CR_${c.id}`,
+    name: c.name,
+    head_sha: pr.headSha,
+    external_id: '',
+    url: `${ctx.api}/repos/${repo.fullName}/check-runs/${c.id}`,
+    html_url: `${ctx.web}/${repo.fullName}/runs/${c.id}`,
+    details_url: `${ctx.web}/${repo.fullName}/actions/runs/${c.id}`,
+    status: c.status,
+    conclusion: c.conclusion,
+    started_at: c.startedAt,
+    completed_at: c.completedAt,
+    output: { title: null, summary: null, text: null, annotations_count: 0 },
+    app: { id: 15368, slug: c.app, name: c.app, owner: { login: 'github', type: 'Organization' } },
+    pull_requests: [{ number: pr.number, url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}` }],
+  };
+}
