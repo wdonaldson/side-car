@@ -269,11 +269,17 @@ export interface CostLedger {
   finish(runId: string, outcome: RunOutcome): void;
   /** A subscription usage-limit event (`resetsAt` epoch ms, or null if unknown). The latest event wins. */
   recordPlanLimit(resetsAt: number | null): void;
+  /** Where a run stands: `open` (reserved, not finished: a worker that died mid-run left it so), closed, or never reserved. */
+  status(runId: string): RunStatus;
   snapshot(scope: ScopePath): Snapshot;
 }
 
+export type RunStatus = 'open' | 'settled' | 'released' | 'lost' | 'unknown';
+
 export interface CostLedgerDeps {
   store: LedgerStore;
+  /** The `Principal.id` every row is written under (G17: the ledger is user-owned). */
+  ownerId: string;
   policy: () => CostPolicy;
   now: () => number;
   /** The start and end of the user's current day (time zone and DST are the caller's business). */
@@ -446,7 +452,7 @@ export function createCostLedger(deps: CostLedgerDeps): CostLedger {
       if (run.closed !== null) return { applied: false, chargedMicros: run.chargeMicros };
       const now = deps.now();
       const { kind, micros } = close(run, now);
-      tx.append({ at: now, runId, kind, micros, scopeKeys: run.reserve.scopeKeys, prKey: run.reserve.prKey, billing: run.reserve.billing, trigger: run.reserve.trigger });
+      tx.append({ ownerId: deps.ownerId, at: now, runId, kind, micros, scopeKeys: run.reserve.scopeKeys, prKey: run.reserve.prKey, billing: run.reserve.billing, trigger: run.reserve.trigger });
       return { applied: true, chargedMicros: micros };
     });
   }
@@ -458,7 +464,7 @@ export function createCostLedger(deps: CostLedgerDeps): CostLedger {
         if (runStates(entries).has(req.runId)) throw new Error(`Run "${req.runId}" already has a reservation.`);
         const admission = decide(req, entries);
         if (admission.kind === 'reserve') {
-          tx.append({ at: deps.now(), runId: req.runId, kind: 'reserve', micros: admission.reservedMicros, scopeKeys: scopeKeys(req.scope), prKey: req.prKey, billing: req.estimate.billing, trigger: req.trigger });
+          tx.append({ ownerId: deps.ownerId, at: deps.now(), runId: req.runId, kind: 'reserve', micros: admission.reservedMicros, scopeKeys: scopeKeys(req.scope), prKey: req.prKey, billing: req.estimate.billing, trigger: req.trigger });
         }
         return admission;
       });
@@ -484,7 +490,7 @@ export function createCostLedger(deps: CostLedgerDeps): CostLedger {
         const { run } = stateOf(tx, runId);
         if (run === undefined) throw new Error(`Unknown run "${runId}": it was never reserved.`);
         if (run.closed !== null) return;
-        tx.append({ at: deps.now(), runId, kind: 'adjust', note: 'lost', micros: run.reserve.micros, scopeKeys: run.reserve.scopeKeys, prKey: run.reserve.prKey, billing: run.reserve.billing, trigger: run.reserve.trigger });
+        tx.append({ ownerId: deps.ownerId, at: deps.now(), runId, kind: 'adjust', note: 'lost', micros: run.reserve.micros, scopeKeys: run.reserve.scopeKeys, prKey: run.reserve.prKey, billing: run.reserve.billing, trigger: run.reserve.trigger });
       });
     },
 
@@ -497,9 +503,15 @@ export function createCostLedger(deps: CostLedgerDeps): CostLedger {
 
     recordPlanLimit(resetsAt) {
       store.atomically((tx) => {
-        tx.append({ at: deps.now(), runId: '', kind: 'adjust', note: 'plan-limit', micros: 0, resetsAt, scopeKeys: ['global'], prKey: '', billing: 'subscription', trigger: 'unattended' });
+        tx.append({ ownerId: deps.ownerId, at: deps.now(), runId: '', kind: 'adjust', note: 'plan-limit', micros: 0, resetsAt, scopeKeys: ['global'], prKey: '', billing: 'subscription', trigger: 'unattended' });
       });
     },
+
+    status: (runId) =>
+      store.read((tx) => {
+        const run = runStates(tx.entries()).get(runId);
+        return run === undefined ? 'unknown' : (run.closed ?? 'open');
+      }),
 
     snapshot(scope) {
       return store.read((tx) => {
