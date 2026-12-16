@@ -19,7 +19,7 @@ Questions only the owner can answer, ranked by what they block and how soon. Eac
 | 2 | Constitution VII: criteria as data; fact providers and criteria operators are extension points | Constitution 1.5.0 |
 | 3 | Constitution X: a tagged proof per AC, Playwright by default, declared in `ac-proof.json` otherwise | Constitution 1.5.0, AGENTS.md |
 | 4 | Pull forward to M1: team p75 (#76), the write-path core (#54), the content check (#153), directory (#154, #155); F06 compares file content via the API until range-diff lands | #142, ROADMAP |
-| 6 | Identity in F01 (US5) and app teams in F02 (US5): the `directory` section | #143, #154, #155 |
+| 6 | Identity in F01 (US6) and app teams in F02 (US6): the `directory` section | #143, #154, #155 |
 | 9 | Activity log in F13 (US4, Transparency) | #143, #156 |
 | 12 | PM2 used unmodified (AGPL-3.0) behind the launcher; licence policy with `check:licences` and an SBOM | `docs/practices/dependencies-and-licences.md`, #151 |
 | 8 | Default engine is `claude -p` on the user's own login (most users have no API key). Unattended reviews run on it with a daily run cap, a "shares your plan" warning and a pause on usage limits; past the cap they wait. An API key is optional, never required | ADR-0015, ADR-0016, F09 |
