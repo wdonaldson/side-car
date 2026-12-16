@@ -12,6 +12,19 @@ PR Review Dash is a local-first app. It runs on your machine, keeps its data in 
 - **Agentic pre-review on your machine**: `claude -p` (or another engine) reviews each PR in its own git worktree against your local clone, so it can read the whole codebase without touching your checkout. Findings stay in the app until you choose to post them.
 - **Settings that cascade**: Global, then source, then org or project, then repo, with overrides at every level, including credentials (PAT files, SSH keys).
 
+## What this tool is, and what it is not
+
+PR Review Dash is a **helper tool**. Your repositories and the platforms that host them, GitHub and Azure DevOps, are the **systems of record**. Every pull request, review, vote, comment, policy and merge lives there and stays there.
+
+The app does not replace them. It is a harness for the load that comes from working across many systems, organisations, projects and repositories at once. It brings everything into one queue, ranks it, helps you review it, and sends your actions back to the platform. Things to know:
+
+- **The platform decides.** Branch policies, required reviewers, checks and permissions are enforced by GitHub and Azure DevOps, not by this app. If the two ever disagree, the platform is right.
+- **Your actions happen on the platform.** An approval, comment or merge made here is posted to GitHub or Azure DevOps under your own account, only when you click. You can always open the PR there and carry on.
+- **Local data is a working copy.** The SQLite file holds a cache of PRs plus your own notes, review progress, history and AI findings. Deleting it loses those notes and that history, but no pull request or review.
+- **Nothing changes for your team.** Colleagues who don't use the app see normal reviews and comments on the platform.
+
+The same statement is in the app under **About**.
+
 ## Foundations
 
 Two rules shape every feature. Anything that weakens them is a bug, not a trade-off.
