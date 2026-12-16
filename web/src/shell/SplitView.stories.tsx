@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AppFrame } from './AppFrame.js';
 import { QueueScreen } from './sample/QueueScreen.js';
 import { LONG_PRS, MANY_PRS, RTL_PRS, SampleTopBar } from './sample/sample.js';
@@ -29,7 +30,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ThreePanes: Story = { render: () => <QueueScreen storage={null} /> };
+export const ThreePanes: Story = {
+  render: () => <QueueScreen storage={null} />,
+  play: async ({ canvasElement }) => {
+    const handle = within(canvasElement).getByRole('separator', { name: 'Resize Views' });
+    handle.focus();
+    const before = Number(handle.getAttribute('aria-valuenow'));
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await expect(Number(handle.getAttribute('aria-valuenow'))).toBeGreaterThan(before);
+    await userEvent.keyboard('{Home}');
+    await expect(Number(handle.getAttribute('aria-valuenow'))).toBe(before);
+    await expect(within(canvasElement).getByRole('region', { name: 'Pull requests' }).getBoundingClientRect().width).toBeGreaterThanOrEqual(360);
+  },
+};
 
 export const LeftAndMiddle: Story = { render: () => <QueueScreen storage={null} panes="left-middle" /> };
 
@@ -52,21 +65,40 @@ export const RightToLeft: Story = {
 };
 
 export const Phone: Story = {
+  parameters: { layoutMode: 'narrow' },
   render: () => <QueueScreen storage={null} />,
   globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('separator')).toBeNull();
+    await userEvent.click(canvas.getAllByRole('option')[0] as HTMLElement);
+    await expect(canvas.getByRole('complementary', { name: 'Actions' })).toBeVisible();
+    await expect(canvas.getByLabelText('Pull requests', { selector: 'section' })).not.toBeVisible();
+  },
 };
 
 export const PhoneDetail: Story = {
+  parameters: { layoutMode: 'narrow' },
   render: () => <QueueScreen storage={null} initialPane="right" initialSelectedKey="1" />,
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
 export const TabletDrawerClosed: Story = {
+  parameters: { layoutMode: 'medium' },
   render: () => <QueueScreen storage={null} />,
   globals: { viewport: { value: 'tablet', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('separator')).toHaveLength(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
+    await expect(await canvas.findByRole('complementary', { name: 'Actions' })).toBeVisible(); // after the slide-in
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.getByLabelText('Actions', { selector: 'aside' })).not.toBeVisible());
+  },
 };
 
 export const TabletDrawerOpen: Story = {
+  parameters: { layoutMode: 'medium' },
   render: () => <QueueScreen storage={null} initialDrawerOpen initialSelectedKey="1" />,
   globals: { viewport: { value: 'tablet', isRotated: false } },
 };

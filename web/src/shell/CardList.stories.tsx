@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 import { CardList } from './CardList.js';
 import { EmptyState } from './states.js';
 import { LONG_PRS, MANY_PRS, PrCard, RTL_PRS, SAMPLE_PRS, type SamplePr } from './sample/sample.js';
@@ -24,7 +25,21 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const options = within(canvasElement).getAllByRole('option') as [HTMLElement, ...HTMLElement[]];
+    await userEvent.tab();
+    await expect(options[0]).toHaveFocus();
+    await userEvent.keyboard('j');
+    await expect(options[1]).toHaveFocus();
+    await expect(options[1]).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('k');
+    await expect(options[0]).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    await expect(options.at(-1)).toHaveFocus();
+    await expect(options[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
+};
 
 export const Selected: Story = { args: { selectedKey: '2' } };
 

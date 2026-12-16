@@ -1,49 +1,10 @@
-import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-
-const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
-const EVIDENCE = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/148';
+import { expect, test } from '@playwright/test';
+import { modeOf, noSidewaysScroll, open, shot, width } from './helpers.js';
 
 // The layout primitives (AppFrame, SplitView, Sheet, CardList) rendered with fixture data by the dev harness
 // the built web serves at /__dev/primitives/. Proves AC-F00-8.6: fluid at phone (390), tablet (768) and
 // desktop (1440), no sideways page scroll, dividers, focus-trapped sheet, 44 px targets, no axe violations.
-const open = async (page: Page, query = '') => {
-  await page.goto(`/__dev/primitives/?token=${token}${query}`);
-  await expect(page.getByRole('listbox', { name: 'Pull requests' }).or(page.getByRole('status')).first()).toBeVisible();
-};
-
-const modeOf = (page: Page): 'narrow' | 'medium' | 'wide' => {
-  const w = page.viewportSize()?.width ?? 0;
-  return w >= 1280 ? 'wide' : w >= 768 ? 'medium' : 'narrow';
-};
-
-// The page itself, and every scroll container the primitives make, must not scroll sideways; and no visible
-// pane may stick out of the viewport (a closed drawer is hidden, so it does not count).
-const noSidewaysScroll = async (page: Page) => {
-  const overflow = await page.evaluate(() => {
-    const doc = document.documentElement;
-    const visible = (el: HTMLElement) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
-    const panes = Array.from(document.querySelectorAll<HTMLElement>('.app-main, .split-pane, .sheet-body')).filter(visible);
-    return {
-      page: doc.scrollWidth - doc.clientWidth,
-      inner: Math.max(0, ...panes.map((el) => el.scrollWidth - el.clientWidth)),
-      outside: Math.max(0, ...panes.map((el) => Math.max(el.getBoundingClientRect().right - window.innerWidth, -el.getBoundingClientRect().left))),
-    };
-  });
-  expect(overflow.page).toBeLessThanOrEqual(0);
-  expect(overflow.inner).toBeLessThanOrEqual(0);
-  expect(overflow.outside).toBeLessThanOrEqual(0.5);
-};
-
-const width = async (page: Page, name: string) => (await page.getByRole('region', { name }).or(page.getByRole('complementary', { name })).first().boundingBox())?.width ?? 0;
-
-const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE === undefined) return;
-  mkdirSync(EVIDENCE, { recursive: true });
-  const viewport = testInfo.project.name.replace('shell-', '');
-  await page.screenshot({ path: `${EVIDENCE}/${name}-${viewport}.jpg`, type: 'jpeg', quality: 55 });
-};
 
 // No animation, so measured boxes are the settled ones.
 test.use({ reducedMotion: 'reduce' });

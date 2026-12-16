@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppFrame } from '../AppFrame.js';
 import { Sheet } from '../Sheet.js';
 import { LONG_PRS, MANY_PRS, SAMPLE_PRS, SampleTopBar, type SamplePr } from './sample.js';
+import { ComponentsGallery } from './ComponentsGallery.js';
 import { QueueScreen } from './QueueScreen.js';
 
 /**
@@ -31,7 +32,11 @@ export function PrimitivesPage() {
         />
       }
     >
-      <QueueScreen prs={prs} loading={cards === 'loading'} onMore={() => setSheet(true)} />
+      {params.get('view') === 'components' ? (
+        <ComponentsGallery />
+      ) : (
+        <QueueScreen prs={prs} loading={cards === 'loading'} onMore={() => setSheet(true)} />
+      )}
       <Sheet
         open={sheet}
         onClose={() => setSheet(false)}

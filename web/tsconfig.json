@@ -21,7 +21,8 @@
     "test",
     "vite.config.ts",
     ".storybook",
-    "__dev"
+    "__dev",
+    "vitest.stories.config.ts"
   ],
   "references": [
     {

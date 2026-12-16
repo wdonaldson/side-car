@@ -110,14 +110,18 @@
   width: var(--drawer-width);
   border-inline-start: var(--border-width) solid var(--line);
   box-shadow: var(--shadow);
+  /* Opening shows it at once (so focus can move in); closing hides it after the slide-out. */
   transition:
     transform var(--motion),
-    visibility var(--motion);
+    visibility 0s;
 }
 
 .split-view[data-mode='medium'] .split-right[data-open='false'] {
   visibility: hidden;
   transform: translateX(105%);
+  transition:
+    transform var(--motion),
+    visibility 0s linear var(--motion);
 }
 
 .split-view[data-mode='medium'] .split-right[data-open='false']:dir(rtl) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { BREAKPOINTS } from './layout-mode.js';
 import { LIMITS } from './split-math.js';
+import { TOOLTIP } from './Tooltip.js';
 
 const px = (name: string): number => {
   const m = new RegExp(`--${name}:\\s*(\\d+)px;`).exec(css);
@@ -26,6 +27,11 @@ describe('layout constants match the tokens', () => {
   it('breakpoints', () => {
     expect(BREAKPOINTS.medium).toBe(px('bp-medium'));
     expect(BREAKPOINTS.wide).toBe(px('bp-wide'));
+  });
+
+  it('tooltip spacing', () => {
+    expect(TOOLTIP.gap).toBe(px('tooltip-gap'));
+    expect(TOOLTIP.margin).toBe(px('tooltip-margin'));
   });
 
   it('the touch target is 44px', () => {

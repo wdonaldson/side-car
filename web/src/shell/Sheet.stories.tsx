@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState, type ReactNode } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
 import { Sheet } from './Sheet.js';
 import { EmptyState, LoadingRows } from './states.js';
 
@@ -43,6 +44,15 @@ type Story = StoryObj<typeof meta>;
 const options = ['Approve', 'Request changes', 'Assign reviewer', 'Snooze for a day', 'Open in the platform'];
 
 export const Default: Story = {
+  play: async () => {
+    const dialog = await within(document.body).findByRole('dialog', { name: 'Actions' });
+    for (let i = 0; i < 9; i += 1) {
+      await userEvent.tab();
+      await expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await userEvent.keyboard('{Escape}');
+    await expect(within(document.body).queryByRole('dialog')).toBeNull();
+  },
   render: () => (
     <Demo title="Actions">
       <div style={{ display: 'grid', gap: 'var(--space-2)' }}>
@@ -124,10 +134,12 @@ export const RightToLeft: Story = {
 
 export const Phone: Story = {
   ...Default,
+  parameters: { layoutMode: 'narrow' },
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
 export const Tablet: Story = {
   ...Default,
+  parameters: { layoutMode: 'medium' },
   globals: { viewport: { value: 'tablet', isRotated: false } },
 };
