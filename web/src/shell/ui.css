@@ -235,9 +235,213 @@
   overflow: hidden;
 }
 
+/* Toggle: the whole row is the target. */
+.ui-toggle-row {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ui-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ui-toggle:hover {
+  background: var(--hover);
+}
+
+.ui-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ui-toggle__label {
+  overflow-wrap: anywhere;
+}
+
+.ui-toggle__track {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  inline-size: var(--toggle-width);
+  block-size: var(--toggle-height);
+  padding: calc((var(--toggle-height) - var(--toggle-thumb)) / 2);
+  border-radius: var(--toggle-height);
+  background: var(--muted);
+  transition: background var(--motion);
+}
+
+.ui-toggle__thumb {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--toggle-thumb);
+  block-size: var(--toggle-thumb);
+  border-radius: var(--radius-round);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  line-height: 1;
+  transition: transform var(--motion);
+}
+
+.ui-toggle[aria-checked='true'] .ui-toggle__track {
+  background: var(--accent);
+}
+
+.ui-toggle[aria-checked='true'] .ui-toggle__thumb {
+  transform: translateX(calc(var(--toggle-width) - var(--toggle-height)));
+}
+
+[dir='rtl'] .ui-toggle[aria-checked='true'] .ui-toggle__thumb {
+  transform: translateX(calc(-1 * (var(--toggle-width) - var(--toggle-thumb) - 2 * (var(--toggle-height) - var(--toggle-thumb)) / 2)));
+}
+
+.ui-toggle__hint {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+/* Popover and menu */
+.ui-popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  min-inline-size: min(var(--popover-min), calc(100vw - 2 * var(--tooltip-margin)));
+  max-inline-size: min(var(--popover-max), calc(100vw - 2 * var(--tooltip-margin)));
+  max-block-size: calc(100vh - 2 * var(--tooltip-margin));
+  overflow: auto;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+
+.ui-popover:focus {
+  outline: none;
+}
+
+.ui-menu {
+  display: grid;
+}
+
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--menu-item-compact);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ui-menu-item:hover,
+.ui-menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.ui-menu-item--danger {
+  color: var(--danger);
+}
+
+.ui-menu-item[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Rows are 44 px on touch and on the phone and tablet layouts, and in the sheet. */
+@media (pointer: coarse) {
+  .ui-menu-item {
+    min-block-size: var(--target);
+  }
+}
+
+[data-mode='narrow'] .ui-menu-item,
+[data-mode='medium'] .ui-menu-item,
+.ui-menu--sheet .ui-menu-item {
+  min-block-size: var(--target);
+}
+
+/* Error state */
+.ui-error {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-5) var(--space-3);
+  border: var(--border-width) solid var(--danger);
+  border-radius: var(--radius-2);
+  background: var(--danger-bg);
+  color: var(--fg);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ui-error[data-tone='warning'] {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.ui-error > .ui-icon {
+  color: var(--danger);
+  inline-size: calc(var(--icon-size) * 1.5);
+  block-size: calc(var(--icon-size) * 1.5);
+}
+
+.ui-error[data-tone='warning'] > .ui-icon {
+  color: var(--warning);
+}
+
+.ui-error__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ui-error__hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ui-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton > span,
   .ui-spin {
     animation: none;
+  }
+
+  .ui-toggle__track,
+  .ui-toggle__thumb {
+    transition: none;
   }
 }

@@ -16,8 +16,20 @@ const preview: Preview = {
     },
     a11y: { test: 'error' },
   },
-  initialGlobals: { theme: 'light', viewport: { value: 'desktop', isRotated: false } },
+  initialGlobals: { theme: 'light', brand: 'default', viewport: { value: 'desktop', isRotated: false } },
   globalTypes: {
+    brand: {
+      description: 'Brand pack (the sample client pack restyles the accent, selection and top bar)',
+      toolbar: {
+        title: 'Brand pack',
+        icon: 'paintbrush',
+        items: [
+          { value: 'default', title: 'PR Review Dash' },
+          { value: 'contoso', title: 'Contoso Code Review (sample client pack)' },
+        ],
+        dynamicTitle: true,
+      },
+    },
     theme: {
       description: 'Colour theme (tokens.css)',
       toolbar: {
@@ -34,9 +46,14 @@ const preview: Preview = {
   decorators: [
     (Story, context) => {
       const theme = context.globals['theme'] === 'dark' ? 'dark' : 'light';
+      const brand = context.globals['brand'] === 'contoso' ? 'contoso' : 'default';
       useEffect(() => {
         document.documentElement.dataset['theme'] = theme;
       }, [theme]);
+      useEffect(() => {
+        if (brand === 'default') Reflect.deleteProperty(document.documentElement.dataset, 'brand');
+        else document.documentElement.dataset['brand'] = brand;
+      }, [brand]);
       // A story can pin the layout (parameters.layoutMode) so it renders the same whatever size the preview is.
       const pinned = context.parameters['layoutMode'] as LayoutMode | undefined;
       return pinned === undefined ? (

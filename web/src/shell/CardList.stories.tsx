@@ -41,7 +41,7 @@ export const Default: Story = {
   },
 };
 
-export const Selected: Story = { args: { selectedKey: '2' } };
+export const Selected: Story = { tags: ['snapshot'], args: { selectedKey: '2' } };
 
 export const Loading: Story = { args: { loading: true, loadingCount: 4 } };
 

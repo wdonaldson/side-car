@@ -22,7 +22,9 @@
     "vite.config.ts",
     ".storybook",
     "__dev",
-    "vitest.stories.config.ts"
+    "vitest.stories.config.ts",
+    "playwright.visual.config.ts",
+    "visual"
   ],
   "references": [
     {

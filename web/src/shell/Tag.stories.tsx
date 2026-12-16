@@ -22,6 +22,7 @@ export const Default: Story = {};
 
 /** Every tone carries text; colour is never the only signal. */
 export const Tones: Story = {
+  tags: ['snapshot'],
   render: () => (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
       <Tag>Needs review</Tag>

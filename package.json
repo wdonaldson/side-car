@@ -23,6 +23,7 @@
     "storybook": "npm run storybook -w @prdash/web",
     "build-storybook": "npm run build-storybook -w @prdash/web",
     "test:stories": "npm run test:stories -w @prdash/web",
+    "test:visual": "npm run test:visual -w @prdash/web",
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",

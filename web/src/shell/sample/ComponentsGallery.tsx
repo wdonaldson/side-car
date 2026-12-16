@@ -1,10 +1,27 @@
 import { Button, IconButton } from '../Button.js';
 import { Icon, ICON_NAMES } from '../Icon.js';
+import { Menu } from '../Menu.js';
+import { Popover } from '../Popover.js';
+import { ErrorState } from '../states.js';
+import { Toggle } from '../Toggle.js';
+import { useState } from 'react';
 import { Tag } from '../Tag.js';
 import { Tooltip } from '../Tooltip.js';
 import './sample.css';
 
-/** Every button, tag, tooltip and icon in one page, for the e2e proof and the evidence screenshots. */
+function Switches() {
+  const [a, setA] = useState(false);
+  const [b, setB] = useState(true);
+  return (
+    <div className="sample-stack">
+      <Toggle checked={a} onChange={setA} label="Review my PRs automatically" hint="Runs on this machine only." />
+      <Toggle checked={b} onChange={setB} label="Show closed PRs in History" />
+      <Toggle checked={false} onChange={() => undefined} label="Notify about new PRs" disabled />
+    </div>
+  );
+}
+
+/** Every button, tag, tooltip, icon, switch, menu, popover and error state in one page, for the e2e proof and the evidence screenshots. */
 export function ComponentsGallery() {
   return (
     <div className="sample-stack gallery">
@@ -57,6 +74,40 @@ export function ComponentsGallery() {
           Waiting on a reviewer from the billing reconciliation platform team for more than two working weeks
         </Tag>
       </div>
+      <h2>Switches</h2>
+      <Switches />
+      <h2>Menus and popovers</h2>
+      <div className="gallery-row">
+        <Menu
+          label="PR actions"
+          trigger={(p) => (
+            <Button {...p} icon="more">
+              Actions
+            </Button>
+          )}
+          items={[
+            { id: 'snooze', label: 'Snooze until tomorrow', icon: 'stale', onSelect: () => undefined },
+            { id: 'open', label: 'Open in GitHub', icon: 'external', onSelect: () => undefined },
+            { id: 'merge', label: 'Merge when ready', disabled: true, onSelect: () => undefined },
+            { id: 'drop', label: 'Remove from my queue', icon: 'close', danger: true, onSelect: () => undefined },
+          ]}
+        />
+        <Popover
+          label="Filters"
+          trigger={(p) => (
+            <Button {...p} icon="settings">
+              Filters
+            </Button>
+          )}
+        >
+          <Switches />
+        </Popover>
+      </div>
+      <h2>Error states</h2>
+      <ErrorState title="Could not load pull requests" hint="Nothing was changed. Try again in a moment.">
+        <Button variant="primary">Retry</Button>
+      </ErrorState>
+      <ErrorState tone="warning" title="You are offline" hint="Showing the list from 14 minutes ago." />
       <h2>Icons</h2>
       <ul className="gallery-icons">
         {ICON_NAMES.map((name) => (

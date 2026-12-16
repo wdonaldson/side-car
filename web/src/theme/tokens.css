@@ -16,6 +16,7 @@
 
   --radius-1: 6px;
   --radius-2: 10px;
+  --radius-round: 50%;
   --border-width: 1px;
   --focus-width: 3px;
   --handle-width: 3px;
@@ -41,6 +42,12 @@
   --tooltip-max: 280px;
   --tooltip-gap: 8px;
   --tooltip-margin: 8px;
+  --popover-min: 12rem;
+  --popover-max: 22rem;
+  --menu-item-compact: 2.25rem;
+  --toggle-width: 2.75rem;
+  --toggle-height: 1.75rem;
+  --toggle-thumb: 1.25rem;
 
   /* Layout breakpoints. CSS cannot read these in a media query; the layout code reads them from
      here in tests and from `layout-mode.ts`, which a test keeps in step. */
@@ -50,6 +57,7 @@
   --z-bar: 10;
   --z-drawer: 20;
   --z-sheet: 30;
+  --z-popover: 35;
   --z-tooltip: 40;
 
   --motion: 160ms;
@@ -157,4 +165,35 @@ body {
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* Sample client brand pack ("Contoso Code Review", F16): restyles the accent, the selection and the top bar only.
+   Status colours keep their meaning. Light is the base; dark applies with the dark theme, explicit or from the system. */
+:root[data-brand='contoso'] {
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --selection: #e7f6f4;
+  --selection-line: #0f766e;
+  --bar-bg: #0b3b3a;
+  --bar-fg: #e6f4f2;
+}
+
+:root[data-theme='dark'][data-brand='contoso'] {
+  --accent: #19c7ba;
+  --accent-ink: #0d1117;
+  --selection: #143631;
+  --selection-line: #19c7ba;
+  --bar-bg: #0b2a29;
+  --bar-fg: #e6f4f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-brand='contoso']:not([data-theme='light']) {
+    --accent: #19c7ba;
+    --accent-ink: #0d1117;
+    --selection: #143631;
+    --selection-line: #19c7ba;
+    --bar-bg: #0b2a29;
+    --bar-fg: #e6f4f2;
+  }
 }

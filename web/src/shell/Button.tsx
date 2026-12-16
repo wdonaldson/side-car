@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
 import { Icon, type IconName } from './Icon.js';
 import './ui.css';
 
 export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'danger';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   icon?: IconName;
   /** A request is running: the button shows a spinner, keeps its label and ignores clicks (it stays focusable). */
@@ -33,6 +34,7 @@ export function Button({ variant = 'default', icon, loading = false, children, o
 }
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> {
+  ref?: Ref<HTMLButtonElement>;
   icon: IconName;
   /** What the button does; spoken, and the text of its tooltip when wrapped in one. */
   label: string;

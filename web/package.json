@@ -9,7 +9,8 @@
     "build:watch": "vite build --watch",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build -o dist/storybook",
-    "test:stories": "vitest run --config vitest.stories.config.ts"
+    "test:stories": "vitest run --config vitest.stories.config.ts",
+    "test:visual": "npm run build-storybook && playwright test -c playwright.visual.config.ts"
   },
   "dependencies": {
     "@prdash/shared": "^0.0.0",

@@ -31,6 +31,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ThreePanes: Story = {
+  tags: ['snapshot'],
   render: () => <QueueScreen storage={null} />,
   play: async ({ canvasElement }) => {
     const handle = within(canvasElement).getByRole('separator', { name: 'Resize Views' });
@@ -98,6 +99,7 @@ export const TabletDrawerClosed: Story = {
 };
 
 export const TabletDrawerOpen: Story = {
+  tags: ['snapshot'],
   parameters: { layoutMode: 'medium' },
   render: () => <QueueScreen storage={null} initialDrawerOpen initialSelectedKey="1" />,
   globals: { viewport: { value: 'tablet', isRotated: false } },
