@@ -97,6 +97,15 @@ describe('traceability report @AC-F00-8.3', () => {
       expect(problems[0]).toMatch(/e2e\/a\/b\.spec\.ts: tag @AC-F90-7\.7 names an AC that no pulled spec defines\. Fix:/);
     });
 
+    it('says "not pulled through spec-kit" when a tag or declaration names a feature that has no spec', () => {
+      const tag = checkAc({ ...base, tags: [{ id: acId('F91-1.1'), file: 'e2e/a/b.spec.ts' }] });
+      expect(tag.problems[0]).toMatch(/e2e\/a\/b\.spec\.ts: tag @AC-F91-1\.1 names feature F91, which is not pulled through spec-kit \(there is no specs\/091-\*\/spec\.md\)\. Fix: run \/speckit-github-pull F91/);
+      const decl = checkAc({ ...base, declared: [{ id: acId('F91-1.1'), kind: 'check', ref: 'check:x', file: 'ac-proof.json' }] });
+      expect(decl.problems[0]).toMatch(/AC-F91-1\.1 is declared but its feature F91 is not pulled through spec-kit \(run \/speckit-github-pull F91\)/);
+      // A pulled feature with a wrong id keeps the plain message.
+      expect(checkAc({ ...base, tags: [{ id: acId('F90-7.7'), file: 'e2e/a/b.spec.ts' }] }).problems[0]).not.toMatch(/spec-kit/);
+    });
+
     it('fails on a declaration that names an AC no spec defines', () => {
       const { problems } = checkAc({ ...base, declared: [{ id: acId('F90-7.7'), kind: 'check', ref: 'check:x', file: 'ac-proof.json' }] });
       expect(problems[0]).toMatch(/ac-proof\.json: AC-F90-7\.7 is declared but no pulled spec defines it/);

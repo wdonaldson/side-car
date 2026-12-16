@@ -102,6 +102,15 @@ export function checkAc(input: {
 }): Report {
   const problems: string[] = [];
   const known = new Set(input.acs.map((a) => a.id));
+  // A feature is pulled through spec-kit when specs/<0nn>-*/spec.md exists: F01 is specs/001-*, F18 is specs/018-*.
+  const pulled = new Set(input.acs.map((a) => /specs\/\d(\d{2})-/.exec(a.spec)?.[1]).filter((n): n is string => n !== undefined).map((n) => `F${n}`));
+  /** Why an AC id has no spec: its whole feature was never pulled (build it through spec-kit first), or the id is wrong. */
+  const unknownAc = (id: string): string => {
+    const feature = /^AC-(F\d{2})-/.exec(id)?.[1];
+    return feature !== undefined && !pulled.has(feature)
+      ? `names feature ${feature}, which is not pulled through spec-kit (there is no specs/0${feature.slice(1)}-*/spec.md). Fix: run /speckit-github-pull ${feature} and build from its tasks, then tag the tests`
+      : 'names an AC that no pulled spec defines. Fix: correct the tag, or pull the spec that defines it (specs/<feature>/spec.md)';
+  };
   const proofs = new Map<string, Proof[]>();
   const add = (id: string, proof: Proof): void => {
     const list = proofs.get(id) ?? [];
@@ -111,13 +120,15 @@ export function checkAc(input: {
 
   for (const t of input.tags) {
     if (!known.has(t.id)) {
-      problems.push(`${t.file}: tag @${t.id} names an AC that no pulled spec defines. Fix: correct the tag, or pull the spec that defines it (specs/<feature>/spec.md).`);
+      problems.push(`${t.file}: tag @${t.id} ${unknownAc(t.id)}.`);
     } else add(t.id, { kind: t.file.startsWith('e2e/') ? 'e2e' : 'unit', ref: t.file });
   }
 
   for (const d of input.declared) {
     if (!known.has(d.id)) {
-      problems.push(`${d.file}: ${d.id} is declared but no pulled spec defines it. Fix: correct the id, or remove the entry.`);
+      const feature = /^AC-(F\d{2})-/.exec(d.id)?.[1] ?? '';
+      const why = pulled.has(feature) ? 'no pulled spec defines it' : `its feature ${feature} is not pulled through spec-kit (run /speckit-github-pull ${feature})`;
+      problems.push(`${d.file}: ${d.id} is declared but ${why}. Fix: correct the id, or remove the entry.`);
       continue;
     }
     if (d.kind === 'check') {

@@ -34,6 +34,7 @@
     "check:adrs": "tsx scripts/check-adrs.ts",
     "check:ac": "tsx scripts/check-ac.ts",
     "check:docs": "tsx scripts/check-docs.ts",
+    "check:speckit": "tsx scripts/check-speckit.ts",
     "check:deps": "tsx scripts/gen-depcruise.ts --check && depcruise server web packages mocks --config .dependency-cruiser.cjs",
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
     "check:secrets": "tsx scripts/check-secrets.ts",

@@ -13,7 +13,7 @@ PR Review Dash is a local-first app that makes reviewing pull requests from GitH
 
 ## Hard rules (and what enforces each)
 
-- **One issue, one topic, one PR.** Title `<summary> (#N)`, body says `Closes #N`. Claim with a draft PR before writing code; the lowest-numbered open PR for an issue wins. Look at open PRs first. `pr-checks.yml`, `claim.yml`.
+- **One issue, one topic, one PR.** Title `<summary> (#N)`, body says `Closes #N`. Claim with a draft PR before writing code; the lowest-numbered open PR for an issue wins. Look at open PRs first. Every epic/feature build runs through spec-kit: a PR that changes section code names its task (`T012`) from a pulled `specs/<NNN>-*/tasks.md` and that task's issue, or for a bug `Bug: AC-Fnn-x.y` (docs, specs, skills, mocks, packages, scripts and CI are exempt by path). `pr-checks.yml` (`scripts/check-speckit.ts`), `claim.yml`.
 - **GitHub holds the scope; the loop closes there.** Never change a feature's scope or acceptance criteria in a file alone: raise it on the epic (`needs-decision`). Every task in `tasks.md` is a sub-issue (`/speckit-github-sync`); tasks close when their PR merges (`Closes #N`); bugs are filed as `type:bug` issues under the epic. Constitution III.
 - **The spec moves with the code.** A PR that changes behaviour updates `specs/<NNN-feature>/spec.md` in the same PR. `npm run check:docs` covers AC owners and Markdown links; the spec rule itself is a review rule.
 - **An approval means a person read the change.** Approve unlocks only after every changed file is viewed; no approve from a list or card without that; bulk approve only for human-authored, low-risk PRs with every file viewed, capped at 5. README "Foundations". UI tests.
