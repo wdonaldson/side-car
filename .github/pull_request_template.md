@@ -14,7 +14,9 @@ Copy the issue's checklist and tick what this PR meets.
 
 ## Spec and docs
 
-- [ ] Spec updated in `docs/features/` (behaviour and status table), or no behaviour changed
+- [ ] `specs/<NNN-feature>/spec.md` and `tasks.md` updated, or no behaviour changed
+- [ ] `/speckit-github-sync` run: every task is a sub-issue, any bug found is filed
+- [ ] No scope change outside the epic (raise it on the epic instead)
 - [ ] Architecture or ADR updated, or not needed
 - Changes a default: no
   <!-- or: yes - <what>, and where the old behaviour is kept -->

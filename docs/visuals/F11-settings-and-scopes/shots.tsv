@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+settings-global.png	1440x900	#tab=settings&scope=global&stab=focus	Settings at Global: the simple scope tree (Global and repos)
+settings-repo-override.png	1440x900	#tab=settings&scope=gh/contoso/docs-site&stab=agent	A repo scope: inherited versus overridden values, Override and Reset
+settings-advanced-tree.png	1440x900	#tab=settings&scope=global&stab=agent&adv=1	Advanced: the full tree (Global → source → org/project → repo)

@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+queue-agent-authored.png	1440x900	#view=agent	Agent-authored PRs: the agent and the directing human ("for <name>") in the Author column
+queue-unowned.png	1440x900	#view=unowned	Unowned agent PRs, with Assign owner
+provenance-panel.png	1440x900	#view=agent&sel=11&at=text:Ranking and provenance	The action column's ranking and provenance section for an agent PR

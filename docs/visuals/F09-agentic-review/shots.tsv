@@ -1,0 +1,5 @@
+# file	size	deep link	caption
+review-ai-findings.png	1440x900	#review=1&at=text:AI review	AI review section: state, advisory note, acted-on rate and findings
+settings-review-agent.png	1440x900	#tab=settings&scope=global&stab=agent	Settings → Review agent: engine, models per risk tier, prompt preset
+settings-local-code.png	1440x900	#tab=settings&scope=global&stab=local	Settings → Local code and worktrees
+settings-limits.png	1440x900	#tab=settings&scope=global&stab=limits	Settings → Limits and budget

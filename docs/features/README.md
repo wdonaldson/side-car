@@ -1,35 +1,35 @@
-# Feature specs
+# Features
 
-Each spec is the source of truth for what a feature does. Issues implement slices of a spec; a PR that changes behaviour updates its spec in the same PR. Each spec's epic issue lists its slices and their status.
+**The GitHub project is the source of truth for scope and outstanding work.** Each feature is an epic issue whose body is its definition: problem, user stories, walkthrough visuals, behaviour, Given/When/Then acceptance criteria with stable IDs (`AC-F03-1.2`), edge cases, platform notes and success measures. Its sub-issues are the work still to do. See them on the [project board](https://github.com/users/wdonaldson/projects/1).
 
-| ID | Feature | Milestone | Epic |
-|---|---|---|---|
-| [F01](F01-sources-and-sync.md) | Sources and sync (GitHub and Azure DevOps connectors) | M1 | [#2](https://github.com/wdonaldson/pr-review-dash/issues/2) |
-| [F02](F02-full-queue-and-ranking.md) | Full queue and ranking | M1 | [#3](https://github.com/wdonaldson/pr-review-dash/issues/3) |
-| [F03](F03-focus.md) | Focus: raised, code owner, mentioned, your PRs | M1, M3 | [#4](https://github.com/wdonaldson/pr-review-dash/issues/4) |
-| [F04](F04-provenance-and-ownership.md) | Provenance and ownership (agent PRs) | M1 | [#5](https://github.com/wdonaldson/pr-review-dash/issues/5) |
-| [F05](F05-merge-readiness-and-actions.md) | Merge readiness, PR actions, Open in source | M1, M2 | [#6](https://github.com/wdonaldson/pr-review-dash/issues/6) |
-| [F06](F06-in-app-review.md) | In-app review: diff, comments, submit, since my last review | M2 | [#7](https://github.com/wdonaldson/pr-review-dash/issues/7) |
-| [F07](F07-conversations.md) | Conversations and replies waiting on me | M2 | [#8](https://github.com/wdonaldson/pr-review-dash/issues/8) |
-| [F08](F08-bulk-actions.md) | Grouping and bulk actions | M4 | [#9](https://github.com/wdonaldson/pr-review-dash/issues/9) |
-| [F09](F09-agentic-review.md) | Agentic review: engines, worktrees, prompts, findings | M3, M4 | [#10](https://github.com/wdonaldson/pr-review-dash/issues/10) |
-| [F10](F10-auto-review-rules.md) | Auto-detect and auto-review rules | M3 | [#11](https://github.com/wdonaldson/pr-review-dash/issues/11) |
-| [F11](F11-settings-and-scopes.md) | Settings and scoped overrides | M1, M4 | [#12](https://github.com/wdonaldson/pr-review-dash/issues/12) |
-| [F12](F12-credentials.md) | Credentials: PAT files, SSH keys, overrides | M1, M4 | [#13](https://github.com/wdonaldson/pr-review-dash/issues/13) |
-| [F13](F13-local-storage.md) | Local storage (SQLite) and the local service | M1 | [#14](https://github.com/wdonaldson/pr-review-dash/issues/14) |
-| [F14](F14-team-health.md) | Team health and the pilot | M5 | [#15](https://github.com/wdonaldson/pr-review-dash/issues/15) |
-| [F15](F15-notifications.md) | Notifications, nudges and digest | M5 | [#16](https://github.com/wdonaldson/pr-review-dash/issues/16) |
+Code is built through [spec-kit](https://github.com/github/spec-kit): `/speckit-github-pull <epic>` copies a feature into `specs/<NNN-feature>/` for planning and implementation, and `/speckit-github-sync` closes the loop back to GitHub. The [development model](../development-model.md#from-epic-to-code-spec-kit) has the whole flow; the [constitution](../../.specify/memory/constitution.md) has the rules.
 
-## Writing a spec
+| ID | Feature (epic) | Milestones | Visuals | Execution spec |
+|---|---|---|---|---|
+| F00 | [Architecture foundation](https://github.com/wdonaldson/pr-review-dash/issues/101) | M0 | — | `specs/000-…` once pulled |
+| F01 | [Sources and sync](https://github.com/wdonaldson/pr-review-dash/issues/2) | M1 | [visuals](../visuals/F01-sources-and-sync/) | `specs/001-…` once pulled |
+| F02 | [Full queue and ranking](https://github.com/wdonaldson/pr-review-dash/issues/3) | M1 | [visuals](../visuals/F02-full-queue-and-ranking/) | `specs/002-…` once pulled |
+| F03 | [Focus](https://github.com/wdonaldson/pr-review-dash/issues/4) | M1, M3 | [visuals](../visuals/F03-focus/) | `specs/003-…` once pulled |
+| F04 | [Provenance and ownership](https://github.com/wdonaldson/pr-review-dash/issues/5) | M1 | [visuals](../visuals/F04-provenance-and-ownership/) | `specs/004-…` once pulled |
+| F05 | [Merge readiness and PR actions](https://github.com/wdonaldson/pr-review-dash/issues/6) | M1, M2 | [visuals](../visuals/F05-merge-readiness-and-actions/) | `specs/005-…` once pulled |
+| F06 | [In-app review](https://github.com/wdonaldson/pr-review-dash/issues/7) | M2 | [visuals](../visuals/F06-in-app-review/) | `specs/006-…` once pulled |
+| F07 | [Conversations](https://github.com/wdonaldson/pr-review-dash/issues/8) | M2 | [visuals](../visuals/F07-conversations/) | `specs/007-…` once pulled |
+| F08 | [Grouping and bulk actions](https://github.com/wdonaldson/pr-review-dash/issues/9) | M4 | [visuals](../visuals/F08-bulk-actions/) | `specs/008-…` once pulled |
+| F09 | [Agentic review](https://github.com/wdonaldson/pr-review-dash/issues/10) | M3, M4 | [visuals](../visuals/F09-agentic-review/) | `specs/009-…` once pulled |
+| F10 | [Auto-detect and auto-review rules](https://github.com/wdonaldson/pr-review-dash/issues/11) | M3 | [visuals](../visuals/F10-auto-review-rules/) | `specs/010-…` once pulled |
+| F11 | [Settings and scoped overrides](https://github.com/wdonaldson/pr-review-dash/issues/12) | M1, M4 | [visuals](../visuals/F11-settings-and-scopes/) | `specs/011-…` once pulled |
+| F12 | [Credentials](https://github.com/wdonaldson/pr-review-dash/issues/13) | M1, M4 | [visuals](../visuals/F12-credentials/) | `specs/012-…` once pulled |
+| F13 | [Local storage and local service](https://github.com/wdonaldson/pr-review-dash/issues/14) | M1 | [visuals](../visuals/F13-local-storage/) | `specs/013-…` once pulled |
+| F14 | [Team health and pilot](https://github.com/wdonaldson/pr-review-dash/issues/15) | M5 | [visuals](../visuals/F14-team-health/) | `specs/014-…` once pulled |
+| F15 | [Notifications, nudges and digest](https://github.com/wdonaldson/pr-review-dash/issues/16) | M5 | [visuals](../visuals/F15-notifications/) | `specs/015-…` once pulled |
+| F16 | [Theming and brand packs](https://github.com/wdonaldson/pr-review-dash/issues/113) | M1, M2, M4 | [visuals](../visuals/F16-theming/) | `specs/016-…` once pulled |
 
-Use these sections:
-- the header block: milestone, status, prototype;
-- Problem;
-- User stories;
-- Behaviour;
-- Acceptance criteria (a checklist);
-- Platform notes, if GitHub and ADO differ;
-- Out of scope;
-- Open questions.
+F00 comes first: no feature work starts until its architecture decisions are accepted.
 
-Status is one of Draft, Specified, In progress, Shipped (with the release). `skills/prdash-specs/SKILL.md` has the details.
+## Changing a feature
+
+- **Scope** (what it does, its acceptance criteria): edit the epic. Raise it on the epic with `needs-decision` if you are not the owner. Acceptance-criterion IDs are never reused for a different meaning; retire an ID rather than repurpose it.
+- **Visuals**: change the walkthrough (`docs/learn/review-queue.html`), list the shot in `docs/visuals/<Fnn-feature>/shots.tsv`, and run `scripts/shoot-visuals.sh docs/visuals/<Fnn-feature>`.
+- **How it is built**: in `specs/<NNN-feature>/` (plan, tasks), in the PR that builds it.
+
+Until December 2026 the specs lived here as `Fnn-*.md` files; git history has them.

@@ -9,7 +9,7 @@ description: Use when building or changing a view, panel, keyboard shortcut, the
 - **Foundations first** (README): Approve unlocks only after every file is viewed; no Approve on Focus cards; every public action confirms who sees it; never show "AI clean"; always show the AI state.
 - **Top nav:** Focus, Full queue, Team health, then Settings (gear). Settings and admin never live in the action column or a page header.
 - **Action column:** actions first, then short status sections. Deep configuration belongs in Settings, linked with "Repo settings".
-- **Open in GitHub / Azure DevOps ↗** on every PR surface ([F05](../../docs/features/F05-merge-readiness-and-actions.md)). Always opens a new tab.
+- **Open in GitHub / Azure DevOps ↗** on every PR surface ([F05](https://github.com/wdonaldson/pr-review-dash/issues/6)). Always opens a new tab.
 - **Editors** (review, reply, line comment) are multi-line, resizable, keep unsent text across re-renders and restarts, and send with `⌘↵` / `Ctrl+↵`.
 - **Keyboard:** every common action has a key, and the footer shows the keys for the current screen. Typing in a field never triggers a shortcut.
 - **Both platforms:** use the platform's own word where it matters (Merge versus Complete, Labels versus Tags), and the neutral word elsewhere.

@@ -7,7 +7,7 @@ body:
     id: spec
     attributes:
       label: Spec
-      description: Link to the spec section this implements (docs/features/Fnn-...md#section)
+      description: The epic and the acceptance-criterion IDs this implements (for example #4, AC-F03-1.2)
     validations:
       required: true
   - type: textarea

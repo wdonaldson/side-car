@@ -47,7 +47,8 @@ Short version:
 Planning and prototype. Nothing is installable yet. See [ROADMAP.md](ROADMAP.md) and the [project board](https://github.com/users/wdonaldson/projects/1).
 
 - Interactive walkthrough: [docs/learn/](docs/learn/README.md). A clickable version of the app with sample data, for learning the workflow and for reviewing the design. Download `review-queue.html` and open it in a browser.
-- Feature specs: [docs/features/](docs/features/README.md)
+- Features: one epic each on the [project board](https://github.com/users/wdonaldson/projects/1), indexed in [docs/features/](docs/features/README.md), with walkthrough visuals and acceptance criteria
+- How features are built: [spec-kit](https://github.com/github/spec-kit) against [the constitution](.specify/memory/constitution.md) ([flow](docs/development-model.md#from-epic-to-code-spec-kit))
 - Architecture: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
 - How we build it (with humans and coding agents): [docs/development-model.md](docs/development-model.md)

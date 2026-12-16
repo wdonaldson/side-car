@@ -13,7 +13,7 @@ description: Use when changing the SQLite schema, writing a migration, adding a 
   - `globalOnly: true|false`;
   - `secret: false`. Secret values are never settings; only references are.
 
-  Adding a key means adding it to the registry, the Settings UI, and the spec's list in [F11](../../docs/features/F11-settings-and-scopes.md).
+  Adding a key means adding it to the registry, the Settings UI, and the spec's list in [F11](https://github.com/wdonaldson/pr-review-dash/issues/12).
 - **Resolve every read** with `settings.get(key, scope)`, which walks from the repo up to Global ([ADR-0006](../../docs/adr/0006-settings-scope-cascade.md)). Writes go to exactly one scope. Global-only keys reject non-Global writes.
 - **Export** includes settings, overrides, prompts and rules; never secrets. A test checks this against the registry.
 - **Retention** jobs delete old runs and events by the retention setting, in batches.

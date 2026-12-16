@@ -4,7 +4,7 @@
 
 Use it to:
 - **learn the review workflow** before you use the real app. The [onboarding guide](../onboarding.md) walks through it screen by screen;
-- **try ideas and give feedback** on the design. It is the visual reference for the [feature specs](../features/README.md); where the two differ, the spec wins.
+- **try ideas and give feedback** on the design. It is the visual reference for the [features](../features/README.md): each epic carries screenshots from it (`docs/visuals/`). Where a picture and an acceptance criterion differ, the criterion wins.
 
 Nothing you click here reaches GitHub or Azure DevOps. Votes, comments and merges only change the sample data in your browser tab, and reloading resets everything.
 
@@ -37,6 +37,14 @@ The docs link straight to a screen by adding a `#` fragment to the file's addres
 | `#bulk=5,6,7,2&act=approve` | The bulk approve check for those PRs |
 | `#tab=settings&scope=global&stab=focus` | A Settings tab at a scope (`&adv=1` shows all levels) |
 | `#tab=health` | Team health |
+| `#sel=4` | Full queue with PR 4 selected |
+| `#ff=owner` | Focus filtered to one reason (`requested`, `raised`, `owner`, `mention`, `mine`) |
+| `#away=1` | Focus in away mode |
+| `#theme=dark` | Dark theme (`light`, `dark`, `system`) |
+| `#brand=contoso` | The sample client brand pack |
+| `#at=text:Conversations` | Scroll to the first heading containing that text (or `#at=<css selector>`); opens a collapsed section |
+
+The spec visuals in `docs/visuals/` are taken from these links by `scripts/shoot-visuals.sh`; each feature's `shots.tsv` lists them.
 
 ## Keeping it current
 

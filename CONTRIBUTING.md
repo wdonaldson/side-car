@@ -12,7 +12,7 @@ Thanks for helping. This page is for people. Coding agents start at [AGENTS.md](
 
 There is no code yet. The stack is being decided in [ADR-0001](docs/adr/0001-tech-stack.md), and setup steps will appear here when the M0 scaffold lands. Until then you can:
 - try the [interactive walkthrough](docs/learn/README.md) in a browser;
-- improve the specs in [docs/features/](docs/features/README.md).
+- improve a feature's definition by commenting on its epic ([index](docs/features/README.md)); the GitHub project is the source of truth for scope.
 
 ## Sending a change
 

@@ -38,4 +38,4 @@ The app makes reviewing faster. These practices reduce how much there is to revi
 - Nudge stale PRs, at most once a day, only after the SLA, and not while the reviewer is active.
 - Measure p75 time to first review and time in review per team, never per person.
 
-The app supports these practices directly: risk tiers ([F04](../features/F04-provenance-and-ownership.md)), the fast path and bulk actions ([F08](../features/F08-bulk-actions.md)), the urgency criteria ([F03](../features/F03-focus.md)) and Team health ([F14](../features/F14-team-health.md)).
+The app supports these practices directly: risk tiers ([F04](https://github.com/wdonaldson/pr-review-dash/issues/5)), the fast path and bulk actions ([F08](https://github.com/wdonaldson/pr-review-dash/issues/9)), the urgency criteria ([F03](https://github.com/wdonaldson/pr-review-dash/issues/4)) and Team health ([F14](https://github.com/wdonaldson/pr-review-dash/issues/15)).

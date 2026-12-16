@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+settings-auto-review.png	1440x900	#tab=settings&scope=global&stab=auto	Settings → Auto-review: rules and the raise threshold
+queue-raised.png	1440x900	#view=raised	Raised by auto-review
+focus-raised-card.png	1440x900	#tab=focus&ff=raised&at=.fsum	A Focus card raised by auto-review, with the top finding labelled "may be wrong"

@@ -1,0 +1,6 @@
+# file	size	deep link	caption
+settings-appearance.png	1440x900	#tab=settings&scope=global&stab=appearance	Settings → Appearance: Light, Dark or System, and the brand pack
+focus-dark.png	1440x900	#tab=focus&theme=dark	Focus in the dark theme: status colours keep their meaning
+review-dark.png	1440x900	#review=2&theme=dark	Review mode in the dark theme, diff and AI suggestion included
+focus-client-brand.png	1440x900	#tab=focus&brand=contoso	A client brand pack (sample "Contoso Code Review"): name, logo, accent and top bar
+queue-client-brand-dark.png	1440x900	#tab=queue&brand=contoso&theme=dark	The client pack combined with the dark theme

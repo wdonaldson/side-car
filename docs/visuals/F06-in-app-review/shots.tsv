@@ -1,0 +1,3 @@
+# file	size	deep link	caption
+review-mode.png	1440x900	#review=2	Review mode: queue, diff with file chips and viewed marks, actions and conversations
+review-all-viewed.png	1440x900	#review=2&viewall=1&at=text:Submit	Every file viewed: Approve unlocks; the review editor with toolbar and draft count

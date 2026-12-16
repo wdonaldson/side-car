@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+queue-waiting-on-me.png	1440x900	#tab=queue	Full queue, default view "Waiting on me": ranked rows with score, risk, size, readiness, AI state and wait against the SLA
+queue-why-ranked.png	1440x900	#tab=queue&sel=2&at=text:Ranking and provenance	The action column scrolled to "Why it's ranked here": every signal with its points
+queue-past-p75.png	1440x900	#view=stale	The "Past p75 wait" attention view

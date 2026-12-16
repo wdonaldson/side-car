@@ -1,0 +1,9 @@
+# file	size	deep link	caption
+focus-overview.png	1440x900	#tab=focus	Focus: Critical first, then "Other items that need you" with the five reason blocks
+focus-filter-owner.png	1440x900	#tab=focus&ff=owner&at=.fsum	A reason block selected (You own these paths): the list shows only that reason
+focus-why-here.png	1440x900	#tab=focus&why=1&at=details.whyhere	"Why is this here?" opened on a card
+focus-snooze-menu.png	1440x900	#tab=focus&menu=s2&at=.fsel	Snooze until an event
+focus-not-me-menu.png	1440x900	#tab=focus&menu=n2&at=.fsel	Not me: hand off, decline, ask for help, remind me
+focus-your-prs.png	1440x900	#tab=focus&at=.fsec	Your PRs: each need as a pill, with Merge only when the platform allows it
+focus-away.png	1440x900	#tab=focus&away=1	Away mode banner
+settings-urgency.png	1440x900	#tab=settings&scope=global&stab=focus	Settings → Focus and urgency: the Critical criteria, thresholds and urgency

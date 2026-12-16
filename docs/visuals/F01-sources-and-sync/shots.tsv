@@ -1,0 +1,3 @@
+# file	size	deep link	caption
+queue-all-sources.png	1440x900	#view=all	Full queue, "All open": PRs from GitHub and Azure DevOps in one list; the Sources group in the sidebar and the Synced chip in the top bar
+settings-sources.png	1440x900	#tab=settings&scope=global&stab=creds	Settings → Credentials at Global: every connected source with its API and git access, status and Test

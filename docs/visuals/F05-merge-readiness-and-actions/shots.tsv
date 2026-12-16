@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+action-column.png	1440x900	#tab=queue&sel=4	The action column: Open in source, merge readiness checklist and actions
+approve-blocked.png	1440x900	#review=2&at=text:Submit	Approve disabled with what is left ("view every changed file first")
+approve-confirm.png	1440x900	#review=2&viewall=1&modal=approve	Confirm before posting: what happens, who sees it, can it be undone

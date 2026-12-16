@@ -1,0 +1,3 @@
+# file	size	deep link	caption
+settings-credentials.png	1440x900	#tab=settings&scope=global&stab=creds	Global overview: every source and override with its API and git access, status and expiry
+settings-credentials-project.png	1440x900	#tab=settings&scope=ado-eng/Billing&stab=creds&adv=1	A project-level credential override

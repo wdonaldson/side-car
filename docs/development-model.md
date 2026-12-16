@@ -14,7 +14,10 @@ Each kind of information has one home. When two places disagree, the home wins a
 | What | Home | Updated when |
 |---|---|---|
 | Why the product exists, who it is for, what success means | [docs/vision.md](vision.md) | The goals change |
-| What a feature does: behaviour, rules, acceptance criteria | [docs/features/F*.md](features/README.md) | In the same PR that changes the behaviour |
+| **Scope and outstanding work**: what each feature does (behaviour, visuals, acceptance criteria) and the work left | The feature's **epic and its sub-issues** on the [project board](https://github.com/users/wdonaldson/projects/1) ([index](features/README.md)) | By the owner, before code changes scope |
+| How a feature is being built: spec, plan, tasks | `specs/<NNN-feature>/` (spec-kit), pulled from the epic | In the PR that builds it |
+| Principles every spec, plan and PR must meet | [The constitution](../.specify/memory/constitution.md) | By an owner-approved `constitution` PR |
+| Walkthrough visuals for each feature | `docs/visuals/<Fnn-feature>/` | When the walkthrough changes (`scripts/shoot-visuals.sh`) |
 | How the system is built | [docs/architecture.md](architecture.md) | In the same PR that changes the structure |
 | Decisions and their reasons | [docs/adr/](adr/README.md) | A decision is made or reversed (new ADR, never edit an accepted one's decision) |
 | What is being built, by whom, in what order | [Project board](https://github.com/users/wdonaldson/projects/1) and issues | Continuously |
@@ -29,10 +32,10 @@ Local, uncommitted notes go in `plan/` (gitignored). Never treat them as the sou
 
 | Type | Label | What it is | Example |
 |---|---|---|---|
-| Epic | `type:epic` | One per feature spec. Holds its features and tasks as sub-issues. Never closed by a PR. | Focus flow (F03) |
+| Epic | `type:epic` | One per feature. **Its body is the feature definition** and its sub-issues are the outstanding work. Never closed by a PR. | F03 Focus |
 | Feature | `type:feature` | A slice of an epic a user can see. One PR. | Focus: your own PRs that need action |
 | Task | `type:task` | Work with no user-visible change: tooling, refactors, tests, docs. One PR. | Spec lint check |
-| Bug | `type:bug` | Something the spec says should work and doesn't. | |
+| Bug | `type:bug` | Something an acceptance criterion says should work and doesn't. Filed in GitHub, never only noted in a file; a sub-issue of the feature's epic, naming the AC ID. | |
 | Decision | `needs-decision` label on any type | The owner must decide before work starts. | Tech stack (ADR-0001) |
 
 Every feature and task is a **sub-issue of its epic**. Every issue has an `area:*` label and a milestone, or `Later` if it isn't scheduled.
@@ -81,12 +84,39 @@ Views:
 
 A milestone closes when all its P0 and P1 issues are Done. Then the owner tags the release and updates ROADMAP.md, and P2 leftovers move to the next milestone.
 
+## From epic to code (spec-kit)
+
+**GitHub holds the scope; spec-kit builds it; the loop closes in GitHub** ([constitution](../.specify/memory/constitution.md), principle III).
+
+```
+GitHub project                         this repo (spec-kit)
+──────────────                         ────────────────────
+Epic Fnn (definition, visuals, ACs) ──/speckit-github-pull──▶ specs/<NNN-feature>/spec.md
+   │                                                          /speckit-clarify   (questions go back to the epic)
+   │                                                          /speckit-plan      (checked against the constitution)
+   │                                                          /speckit-tasks
+sub-issues ◀──────────────/speckit-github-sync────────────── tasks.md (every task gets its #N)
+   │                                                          /speckit-implement (one PR per issue, Closes #N)
+closed by merged PRs ◀─────────────────────────────────────── /speckit-converge  (gaps → sub-issues, bugs → type:bug)
+Execution block + board Status ◀──/speckit-github-sync──────── progress, converge result, scope drift
+```
+
+1. **Define (owner, in GitHub).** The epic body is the feature: problem, user stories, visuals from the walkthrough, behaviour, Given/When/Then ACs with IDs, edge cases, platform notes, success measures. Slices are sub-issues. F00 Architecture foundation goes first.
+2. **Pull.** `/speckit-github-pull <epic>` snapshots the epic and sub-issues into `specs/<NNN-feature>/github/` and writes `spec.md` from them, keeping every AC ID. The epic moves to *In progress*.
+3. **Clarify and plan.** `/speckit-clarify` for open questions (answers that change scope go to the epic first), then `/speckit-plan`, which must pass the constitution check. Plans land in a PR for the feature's first issue.
+4. **Tasks.** `/speckit-tasks`, then `/speckit-github-sync` (it runs as a hook): each task is linked to an existing sub-issue or becomes a new one. `tasks.md` never holds work that isn't in GitHub.
+5. **Implement.** Each issue follows the [flow of one change](#flow-of-one-change): claim, build, `Closes #N`, evidence, review, merge. Merging closes the task in GitHub.
+6. **Converge.** `/speckit-converge` compares the code with the spec. Unbuilt scope becomes sub-issues; defects become `type:bug` issues with the failed AC ID. Repeat until it reports Converged.
+7. **Close.** When every sub-issue is closed and converge reports Converged, the spec's status becomes Shipped and the owner closes the epic.
+
+**Scope drift** (the spec needs something the epic doesn't say) is never fixed in the spec alone: sync comments on the epic and adds `needs-decision`; the owner updates the epic; the feature is re-pulled.
+
 ## Flow of one change
 
 1. **Pick.** Open the *Agent queue* view. Take the highest-priority issue in the current milestone that nobody has claimed and whose area nobody else is changing. First check open PRs: `gh pr list --state open --limit 200 --json number,title,files`.
 2. **Claim.** Branch from the latest `origin/main`, make an empty commit (`git commit --allow-empty -m "claim: #N"`), push it, and open a **draft** PR titled `<summary> (#N)` with `Closes #N` in the body. The lowest-numbered open PR for an issue wins; close yours if it lost. Move the card to *In progress*. Push at least daily. A draft with no push for 72 hours may be taken over after a comment.
-3. **Read.** Read the issue, the spec section, the relevant ADRs and the skill for the area (AGENTS.md routes you).
-4. **Build.** Work in your own worktree, so parallel sessions never share a checkout. Commit after each step that builds. Update the spec's status table, and the architecture doc if you changed structure.
+3. **Read.** Read the issue, its feature's `specs/<NNN-feature>/` (pull the epic first if the folder doesn't exist), the relevant ADRs and the skill for the area (AGENTS.md routes you).
+4. **Build.** Work in your own worktree, so parallel sessions never share a checkout. Commit after each step that builds. Keep `spec.md` and `tasks.md` current, and the architecture doc if you changed structure.
 5. **Check.** Run `npm run ci` before every commit.
 6. **Evidence.** For anything a user can see, run the app against fixture data and attach screenshots or a short recording to the PR. Capture it yourself.
 7. **Ready.** Fill in the PR template, mark the PR ready, and move the card to *In review*.
@@ -116,7 +146,7 @@ Everything else is decided by the spec, the ADRs and the skills. When those don'
 
 - The issue's acceptance criteria are all checked in the PR.
 - Tests cover the change: `skills/prdash-tests/SKILL.md` says where.
-- The spec and its status table are updated, and so is ROADMAP.md if a milestone changed.
+- `spec.md` and `tasks.md` are updated, `/speckit-github-sync` has run (every task is a sub-issue, bugs are filed), and ROADMAP.md is updated if a milestone changed.
 - Evidence is attached for any user-visible change.
 - Both platforms work, or the gap is stated in the spec and shown in the UI.
 - `npm run ci` passes. No secrets, real customer data or private paths are in the diff or the screenshots.

@@ -1,0 +1,4 @@
+# file	size	deep link	caption
+bulk-panel.png	1440x900	#bulk=5,6,7,9,12	Two or more PRs selected: the bulk panel with the selection mix and each action's count
+bulk-approve-confirm.png	1440x900	#bulk=5,6,7,9,12&act=approve	Bulk approve confirm: the PRs it applies to, head commit and size, and every skipped PR with its reason
+bulk-review-confirm.png	1440x900	#bulk=5,6,7,9,12&act=review	Bulk "Run AI review" confirm

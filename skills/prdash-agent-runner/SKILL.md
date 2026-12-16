@@ -5,7 +5,7 @@ description: Use when working on agentic review in pr-review-dash - local clone 
 
 # Agent runner and worktrees
 
-Read [ADR-0003](../../docs/adr/0003-claude-p-in-worktrees.md), and [F09](../../docs/features/F09-agentic-review.md) and [F10](../../docs/features/F10-auto-review-rules.md).
+Read [ADR-0003](../../docs/adr/0003-claude-p-in-worktrees.md), and [F09](https://github.com/wdonaldson/pr-review-dash/issues/10) and [F10](https://github.com/wdonaldson/pr-review-dash/issues/11).
 
 - **Never touch the user's checkout.** The only git commands against the clone are `fetch` of the PR ref, `worktree add --detach` into the worktree root, and `worktree remove`/`prune`. Resolve every path, and refuse anything outside `settings.get('wtRoot')`. A test asserts the clone's branch, index and status are unchanged after a run.
 - **Engine interface:** `run({worktree, promptFile, model, limits}) → {json, costUsd, durationMs, raw}`. `claude -p` is the reference:
