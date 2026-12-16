@@ -195,7 +195,9 @@ function main(args: string[]): number {
   }
   const cmd = run === 'vitest' ? ['vitest', 'run', ...names.flatMap((n) => ['--project', n])] : ['playwright', 'test', ...names.map((n) => `--project=${n}`)];
   const started = performance.now();
-  const result = spawnSync('npx', cmd, { cwd: root, stdio: 'inherit' });
+  // On Windows npx is a .cmd file, which Node starts only through a shell (the arguments are project names: no spaces).
+  const result = spawnSync('npx', cmd, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (result.error !== undefined) process.stderr.write(`affected ${run}: could not start npx: ${result.error.message}\n`);
   const ms = performance.now() - started;
   const passed = result.status === 0;
   process.stdout.write(`${formatSummary({ tool: run, projects: names.length, ms, passed })}\n`);

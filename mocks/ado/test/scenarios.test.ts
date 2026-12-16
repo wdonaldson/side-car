@@ -25,7 +25,7 @@ describe('every scenario that ships', () => {
         }
       }
     }
-  });
+  }, 30_000); // builds real git repositories: a CI runner needs more than the 5 s default
 
   it('the large queue is large: over a hundred active PRs', async () => {
     const { mock } = await start({ scenario: loadScenario('large-queue') });
