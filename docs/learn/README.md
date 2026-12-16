@@ -42,6 +42,10 @@ The docs link straight to a screen by adding a `#` fragment to the file's addres
 | `#away=1` | Focus in away mode |
 | `#theme=dark` | Dark theme (`light`, `dark`, `system`) |
 | `#brand=contoso` | The sample client brand pack |
+| `#tab=settings&stab=criteria&crit=fast` | Settings → Views and criteria for one view |
+| `#state=offline` | A system state: `loading`, `offline`, `rate`, `partial`, `cred`, `error`, `empty` |
+| `#q=billing` | The queue filtered by search text |
+| `#detail=1` | On a phone, the PR detail page for the selected PR |
 | `#at=text:Conversations` | Scroll to the first heading containing that text (or `#at=<css selector>`); opens a collapsed section |
 
 The spec visuals in `docs/visuals/` are taken from these links by `scripts/shoot-visuals.sh`; each feature's `shots.tsv` lists them.

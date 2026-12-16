@@ -7,7 +7,8 @@ description: Use when building or changing a view, panel, keyboard shortcut, the
 
 - **The walkthrough is the reference** for layout and behaviour: [docs/learn/review-queue.html](../../docs/learn/review-queue.html). The spec wins where they differ. When you change behaviour, update the walkthrough too: it doubles as the onboarding tool, and [docs/onboarding.md](../../docs/onboarding.md) links into it.
 - **Foundations first** (README): Approve unlocks only after every file is viewed; no Approve on Focus cards; every public action confirms who sees it; never show "AI clean"; always show the AI state.
-- **Top nav:** Focus, Full queue, Team health, then Settings (gear). Settings and admin never live in the action column or a page header.
+- **Top nav:** a logo mark, then Focus, Full queue and Team health; at the right one status control, search, the theme selector and the Settings gear. No product name or sample-data label in the bar. Settings and admin never live in the action column or a page header.
+- **Dense, not wordy** (constitution VIII): no explainer sentences on screen. Reasons and ownership are tags or icons (`codeowner`, requested, raised by auto-review, mention, team, stale, agent owner) with a tooltip and an accessible label; the full ranking breakdown is a popover on the score. Never print a reason that the active filter already implies. One icon set, inline SVG in `currentColor`, with a legend in the `?` overlay.
 - **Action column:** actions first, then short status sections. Deep configuration belongs in Settings, linked with "Repo settings".
 - **Open in GitHub / Azure DevOps ↗** on every PR surface ([F05](https://github.com/wdonaldson/pr-review-dash/issues/6)). Always opens a new tab.
 - **Editors** (review, reply, line comment) are multi-line, resizable, keep unsent text across re-renders and restarts, and send with `⌘↵` / `Ctrl+↵`.

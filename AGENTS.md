@@ -26,6 +26,11 @@ PR Review Dash is a local-first app that makes reviewing pull requests from GitH
 - **Local server is loopback-only** with a per-launch token and Host/Origin checks. [ADR-0002](docs/adr/0002-local-first-sqlite.md). Server tests.
 - **Settings resolve through the scope cascade** (Global → source → org/project → repo). Never read a raw setting; call the resolver. Tests in `server/settings`.
 - **Show observable changes** with real screenshots or a short recording you captured yourself from the running app with fixture data. Never real customer code or names.
+- **Test-first by section; proven end to end.** Write a section's logic test-first. Every AC you deliver gets a tagged proof `@AC-Fnn-x.y` (Playwright against the mocks by default; `unit`, `integration` or `check` when `ac-proof.json` declares it); its screenshots are your PR evidence. Run the touched sections' tests, not the world. Constitution X.
+- **Every screen, every device.** Build with the shared fluid layout primitives and tokens, never fixed widths. Prove each screen's ACs at the phone (390), tablet (768) and desktop (1440) Playwright projects; touch targets ≥ 44 px. Constitution XII.
+- **Build against the mocks.** Develop and test with `npm run dev:mock`, the mock GitHub and Azure DevOps servers and the mock engine; never call a live platform or a real model from a test. A new platform behaviour starts in the mock and its scenario. Every UI component has Storybook stories for each state. [ADR-0022](docs/adr/0022-mock-platforms-engine-and-storybook.md).
+- **No telemetry.** Never add analytics, crash reporting or a network destination beyond the configured platforms, engines and proxies. [ADR-0021](docs/adr/0021-no-telemetry.md).
+- **Log by namespace, redact always.** Use the section's logger (`prdash:<section>:<component>`) with the correlation id; never `console.log`; never log a secret. User-visible actions also go to the Activity log. Constitution XI.
 - **Run `npm run ci` before every commit.** It runs lint, typecheck, unit tests, `check:docs`, `check:skills` and `check:secrets`.
 - Never force-push `main`. Do not push only to catch up with `main`; rebase only when you must push anyway.
 
@@ -48,5 +53,5 @@ Until the toolchain lands ([#M0 scaffold](docs/development-model.md#milestone-0)
 ## Current spec-kit plan
 
 <!-- SPECKIT START -->
-No feature has been pulled yet. Start with F00 Architecture foundation (#101).
+F00 Architecture foundation (#101): [plan](specs/000-architecture-foundation/plan.md) and [tasks](specs/000-architecture-foundation/tasks.md); ADRs 0001–0022 Accepted. Every task links to its issue; start with US1 (#102) and US3 (#107), then Phase 2 once the scaffold (#18) lands.
 <!-- SPECKIT END -->

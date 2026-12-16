@@ -23,6 +23,7 @@ Code is built through [spec-kit](https://github.com/github/spec-kit): `/speckit-
 | F14 | [Team health and pilot](https://github.com/wdonaldson/pr-review-dash/issues/15) | M5 | [visuals](../visuals/F14-team-health/) | `specs/014-…` once pulled |
 | F15 | [Notifications, nudges and digest](https://github.com/wdonaldson/pr-review-dash/issues/16) | M5 | [visuals](../visuals/F15-notifications/) | `specs/015-…` once pulled |
 | F16 | [Theming and brand packs](https://github.com/wdonaldson/pr-review-dash/issues/113) | M1, M2, M4 | [visuals](../visuals/F16-theming/) | `specs/016-…` once pulled |
+| F17 | [Configurable views and criteria](https://github.com/wdonaldson/pr-review-dash/issues/118) | M1, M2, M4 | [visuals](../visuals/F17-criteria/) | `specs/017-…` once pulled |
 
 F00 comes first: no feature work starts until its architecture decisions are accepted.
 
