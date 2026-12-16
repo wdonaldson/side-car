@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playwrightProjects, vitestProjects, VIEWPORTS, type RepoFs } from '../lib/projects.js';
+import { BROWSERS, playwrightProjects, projectNameFor, selectedBrowsers, vitestProjects, VIEWPORTS, type RepoFs } from '../lib/projects.js';
 import type { Manifest, Section } from '../check-sections.js';
 
 const section = (id: string, over: Partial<Section> = {}): Section => ({
@@ -91,5 +91,28 @@ describe('playwrightProjects', () => {
     expect(VIEWPORTS.phone).toEqual({ width: 390, height: 844, hasTouch: true });
     expect(VIEWPORTS.tablet).toEqual({ width: 768, height: 1024, hasTouch: true });
     expect(VIEWPORTS.desktop).toEqual({ width: 1440, height: 900, hasTouch: false });
+  });
+});
+
+describe('browsers', () => {
+  it('defaults to Chromium, and `all` is Chromium, Firefox and WebKit', () => {
+    expect(selectedBrowsers(undefined).map((b) => b.id)).toEqual(['chromium']);
+    expect(selectedBrowsers('').map((b) => b.id)).toEqual(['chromium']);
+    expect(selectedBrowsers('all').map((b) => b.id)).toEqual(['chromium', 'firefox', 'webkit']);
+  });
+
+  it('takes a list, including Edge, and names an unknown browser', () => {
+    expect(selectedBrowsers('webkit, msedge').map((b) => b.id)).toEqual(['webkit', 'msedge']);
+    expect(() => selectedBrowsers('opera')).toThrow(/unknown browser opera. Known: chromium, firefox, webkit, msedge/);
+  });
+
+  it('keeps the plain project name for Chromium and adds the browser for the others', () => {
+    expect(projectNameFor('shell-phone', 'chromium')).toBe('shell-phone');
+    expect(projectNameFor('shell-phone', 'webkit')).toBe('shell-phone-webkit');
+  });
+
+  it('gives WebKit an iPhone profile for the phone viewport, and Edge its channel', () => {
+    expect(BROWSERS.find((b) => b.id === 'webkit')?.phoneDevice).toBe('iPhone 14');
+    expect(BROWSERS.find((b) => b.id === 'msedge')).toMatchObject({ engine: 'chromium', channel: 'msedge', core: false });
   });
 });
