@@ -1,0 +1,6 @@
+import { reviewEngineContract } from '../src/review-engine.kit.js';
+import { createFakeEngine } from './fakes/fake-engine.js';
+
+reviewEngineContract('fake engine (metered)', () => createFakeEngine());
+
+reviewEngineContract('fake engine (unmetered, diff only)', () => createFakeEngine({ metered: false }));

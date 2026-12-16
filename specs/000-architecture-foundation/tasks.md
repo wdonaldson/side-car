@@ -80,14 +80,14 @@ description: "Tasks for F00 Architecture foundation"
 
 ### Contract kits first
 
-- [ ] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
-- [ ] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
+- [X] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
+- [X] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
 - [ ] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
 - [ ] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
 
 ### Implementation
 
-- [ ] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
+- [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
 - [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#103)
 - [ ] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)

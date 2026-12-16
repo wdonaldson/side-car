@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./kits/source-connector": "./src/source-connector.kit.ts",
+    "./kits/review-engine": "./src/review-engine.kit.ts"
   },
   "dependencies": {
     "@prdash/core": "^0.0.0",

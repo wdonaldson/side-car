@@ -44,7 +44,8 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
   /\b(?:gh[pousr])_[A-Za-z0-9]{20,}/g, // GitHub classic and OAuth tokens
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g, // GitHub fine-grained PAT
   /\bsk-ant-[A-Za-z0-9_-]{16,}/g, // Anthropic API keys
-  /\b[a-z2-7]{52}\b/g, // Azure DevOps PAT
+  /\b[a-z2-7]{52}\b/g, // Azure DevOps PAT, 52-character format
+  /\b[A-Za-z0-9]{84}\b/g, // Azure DevOps PAT, newer 84-character format
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, // JWT
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, // key blocks
   /\b(?:Bearer|Basic) [A-Za-z0-9._~+/=-]{12,}/gi, // Authorization header values
@@ -64,16 +65,17 @@ export function redactString(text: string): string {
 }
 
 /**
- * A deep copy of `value` that is safe to serialize: `Secret`s, values under secret-shaped
- * keys and token-shaped strings become `[secret]`. Handles cycles and Errors; the input is
+ * A deep copy of `value` that is safe to serialize: `Secret`s, strings under secret-shaped
+ * keys (at any depth below the key) and token-shaped strings become `[secret]`. Numbers and
+ * booleans survive, so `{ tokenUsage: { input: 100 } }` keeps its counts. Handles cycles and Errors; the input is
  * never modified.
  */
 export function redactSecrets(value: unknown): unknown {
-  return walk(value, new WeakSet(), 0);
+  return walk(value, new WeakSet(), 0, false);
 }
 
-function walk(value: unknown, seen: WeakSet<object>, depth: number): unknown {
-  if (typeof value === 'string') return redactString(value);
+function walk(value: unknown, seen: WeakSet<object>, depth: number, inSecret: boolean): unknown {
+  if (typeof value === 'string') return inSecret ? REDACTED : redactString(value);
   if (value === null || typeof value !== 'object') {
     return typeof value === 'function' || typeof value === 'symbol' ? undefined : value;
   }
@@ -84,8 +86,8 @@ function walk(value: unknown, seen: WeakSet<object>, depth: number): unknown {
   if (depth >= MAX_DEPTH) return '[truncated]';
   seen.add(value);
   try {
-    if (Array.isArray(value)) return value.map((item) => walk(item, seen, depth + 1));
-    if (value instanceof Set) return [...value].map((item) => walk(item, seen, depth + 1));
+    if (Array.isArray(value)) return value.map((item) => walk(item, seen, depth + 1, inSecret));
+    if (value instanceof Set) return [...value].map((item) => walk(item, seen, depth + 1, inSecret));
     const entries: [string, unknown][] =
       value instanceof Map
         ? [...value].map(([k, v]) => [String(k), v])
@@ -94,14 +96,10 @@ function walk(value: unknown, seen: WeakSet<object>, depth: number): unknown {
           : Object.entries(value);
     const out: Record<string, unknown> = {};
     for (const [key, item] of entries) {
-      out[key] = SECRET_KEY.test(key) && isSecretCarrier(item) ? REDACTED : walk(item, seen, depth + 1);
+      out[key] = walk(item, seen, depth + 1, inSecret || SECRET_KEY.test(key));
     }
     return out;
   } finally {
     seen.delete(value);
   }
 }
-
-/** Numbers and booleans under a key like `tokens` are counts, not credentials. */
-const isSecretCarrier = (item: unknown): boolean =>
-  item !== null && item !== undefined && typeof item !== 'number' && typeof item !== 'boolean';
