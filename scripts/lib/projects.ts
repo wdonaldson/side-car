@@ -35,6 +35,43 @@ export const VIEWPORTS: Record<ViewportName, { width: number; height: number; ha
   desktop: { width: 1440, height: 900, hasTouch: false },
 };
 
+/**
+ * The browsers the Playwright suites and the story tests run in (constitution XII). One list: add a line to add a
+ * browser (Edge is here, off by default). `device` is a name from Playwright's device registry; `phoneDevice`
+ * replaces it at the phone viewport (WebKit's iPhone profile is the closest to mobile Safari).
+ */
+export interface BrowserDef {
+  id: string;
+  engine: 'chromium' | 'firefox' | 'webkit';
+  device: string;
+  phoneDevice?: string;
+  /** An installed browser to drive instead of the bundled engine (Edge). */
+  channel?: string;
+  /** Part of `PRDASH_E2E_BROWSERS=all`. */
+  core: boolean;
+}
+
+export const BROWSERS: readonly BrowserDef[] = [
+  { id: 'chromium', engine: 'chromium', device: 'Desktop Chrome', core: true },
+  { id: 'firefox', engine: 'firefox', device: 'Desktop Firefox', core: true },
+  { id: 'webkit', engine: 'webkit', device: 'Desktop Safari', phoneDevice: 'iPhone 14', core: true },
+  { id: 'msedge', engine: 'chromium', device: 'Desktop Edge', channel: 'msedge', core: false },
+];
+
+/** `PRDASH_E2E_BROWSERS`: unset means Chromium only; `all` the core three; otherwise a comma list of ids. */
+export function selectedBrowsers(value: string | undefined): BrowserDef[] {
+  const asked = (value ?? '').trim();
+  if (asked === '') return BROWSERS.filter((b) => b.id === 'chromium');
+  if (asked === 'all') return BROWSERS.filter((b) => b.core);
+  const ids = asked.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  const unknown = ids.filter((id) => !BROWSERS.some((b) => b.id === id));
+  if (unknown.length > 0) throw new Error(`PRDASH_E2E_BROWSERS: unknown browser ${unknown.join(', ')}. Known: ${BROWSERS.map((b) => b.id).join(', ')}, or "all".`);
+  return BROWSERS.filter((b) => ids.includes(b.id));
+}
+
+/** Chromium keeps the plain project name (what affected.ts and the docs say); the others add their id. */
+export const projectNameFor = (name: string, browser: string): string => (browser === 'chromium' ? name : `${name}-${browser}`);
+
 const TESTS = '**/*.test.{ts,tsx}';
 const isE2e = (path: string): boolean => path === 'e2e' || path.startsWith('e2e/');
 
