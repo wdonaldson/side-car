@@ -46,7 +46,7 @@ describe.skipIf(process.platform === 'win32')('prdash start drains the worker be
     old.db.close();
     const ok = await prdashCli(env, 'start', '--drain-timeout', '10');
     started = true;
-    expect(ok.stdout).toMatch(/Upgraded the database from version 2 to 4/);
+    expect(ok.stdout).toMatch(new RegExp(`Upgraded the database from version 2 to ${MIGRATIONS.length}`));
     expect(pendingMigrations(dbPath, MIGRATIONS)).toBe(0);
     const beat = await until('the new worker', () => {
       const b = readWorkerHeartbeats(dbPath).at(-1);
