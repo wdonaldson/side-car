@@ -35,6 +35,10 @@
       {
         "kind": "check",
         "ref": "check:deps"
+      },
+      {
+        "kind": "check",
+        "ref": "check:licences"
       }
     ],
     "AC-F00-5.2": [

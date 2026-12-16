@@ -120,6 +120,40 @@ describe('the diagnostics bundle @AC-F00-8.5', () => {
   });
 });
 
+describe('names that are also keys @AC-F00-8.5', () => {
+  // A repo called `settings` and an org called `summary` are also property names in the bundle's own files.
+  const named = (over: Partial<DiagnosticsInput> = {}): DiagnosticsInput =>
+    input({
+      names: { orgs: ['summary'], repos: ['settings', 'evt'], users: ['pat'] },
+      logs: ['{"evt":"sync.done","repo":"summary/settings","user":"pat"}', 'plain text about the settings repo of pat'],
+      activity: [entry({ summary: 'Synced summary/settings', subject: 'gh:github.com/summary/settings#1' })],
+      ...over,
+    });
+
+  it('replaces string values only, so every file stays valid JSON with its keys @AC-F00-8.5', () => {
+    const files = readAll(buildDiagnosticsBundle(named()).dir);
+    const activity = JSON.parse(files['activity.json'] ?? '') as { summary: string; subject: string; data: unknown }[];
+    expect(Object.keys(activity[0] ?? {})).toEqual(expect.arrayContaining(['id', 'owner', 'at', 'summary', 'subject', 'data', 'correlation']));
+    expect(activity[0]?.summary).toBe('Synced org-1/repo-1');
+    expect(activity[0]?.subject).toBe('gh:github.com/org-1/repo-1#1');
+    const settings = JSON.parse(files['settings.json'] ?? '') as Record<string, unknown>[];
+    expect(Object.keys(settings[0] ?? {})).toEqual(['key', 'scope', 'secretRef', 'value']);
+    expect(JSON.parse(files['versions.json'] ?? '')).toHaveProperty('app');
+  });
+
+  it('keeps log keys when a log line is JSON, and replaces text in a plain line', () => {
+    const lines = (readAll(buildDiagnosticsBundle(named()).dir)['logs/app.log'] ?? '').trimEnd().split('\n');
+    expect(JSON.parse(lines[0] ?? '')).toEqual({ evt: 'sync.done', repo: 'org-1/repo-1', user: 'user-1' });
+    expect(lines[1]).toBe('plain text about the repo-1 repo of user-1');
+  });
+
+  it('still hides the name wherever it is a value, in every file', () => {
+    const files = readAll(buildDiagnosticsBundle(named()).dir);
+    expect(files['activity.json']).not.toMatch(/\/settings#/);
+    expect(files['logs/app.log']).not.toContain('"summary/settings"');
+  });
+});
+
 describe('pseudonymizer and tar', () => {
   it('replaces whole names only, longest first, and counts them', () => {
     const p = createPseudonymizer({ orgs: ['acme'], repos: ['acme-api', 'api'] }, undefined);

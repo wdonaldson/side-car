@@ -21,7 +21,7 @@ describe('prdash/no-raw-setting @AC-F00-5.2', () => {
   it('fails a process.env read in a section, naming the resolver to use @TM-SETTING-RAW', async () => {
     const found = await lint('server/src/sections/ranking/index.ts', read);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^prdash\/no-raw-setting: .*process\.env.*settings\.get\(key, scope\).*server\/src\/config\.ts/);
+    expect(found[0]).toMatch(/^prdash\/no-raw-setting: .*process\.env.*settings\.resolver\.get\(key, scope, who\).*server\/src\/config\.ts/);
   });
 
   it('fails destructuring and passing the whole environment', async () => {
@@ -39,7 +39,7 @@ describe('prdash/no-raw-setting @AC-F00-5.2', () => {
   it('fails naming the override table outside settings and storage @TM-SETTING-RAW', async () => {
     const sql = "export const q = 'SELECT value FROM setting_override WHERE key = ?';\n";
     const found = await lint('server/src/sections/sync/adapters/repo.ts', sql);
-    expect(found[0]).toMatch(/^prdash\/no-raw-setting: .*setting_override.*settings\.get/);
+    expect(found[0]).toMatch(/^prdash\/no-raw-setting: .*setting_override.*settings\.resolver\.get/);
     expect(await rules('server/src/sections/settings/adapters/repo.ts', sql)).toEqual([]);
     expect(await rules('server/src/sections/storage/migrations.ts', sql)).toEqual([]);
     expect(await rules('server/src/sections/sync/adapters/t.ts', 'export const q = `SELECT * FROM setting_override`;\n')).toEqual(['prdash/no-raw-setting']);
