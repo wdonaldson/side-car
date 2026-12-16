@@ -244,6 +244,23 @@ The full STRIDE threat model, with a control and a test id per threat and the st
 
 Where a concept has no equivalent on one platform, the connector's capabilities say so, the fact is `unknown` there, and the UI says so.
 
+## The neutral PR model and connector errors
+
+Connectors map every platform response to one neutral model, defined as types in `packages/contracts/src/source-connector.ts` (contract 2.0.0) and as closed schemas in `server/src/sections/connectors/domain/model.ts`. A connector validates what it mapped with those schemas before handing it on, so a platform quirk fails at the connector with the path of the bad field (never its value), and a field the contract does not name is refused rather than passed on.
+
+| Type | What it holds |
+|---|---|
+| `PullRequest`, `PullRequestDetail` | Identity (`prKey` plus the platform's stable id), state, draft, author, refs, head sha, platform times, labels; the detail adds the lists below |
+| `Thread`, `Comment` | Review and PR-level conversations with resolved and outdated flags; text is untrusted and stored as given |
+| `Reviewer`, `Vote` | Who was asked (account, team or group; required or not) and what they voted, as a neutral value plus the platform's own, flagged `stale` when cast on an older revision |
+| `Check`, `PolicyRequirement` | Checks with the revision they ran on; merge requirements with state and path filters (branch protection, branch policies) |
+| `Iteration`, `ChangedPath` | A head sha (GitHub) or an iteration (Azure DevOps), and the files changed on it |
+| `WorkItemLink` | Linked issues or work items |
+| `InvolvementHit` | A PR the user is involved in and why (review requested, team, author, mentioned, code owner) |
+| `IdentityDto`, `TeamDto`, `OwnershipRule` | Who the credential is (email and whether it is verified, whether groups are readable), teams or groups, CODEOWNERS or path-policy rules in order |
+
+Where a platform lacks a concept the field is absent, not guessed, and the capabilities say so. Connectors throw `ConnectorFailure` (`server/src/sections/connectors/domain/errors.ts`), whose `code` is `rate-limited` (with `retryAt`), `no-access`, `sso-required`, `unauthorized`, `not-found`, `unreachable` or `unsupported`; sync reads the code and never parses a message. A failure's message is written for a person and scrubbed of the credentials it was told about and of anything token-shaped. The contract kit (`packages/contracts/src/source-connector.kit.ts`) runs these shape checks against every registered connector.
+
 ## Every epic has an owner
 
 | Epic | Primary sections | Also touches |
