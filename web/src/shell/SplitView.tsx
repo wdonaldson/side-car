@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { focusableIn } from './focus.js';
+import { currentOpener, focusableIn } from './focus.js';
 import { useLayoutMode } from './layout-mode.js';
 import { clampWidths, keyGrowth, LIMITS, paneWidthFromPointer, type Direction, type Divider, type InFlow, type Widths } from './split-math.js';
 import { browserStore, clearWidths, readWidths, writeWidths, type WidthStore } from './split-storage.js';
@@ -168,7 +168,7 @@ export function SplitView(props: SplitViewProps) {
   useEffect(() => {
     const open = drawer && drawerOpen;
     if (open && !drawerWasOpen.current) {
-      opener.current = document.activeElement;
+      opener.current = currentOpener();
       const pane = rightRef.current;
       if (pane !== null) (focusableIn(pane)[0] ?? pane).focus();
     } else if (!open && drawerWasOpen.current) {

@@ -88,7 +88,7 @@ description: "Tasks for F00 Architecture foundation"
 ### Implementation
 
 - [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
-- [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#103)
+- [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#226)
 - [x] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
 - [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
@@ -145,10 +145,10 @@ description: "Tasks for F00 Architecture foundation"
 
 **Independent test**: fresh install and upgrade on fixture data; each budget has a named check.
 
-- [ ] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
+- [x] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
 - [X] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109). Registry docs/architecture/budgets.json, held by `check:budgets` in ci; the timing checks are in e2e/perf/ (`npm run perf`, not ci). Live now: cold start, memory, sync rate, gate; `perf:queue-render` waits for the `?cards=500` harness sample; the diff, criteria and API checks are named and wait for their sections
-- [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#109)
-- [ ] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#109)
+- [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#227)
+- [ ] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#228)
 
 ---
 
@@ -162,7 +162,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T054 [US8] Generate Vitest projects and Playwright projects (phone 390, tablet 768, desktop 1440) from sections.json in vitest.workspace.ts and playwright.config.ts (#157)
 - [X] T055 [US8] Test first, then scripts/affected.ts: `npm run ci` and `e2e:affected` run only the touched sections plus contracts and core, and print a timing summary against 90 s and 3 min; proof `@AC-F00-8.2` (#157)
 - [X] T056 [US8] Test first, then scripts/check-ac.ts and ac-proof.json: a report of every AC of every pulled feature with its proofs and status, flagging ACs with none; proof `@AC-F00-8.3` (#157)
-- [ ] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#158)
+- [ ] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#229)
 - [x] T058 [US8] Activity log core: `activity_entry`, the write port and entries for syncs, runs and posts; proof `@AC-F00-8.5` (#156)
 - [x] T059 [US8] Layout primitives `AppFrame`, `SplitView`, `Sheet` and `CardList` with Storybook stories for each state, in web/src/shell/; proof `@AC-F00-8.6` at three viewports (#148)
 
@@ -214,3 +214,10 @@ description: "Tasks for F00 Architecture foundation"
 2. **With #18**: Phase 2, then US8 and US2 together. This is the MVP: sections, logger, contracts, mocks and the affected gate, enough to start M1 safely.
 3. **Then**: US9, US4, US5, US6, and Phase 11.
 4. Each PR closes one issue; run `/speckit-github-sync` after each.
+
+## Phase 12: Convergence
+
+**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T027, T028, T030, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
+
+- [ ] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial) (#224)
+- [ ] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)

@@ -266,6 +266,11 @@
   font-size: inherit;
 }
 
+.app-field select {
+  /* Safari ignores min-block-size on a select: give it the height itself. */
+  block-size: var(--target);
+}
+
 .app-field :where(input, select):focus-visible {
   outline: var(--focus-width) solid var(--accent);
   outline-offset: 1px;
