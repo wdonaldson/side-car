@@ -39,3 +39,18 @@ The app makes reviewing faster. These practices reduce how much there is to revi
 - Measure p75 time to first review and time in review per team, never per person.
 
 The app supports these practices directly: risk tiers ([F04](https://github.com/wdonaldson/side-car/issues/5)), the fast path and bulk actions ([F08](https://github.com/wdonaldson/side-car/issues/9)), the urgency criteria ([F03](https://github.com/wdonaldson/side-car/issues/4)) and Team health ([F14](https://github.com/wdonaldson/side-car/issues/15)).
+
+## 7. This repository's workflows
+
+`.github/workflows/`, all pinned by full commit SHA with the version in a comment (Dependabot keeps them current), read-only `permissions:`, `pull_request` never `pull_request_target`, no secrets (the mocks need none). `npm run check:workflows` enforces those rules.
+
+| Workflow | Runs | What |
+|---|---|---|
+| `ci.yml` job `gate` | every pull request and push to main, on ubuntu, macos and windows | `npm run ci:core`: lint, typecheck, every `check:*`, the unit tests of the touched sections. `origin/main` is fetched (the contract check needs it). No browser. |
+| `ci.yml` job `browser` | every pull request and push to main: Chromium and Firefox on ubuntu, WebKit on macos | the Storybook story tests and every Playwright project (390, 768 and 1440 px) in that browser. With `gate` this is `npm run ci` plus `npm run e2e` |
+| `ci.yml` jobs `perf`, `visual` | main, and a pull request that carries the `approved-for-ci` label | `npm run perf` (the budgets in [quality-attributes](../architecture/quality-attributes.md)); visual snapshots in the three browsers against Linux baselines, which the job generates and uploads when the repository has none |
+| `ci.yml` job `full-tests` | push to main | `npm test`, every project (the gate only runs the sections a change touches) |
+| `pr-checks.yml` | pull request opened or edited | title is `<summary> (#N)`, body says `Closes #N` or `Refs #N` |
+| `claim.yml` | pull request opened or edited | fails when a lower-numbered open PR names the same issue (the lowest wins) |
+
+Branch protection on `main` (a repository setting, set by the owner): require pull requests, require the status checks `gate (ubuntu-latest)`, `gate (macos-latest)`, `gate (windows-latest)`, `browser (chromium)`, `browser (firefox)`, `browser (webkit)`, `title and body` and `lowest-numbered open PR wins`, require branches to be up to date, block force pushes and deletions, and apply to administrators. Do not require `perf` or `visual`: they are skipped on a pull request without the label.

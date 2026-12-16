@@ -7,7 +7,7 @@ Code is built through [spec-kit](https://github.com/github/spec-kit): `/speckit-
 | ID | Feature (epic) | Milestones | Visuals | Execution spec |
 |---|---|---|---|---|
 | F00 | [Architecture foundation](https://github.com/wdonaldson/side-car/issues/101) | M0 | — | `specs/000-…` once pulled |
-| F01 | [Sources and sync](https://github.com/wdonaldson/side-car/issues/2) | M1 | [visuals](../visuals/F01-sources-and-sync/) | `specs/001-…` once pulled |
+| F01 | [Sources and sync](https://github.com/wdonaldson/side-car/issues/2) | M1 | [visuals](../visuals/F01-sources-and-sync/) | [`specs/001-sources-and-sync/`](../../specs/001-sources-and-sync/) |
 | F02 | [Full queue and ranking](https://github.com/wdonaldson/side-car/issues/3) | M1 | [visuals](../visuals/F02-full-queue-and-ranking/) | `specs/002-…` once pulled |
 | F03 | [Focus](https://github.com/wdonaldson/side-car/issues/4) | M1, M3 | [visuals](../visuals/F03-focus/) | `specs/003-…` once pulled |
 | F04 | [Provenance and ownership](https://github.com/wdonaldson/side-car/issues/5) | M1 | [visuals](../visuals/F04-provenance-and-ownership/) | `specs/004-…` once pulled |

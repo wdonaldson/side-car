@@ -1,0 +1,35 @@
+# PR hygiene (AGENTS.md "One issue, one topic, one PR"): the title is `<summary> (#N)` and the body says
+# `Closes #N` or `Refs #N` for that issue. Untrusted text goes through environment variables, never into the script.
+name: pr-checks
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  title-and-body:
+    name: title and body
+    # Bots (dependency updates) have their own titles.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Title is "<summary> (#N)" and the body closes or refs #N
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -eu
+          if ! printf '%s' "$TITLE" | grep -Eq '^.*[^ ] \(#[0-9]+\)$'; then
+            echo "::error title=PR title::The title must be '<summary> (#N)', for example 'Add the queue (#42)'. Got: $TITLE"
+            exit 1
+          fi
+          n=$(printf '%s' "$TITLE" | sed -E 's/.*\(#([0-9]+)\)$/\1/')
+          if ! printf '%s' "$BODY" | grep -Eiq "(closes|refs|fixes) +#${n}([^0-9]|$)"; then
+            echo "::error title=PR body::The body must say 'Closes #${n}' (or 'Refs #${n}' when the PR does not finish the issue)."
+            exit 1
+          fi
+          echo "Title and body both name #${n}."
