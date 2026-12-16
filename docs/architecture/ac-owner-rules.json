@@ -1,45 +1,163 @@
 {
   "version": 1,
-  "knownDuplicates": ["AC-F03-6.8"],
+  "knownDuplicates": [],
   "rules": [
-    { "match": "AC-F01-1.4", "section": "connectors" },
-    { "match": "AC-F01-5.1", "section": "connectors" },
-    { "match": "AC-F01-6.*", "section": "directory" },
-    { "match": "AC-F01-*", "section": "sync" },
-    { "match": "AC-F02-5.1", "textIncludes": "500 PRs", "section": "ranking" },
-    { "match": "AC-F02-6.*", "section": "directory" },
-    { "match": "AC-F02-*", "section": "ranking" },
-    { "match": "AC-F03-2.1", "section": "facts" },
-    { "match": "AC-F03-2.2", "section": "facts" },
-    { "match": "AC-F03-3.2", "section": "actions" },
-    { "match": "AC-F03-4.2", "section": "actions" },
-    { "match": "AC-F03-6.4", "section": "actions" },
-    { "match": "AC-F03-*", "section": "focus" },
-    { "match": "AC-F04-2.2", "section": "actions" },
-    { "match": "AC-F04-2.3", "section": "actions" },
-    { "match": "AC-F04-2.4", "section": "actions" },
-    { "match": "AC-F04-*", "section": "facts" },
-    { "match": "AC-F05-1.1", "section": "facts" },
-    { "match": "AC-F05-2.1", "section": "review" },
-    { "match": "AC-F05-*", "section": "actions" },
-    { "match": "AC-F06-*", "section": "review" },
-    { "match": "AC-F07-2.2", "section": "actions" },
-    { "match": "AC-F07-*", "section": "conversations" },
-    { "match": "AC-F08-1.*", "section": "ranking" },
-    { "match": "AC-F08-4.*", "section": "ranking" },
-    { "match": "AC-F08-3.2", "section": "facts" },
-    { "match": "AC-F08-*", "section": "actions" },
-    { "match": "AC-F09-4.2", "section": "workspace" },
-    { "match": "AC-F09-4.7", "section": "workspace" },
-    { "match": "AC-F09-5.4", "section": "workspace" },
-    { "match": "AC-F09-5.5", "section": "workspace" },
-    { "match": "AC-F09-*", "section": "agent-runner" },
-    { "match": "AC-F13-4.3", "section": "service" },
-    { "match": "AC-F13-4.*", "section": "activity" },
-    { "match": "AC-F13-2.*", "section": "service" },
-    { "match": "AC-F13-*", "section": "storage" },
-    { "match": "AC-F14-*", "section": "metrics" },
-    { "match": "AC-F15-2.1", "section": "actions" },
-    { "match": "AC-F15-*", "section": "notifications" }
+    {
+      "match": "AC-F01-1.4",
+      "section": "connectors"
+    },
+    {
+      "match": "AC-F01-5.1",
+      "section": "connectors"
+    },
+    {
+      "match": "AC-F01-6.*",
+      "section": "directory"
+    },
+    {
+      "match": "AC-F01-*",
+      "section": "sync"
+    },
+    {
+      "match": "AC-F02-5.1",
+      "textIncludes": "500 PRs",
+      "section": "ranking"
+    },
+    {
+      "match": "AC-F02-6.*",
+      "section": "directory"
+    },
+    {
+      "match": "AC-F02-*",
+      "section": "ranking"
+    },
+    {
+      "match": "AC-F03-2.1",
+      "section": "facts"
+    },
+    {
+      "match": "AC-F03-2.2",
+      "section": "facts"
+    },
+    {
+      "match": "AC-F03-3.2",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F03-4.2",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F03-6.4",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F03-*",
+      "section": "focus"
+    },
+    {
+      "match": "AC-F04-2.2",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F04-2.3",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F04-2.4",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F04-*",
+      "section": "facts"
+    },
+    {
+      "match": "AC-F05-1.1",
+      "section": "facts"
+    },
+    {
+      "match": "AC-F05-2.1",
+      "section": "review"
+    },
+    {
+      "match": "AC-F05-*",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F06-*",
+      "section": "review"
+    },
+    {
+      "match": "AC-F07-2.2",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F07-*",
+      "section": "conversations"
+    },
+    {
+      "match": "AC-F08-1.*",
+      "section": "ranking"
+    },
+    {
+      "match": "AC-F08-4.*",
+      "section": "ranking"
+    },
+    {
+      "match": "AC-F08-3.2",
+      "section": "facts"
+    },
+    {
+      "match": "AC-F08-*",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F09-4.2",
+      "section": "workspace"
+    },
+    {
+      "match": "AC-F09-4.7",
+      "section": "workspace"
+    },
+    {
+      "match": "AC-F09-5.4",
+      "section": "workspace"
+    },
+    {
+      "match": "AC-F09-5.5",
+      "section": "workspace"
+    },
+    {
+      "match": "AC-F09-*",
+      "section": "agent-runner"
+    },
+    {
+      "match": "AC-F13-4.3",
+      "section": "service"
+    },
+    {
+      "match": "AC-F13-4.*",
+      "section": "activity"
+    },
+    {
+      "match": "AC-F13-2.*",
+      "section": "service"
+    },
+    {
+      "match": "AC-F13-*",
+      "section": "storage"
+    },
+    {
+      "match": "AC-F14-*",
+      "section": "metrics"
+    },
+    {
+      "match": "AC-F15-2.1",
+      "section": "actions"
+    },
+    {
+      "match": "AC-F15-*",
+      "section": "notifications"
+    }
   ]
 }
