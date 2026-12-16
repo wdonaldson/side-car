@@ -253,7 +253,7 @@
   .fhd .sp{flex:1}
   .fhd.critical h2{color:var(--hi)}
   .fsec{margin:22px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:700;display:flex;justify-content:space-between}
-  .fcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
+  .fcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:18px 0}
   .fcard:hover{border-color:var(--c-c5cdd8)}
   .fcard .fr1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
   .fcard h3{margin:6px 0 8px;font-size:16px;line-height:1.3}
@@ -298,7 +298,7 @@
   .modal .who{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;margin:10px 0}
   .modal .tacts{justify-content:flex-end;margin-top:12px}
   .pubnote{font-size:11px;color:var(--muted);margin-top:4px}
-  .toast.act{pointer-events:auto}
+  .toast.undo{pointer-events:auto}
   .toast button{background:none;border:0;color:var(--c-9cc0ff);font-weight:600;margin-left:10px;cursor:pointer}
   .fire{background:var(--c-ffffff);border:1px solid var(--c-f1b4b4);border-left:4px solid var(--hi);border-radius:12px;margin:0 0 16px;overflow:hidden}
   .fireh{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--c-fdecec);font-size:13px}
@@ -534,7 +534,7 @@
 
   /* footer */
   .keys{display:flex;gap:14px;padding:6px 16px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;flex-wrap:wrap}
-  .toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--c-ffffff);padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--c-ffffff);padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;width:max-content;max-width:min(560px, calc(100vw - 24px))}
   .toast.show{opacity:.94}
 
   /* health */
@@ -769,6 +769,8 @@
   .iconbtn:hover{background:var(--t-2a3038);border-color:var(--t-3a424c)}
   .iconbtn.on{background:var(--t-2a3038);color:var(--t-ffffff);box-shadow:inset 0 -2px 0 var(--t-7aa2ff)}
   .iconbtn svg{width:18px;height:18px}
+  #awayBtn.on{color:var(--c-f1d58a);background:color-mix(in srgb, var(--c-f1d58a) 18%, transparent)}
+  #awayBtn.on svg path{fill:currentColor}
   .awaytag{font-size:10px;font-weight:700;text-transform:uppercase;border:1px solid var(--t-8b96a3);border-radius:4px;padding:0 4px;color:var(--t-e6edf3)}
   .skip{position:absolute;left:-999px;top:0;z-index:70;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:0 0 8px 0;border:0}
   .skip:focus{left:0}
@@ -1056,6 +1058,7 @@
   <div class="search" role="search"><svg class="mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="gsearch" type="search" aria-label="Search PRs, repos, numbers, teams and comments" placeholder="Search PRs…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sres"><kbd>/</kbd><div class="sres" id="sres" role="listbox" hidden></div></div>
   <div class="sources">
     <button type="button" class="chip" id="statusChip" aria-haspopup="dialog" aria-expanded="false" title="Sync and local agent status"><span class="spin" style="display:none"></span><i></i><span id="statusTxt"></span></button>
+    <button type="button" class="iconbtn" id="awayBtn" data-do="awaymenu" aria-haspopup="menu" aria-expanded="false" aria-label="Away" title="Set yourself away"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     <button type="button" class="iconbtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="themeIcon"></svg></button>
     <button type="button" class="iconbtn" data-tab="settings" id="gearBtn" aria-label="Settings" title="Settings (,)"><svg class="gear" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
@@ -2683,8 +2686,7 @@ function renderFocus(){
   const empty = !total ? `<div class="fempty"><b>Nothing needs you right now.</b><div style="margin-top:4px">Everything in Focus is handled, snoozed or handed off.</div><div class="next"><button class="btn primary" data-tabgo="queue">Open Full queue (${PRS.length})</button><button class="btn" data-tabgo="health">Team health</button>${aside ? `<button class="btn" data-do="setaside">Bring back set-aside items (${aside})</button>` : ''}</div></div>`
     : L.length ? '' : `<div class="fempty"><b>No “${esc(({requested:'Review requested', raised:'Raised by auto-review', owner:'You own these paths', mention:'Mentioned', mine:'Your PRs'})[fFilter] || fFilter)}” items.</b><div class="next"><button class="btn" data-ff="all">Show all ${all.length}</button></div></div>`;
   $('#focus').innerHTML = `<div class="fwrap">
-    <div class="fhead"><h1>${total ? `${pl(total, 'PR')} ${total === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now'}</h1><span class="sp"></span><button class="btn sm" data-do="awaymenu" aria-haspopup="menu" aria-expanded="false">${away ? 'Away · ' + fmtDur(Date.now() - awaySince) : 'Away…'} ▾</button></div>
-    ${away ? `<div class="awaybar"><span aria-hidden="true">🌙</span> <span title="New requests are held here and nothing new counts against you. Each one offers Route to Sam P.? (one click; nothing changes on GitHub or Azure DevOps until you click)."><b>Away until ${esc(awayUntil)}</b></span><span class="sp" style="flex:1"></span><button class="btn sm" data-away="back">I'm back</button></div>` : ''}
+    <div class="fhead"><h1>${total ? `${pl(total, 'PR')} ${total === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now'}</h1></div>
     <div class="fstat"><span title="Reviews you have started. ${WIP_CAP} at a time keeps them finishing.">In progress <b>${started}/${WIP_CAP}</b>${started >= WIP_CAP ? ' · full' : ''}</span>${fus.length ? `<span title="Things you told someone you would do">Follow-ups <b>${fus.length}</b></span>` : ''}</div>
     ${fireBar()}
     ${accessHidden ? `<div class="hid"><span><b>Hidden from Critical</b> · contoso-ops access expires in 14 days</span><button class="btn sm" data-fireshow="access">Show in Critical</button><button class="btn sm primary" data-scope="ado-ops" data-stab="creds" data-hl="renew">Renew PAT</button></div>` : ''}
@@ -2731,7 +2733,7 @@ function renderInner(){
 }
 
 // ---------- actions ----------
-function toast(msg, undo){ const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!undo);
+function toast(msg, undo){ const t = $('#toast'); t.textContent = msg; t.classList.toggle('undo', !!undo);
   if (undo){ const b = document.createElement('button'); b.textContent = 'Undo'; b.title = 'Undo (u)'; b.onclick = () => { undo(); t.classList.remove('show'); }; t.appendChild(b); }
   t.classList.add('show'); clearTimeout(t._h); const ms = undo ? 10000 : Math.max(5000, Math.min(9000, 2500 + msg.length * 45)); t._h = setTimeout(() => t.classList.remove('show'), ms); }
 $('#toast').addEventListener('mouseenter', () => clearTimeout($('#toast')._h));
@@ -2975,7 +2977,8 @@ function renderStatus(){
   document.body.dataset.sysstate = sys;
   const key = syncBusy ? 'busy' : sys, d = SYS[key], b = $('#sysbar');
   if (b._k !== key){ b._k = key; b.hidden = !d; if (d){ b.className = 'sysbar ' + d.cls; b.setAttribute('role', d.cls === 'bad' ? 'alert' : 'status'); b.innerHTML = d.html(); } else b.innerHTML = ''; }
-  $('#awayTag').hidden = !away;
+  $('#awayTag').hidden = true;
+  { const ab = $('#awayBtn'); if (ab){ ab.classList.toggle('on', away); ab.setAttribute('aria-pressed', String(away)); ab.title = away ? `Away until ${awayUntil} · ${fmtDur(Date.now() - awaySince)} · new requests are held for you` : 'Set yourself away'; ab.setAttribute('aria-label', away ? `Away until ${awayUntil}` : 'Away'); } }
 }
 function updateAgentChip(){ renderStatus(); }
 setInterval(() => { if (sys === 'ok' && !syncBusy) renderStatus(); }, 10000);
@@ -3244,7 +3247,7 @@ function openAwayMenu(anchor){
   if (!$('#pop').hidden && popKind === 'away'){ hidePop(true); return; }
   showPop(anchor, away ? `<div class="mh">Away until ${esc(awayUntil)} · for ${fmtDur(Date.now() - awaySince)}</div><button role="menuitem" data-away="back">I am back</button>`
     : `<div class="mh">Set yourself away</div>${['1 hour', 'tomorrow 9:00', 'Monday 9:00'].map(d => `<button role="menuitem" data-away="${d}">${d === '1 hour' ? 'For 1 hour' : 'Until ' + d}</button>`).join('')}<div class="note">New requests are held here and nothing new counts against you. Each one offers Route to Sam P.? (one click; nothing changes on GitHub or Azure DevOps until you click).</div>`,
-    {kind:'away', label:'Away', align:'left'});
+    {kind:'away', label:'Away', align:'right'});
 }
 
 // ---------- help overlay and key hints ----------
