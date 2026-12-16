@@ -123,6 +123,10 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 ## Execution (spec-kit)
 
 <!-- speckit:execution:start -->
-Not pulled yet.
+- **Spec:** `specs/000-architecture-foundation/spec.md` (26 ACs)
+- **Plan:** done in PR #140: plan, research, data model, 14 contracts, ADRs 0007–0020 (Proposed), owner decisions
+- **Tasks:** not yet; waits on the owner's decisions
+- **Converge:** not run
 <!-- speckit:execution:end -->
+
 

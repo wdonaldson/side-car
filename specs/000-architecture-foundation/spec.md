@@ -222,6 +222,18 @@ Not applicable at this level; the connector contract (#103) holds the GitHub and
 | #111 | ADR: packaging, distribution, upgrades and versioning | M0 | AC-F00-3.1, AC-F00-6.1 |
 | #112 | Architecture fitness checks in CI | M0 | AC-F00-5.1, AC-F00-5.2 |
 | #17 | Decide the tech stack (ADR-0001) | M0 | AC-F00-3.1, AC-F00-3.2 |
+| #141 | Decide: accept ADRs, amend constitution VII and X | M0 | AC-F00-3.1, 3.2 |
+| #142 | Decide: fix the milestone inversions | M0 | AC-F00-1.2 |
+| #143 | Decide: home epics for teams/identity and the Activity log | M0 | AC-F00-1.2, 8.5 |
+| #144 | Sandbox orgs with seeded PRs and a fixture recorder | M0 | AC-F00-2.1, 8.3 |
+| #145 | Decide: supported platform editions and corporate environments | M0 | AC-F00-2.1 |
+| #146 | AI review evaluation set and harness | M0 | AC-F00-9.3 |
+| #147 | Baseline today's review times | M0 | (F14 success measures) |
+| #148 | UI component kit from the walkthrough | M1 | AC-F00-8.6 |
+| #149 | Trial the spec-kit loop on F00 | M0 | (constitution III) |
+| #150 | ADR: data, privacy and telemetry policy | M0 | AC-F00-4.1 |
+| #151 | Dependency and licence policy | M0 | AC-F00-5.1 |
+| #152 | Time zones, business hours and calendars | M0 | (F14, F17 wait facts) |
 | (new) | Sections, per-section tests, traceability, logging and Activity log | M0 | AC-F00-8.1–8.5 (created by `/speckit-github-sync` from tasks) |
 | (new) | PM2 runner, job recovery and agent cost ledger | M0 | AC-F00-9.1–9.3 (created by `/speckit-github-sync` from tasks) |
 
