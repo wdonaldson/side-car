@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removeDir } from './tmp.js';
 import { createBreaker, createKeyValueBreakerStore, BREAKER_STATE_KEY } from '../../agent-runner/index.js';
 import { createActivity } from '../../activity/index.js';
 import { MIGRATIONS, createSqliteActivityStore, createSqliteMeta, createUlids, openStorage, readPrincipalId } from '../../storage/index.js';
@@ -14,7 +15,7 @@ import { formatStatus, readStatus } from '../status.js';
 const T0 = Date.parse('2026-03-02T10:00:00Z');
 const dirs: string[] = [];
 afterEach(() => {
-  while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
+  while (dirs.length > 0) removeDir(dirs.pop() as string);
 });
 
 async function rig(trip = true) {
