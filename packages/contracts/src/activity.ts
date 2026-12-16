@@ -1,7 +1,7 @@
 // Activity log: what the app did on the user's behalf, and why. Section: activity. See ADR-0017.
 
-import type { Principal, Ulid } from './storage';
-import type { CorrelationIds } from './logger';
+import type { Principal, Ulid } from './storage.js';
+import type { CorrelationIds } from './logger.js';
 
 export const ACTIVITY_CONTRACT_VERSION = '1.0.0';
 

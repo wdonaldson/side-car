@@ -41,11 +41,11 @@ description: "Tasks for F00 Architecture foundation"
 
 **Purpose**: contracts, the section manifest, the logger and the build harness. Needs the scaffold #18.
 
-- [ ] T010 Move specs/000-architecture-foundation/contracts/*.ts into packages/contracts/src/ with a `VERSION` constant per contract and a barrel packages/contracts/src/index.ts (#103)
+- [X] T010 Move specs/000-architecture-foundation/contracts/*.ts into packages/contracts/src/ with a `VERSION` constant per contract and a barrel packages/contracts/src/index.ts (#103)
 - [ ] T011 Write sections.json at the repo root with the 21 sections of plan.md (id, tier, paths, dependsOn, epics, namespace, suites) (#157)
 - [ ] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
-- [ ] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
-- [ ] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
+- [X] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
+- [X] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
 - [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
 - [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
 - [ ] T017 Build mock repos and PR scenarios from the branches of wdonaldson/pr-reviewer-samplerepo with scripts/build-mock-repos.ts into mocks/scenarios/ (#144)

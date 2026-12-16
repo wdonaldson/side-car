@@ -12,14 +12,14 @@ export interface Extension {
   readonly id: string;                 // unique within its contract, e.g. 'github', 'claude-cli'
   readonly contract: ContractName;
   readonly contractVersion: string;    // semver of the contract it was written against
-  readonly settings?: readonly import('./settings').SettingDefinition[]; // keys it contributes
+  readonly settings?: readonly import('./settings.js').SettingDefinition[]; // keys it contributes
 }
 
 /** Every decision the user can ask "why?" about returns one of these. */
 export interface Explanation {
   text: string;                         // rendered for the UI, no PR text
   data?: Record<string, unknown>;
-  resolvedFrom?: import('./settings').ScopeRef; // where a setting value came from
+  resolvedFrom?: import('./settings.js').ScopeRef; // where a setting value came from
 }
 
 /**

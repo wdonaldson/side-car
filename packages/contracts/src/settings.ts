@@ -1,7 +1,7 @@
 // Settings key registry and the resolver. Section: settings. See ADR-0006, ADR-0015 (ceilings), ADR-0019 (layers).
 
 import type { TSchema, Static } from '@sinclair/typebox';
-import type { Principal } from './storage';
+import type { Principal } from './storage.js';
 
 export const SETTINGS_CONTRACT_VERSION = '1.0.0';
 

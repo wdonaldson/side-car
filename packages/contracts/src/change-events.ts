@@ -1,6 +1,6 @@
 // Change events. Producer: sync (external) and sections (internal). Log: storage. See ADR-0011.
 
-import type { PrKey, Ulid } from './storage';
+import type { PrKey, Ulid } from './storage.js';
 
 export const CHANGE_EVENTS_CONTRACT_VERSION = '1.0.0';
 

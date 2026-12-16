@@ -1,7 +1,7 @@
 // Job queue port. Implementation: SQLite `job` table in storage. See ADR-0008, ADR-0009.
 // Hosted seam: a Postgres (SKIP LOCKED) or remote-runner implementation of the same port.
 
-import type { Principal, Ulid } from './storage';
+import type { Principal, Ulid } from './storage.js';
 
 export const JOB_QUEUE_CONTRACT_VERSION = '1.0.0';
 
