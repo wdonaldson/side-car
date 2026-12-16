@@ -42,8 +42,9 @@ const SLOT: Record<ScopeLevel, keyof PathCaps> = { global: 'global', source: 'so
 export const repoScopeKey = (scope: ScopePath): string => `${scope.source}/${scope.repo}`;
 
 /**
- * The caps in force on a run's scope path, each at the scope that set it (the ledger measures spend and counts per scope
- * and combines them by minimum). A Global override replaces the default; the default stands in when Global is not set.
+ * The caps in force on a run's scope path, each at the scope that set it. The ledger measures spend and counts per scope
+ * and combines the caps by minimum, so it needs each scope's own value, which `explain` gives and `get` (the single
+ * effective value) does not. A Global override replaces the default; the default stands in when Global is not set.
  */
 export async function resolvePathCaps(resolver: SettingsResolver, who: Principal, scope: ScopePath): Promise<PathCaps> {
   const at: ScopeRef = { level: 'repo', key: repoScopeKey(scope) };

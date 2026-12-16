@@ -101,11 +101,13 @@ export function createSettings(deps: SettingsDeps): Settings {
 
     const plain = rows.filter((r) => r.itemId === '');
     if (def.combine === 'min') {
-      let best: { value: number; from: ScopeRef | 'default' } = { value: def.default as number, from: 'default' };
+      // The values actually set along the path, smallest wins; the default applies only when nothing is set (#196).
+      let best: { value: number; from: ScopeRef | 'default' } | undefined;
       for (const s of [...path].reverse()) {
         const row = plain.find((r) => r.scopeKey === s.key);
-        if (row !== undefined && (row.value as number) < best.value) best = { value: row.value as number, from: s };
+        if (row !== undefined && (best === undefined || (row.value as number) < best.value)) best = { value: row.value as number, from: s };
       }
+      best ??= { value: def.default as number, from: 'default' };
       return resolved<T>(best.value, best.from);
     }
 
