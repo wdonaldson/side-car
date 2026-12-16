@@ -23,7 +23,7 @@ The service prints a link with a launch token; it refuses any request without th
 ### Tests
 
 ```bash
-npm run ci              # lint, typecheck, check:sections, check:adrs, check:ac, then only the affected Vitest projects
+npm run ci              # lint, typecheck, check:sections, check:adrs, check:docs, check:skills, check:ac, then only the affected Vitest projects
 npm test                # every Vitest project (what main runs after a merge)
 npm run affected        # print which sections and projects your change touches (git diff against origin/main)
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you
