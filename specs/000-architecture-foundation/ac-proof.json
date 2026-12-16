@@ -55,6 +55,20 @@
         "ref": "check:sections"
       }
     ],
+    "AC-F00-8.5": [
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/activity/test/activity.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/actions/test/activity.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/activity/test/diagnostics.test.ts"
+      }
+    ],
     "AC-F00-9.3": [
       {
         "kind": "unit",
