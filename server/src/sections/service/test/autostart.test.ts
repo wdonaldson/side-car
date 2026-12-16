@@ -128,6 +128,16 @@ describe('autostart off, disable and uninstall remove only what we installed', (
     const a = renderPlist({ nodePath: '/n', repoRoot: '/r', launcher: '/r/p.ts', dataDir: '/d', dataDirIsDefault: true });
     expect(a).toBe(renderPlist({ nodePath: '/n', repoRoot: '/r', launcher: '/r/p.ts', dataDir: '/d', dataDirIsDefault: true }));
   });
+
+  it('runs a checkout through tsx, and a release (compiled JavaScript) with plain node', () => {
+    const args = (launcher: string): string[] =>
+      [...renderPlist({ nodePath: '/n', repoRoot: '/r', launcher, dataDir: '/d', dataDirIsDefault: true }).matchAll(/<string>([^<]*)<\/string>/g)].map((m) => m[1] as string);
+    expect(args('/r/server/src/bin/prdash.ts')).toEqual(expect.arrayContaining(['/n', '--import', 'tsx', '/r/server/src/bin/prdash.ts', 'start']));
+    const release = args('/r/server/src/bin/prdash.js');
+    expect(release).toEqual(expect.arrayContaining(['/n', '/r/server/src/bin/prdash.js', 'start']));
+    expect(release).not.toContain('tsx');
+    expect(release).not.toContain('--import');
+  });
 });
 
 describe('removing the data folder is explicit, and guarded', () => {

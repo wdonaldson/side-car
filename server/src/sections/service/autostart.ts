@@ -76,9 +76,9 @@ export interface AutostartDeps {
   home: string;
   launchd: Launchd;
   nodePath: string;
-  /** The checkout the app runs from (the working directory, so `tsx` is found). */
+  /** The checkout, or the installed release, the app runs from (the working directory, so `tsx` is found in a checkout). */
   repoRoot: string;
-  /** Path to `server/src/bin/prdash.ts`. */
+  /** Path to the launcher: `server/src/bin/prdash.ts` in a checkout (run through tsx), `prdash.js` in a release (plain node). */
   launcher: string;
   dataDir: string;
   /** False when the user chose a data folder with PRDASH_HOME: it is recorded in the agent so login uses the same one. */
@@ -102,9 +102,7 @@ export function renderPlist(d: Pick<AutostartDeps, 'nodePath' | 'repoRoot' | 'la
   <key>ProgramArguments</key>
   <array>
     <string>${esc(d.nodePath)}</string>
-    <string>--import</string>
-    <string>tsx</string>
-    <string>${esc(d.launcher)}</string>
+${d.launcher.endsWith('.ts') ? '    <string>--import</string>\n    <string>tsx</string>\n' : ''}    <string>${esc(d.launcher)}</string>
     <string>start</string>
   </array>
   <key>WorkingDirectory</key>

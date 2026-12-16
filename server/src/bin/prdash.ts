@@ -2,13 +2,15 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, openSync, read
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage, pendingMigrations } from '../sections/storage/index.js';
+import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, RollbackError, listBackups, openStorage, pendingMigrations, rollbackToBackup } from '../sections/storage/index.js';
 import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
 import { UnsupportedPlatformError, autostartOff, autostartOn, autostartStatus, createRealLaunchd, removeDataDir, type AutostartDeps } from '../sections/service/autostart.js';
 import { drainBeforeMigrate } from '../sections/service/drain.js';
 import { resumeAutoReview } from '../sections/service/auto-review.js';
 import { isPaused, setPaused } from '../sections/service/pause.js';
 import { formatStatus, readStatus } from '../sections/service/status.js';
+import { runUpgrade, type UpgradeResult } from '../sections/service/upgrade.js';
+import { assertNotNewer, checkDatabaseVersion, compareSemver, describeVersions } from '../sections/service/version-guard.js';
 import { APP_VERSION } from '../version.js';
 
 /**
@@ -35,7 +37,7 @@ const call = <T>(fn: (cb: (err: Error | null, value: T) => void) => void): Promi
 const connect = (): Promise<void> => new Promise((resolve, reject) => pm2.connect((e) => (e ? reject(e) : resolve())));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-interface ServiceInfo { pid: number; url: string }
+interface ServiceInfo { pid: number; url: string; version?: string }
 const readInfo = (): ServiceInfo | undefined => {
   try {
     return JSON.parse(readFileSync(serviceInfoPath(dataDir), 'utf8')) as ServiceInfo;
@@ -51,31 +53,63 @@ async function running(): Promise<string[]> {
 
 const DEFAULT_DRAIN_SECONDS = 120;
 
-async function start(args: string[]): Promise<void> {
+/** `--drain-timeout SECONDS`, or the default; undefined when the value is not a number. */
+function drainSeconds(args: string[]): number | undefined {
   const at = args.indexOf('--drain-timeout');
   const seconds = at < 0 ? DEFAULT_DRAIN_SECONDS : Number(args[at + 1]);
-  if (!Number.isFinite(seconds) || seconds < 0) return fail('--drain-timeout takes a number of seconds, for example `prdash start --drain-timeout 600`.');
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+}
+const BAD_DRAIN = '--drain-timeout takes a number of seconds, for example `prdash start --drain-timeout 600`.';
+
+const currentCheck = (): ReturnType<typeof checkDatabaseVersion> => checkDatabaseVersion({ dataDir, migrations: MIGRATIONS, appVersion: APP_VERSION });
+
+const drainTimeoutMessage = (running: number, waitedMs: number): string =>
+  `${running} review${running === 1 ? ' is' : 's are'} still running after ${Math.round(waitedMs / 1000)} s, so the database was not upgraded and nothing was changed; the worker carries on. ` +
+  `Wait for ${running === 1 ? 'it' : 'them'} to finish and run \`prdash start\` again, allow longer with \`prdash start --drain-timeout 600\`, or run \`prdash stop\` first (a stopped review is recovered the next time it starts).`;
+
+/** Migrate here and only here: a failed migration is restored from its backup and reported before any process starts (ADR-0010). The service and the worker refuse a database that is not current. */
+async function migrateDatabase(): Promise<{ from: number; to: number; backupPath: string | null }> {
+  const { db, from, to, backupPath } = await openStorage({ dataDir, migrations: MIGRATIONS, appVersion: APP_VERSION, now: Date.now });
+  db.close();
+  return { from, to, backupPath };
+}
+
+/** Hands the ecosystem to PM2 and waits for the service to publish where it is. Assumes PM2 is connected. */
+async function bringUp(): Promise<string> {
+  rmSync(serviceInfoPath(dataDir), { force: true });
+  await call((cb) => pm2.start(ecosystem, cb as never));
+  for (let i = 0; i < 200; i++) {
+    const info = readInfo();
+    if (info) return info.url;
+    await sleep(150);
+  }
+  throw new Error(`The service did not start. Look in ${logsDir(dataDir)} and run \`prdash logs\`.`);
+}
+
+async function start(args: string[]): Promise<void> {
+  const seconds = drainSeconds(args);
+  if (seconds === undefined) return fail(BAD_DRAIN);
+
+  // An older build never touches a newer database (ADR-0020): refuse before draining, backing up or starting anything.
+  try {
+    assertNotNewer(currentCheck());
+  } catch (e) {
+    if (e instanceof NewerDatabaseError) return fail(e.message);
+    throw e;
+  }
 
   // A running worker is asked to drain before the database changes under it (ADR-0009): it stops taking work and the
   // reviews it is running finish. If they do not finish in time nothing is touched, and the worker carries on.
   let drained = false;
   if (pendingMigrations(join(dataDir, 'review-queue.db'), MIGRATIONS) > 0) {
     const result = await drainBeforeMigrate({ dataDir, now: Date.now, timeoutMs: seconds * 1000, say: out });
-    if (result.kind === 'timeout') {
-      return fail(
-        `${result.running} review${result.running === 1 ? ' is' : 's are'} still running after ${Math.round(result.waitedMs / 1000)} s, so the database was not upgraded and nothing was changed; the worker carries on. ` +
-          `Wait for ${result.running === 1 ? 'it' : 'them'} to finish and run \`prdash start\` again, allow longer with \`prdash start --drain-timeout 600\`, or run \`prdash stop\` first (a stopped review is recovered the next time it starts).`,
-      );
-    }
+    if (result.kind === 'timeout') return fail(drainTimeoutMessage(result.running, result.waitedMs));
     drained = result.kind === 'drained';
   }
 
-  // Migrate first, here and only here: a failed migration is restored from its backup and reported before any
-  // process starts (ADR-0010). The service and the worker refuse a database that is not current.
   try {
-    const { db, from, to } = await openStorage({ dataDir, migrations: MIGRATIONS, appVersion: APP_VERSION, now: Date.now });
-    db.close();
-    if (from !== to) out(`Upgraded the database from version ${from} to ${to}. The backup is in ${join(dataDir, 'backups')}.`);
+    const { from, to } = await migrateDatabase();
+    if (from !== to) out(from === 0 ? `Created the database (schema ${to}).` : `Upgraded the database from version ${from} to ${to}. The backup is in ${join(dataDir, 'backups')}. To undo the upgrade, install the previous version and run \`prdash rollback --yes\`.`);
   } catch (e) {
     if (e instanceof MigrationFailedError || e instanceof NewerDatabaseError) return fail(e.message);
     throw e;
@@ -85,27 +119,23 @@ async function start(args: string[]): Promise<void> {
   try {
     // The worker that drained is the old one, still waiting; start both afresh on the upgraded database.
     if (drained) for (const name of APPS) await call((cb) => pm2.delete(name, cb as never)).catch(() => undefined);
-    if ((await running()).length === APPS.length && readInfo()) {
-      out(`PR Review Dash is already running: ${readInfo()?.url}`);
+    const info = readInfo();
+    if ((await running()).length === APPS.length && info) {
+      out(`PR Review Dash is already running: ${info.url}`);
+      // Running old code after an install is the usual surprise: say how to switch.
+      if (info.version !== undefined && compareSemver(info.version, APP_VERSION) === -1) out(`It is running version ${info.version}; this install is ${APP_VERSION}. Run \`prdash upgrade\` to switch.`);
       return;
     }
-    rmSync(serviceInfoPath(dataDir), { force: true });
-    await call((cb) => pm2.start(ecosystem, cb as never));
-    for (let i = 0; i < 200; i++) {
-      const info = readInfo();
-      if (info) {
-        out(`PR Review Dash: ${info.url}`);
-        return;
-      }
-      await sleep(150);
-    }
-    fail(`The service did not start. Look in ${logsDir(dataDir)} and run \`prdash logs\`.`);
+    out(`PR Review Dash: ${await bringUp()}`);
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
   } finally {
     pm2.disconnect();
   }
 }
 
-async function stop(): Promise<void> {
+/** Deletes both PM2 apps and the daemon this app owns. */
+async function stopProcesses(): Promise<void> {
   await connect();
   try {
     for (const name of APPS) await call((cb) => pm2.delete(name, cb as never)).catch(() => undefined);
@@ -115,7 +145,83 @@ async function stop(): Promise<void> {
     pm2.disconnect();
   }
   rmSync(serviceInfoPath(dataDir), { force: true });
+}
+
+async function stop(): Promise<void> {
+  await stopProcesses();
   out('PR Review Dash stopped.');
+}
+
+/**
+ * After installing a new version: drain, stop, back up and migrate, start (ADR-0020). `prdash start` leaves a running
+ * service alone; this one always ends with the new code running. Refuses a database newer than this build.
+ */
+async function upgrade(args: string[]): Promise<void> {
+  const seconds = drainSeconds(args);
+  if (seconds === undefined) return fail(BAD_DRAIN.replace('prdash start', 'prdash upgrade'));
+  out(describeVersions({ appVersion: APP_VERSION, check: currentCheck() }));
+  const result: UpgradeResult = await runUpgrade({
+    check: currentCheck,
+    drain: () => drainBeforeMigrate({ dataDir, now: Date.now, timeoutMs: seconds * 1000, say: out }),
+    stop: stopProcesses,
+    migrate: migrateDatabase,
+    start: async () => {
+      await connect();
+      try {
+        return { url: await bringUp() };
+      } finally {
+        pm2.disconnect();
+      }
+    },
+    say: out,
+  });
+  switch (result.kind) {
+    case 'done':
+      if (result.migrated && result.from === 0) out(`Created the database (schema ${result.to}).`);
+      else if (result.migrated) out(`Upgraded the database from version ${result.from} to ${result.to}.${result.backupPath === null ? '' : ` The backup is ${result.backupPath}. To undo the upgrade, install the previous version and run \`prdash rollback --yes\`.`}`);
+      out(`PR Review Dash ${APP_VERSION}: ${result.url}`);
+      return;
+    case 'refused-newer':
+      return fail(result.error.message);
+    case 'drain-timeout':
+      return fail(drainTimeoutMessage(result.running, result.waitedMs).replace(/`prdash start`/g, '`prdash upgrade`').replace('prdash start --drain-timeout', 'prdash upgrade --drain-timeout'));
+    case 'migration-failed':
+      return fail(`${result.error.message}\nThe service and the worker are stopped.`);
+  }
+}
+
+const when = (ms: number): string => new Date(ms).toISOString().replace('T', ' ').replace(/:\d\d\.\d+Z$/, ' UTC');
+
+/** Undo an upgrade with the backup taken before it. Needs --yes: whatever happened since is not in the backup. */
+async function rollback(args: string[]): Promise<void> {
+  const backups = listBackups(dataDir);
+  if (args.includes('--list')) {
+    if (backups.length === 0) return out(`No backups in ${join(dataDir, 'backups')}.`);
+    for (const b of backups) out(`${b.name}  schema ${b.schema}  version ${b.appVersion ?? 'unknown'}  ${when(b.takenAt)}`);
+    return;
+  }
+  const at = args.indexOf('--backup');
+  const named = at < 0 ? undefined : args[at + 1];
+  if (at >= 0 && (named === undefined || named.startsWith('--'))) return fail('--backup takes a backup file name; list them with `prdash rollback --list`.');
+  const target = named === undefined ? backups[0] : backups.find((b) => b.name === named);
+  if (!args.includes('--yes')) {
+    return fail(
+      target === undefined
+        ? `There is no ${named === undefined ? 'backup' : `backup ${named}`} to go back to in ${join(dataDir, 'backups')}. Nothing was changed.`
+        : `This replaces the database with ${target.name} (schema ${target.schema}, written by version ${target.appVersion ?? 'unknown'}, ${when(target.takenAt)}). ` +
+            'Anything you did in PR Review Dash after that moment is not in it; the database you have now is kept beside it, not deleted. Add --yes to confirm. Nothing was changed.',
+    );
+  }
+  await stopProcesses();
+  try {
+    const r = rollbackToBackup({ dataDir, now: Date.now, ...(named === undefined ? {} : { backup: named }) });
+    out(`Restored the database from ${r.backupPath} (schema ${r.schema}).`);
+    out(`The database you had is kept as ${r.keptAs}.`);
+    out(r.appVersion === undefined ? 'Install the version you were running before the upgrade, then run `prdash start`.' : `Install version ${r.appVersion} (for example \`npm install -g prdash@${r.appVersion}\`), then run \`prdash start\`.`);
+  } catch (e) {
+    if (e instanceof RollbackError) return fail(`${e.message}\nThe service and the worker are stopped; \`prdash start\` brings them back.`);
+    throw e;
+  }
 }
 
 /** The newest rotated file of each process, last `n` lines, oldest first. `--follow` keeps printing new lines. */
@@ -240,6 +346,7 @@ async function uninstall(args: string[]): Promise<void> {
 }
 
 function status(): void {
+  out(describeVersions({ appVersion: APP_VERSION, check: currentCheck() }));
   out(formatStatus(readStatus({ dataDir, now: Date.now })));
 }
 
@@ -250,6 +357,17 @@ switch (command) {
     break;
   case 'stop':
     await stop();
+    break;
+  case 'upgrade':
+    await upgrade(rest);
+    break;
+  case 'rollback':
+    await rollback(rest);
+    break;
+  case 'version':
+  case '--version':
+  case '-v':
+    out(describeVersions({ appVersion: APP_VERSION, check: currentCheck() }));
     break;
   case 'logs':
     await logs(rest);
@@ -273,6 +391,6 @@ switch (command) {
     status();
     break;
   default:
-    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
+    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|upgrade [--drain-timeout SECONDS]|rollback [--list|--backup NAME] [--yes]|version|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
 }
 process.exit(0);
