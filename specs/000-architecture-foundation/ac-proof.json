@@ -31,6 +31,24 @@
         "ref": "check:docs"
       }
     ],
+    "AC-F00-5.1": [
+      {
+        "kind": "check",
+        "ref": "check:deps"
+      }
+    ],
+    "AC-F00-5.2": [
+      {
+        "kind": "check",
+        "ref": "check:secrets"
+      }
+    ],
+    "AC-F00-5.3": [
+      {
+        "kind": "check",
+        "ref": "check:styles"
+      }
+    ],
     "AC-F00-8.1": [
       {
         "kind": "check",
