@@ -4,7 +4,7 @@
 
 **Input**: [spec.md](spec.md), the F00 foundation as built on `main` (tokens, primitives, mock platforms, Storybook), the UX review ([docs/reviews/2026-12-ux-walkthrough.md](../../docs/reviews/2026-12-ux-walkthrough.md)), ADRs [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md) and the constitution's principle XII.
 
-**Status**: proposed for the owner's review. Nothing here is a sub-issue yet. Most of the shell is already built; the plan records it, and plans what is left.
+**Status**: the PO's answers to the ten open questions (PR #248) are applied. Nothing here is a sub-issue yet. Most of the shell is already built; the plan records it, and plans what is left.
 
 ## Summary
 
@@ -12,7 +12,7 @@ F18 is the frame every screen sits in. It has three layers, built bottom up, and
 
 1. **Primitives** (F00 T059, merged): `AppFrame` (skip link, main region, layout mode), `SplitView` (three columns, resizable dividers, a drawer on a tablet, panes on a phone), `Sheet` (bottom sheet or side panel, focus trap), `CardList` (a keyboard-navigable listbox), `Menu`, `Popover`, `Tooltip`, `Toggle` (`role="switch"`), `Button`, `Tag`, `Icon`, loading, empty and error states, and the tokens. Proven at 390, 768 and 1440 with axe in both themes.
 2. **The shell** (merged in #207, with `Refs #123`): the top bar (navigation, search, theme, About, Settings), the bottom bar on a phone, hash routes with history push, "← Back to <place>" for Settings, Team health and About, the key model (`/`, `?`, Esc order, Enter), the keys list, About, and the version and database information.
-3. **What is left**: the confirmation dialog and the composer's Esc rule, the system states beyond loading, empty and error (offline, rate-limited, partial, expired credential, the Synced chip), the Undo toast, the review-related Back behaviour, phone review, consistent names, and the cross-browser gaps found by a first WebKit run.
+3. **What is left**: the confirmation dialog and the composer's Esc rule, the system states beyond loading, empty and error (offline, rate-limited, partial, expired credential, the Synced chip), the Undo toast, the review-related Back behaviour, phone review, consistent names, the F02 row-cell hiding, and the cross-browser work (a managed focus order for Safari's Tab, the WebKit contrast finding, the three-engine matrix).
 
 The remaining F18 ACs mostly need screens other features build (the review, composers, multi-selection, the Synced chip). The plan therefore builds the shell's side of each, with a stand-in screen where needed, and leaves the proof that needs the real screen blocked on its feature.
 
@@ -53,13 +53,13 @@ Tests title their AC as `[AC-F18-x.y]` because this spec was not merged. T026 re
 
 ## Constitution Check
 
-*Gate before Phase 0; re-checked after Phase 1. Result: **pass**, with the open questions in the spec.*
+*Gate before Phase 0; re-checked after Phase 1. Result: **pass**; the open questions were answered by the PO and are recorded in the spec's Decisions.*
 
 | Principle | Status | How |
 |---|---|---|
 | I | Pass | the confirmation dialog has its focus on the primary and cancels on Esc; the shell never approves |
 | II | N/A | no AI output |
-| III | Pass | AC ids and wording are the epic's; gaps are open questions, not edits |
+| III | Pass | AC ids and wording are the epic's; the four proposed ACs (3.6, 3.7, 3.8, 7.1) are listed apart until the PO adds them to the epic |
 | IV | Pass | no write path in the shell; Undo and confirmation belong to the actions that use them |
 | V | Pass | the hash carries places only; service text is rendered as text; About shows no secret |
 | VI | Pass | neutral vocabulary; both platforms' fixtures in every screen proof |
@@ -103,7 +103,7 @@ Built. `parsePlace` and `formatPlace` are a pure pair; `go(place, { replace })` 
 
 ### D2. Back is the browser's history plus a "came from" counter
 
-"← Back to <place>" is the browser's Back when the previous entry is inside the app, and a go-to-Focus when the screen was opened from a link with nothing before it. Scroll is kept in memory per entry and restored by Back. Selection, view and filters ride in the address, which is what makes reload and Back agree. Review state (file, diff mode, typed text) is owned by F06 and F07 through `useDraft` and the address; the shell supplies the mechanism (D8).
+"← Back to <place>" is the browser's Back when the previous entry is inside the app, and a go-to-Focus when the screen was opened from a link with nothing before it. Scroll is kept in memory per entry and restored by Back (a reload loses scroll: decision 4). Tab, view, selection and filters ride in the address, which is what makes reload and Back agree. Review state (file, diff mode, typed text) is owned by F06 and F07 through `useDraft` and the address; the shell supplies the mechanism (D8).
 
 ### D3. Keys are a pure function over the event and the target
 
@@ -131,15 +131,19 @@ Loading, empty (with the cause and a way out), error (with retry), offline, rate
 
 ### D9. Undo is a toast with a 6 second life
 
-`Toast` with an Undo button, 6 seconds, paused while it has focus or the pointer, announced politely, dismissed by Esc; one at a time. Reversible actions call it instead of confirming; irreversible ones use D5. New primitive (T017); no AC yet (question 5).
+`Toast` with an Undo button, 6 seconds, paused while it has focus or the pointer, announced politely, dismissed by Esc; one at a time. Reversible actions call it instead of confirming; irreversible ones use D5. New primitive (T017); proposed AC-F18-3.6 (decision 5).
 
-### D10. Cross-browser: no assumption that only Chromium meets
+### D10. Cross-browser: Chromium, Firefox and WebKit, and Safari's Tab fixed in the app
 
-A click on a button does not focus it in Safari, and Safari's own Tab skips buttons unless the user turns that on. The first is handled (PR #214: the last pressed control stands in for the opener; `Sheet` steps focus itself). The second affects AC-F18-2.3 as worded; the plan proposes proving Tab reach with the browser's own Tab in Chromium and Firefox and with focus-by-script plus the keyboard activation rules in WebKit, and recording the Safari setting in About's help (question 7).
+The PO decided (decision 7) that the shell is supported and proven in Chromium, Firefox and WebKit (proposed AC-F18-7.1), and that Safari's Tab gap is fixed in the app, not left to the browser. A click on a button does not focus it in Safari (handled in PR #214: the last pressed control stands in for the opener, and `Sheet` steps focus itself). Safari's own Tab also skips buttons unless the user turns that on. The managed focus order (T031) closes it: first try giving every control an explicit `tabindex="0"` where it is not already a link or form field (Safari reaches elements that carry the attribute), proven with a WebKit run; if WebKit still skips them, a single keydown handler on `AppFrame` steps focus through the tabbable controls in reading order, active only where the engine skips buttons (detected by behaviour, not by user agent). Either way AC-F18-2.3 is proved with the browser's own Tab in all three engines, with no Safari setting needed from the user.
 
 ### D11. Proof: shell-level run over every registered place
 
-AC-F18-3.1 and 3.2 say "every screen". Each screen's PR proves its own at the three viewports; the shell adds one spec that iterates the route table at the six widths in both themes with axe, so a new place that forgets is caught (question 8).
+AC-F18-3.1 and 3.2 say "every screen". Each screen's PR proves its own at the three viewports; the shell adds one spec that iterates the route table at the six widths in both themes with axe, so a new place that forgets is caught (decision 8, the intended reading).
+
+### D12. Table-column hiding is a priority on the cell
+
+F02's row declares each cell with a priority: title, status and AI state never hide; labels, then size, then age hide in that order as the middle column narrows (measured by a container query on the column, never by the viewport). On a phone the same cells render as a card. `SplitView` already sizes the middle column; F02's row reads it (T015). This is decision 3.
 
 ## Phases and order
 
@@ -151,7 +155,7 @@ Phase 3   A11y, states    T012-T019         the route-table run (axe, widths), T
 Phase 4   Phones          T020, T021        phone review, step-by-step Back
 Phase 5   Browsers        T024, T025        Safari focus (PR #214), the browser matrix
 Phase 6   Polish          T026-T030         retag, proofs, visuals, docs, converge
-Converge  T031-T033       gaps found against `main` (Safari Tab, WebKit contrast, a dev-only sample)
+Converge  T031-T033       gaps found against `main` (Safari managed focus order, WebKit contrast, a dev-only sample)
 ```
 
 Most of Phases 1, 3 and 4 are blocked on other features' screens (F02 queue, F03 Focus, F06 review, F07 composers, F08 selection, F05 actions, F01 sync state). The shell's own parts (T009 to T011, T016, T017, T018, T024, T025, T026) are not.
@@ -174,23 +178,27 @@ Most of Phases 1, 3 and 4 are blocked on other features' screens (F02 queue, F03
 | 3.2 | e2e (six widths, every registered place) | `e2e/shell/app.spec.ts` |
 | 3.3 | e2e (each state forced through the mocks: syncing, failed, rate-limited, expired) | `e2e/shell/states.spec.ts` |
 | 3.4 | e2e (each empty view names its cause) | `e2e/shell/app.spec.ts` |
-| 3.5 | e2e (drag, arrows, reflow, per-layout persistence, reset; medium left divider only; none on phones) | `e2e/shell/primitives.spec.ts` (today `@AC-F00-8.6`); the table-column hiding with F02 |
+| 3.5 | e2e (drag, arrows, reflow, per-layout persistence, reset; medium left divider only; none on phones) | `e2e/shell/primitives.spec.ts` (today `@AC-F00-8.6`); the cell hiding order (labels, size, age; never title, status, AI state) and cards on a phone in `e2e/ranking/` with F02 |
+| 3.6 (proposed) | unit (timer, pause, one at a time) and e2e (Undo restores; Esc dismisses; polite announcement) | `web/src/shell/Toast.test.ts`; `e2e/shell/toast.spec.ts` |
+| 3.7 (proposed) | e2e (`reducedMotion: 'reduce'`: drawer, sheet and toast do not animate) | `e2e/shell/motion.spec.ts` |
+| 3.8 (proposed) | e2e (offline and partially synced forced through the mocks; cached rows stay readable) | `e2e/shell/states.spec.ts` |
+| 7.1 (proposed) | the CI matrix (Chromium, Firefox, WebKit) running every `e2e/shell` spec, plus a Tab-reach spec that passes in WebKit with the browser's own Tab | `e2e/shell/`, CI (#205) |
 | 4.1, 4.2 | e2e (reload, copied link, Back and Forward) | `e2e/shell/app.spec.ts` |
 | 5.1 | e2e at 390 (Focus, PR, review: triage, read, comment, approve after viewing every file) | `e2e/review/…`, with F03, F06 |
 | 5.2 | e2e at 390 (header Back and browser Back step by step) | `e2e/shell/app.spec.ts`, with the screens |
 | 5.3 | e2e (resize keeps the place) | `e2e/shell/app.spec.ts` |
 | 6.1, 6.2 | e2e at three viewports and unit | `e2e/shell/app.spec.ts` |
-| SC-F18-1, SC-F18-2 | the navigation suite and the axe run | `e2e/shell/` |
+| SC-F18-1, SC-F18-2, SC-F18-3 (proposed) | the navigation suite, the axe run and the browser matrix | `e2e/shell/`, CI |
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| Many ACs wait on other features' screens, so F18 can look unfinished long after the shell is | the plan says so per task; a blocked AC is proved by the PR that adds its screen (question 1) |
+| Many ACs wait on other features' screens, so F18 can look unfinished long after the shell is | the plan says so per task; a blocked AC is proved by the PR that adds its screen (decision 1) |
 | Safari behaves differently on focus and Tab | PR #214; the browser matrix (#205) runs the shell's specs on three engines |
 | Each screen proves its own axe, so a screen that forgets goes unnoticed | the shell-level run over the route table (D11) |
 | A placeholder screen's copy is tested as if final (the empty Full queue) | those tests change with the screen that replaces them (F02) |
-| Consistent names (#129) is wording the owner must settle | question 10 |
+| Consistent names (#129) is wording | settled in the issue against the walkthrough's labels (decision 10); no separate list exists |
 
 ## Complexity Tracking
 

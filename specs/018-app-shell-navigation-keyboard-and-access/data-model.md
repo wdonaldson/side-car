@@ -23,7 +23,7 @@ Rules: the hash is the only place a screen's own state may live if it must survi
 | the entry the user came from | a counter in the history state | the session | "← Back to <place>" and "a screen opened from a link goes Back to Focus" |
 | moves counter | in memory | the session | whether focus moves to the heading (a different place) or stays (a refinement) |
 
-Scroll is deliberately not in the address (question 4).
+Scroll is deliberately not in the address (decision 4: tab, view, selection and filters in the address, scroll in memory per history entry; a reload loses scroll).
 
 ## Drafts (text a user has typed and not sent)
 
