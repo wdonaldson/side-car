@@ -25,8 +25,8 @@ Schema v1 as a design, not migrations. Feature plans add columns and tables thro
 | storage | `migration_history` | `version` | applied_at, app_version, backup_path |
 | credentials | `credential_ref` | id | scope_ref, kind (`file`, `keychain`, `env`, `cli-login`, `ssh-key`, `ssh-agent`), locator (path or item name, never the value), purpose (`api`, `git`, `engine`), **owner_id** |
 | credentials | `credential_status` | credential_ref_id | identity_login, scopes, expires_at, perms_warning, last_test_at, last_result |
-| settings | `setting_override` | id; unique (scope_ref, key, item_id) | **owner_id**, value (JSON), layer, updated_at, updated_by (principal) |
-| settings | key registry | (code) | `SettingDefinition`: key, schema, default, minScope, globalOnly, combine, tab, since |
+| settings | `setting_override` | id; unique (owner_id, scope_ref, key, item_id) | **owner_id**, scope_ref (natural key), layer (`global`, `source`, `org`, `repo`), key, item_id (`''` unless a merge-by-id collection), value (JSON), updated_at, updated_by (principal); SQL in `server/src/sections/settings/domain/store.ts` |
+| settings | key registry | (code) | `SettingDefinition`: key, schema, default, minScope (the deepest scope that may override it), globalOnly, combine (`nearest`, `min`, `merge-by-id`), tab, since. The time model's keys: `time.activeHours` {timeZone, days, start, end} (default America/New_York, Mon-Fri 06:00-20:00), `time.timeZone` and `time.locale` (default detected from the OS on first run, then stored at Global), `time.businessHours` {days, start, end} (default Mon-Fri 09:00-17:00, in `time.timeZone` of the same scope), `time.holidays` (merge-by-id, item id `YYYY-MM-DD`, default none) |
 | criteria | criteria definitions | stored as the `criteria` collection setting, item id = criterion id | schemaVersion, kind, version, when, then, params, enabled; history rows below |
 | criteria | `criterion_version` | id; unique (criterion_id, scope_ref, version) | definition (JSON), saved_at, saved_by |
 | criteria | `criteria_result` | (pr_key, principal_id, criterion_id) | criterion_version, scope_ref, result (`true`/`false`/`unknown`), evaluated_at |

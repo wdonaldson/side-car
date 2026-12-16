@@ -174,6 +174,8 @@ As a user running auto-reviews, the service and worker keep running under PM2, r
 - Plugins loaded from outside the repo: not in v1 (built-in implementations only); the contracts allow it later.
 - Offline start with an expired credential: the app opens from cache and says what is stale.
 - PM2 not installed: the app still runs in the foreground (`npm start`); background auto-review needs PM2 and says so.
+- Outside the active window the app is not broken: Settings says "paused until Mon 06:00 ET"; a manual refresh, a manual review and every post still work.
+- A window that crosses midnight belongs to the day it opens on; on a daylight saving day it is an hour shorter or longer in real time; a start time that does not exist (the spring-forward gap) opens when the clock jumps over it.
 
 ## Requirements *(mandatory)*
 
@@ -191,6 +193,7 @@ As a user running auto-reviews, the service and worker keep running under PM2, r
 - **FR-010**: The gate MUST run only the touched sections' tests per PR and the full suite on `main`.
 - **FR-012**: Unattended work MUST survive a closed UI, sleep and wake, a locked credential store and upgrades, with one running instance, start-up cleanup, and a global pause.
 - **FR-011**: Nothing in phase 1 MAY require a hosted or shared component.
+- **FR-013**: Unattended calls to a platform and auto-review starts MUST run only inside the active window, the Global setting `time.activeHours` (default US Eastern, Mon-Fri 06:00-20:00, owner decision 2026-12-16). Outside it the worker makes no call of its own; a run already started finishes; anything the user does by hand works at any time; when the window opens after a gap exactly one catch-up sync runs. A source, org/project or repo MAY override it through the scope cascade. The time zone, business hours (default Mon-Fri 09:00-17:00) and holidays are settings keys on the same cascade; the zone and locale are detected on first run and stored at Global. Wait facts, SLA timers and digests count in the business hours of the PR's resolved scope (#152).
 
 ### Key Entities
 
@@ -234,7 +237,7 @@ Not applicable at this level; the connector contract (#103) holds the GitHub and
 | #149 | Trial the spec-kit loop on F00 | M0 | (constitution III) |
 | #150 | ADR: data, privacy and telemetry policy | M0 | AC-F00-4.1 |
 | #151 | Dependency and licence policy | M0 | AC-F00-5.1 |
-| #152 | Time zones, business hours and calendars | M0 | (F14, F17 wait facts) |
+| #152 | Time zones, active hours, business hours and calendars | M0 | FR-013 (F14, F17 wait facts); its own ACs are on the issue |
 | (new) | Sections, per-section tests, traceability, logging and Activity log | M0 | AC-F00-8.1–8.5 (created by `/speckit-github-sync` from tasks) |
 | (new) | PM2 runner, job recovery and agent cost ledger | M0 | AC-F00-9.1–9.3 (created by `/speckit-github-sync` from tasks) |
 

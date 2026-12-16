@@ -7,6 +7,7 @@ const SEMVER = /^\d+\.\d+\.\d+$/;
 const VERSIONS = {
   actions: ['ACTIONS_CONTRACT_VERSION'],
   activity: ['ACTIVITY_CONTRACT_VERSION'],
+  'background-gate': ['BACKGROUND_GATE_CONTRACT_VERSION'],
   'change-events': ['CHANGE_EVENTS_CONTRACT_VERSION'],
   criteria: ['CRITERIA_SCHEMA_VERSION', 'FACT_CATALOG_VERSION'],
   extension: ['EXTENSION_CONTRACT_VERSION'],
