@@ -58,6 +58,9 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F18-3.3** **Given** a sync in progress, a failed sync, a rate limit or an expired credential, **when** the user looks at any list, **then** its state is shown with what to do.
 - [ ] **AC-F18-3.4** **Given** an empty view, **when** shown, **then** it names the view or filter that caused it and offers a way out.
 - [ ] **AC-F18-3.5** **Given** the Full queue or a review at 1280 px or wider, **when** the user drags a column divider (or focuses it and presses ← or →), **then** that column resizes, the middle column reflows and hides lower-priority table columns as it narrows (never below 360 px), the widths are kept per layout across reloads, and double-click or Home resets them. From 768 to 1279 px only the left divider shows; phones have none.
+- [ ] **AC-F18-3.6** **Given** a reversible action (snooze, hide, reassign, close from the list, a local settings action), **when** it is done, **then** a toast offers Undo for 6 seconds (paused while it has focus or the pointer, announced politely, dismissed by Esc, one at a time), and Undo restores the previous state. *(added 2026-12-16 from the spec-kit pull; PO)*
+- [ ] **AC-F18-3.7** **Given** the user's system asks for reduced motion (`prefers-reduced-motion`), **when** any screen, drawer, sheet or toast opens or closes, **then** it does so without animation. *(added 2026-12-16 from the spec-kit pull; PO)*
+- [ ] **AC-F18-3.8** **Given** the app is offline or only partially synced, **when** the user looks at any list or panel, **then** the state is shown with what is missing and what to do, and what is already cached stays readable. *(added 2026-12-16 from the spec-kit pull; PO)*
 
 ### US4 Links and history
 - [ ] **AC-F18-4.1** **Given** any place in the app, **when** the user reloads or opens a copied link, **then** the same place opens.
@@ -72,6 +75,9 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F18-6.1** **Given** any screen, **when** the user opens About (from the menu, and from Settings), **then** it says the app is a helper tool: the repositories and their platforms (GitHub, Azure DevOps) are the systems of record; the app does not replace them but provides a harness to manage the load of many systems, projects and repos; actions are posted to the platform under the user's own account only on a click; the platform's policies decide; local data is a working copy. The wording matches the README section "What this tool is, and what it is not".
 - [ ] **AC-F18-6.2** **Given** About, **when** shown, **then** it also lists the version, the data folder, the connected sources and engines (no secrets), the licence and links to the README and onboarding guide, and works at phone, tablet and desktop.
 
+**US7 Browsers** (owner's CI decision, 2026-12-16: Chromium, Firefox and WebKit)
+- [ ] **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, Firefox and WebKit, **then** all pass; and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser. *(added 2026-12-16 from the spec-kit pull; PO)*
+
 ## Edge cases
 
 - The place you return to no longer exists (PR merged meanwhile): return to its list with a note.
@@ -85,6 +91,7 @@ Not platform-specific.
 
 - **SC-F18-1** Zero "no way back" screens in the e2e navigation suite.
 - **SC-F18-2** Zero axe AA violations on every screen in both themes.
+- **SC-F18-3** The shell's proof suites pass on Chromium, Firefox and WebKit. *(added 2026-12-16; PO)*
 
 ## Out of scope
 
@@ -103,6 +110,7 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 <!-- speckit:execution:start -->
 Not pulled yet.
 <!-- speckit:execution:end -->
+
 
 
 

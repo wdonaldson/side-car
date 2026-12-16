@@ -59,7 +59,7 @@ Tests title their AC as `[AC-F18-x.y]` because this spec was not merged. T026 re
 |---|---|---|
 | I | Pass | the confirmation dialog has its focus on the primary and cancels on Esc; the shell never approves |
 | II | N/A | no AI output |
-| III | Pass | AC ids and wording are the epic's; the four proposed ACs (3.6, 3.7, 3.8, 7.1) are listed apart until the PO adds them to the epic |
+| III | Pass | AC ids and wording are the epic's; the four ACs added on 2026-12-16 (3.6, 3.7, 3.8, 7.1) are the epic's own after the re-pull |
 | IV | Pass | no write path in the shell; Undo and confirmation belong to the actions that use them |
 | V | Pass | the hash carries places only; service text is rendered as text; About shows no secret |
 | VI | Pass | neutral vocabulary; both platforms' fixtures in every screen proof |
@@ -131,11 +131,11 @@ Loading, empty (with the cause and a way out), error (with retry), offline, rate
 
 ### D9. Undo is a toast with a 6 second life
 
-`Toast` with an Undo button, 6 seconds, paused while it has focus or the pointer, announced politely, dismissed by Esc; one at a time. Reversible actions call it instead of confirming; irreversible ones use D5. New primitive (T017); proposed AC-F18-3.6 (decision 5).
+`Toast` with an Undo button, 6 seconds, paused while it has focus or the pointer, announced politely, dismissed by Esc; one at a time. Reversible actions call it instead of confirming; irreversible ones use D5. New primitive (T017); AC-F18-3.6 (decision 5).
 
 ### D10. Cross-browser: Chromium, Firefox and WebKit, and Safari's Tab fixed in the app
 
-The PO decided (decision 7) that the shell is supported and proven in Chromium, Firefox and WebKit (proposed AC-F18-7.1), and that Safari's Tab gap is fixed in the app, not left to the browser. A click on a button does not focus it in Safari (handled in PR #214: the last pressed control stands in for the opener, and `Sheet` steps focus itself). Safari's own Tab also skips buttons unless the user turns that on. The managed focus order (T031) closes it: first try giving every control an explicit `tabindex="0"` where it is not already a link or form field (Safari reaches elements that carry the attribute), proven with a WebKit run; if WebKit still skips them, a single keydown handler on `AppFrame` steps focus through the tabbable controls in reading order, active only where the engine skips buttons (detected by behaviour, not by user agent). Either way AC-F18-2.3 is proved with the browser's own Tab in all three engines, with no Safari setting needed from the user.
+The PO decided (decision 7) that the shell is supported and proven in Chromium, Firefox and WebKit (AC-F18-7.1), and that Safari's Tab gap is fixed in the app, not left to the browser. A click on a button does not focus it in Safari (handled in PR #214: the last pressed control stands in for the opener, and `Sheet` steps focus itself). Safari's own Tab also skips buttons unless the user turns that on. The managed focus order (T031) closes it: first try giving every control an explicit `tabindex="0"` where it is not already a link or form field (Safari reaches elements that carry the attribute), proven with a WebKit run; if WebKit still skips them, a single keydown handler on `AppFrame` steps focus through the tabbable controls in reading order, active only where the engine skips buttons (detected by behaviour, not by user agent). Either way AC-F18-2.3 is proved with the browser's own Tab in all three engines, with no Safari setting needed from the user.
 
 ### D11. Proof: shell-level run over every registered place
 
@@ -179,16 +179,16 @@ Most of Phases 1, 3 and 4 are blocked on other features' screens (F02 queue, F03
 | 3.3 | e2e (each state forced through the mocks: syncing, failed, rate-limited, expired) | `e2e/shell/states.spec.ts` |
 | 3.4 | e2e (each empty view names its cause) | `e2e/shell/app.spec.ts` |
 | 3.5 | e2e (drag, arrows, reflow, per-layout persistence, reset; medium left divider only; none on phones) | `e2e/shell/primitives.spec.ts` (today `@AC-F00-8.6`); the cell hiding order (labels, size, age; never title, status, AI state) and cards on a phone in `e2e/ranking/` with F02 |
-| 3.6 (proposed) | unit (timer, pause, one at a time) and e2e (Undo restores; Esc dismisses; polite announcement) | `web/src/shell/Toast.test.ts`; `e2e/shell/toast.spec.ts` |
-| 3.7 (proposed) | e2e (`reducedMotion: 'reduce'`: drawer, sheet and toast do not animate) | `e2e/shell/motion.spec.ts` |
-| 3.8 (proposed) | e2e (offline and partially synced forced through the mocks; cached rows stay readable) | `e2e/shell/states.spec.ts` |
-| 7.1 (proposed) | the CI matrix (Chromium, Firefox, WebKit) running every `e2e/shell` spec, plus a Tab-reach spec that passes in WebKit with the browser's own Tab | `e2e/shell/`, CI (#205) |
+| 3.6 | unit (timer, pause, one at a time) and e2e (Undo restores; Esc dismisses; polite announcement) | `web/src/shell/Toast.test.ts`; `e2e/shell/toast.spec.ts` |
+| 3.7 | e2e (`reducedMotion: 'reduce'`: drawer, sheet and toast do not animate) | `e2e/shell/motion.spec.ts` |
+| 3.8 | e2e (offline and partially synced forced through the mocks; cached rows stay readable) | `e2e/shell/states.spec.ts` |
+| 7.1 | the CI matrix (Chromium, Firefox, WebKit) running every `e2e/shell` spec, plus a Tab-reach spec that passes in WebKit with the browser's own Tab | `e2e/shell/`, CI (#205) |
 | 4.1, 4.2 | e2e (reload, copied link, Back and Forward) | `e2e/shell/app.spec.ts` |
 | 5.1 | e2e at 390 (Focus, PR, review: triage, read, comment, approve after viewing every file) | `e2e/review/…`, with F03, F06 |
 | 5.2 | e2e at 390 (header Back and browser Back step by step) | `e2e/shell/app.spec.ts`, with the screens |
 | 5.3 | e2e (resize keeps the place) | `e2e/shell/app.spec.ts` |
 | 6.1, 6.2 | e2e at three viewports and unit | `e2e/shell/app.spec.ts` |
-| SC-F18-1, SC-F18-2, SC-F18-3 (proposed) | the navigation suite, the axe run and the browser matrix | `e2e/shell/`, CI |
+| SC-F18-1, SC-F18-2, SC-F18-3 | the navigation suite, the axe run and the browser matrix | `e2e/shell/`, CI |
 
 ## Risks
 

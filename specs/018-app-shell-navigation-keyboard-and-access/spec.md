@@ -14,7 +14,7 @@
 - **Milestone(s)**: M1 (navigation, keyboard, states), M2 (accessibility, widths)
 - **Walkthrough**: [`#tab=settings&scope=global&stab=agent`](../../docs/learn/review-queue.html#tab=settings&scope=global&stab=agent), [`#tab=health`](../../docs/learn/review-queue.html#tab=health), [`#review=2`](../../docs/learn/review-queue.html#review=2), [`#review=2&viewall=1&modal=approve`](../../docs/learn/review-queue.html#review=2&viewall=1&modal=approve)
 - **UX review behind the epic**: [docs/reviews/2026-12-ux-walkthrough.md](../../docs/reviews/2026-12-ux-walkthrough.md) (38 findings, 10 High)
-- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: the coordinator edits the epic (the new acceptance criteria below, the visuals table) and sync runs after merge.
+- **Plan, data model, tasks**: [plan.md](plan.md), [data-model.md](data-model.md), [tasks.md](tasks.md). The epic's Execution block and the board status are not written yet: the epic now carries the new acceptance criteria (re-pulled 2026-12-16), and sync runs after this PR merges.
 - **Built already**: the shell was built before this spec existed: the layout primitives (F00 T059, merged), and the app shell, About and hash routes (merged in #207). [tasks.md](tasks.md) says, task by task, what is done, what is partial and what is not started.
 
 ## Constitution check *(mandatory)*
@@ -40,7 +40,7 @@
 | ![Unviewed files group](../../docs/visuals/F18-app-shell/review-unviewed-group.png) | Since your review: the file strip includes every file still to view (unchanged ones as a collapsed group), so it agrees with the approve count. Deep link `#review=2`. (The review screen is F06; the shell shows it.) |
 | ![Approve confirmation](../../docs/visuals/F18-app-shell/modal-approve-focus.png) | Confirmation dialog: action-named button, focus on the primary, Esc or Cancel cancels. Deep link `#review=2&viewall=1&modal=approve`. |
 
-The folder also holds phone, tablet and About shots. The PO decided (question 9) that the epic lists them too; the PO edits the epic's table. They are:
+The folder also holds phone, tablet and About shots. The PO decided (question 9) that the epic lists them too; the epic's table still shows four at the 2026-12-16 pull, so they are listed here. They are:
 
 | View | What it shows |
 |---|---|
@@ -109,7 +109,7 @@ The app meets WCAG 2.2 AA in both themes and at supported widths, and the user a
 
 Decisions that read AC-F18-3.5 (PO): it applies to the Full queue's rows (F02). When the middle column narrows, the lowest-priority cells hide first: labels, then size, then age. Title, status and AI state never hide. On a phone the rows become cards.
 
-**Proposed acceptance criteria (not yet in the epic).** The PO answered question 5 by agreeing these get ids and will add them to the epic; the ids and wording below are the plan's proposal and the PO's edit decides the final text. They are listed apart from the epic's ACs above so the verbatim check on those still holds.
+**Added to the epic on 2026-12-16** (PO decision, question 5; re-pulled into `github/`, so they are the epic's own ids and wording):
 
 - **AC-F18-3.6** **Given** a reversible action (snooze, hide, reassign, close from the list, a local settings action), **when** it is done, **then** a toast offers Undo for 6 seconds (paused while it has focus or the pointer, announced politely, dismissed by Esc, one at a time), and Undo restores the previous state.
 - **AC-F18-3.7** **Given** the user's system asks for reduced motion (`prefers-reduced-motion`), **when** any screen, drawer, sheet or toast opens or closes, **then** it does so without animation.
@@ -171,7 +171,7 @@ The shell works the same in the browsers people use; Safari's own habits do not 
 
 **Independent Test**: run the shell's specs on the three engines.
 
-**Proposed acceptance criterion (not yet in the epic; the PO adds it, question 7):**
+**Added to the epic on 2026-12-16** (PO decision, question 7; re-pulled into `github/`):
 
 - **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, Firefox and WebKit, **then** all pass; and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser.
 
@@ -200,12 +200,12 @@ The shell works the same in the browsers people use; Safari's own habits do not 
 - **FR-007**: Every clickable MUST be a button or a link (or have the right role), reachable by Tab in reading order with a visible focus ring; toggles MUST be `role="switch"`; status MUST NOT rely on colour alone; text contrast MUST be at least 4.5:1, secondary text included; targets MUST be at least 44 px on every layout (the WCAG 2.2 minimum of 24 px is met by it; PO decision, question 6).
 - **FR-008**: The layout MUST be fluid from 360 px to wide monitors (grid and flex, `clamp()` type and spacing, container queries for panels, no fixed column widths, no horizontal page scroll except inside long code lines). Wide: three columns. Medium: the action column is a slide-over drawer. Narrow: one column with push navigation (list, PR, review), Back in the header, a sticky bottom action bar and bottom sheets for menus.
 - **FR-009**: On a phone: Focus tiles as a scrollable chip row; the queue's rows as cards; review with a file drawer, a unified diff and tap-to-comment with the Viewed control on every file; the Settings scope as a picker; tabs in a menu or a bottom bar.
-- **FR-010**: Touch targets MUST be at least 44 px (on every layout, as built); safe-area insets MUST be respected; `prefers-reduced-motion` MUST be respected (proposed AC-F18-3.7).
-- **FR-011**: Every list and panel MUST have loading, empty (with what caused it and a way out), error, offline, rate-limited, partially synced and expired-credential states; "Synced 40s ago" MUST be live and clickable to sync now (offline and partial states: proposed AC-F18-3.8).
-- **FR-012**: Reversible actions (snooze, hide, reassign, close from list, local settings actions) MUST offer Undo in a toast for 6 seconds; irreversible ones MUST confirm first (proposed AC-F18-3.6).
+- **FR-010**: Touch targets MUST be at least 44 px (on every layout, as built); safe-area insets MUST be respected; `prefers-reduced-motion` MUST be respected (AC-F18-3.7).
+- **FR-011**: Every list and panel MUST have loading, empty (with what caused it and a way out), error, offline, rate-limited, partially synced and expired-credential states; "Synced 40s ago" MUST be live and clickable to sync now (offline and partial states: AC-F18-3.8).
+- **FR-012**: Reversible actions (snooze, hide, reassign, close from list, local settings actions) MUST offer Undo in a toast for 6 seconds; irreversible ones MUST confirm first (AC-F18-3.6).
 - **FR-013**: About MUST state what the app is and is not (AC-F18-6.1) and list version, data folder, sources, engines, licence and links (AC-F18-6.2).
 - **FR-014**: When the Full queue's middle column narrows, its rows MUST hide the lowest-priority cells first (labels, then size, then age) and never hide title, status or AI state; on a phone the rows are cards (AC-F18-3.5; PO decision, question 3).
-- **FR-015**: The shell MUST be supported and proven in Chromium, Firefox and WebKit, and Safari's native Tab gap MUST be closed by a managed focus order in the app (proposed AC-F18-7.1).
+- **FR-015**: The shell MUST be supported and proven in Chromium, Firefox and WebKit, and Safari's native Tab gap MUST be closed by a managed focus order in the app (AC-F18-7.1).
 
 ### Key Entities
 
@@ -217,7 +217,7 @@ Client state only, no server table: see [data-model.md](data-model.md): the plac
 
 - **SC-F18-1** Zero "no way back" screens in the e2e navigation suite.
 - **SC-F18-2** Zero axe AA violations on every screen in both themes.
-- **SC-F18-3** The shell's proof suites pass on Chromium, Firefox and WebKit (proposed with AC-F18-7.1).
+- **SC-F18-3** The shell's proof suites pass on Chromium, Firefox and WebKit (the epic's, with AC-F18-7.1).
 
 ## Platform notes *(when GitHub and Azure DevOps differ)*
 
@@ -236,7 +236,7 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 | #128 | System states and real top-bar controls: loading, error, offline, rate limit, sync now, search, account | M1 | AC-F18-3.3, 3.4 | partial: loading, empty and error primitives and search are merged; offline, rate-limited, partial, expired and the Synced chip are not |
 | #129 | Consistent names for the same action and the same place | M2 | AC-F18-2.3 | not started |
 
-No sub-issue covers AC-F18-3.5 (resizable columns), AC-F18-5.1 to 5.3 (phones), AC-F18-6.1 and 6.2 (About), the Undo toast (proposed AC-F18-3.6), reduced motion (3.7), the offline and partial states (3.8; #128 carries the states, the plan adds the id) or browser support (proposed AC-F18-7.1). The plan proposes new sub-issues for them (see [tasks.md](tasks.md)); About gets its own sub-issue, which sync closes with the #207 evidence (PO, question 2). AC-F18-3.5 and 5.3 and About are built; the others are not. Prerequisites outside this feature: F00 (the primitives, the version and database information), F01 (the Synced chip's data), F02 (the queue the columns and cards belong to), F03 (Focus tiles), F06 (the review screen), F05 (actions and the bottom action bar), F07 (composers), F08 (multi-selection).
+No sub-issue covers AC-F18-3.5 (resizable columns), AC-F18-5.1 to 5.3 (phones), AC-F18-6.1 and 6.2 (About), the Undo toast (AC-F18-3.6), reduced motion (3.7), the offline and partial states (3.8; #128 carries the states, the plan adds the id) or browser support (AC-F18-7.1). The plan proposes new sub-issues for them (see [tasks.md](tasks.md)); About gets its own sub-issue, which sync closes with the #207 evidence (PO, question 2). AC-F18-3.5 and 5.3 and About are built; the others are not. Prerequisites outside this feature: F00 (the primitives, the version and database information), F01 (the Synced chip's data), F02 (the queue the columns and cards belong to), F03 (Focus tiles), F06 (the review screen), F05 (actions and the bottom action bar), F07 (composers), F08 (multi-selection).
 
 ## Out of scope
 
@@ -258,13 +258,13 @@ Engineering and process decisions, taken by the PO. None waits for the owner.
 2. **About has no sub-issue**: create a sub-issue for About and let sync close it with the #207 evidence.
 3. **Table columns (AC-F18-3.5)**: it applies to F02's rows. Lowest-priority cells go first: labels, then size, then age; title, status and AI state never hide. On a phone, rows become cards (FR-014).
 4. **What Back stores (AC-F18-1.1)**: tab, view, selection and filters live in the address; scroll is kept in memory per history entry.
-5. **Undo, reduced motion, offline and partial states**: they get ids (proposed AC-F18-3.6, 3.7, 3.8; the PO adds them to the epic).
+5. **Undo, reduced motion, offline and partial states**: they get ids (AC-F18-3.6, 3.7, 3.8, now in the epic).
 6. **Touch target size**: 44 px on every layout, as built (FR-007, FR-010).
-7. **Browsers**: an AC that the shell is supported and proven in Chromium, Firefox and WebKit (the owner's CI decision) (proposed AC-F18-7.1). Safari's Tab gap is fixed in the app (managed focus order), not left to the browser.
+7. **Browsers**: an AC that the shell is supported and proven in Chromium, Firefox and WebKit (the owner's CI decision) (AC-F18-7.1 and SC-F18-3, now in the epic). Safari's Tab gap is fixed in the app (managed focus order), not left to the browser.
 8. **Where AC-F18-3.1 and 3.2 are proved**: each screen's PR proves its own, plus the shell-level run over every registered place (plan D11).
-9. **Visuals**: the extra phone, tablet and About shots are listed in the epic (the PO edits it); the spec's Visuals section lists them.
+9. **Visuals**: the extra phone, tablet and About shots are listed in the epic. The epic's table still showed four at the latest pull, so the spec's Visuals section lists them until it does.
 10. **Consistent names (#129)**: settle the names in the issue against the walkthrough's labels; no separate list exists.
 
 ## Open questions
 
-None for the owner. The ten questions this spec carried were answered by the PO (see Decisions). The epic's own open question (minimum width) was decided earlier: fluid down to 360 px, full review on a phone. The epic still needs the PO's edits listed under Decisions 5, 7 and 9 before the epic matches this spec.
+None for the owner. The ten questions this spec carried were answered by the PO (see Decisions). The epic's own open question (minimum width) was decided earlier: fluid down to 360 px, full review on a phone. The epic carries the new ACs (3.6, 3.7, 3.8, 7.1) and SC-F18-3; only the extra visuals (decision 9) are not in its table yet.
