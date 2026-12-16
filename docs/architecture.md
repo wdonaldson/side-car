@@ -1,62 +1,133 @@
 # Architecture
 
-Status: **proposed**. It depends on [ADR-0001](adr/0001-tech-stack.md), which is still pending. Names below assume the recommended stack (TypeScript on Node.js, React); the structure holds for any stack.
+Status: **proposed**, from the F00 plan ([specs/000-architecture-foundation/plan.md](../specs/000-architecture-foundation/plan.md)). It becomes binding when the owner accepts [ADR-0001](adr/0001-tech-stack.md) and ADRs [0007–0020](adr/README.md). Open questions: [owner decisions](../specs/000-architecture-foundation/owner-decisions.md).
 
-## Shape
+## Context
 
-One local process, `prdash`, started by the user. It serves the web UI and a JSON + WebSocket API on `127.0.0.1`, and does all the work: sync, storage, git, and running agents. The browser is only a view.
+One developer, one machine. PR Review Dash runs locally with the user's own credentials, clones and AI engine. Nothing is hosted.
 
 ```
- Browser (React SPA)  ──HTTP/WS, loopback + token──►  prdash service (Node.js)
-                                                        │
-        ┌──────────────┬──────────────┬────────────────┼──────────────┬───────────────┐
-        ▼              ▼              ▼                ▼              ▼               ▼
-   connectors      sync/scheduler   store            git service    agent runner    settings
-   github, ado     poll, diff,      SQLite           clone scan,    engines,        scope
-   (API clients)   events           (one file)       worktrees      prompts,        cascade,
-        │                                                │          findings        credentials
-        ▼                                                ▼              │               │
-  GitHub / ADO APIs                           local clones +         claude -p /    OS keychain,
-                                               worktree root         other engines  PAT/SSH files
+            ┌──────────────── the user's machine ────────────────┐
+  user ───► │ browser ──► PR Review Dash ──► local clones,       │
+            │                  │             worktree root      │
+            │                  ├──► OS keychain, PAT/SSH files  │
+            │                  └──► claude -p (or another engine)│
+            └──────────────────┼─────────────────────────────────┘
+                               ├──► GitHub / GitHub Enterprise
+                               ├──► Azure DevOps
+                               └──► the AI engine's endpoint
 ```
 
-## Modules
+## Containers and processes
 
-| Module | Responsibility | Spec |
-|---|---|---|
-| `server/http` | Loopback HTTP and WebSocket server. Per-launch token, Host and Origin checks, static UI. | [F13](https://github.com/wdonaldson/pr-review-dash/issues/14), [ADR-0002](adr/0002-local-first-sqlite.md) |
-| `server/connectors/github` | GraphQL and REST clients: PR search, reviews, threads, checks, CODEOWNERS, mentions, merge. | [F01](https://github.com/wdonaldson/pr-review-dash/issues/2) |
-| `server/connectors/ado` | REST 7.x clients: projects, repos, PRs, iterations, threads, policies, votes, auto-complete. | [F01](https://github.com/wdonaldson/pr-review-dash/issues/2) |
-| `server/connectors/contract` | The platform-neutral model (`PullRequest`, `Thread`, `Check`, `Reviewer`, `Iteration`) and contract tests both connectors must pass. | [F01](https://github.com/wdonaldson/pr-review-dash/issues/2) |
-| `server/sync` | Polling, incremental updates, rate-limit budgets, change events (new PR, new push, new comment, mention). | [F01](https://github.com/wdonaldson/pr-review-dash/issues/2) |
-| `server/store` | SQLite access, migrations, repositories per entity. The only module that touches the database. | [F13](https://github.com/wdonaldson/pr-review-dash/issues/14) |
-| `server/ranking` | Score and "why ranked here", views, Focus reasons. Pure functions, no I/O. | [F02](https://github.com/wdonaldson/pr-review-dash/issues/3), [F03](https://github.com/wdonaldson/pr-review-dash/issues/4) |
-| `server/review` | Diff assembly, "since my last review", drafts, submit review, thread actions. | [F06](https://github.com/wdonaldson/pr-review-dash/issues/7), [F07](https://github.com/wdonaldson/pr-review-dash/issues/8) |
-| `server/git` | Clone discovery by remote, fetching PR refs, detached worktrees, cleanup, disk cap, open in editor or terminal. | [F09](https://github.com/wdonaldson/pr-review-dash/issues/10) |
-| `server/agent` | Engines (`claude -p` first), prompt rendering, JSON findings parsing, cost, queue and limits, auto-review rules. | [F09](https://github.com/wdonaldson/pr-review-dash/issues/10), [F10](https://github.com/wdonaldson/pr-review-dash/issues/11) |
-| `server/settings` | The scope tree, the resolver (`get(key, scope)`), overrides, validation. | [F11](https://github.com/wdonaldson/pr-review-dash/issues/12) |
-| `server/credentials` | Credential references (PAT file, keychain entry, CLI login, SSH key path, ssh-agent), testing and expiry. Never returns a secret to the UI. | [F12](https://github.com/wdonaldson/pr-review-dash/issues/13) |
-| `server/metrics` | Event store and queue metrics for Team health. | [F14](https://github.com/wdonaldson/pr-review-dash/issues/15) |
-| `web/` | The React app: Focus, Full queue, Review, Team health, Settings. | [F02](https://github.com/wdonaldson/pr-review-dash/issues/3)–[F14](https://github.com/wdonaldson/pr-review-dash/issues/15) |
-| `shared/` | Types shared by server and web, generated from the connector contract and API schema. | |
+```
+browser (React SPA) ──HTTP/WS, loopback + token + Host/Origin──► prdash-service ──┐
+                                                                  reads, user     │
+                                                                  writes, enqueue,│   SQLite (WAL), one file:
+                                                                  tail events →WS │   job · change_event ·
+                                                                                  │   cost_ledger · activity ·
+                                              prdash-worker ──────────────────────┘   worker_heartbeat · cache
+                                              scheduler, sync, consumers, criteria,
+                                              agent runs, digest, housekeeping
+                                                     │ spawns a fresh process per run
+                                                     ▼
+                                              git · claude -p in <worktreeRoot>/<repo>/pr-<n>
+```
+
+- **PM2** runs two apps in fork mode, one instance each: `prdash-service` and `prdash-worker` ([ADR-0008](adr/0008-process-model-and-job-queue.md)). `prdash run` runs both in one process without PM2.
+- **SQLite is the only channel** between them: the service enqueues jobs; the worker writes change events; the service tails the event log every 250 ms and pushes invalidations over the WebSocket.
+- **Background work** (sync, auto-reviews, digest, cleanup) has its own lifecycle: start at login (opt-in), single instance, catch-up after sleep, Pause all, drain on upgrade, cleanup on start, heartbeat banner ([ADR-0009](adr/0009-background-operations-lifecycle.md)). Nothing unattended ever posts.
+
+## Sections
+
+The app is 21 **sections**. Each owns its code, its data, its tests, its proof suite and its log namespace `prdash:<section>:<component>` (constitution X, XI). `sections.json` (repo root, from the M0 scaffold) is the machine copy of this table; `check:sections` fails if they differ. `core` (ids, Clock, logger, `Secret`, Registry, `Principal`) is a shared package, not a section.
+
+Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases, consumers, job handlers), `adapters/` (I/O), `api/` (routes), `index.ts` (its only public surface). Its screens are in `web/src/sections/<section>/`, its e2e tests in `e2e/<section>/`.
+
+| Tier | Section | Responsibility | Owns (data) | Epics | May depend on | Test-first scope | Proof suite |
+|---|---|---|---|---|---|---|---|
+| 1 | `storage` | SQLite, migrations, backup, retention, job queue and event log | schema, `meta`, `job`, `change_event`, cursors | F13, F00 | core | migration runner, retention | `e2e/storage` |
+| 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` |
+| 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` |
+| 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` |
+| 1 | `activity` | What the app did and why; the Activity view | `activity_entry` | F00-8.5 | storage | entry rendering, no-secret rule | `e2e/activity` |
+| 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) |
+| 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) |
+| 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F02, F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` |
+| 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02 | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` |
+| 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage | whose-turn | `e2e/conversations` |
+| 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` |
+| 5 | `agent-runner` | Engines, sandbox, canary, queue admission, cost ledger, findings, auto-review triggers | `review_run`, `finding`, `cost_ledger`, `prompt_preset` | F09, F10 | workspace, facts, criteria, settings, credentials, activity, storage | estimates, caps, reservations, parsing, trigger matching | `e2e/agent-runner` |
+| 5 | `review` | Diff assembly, viewed marks, since my last review, drafts, approval policy | `viewed_mark`, `review_mark`, `draft` | F06, F05 | workspace, connectors (read), facts, agent-runner, settings, storage | approve unlock, viewed reset | `e2e/review` |
+| 6 | `ranking` | Signals, score and "why", views and groups, search | derived scores, search index | F02, F08 | facts, conversations, agent-runner, metrics, directory, criteria, settings | signals, AI raise-only clamp | `e2e/ranking` |
+| 6 | `focus` | Focus reasons, Critical, snooze, hide, Not me, away | `snooze`, `hide`, `follow_up`, `away_state` | F03 | ranking, review, conversations, facts, credentials, criteria, settings | reasons, urgency order, snooze wake | `e2e/focus` |
+| 6 | `actions` | **The only write path**: action ids, confirmations, PR actions, bulk | `action`, `action_batch`, `action_result` | F05, F08, posts for F03, F04, F07, F15 | connectors (write), review, facts, directory, settings, activity, storage | eligibility, cap of 5, stale head | `e2e/actions` |
+| 7 | `notifications` | Digest, opt-in alerts, quiet hours, nudge eligibility | `notification_log`, `nudge_log` | F15 | focus, actions, settings, storage, activity | once per event, nudge eligibility | `e2e/notifications` |
+| 7 | `service` | Loopback server, token, Host/Origin, routes, version, diagnostics bundle | launch token (file, not DB) | F13, F00 | every section (composition) | token, Host and Origin checks | `e2e/service` |
+| web | `theming` | Tokens, Light/Dark/System, brand packs, contrast | pack reference (a setting) | F16 | shared | pack validation, contrast | `e2e/theming` (pixel diffs) |
+| web | `shell` | Frame, navigation stack, keyboard model, system states, confirm dialog | none | F18 | theming, shared | navigation stack, key routing | `e2e/shell` |
+
+Namespace examples: `prdash:sync:scheduler`, `prdash:agent-runner:cost`, `prdash:workspace:worktree`, `prdash:storage:migrate`, `prdash:service:http`, `prdash:web:focus`.
+
+## The dependency rule
+
+1. **Tiers point down.** A section imports only lower tiers (plus `core`, `contracts`, `shared`). Same-tier edges only where the table lists them, and never in a cycle. `service` composes everything; nothing imports it.
+2. **Public surface only**: through `index.ts`, no deep imports.
+3. **Pure domain**: `domain/` has no I/O imports.
+4. **Confined capabilities**: SQLite in `storage`; processes in `workspace` and the engine adapters; secret reads in `credentials`; platform writes only from `actions`; raw overrides only in `settings`; `pm2` only in the launcher.
+5. **Web sees only `shared`.**
+6. **Styles come from tokens**: literal colours, fonts and radii only in `web/src/theme/tokens`.
+7. **One registration file** wires built-in extensions (`server/src/registrations.ts`).
+
+dependency-cruiser (generated from `sections.json`), ESLint and stylelint enforce these; each failure names the import or the token to use. [ADR-0007](adr/0007-sections-and-dependency-rule.md).
 
 ## Data flow
 
-1. **Sync.** The scheduler polls each source with the credential resolved for that scope. Connectors map platform data to the neutral model; the store upserts it and records change events.
-2. **Rank.** The ranking module recomputes scores and Focus reasons for changed PRs, and the server pushes updates to the UI over the WebSocket.
-3. **Auto-review.** Change events go through the auto-review rules ([F10](https://github.com/wdonaldson/pr-review-dash/issues/11)). A match queues a run. The git service makes a worktree, the agent runner runs the engine there, findings are stored, and the PR is marked *raised* if it crosses the threshold for its scope.
-4. **Act.** User actions (reply, approve, post a finding, merge) go to the platform through the connector. The store is updated from the platform's response, never optimistically for anything that posts.
+1. **Sync.** The worker polls each source with the credential resolved for that scope, maps platform data to the neutral model, upserts the cache and appends change events keyed by platform facts. First sync marks events `backfill` ([ADR-0011](adr/0011-change-event-pipeline.md)).
+2. **Derive.** Consumers, in event order, rebuild facts (provenance, risk, ownership, readiness), evaluate criteria, rescore, and update Focus. The service pushes invalidations to the UI.
+3. **Auto-review.** `auto-review` criteria match events; a match enqueues one job per PR head. Admission estimates cost, reserves budget, and leases; the runner prepares a worktree and context folder and runs the engine in the sandbox; findings are stored, the PR may be raised, and Activity records the run and its cost ([ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md), [ADR-0016](adr/0016-agent-sandbox-hardening.md)).
+4. **Act.** A click sends an action with an action id. `actions` checks the approval policy and eligibility, posts through the connector, updates the store from the platform's response and records Activity ([ADR-0012](adr/0012-api-and-click-only-write-path.md)).
+
+State is stored normalized and derived on change; the platform is the source of truth. Ids are ULIDs for app rows and natural keys for platform entities; user-owned rows carry `owner_id` ([data model](../specs/000-architecture-foundation/data-model.md), [ADR-0010](adr/0010-storage-ports-ids-and-migrations.md)).
+
+## Extension points
+
+Each is a versioned contract with a registry, a reference implementation and a contract suite ([ADR-0013](adr/0013-extension-registry-and-versioning.md)). Built-in only in v1. Drafts: [contracts/](../specs/000-architecture-foundation/contracts/).
+
+| Extension point | Kind | First implementations |
+|---|---|---|
+| Source connector | code | GitHub, Azure DevOps; fake platform in tests |
+| Review engine (estimate, run, usage, canary) | code | `claude -p`; later API, licensed CLI, local LLM, Azure OpenAI, PR-Agent |
+| Ranking signal | code | the nine signals |
+| Focus reason | code | the five reasons |
+| Notification channel | code | desktop, digest |
+| Settings key | code | every section's keys |
+| **Fact provider** | code | facts from sync, facts, directory, conversations, metrics, review, agent-runner |
+| **Criteria operator** | code | `eq`, `in`, `lte`, `glob`, `allFiles`, … |
+| Urgency criterion | data (criteria kind) + code `SystemAlertSource` | the ten built-in criteria; credential expiry, worker down |
+| Auto-review rule | data (criteria kind) | the five seeded rules |
+| Views, groups, risk tiers, fast path, bulk pre-filters, agent detectors | data (criteria kinds) | `packs/builtin.json` |
+| Theme and brand pack | data (JSON Schema) | Light, Dark, a sample client pack |
+
+**Criteria** ([ADR-0014](adr/0014-criteria-engine.md), F17): conditions over a versioned fact catalogue, stored as settings and resolved through the scope cascade. Adding a **fact** is the code extension point; combining facts is configuration. Safety floors are code applied after criteria, AI facts can't feed risk, fast path or bulk eligibility, and no criterion can post.
+
+**Themes** (F16): components use semantic tokens only; a pack changes the look, never what a status colour means.
 
 ## Security model
 
-| Threat | Control |
-|---|---|
-| Other websites calling the local API (CSRF, DNS rebinding) | Bind to `127.0.0.1` only. A random per-launch token, passed in the URL fragment and then in a header. Reject unexpected `Host` and `Origin`. No CORS. |
-| Secrets leaking through the database, logs or UI | Credentials stored by reference only (file path, keychain item, CLI login). Read at the moment of use, never cached in the database, redacted in logs. `check:secrets` scans the repo and test snapshots. |
-| PR content steering the agent (prompt injection) | Agent tools are read-only (`Read`, `Grep`, `Glob`, `git diff/log/show`), with no network and no write tools. Findings are data and never trigger actions. The prompt marks PR text as untrusted. Posting always needs a click. |
-| Agent touching the user's work | Runs only inside `<worktreeRoot>/<repo>/pr-<n>`, detached, with the process `cwd` locked there. Path checks refuse anything outside the worktree root. |
-| PAT files with loose permissions | Warn when a credential file is readable by group or others. |
-| Runaway cost or load | Concurrency, hourly and daily caps, spend cap, skip-over-size, pause on battery ([F09](https://github.com/wdonaldson/pr-review-dash/issues/10)). |
+| Threat | Control | Where |
+|---|---|---|
+| Other websites calling the local API (CSRF, DNS rebinding) | Loopback bind only (fitness test), per-launch token, Host and Origin checks, no CORS | `service`, [ADR-0002](adr/0002-local-first-sqlite.md), [ADR-0019](adr/0019-hosted-seam.md) |
+| Secrets leaking through the database, logs, exports or UI | References only; `Secret` type; logger redaction; canary scan in tests; `check:secrets` | `credentials`, `core`, [ADR-0005](adr/0005-secrets-by-reference.md), [ADR-0017](adr/0017-logging-correlation-and-activity.md) |
+| A post without the user's intent | Action id bound to a click; one write path; confirmations; no criterion can post; background code has no action context | `actions`, [ADR-0012](adr/0012-api-and-click-only-write-path.md) |
+| PR content steering the agent | Read, Grep, Glob only; no Bash, web or MCP; repo hooks and config not loaded; prompt fences PR text; canary gate | `agent-runner`, [ADR-0016](adr/0016-agent-sandbox-hardening.md) |
+| Agent touching the user's work | Detached worktree under the worktree root; `cwd` check; clone snapshot before and after | `workspace`, [ADR-0003](adr/0003-claude-p-in-worktrees.md) |
+| Billing or credential switching silently | Child env from an allowlist; billing source recorded; breaker on change; no credential fallback | `agent-runner`, [ADR-0009](adr/0009-background-operations-lifecycle.md), [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
+| Runaway cost or load | Estimate, reserve and settle; caps as ceilings; Pause all; battery and metered pause | [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
+| PAT files with loose permissions | Warn when readable by group or others | `credentials` |
+
+The full STRIDE threat model, with a test per control, is task #108.
 
 ## Platform differences the model hides
 
@@ -64,25 +135,62 @@ One local process, `prdash`, started by the user. It serves the web UI and a JSO
 |---|---|---|
 | Container | org → repo | org → project → repo |
 | PR head for review | `refs/pull/<n>/head` | `refs/pull/<id>/merge` (or the source branch) |
-| Changes since my last review | stored last-reviewed head SHA + `git range-diff` | iterations API |
+| Changes since my last review | stored last-reviewed head SHA + content compare (range-diff when a clone exists) | iterations API |
 | Code ownership | `CODEOWNERS` file | branch policy: required reviewers by path |
 | Vote | approve / request changes / comment | approve, approve with suggestions, wait for author, reject |
 | Merge when ready | auto-merge | auto-complete |
 | Work item link | issues, `#123` | work items, `AB#123` |
+| Re-run checks | Actions checks only | build policies |
 
-Where a concept has no equivalent on one platform, the neutral model keeps it optional and the UI says so.
+Where a concept has no equivalent on one platform, the connector's capabilities say so, the fact is `unknown` there, and the UI says so.
+
+## Every epic has an owner
+
+| Epic | Primary sections | Also touches |
+|---|---|---|
+| F00 Architecture | all | `packages/contracts`, CI |
+| F01 Sources and sync | sync, connectors | credentials, storage, shell |
+| F02 Full queue and ranking | ranking | facts, conversations, metrics (p75), directory, criteria |
+| F03 Focus | focus | ranking, facts, conversations, credentials, actions, notifications, directory |
+| F04 Provenance and ownership | facts | actions, review, directory |
+| F05 Readiness and PR actions | actions, facts | review (approval policy), shell |
+| F06 In-app review | review | workspace, connectors, actions, agent-runner |
+| F07 Conversations | conversations | actions, agent-runner |
+| F08 Grouping and bulk | ranking, actions | facts (content check), criteria, agent-runner |
+| F09 Agentic review | agent-runner, workspace | settings, credentials, metrics, activity |
+| F10 Auto-review rules | agent-runner | criteria, focus, notifications |
+| F11 Settings | settings | every section (keys) |
+| F12 Credentials | credentials | connectors, workspace, focus (system item), directory |
+| F13 Storage and service | storage, service | settings, activity |
+| F14 Team health and pilot | metrics | sync (backfill), directory |
+| F15 Notifications | notifications | actions (nudge), focus |
+| F16 Theming | theming | shell, settings, service |
+| F17 Views and criteria | criteria | facts, ranking, focus, agent-runner, actions |
+| F18 App shell | shell | theming, every section's screens |
+
+Behaviour with no epic yet: teams and identity (`directory`), the Activity view (`activity`), the diagnostics bundle (`service`). See owner decisions 6 and 9.
 
 ## Repository layout (after the M0 scaffold)
 
 ```
 AGENTS.md  CLAUDE.md  CONTRIBUTING.md  ROADMAP.md  README.md
-docs/      vision, architecture, development model, features/, adr/, research/, practices/
-skills/    agent skills, one folder per area
-docs/learn/ the interactive walkthrough (clickable mock with sample data)
-server/    the prdash service (modules above)
-web/       the React UI
-shared/    shared types
-fixtures/  seeded GitHub and ADO data for development, tests and screenshots
-scripts/   checks (docs, skills, secrets), claim and triage bot logic
-.github/   issue and PR templates, workflows
+sections.json           the section manifest
+ecosystem.config.cjs    PM2 apps
+packages/core/          ids, Clock, logger, Secret, Registry, Principal
+packages/contracts/     extension-point interfaces, versions, contract test kits
+packages/shared/        API schema and typed client, DTOs, export schemas
+server/src/sections/    one folder per section
+server/src/bin/         service, worker, dev, prdash launcher
+web/src/                shell/, theme/, sections/
+e2e/<section>/          Playwright suites, tests tagged @AC-Fnn-x.y
+fixtures/               recorded GitHub and ADO responses, fixture repos, seed DB
+packs/                  built-in criteria
+docs/                   vision, architecture, development model, features/, adr/, learn/, practices/
+skills/                 agent skills, one folder per area
+scripts/                checks and tooling
+.github/                templates and workflows
 ```
+
+## Decisions
+
+[ADR index](adr/README.md). Stack: [0001](adr/0001-tech-stack.md). Local-first: [0002](adr/0002-local-first-sqlite.md). Worktrees: [0003](adr/0003-claude-p-in-worktrees.md). No auto-post: [0004](adr/0004-never-auto-post.md). Secrets: [0005](adr/0005-secrets-by-reference.md). Scope cascade: [0006](adr/0006-settings-scope-cascade.md). Sections: [0007](adr/0007-sections-and-dependency-rule.md). Processes: [0008](adr/0008-process-model-and-job-queue.md). Background work: [0009](adr/0009-background-operations-lifecycle.md). Storage: [0010](adr/0010-storage-ports-ids-and-migrations.md). Events: [0011](adr/0011-change-event-pipeline.md). Writes: [0012](adr/0012-api-and-click-only-write-path.md). Extensions: [0013](adr/0013-extension-registry-and-versioning.md). Criteria: [0014](adr/0014-criteria-engine.md). Cost: [0015](adr/0015-agent-cost-ledger-and-budgets.md). Sandbox: [0016](adr/0016-agent-sandbox-hardening.md). Logging and Activity: [0017](adr/0017-logging-correlation-and-activity.md). Testing: [0018](adr/0018-testing-by-section-and-ac-traceability.md). Hosted seam: [0019](adr/0019-hosted-seam.md). Packaging: [0020](adr/0020-packaging-upgrades-and-versioning.md).

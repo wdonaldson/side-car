@@ -1,0 +1,12 @@
+settings-back.png	1440x900	#tab=settings&scope=global&stab=agent	Settings opened from a link shows where Back goes; Esc does the same
+health-back.png	1440x900	#tab=health	Team health has a header with Back
+review-unviewed-group.png	1440x900	#review=2	Since your review: the file strip includes every file still to view (unchanged ones as a collapsed group), so it agrees with the approve count
+modal-approve-focus.png	1440x900	#review=2&viewall=1&modal=approve	Confirmation dialog: action-named button, focus on the primary, Esc or Cancel cancels
+# Phone and tablet shots are captured with device emulation (headless Chrome can't size below 500 px), so this script doesn't re-take them.
+# phone-focus.png	390x844	#tab=focus	Phone: Focus with stacked Critical rows, filter chips and a bottom tab bar
+# phone-queue.png	390x844	#tab=queue	Phone: the queue as cards
+# phone-phone-detail.png	390x844	#tab=queue&detail=1	Phone: PR detail as a pushed page with a sticky action bar
+# phone-review.png	390x844	#review=2	Phone: review with unified diff and the Viewed control per file
+# phone-phone-files.png	390x844	#review=2	Phone: the file list as a bottom sheet
+# phone-settings.png	390x844	#tab=settings	Phone: Settings with the scope picker
+# tablet-review-drawer.png	1024x768	#review=2	Tablet: the action column as a slide-over drawer

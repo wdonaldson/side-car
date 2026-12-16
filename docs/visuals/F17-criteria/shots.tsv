@@ -1,0 +1,3 @@
+criteria-editor.png	1440x1100	#tab=settings&scope=global&stab=criteria&crit=fast	Settings → Views and criteria: the fast path as rules over PR facts, safety floors, and a live preview of why each PR matches
+queue-criteria-link.png	1440x900	#tab=queue&view=fast	Every rule-driven view links to its criteria and version
+criteria-attention.png	1440x1100	#tab=settings&scope=global&stab=criteria&crit=big	An attention view with "any" matching: size or file count

@@ -5,7 +5,9 @@ description: Use when writing, placing or running tests, or creating or updating
 
 # Tests and fixtures
 
-- **Gate:** `npm run ci` runs lint, typecheck, unit and integration tests, `check:docs`, `check:skills` and `check:secrets`. Run it before every commit. End-to-end and live-API contract tests run in CI after `approved-for-ci`.
+- **Gate:** `npm run ci` runs lint, typecheck, unit and integration tests, `check:docs`, `check:skills` and `check:secrets`. Run it before every commit. It runs the unit and Playwright tests of the **sections your change touches** (constitution X; [testing ADR](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)); the full suite runs on `main`. Live-API contract tests run in CI after `approved-for-ci`.
+- **Test-first by section:** write a section's logic test-first (rules, resolvers, ranking, eligibility, cost estimates, event handling). UI layout is tested alongside.
+- **Every AC has a tagged proof:** a Playwright test named or tagged `@AC-Fnn-x.y` in the section's suite, on fixture data; `check:ac` reports ACs with no proof.
 - **Where tests go:** next to the module (`*.test.ts`). Each acceptance criterion in an issue maps to at least one test or one screenshot in the PR. Regression tests go in the module's existing test file, not a new file per bug.
 - **Fixtures** (`fixtures/`):
   - a made-up company (contoso), with about 50 PRs across 3 GitHub orgs and 2 ADO orgs and their projects;
