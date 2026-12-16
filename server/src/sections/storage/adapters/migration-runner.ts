@@ -306,3 +306,20 @@ export async function openStorage(opts: StorageOptions): Promise<OpenedStorage> 
   log?.info('migrate.done', { from, to, backupPath });
   return { db, from, to, backupPath };
 }
+
+/**
+ * How many of `migrations` the database at `dbPath` has not had yet, read-only. A path with no file needs all of them
+ * (a fresh install). The launcher asks this to know whether an upgrade is coming before it drains the worker.
+ */
+export function pendingMigrations(dbPath: string, migrations: readonly Migration[]): number {
+  if (!existsSync(dbPath)) return migrations.length;
+  const db = new Database(dbPath, { readonly: true });
+  try {
+    const current = readSchemaVersion(db);
+    return migrations.filter((m) => m.version > current).length;
+  } catch {
+    return migrations.length;
+  } finally {
+    db.close();
+  }
+}

@@ -37,7 +37,7 @@ function make(): { db: Db; store: LedgerStore } {
 
 describe('the cost_ledger table', () => {
   it('is created by migration 2, tagged for agent-runner, on top of the storage tables', () => {
-    expect(MIGRATIONS.map((m) => [m.version, m.section])).toEqual([[1, 'storage'], [2, 'agent-runner']]);
+    expect(MIGRATIONS.map((m) => [m.version, m.section])).toEqual([[1, 'storage'], [2, 'agent-runner'], [3, 'activity'], [4, 'settings']]);
   });
 
   it('upgrades an existing version 1 database, with a verified backup, and keeps its data', async () => {
@@ -45,7 +45,7 @@ describe('the cost_ledger table', () => {
     dirs.push(dir);
     const first = await openStorage({ dataDir: dir, migrations: MIGRATIONS.slice(0, 1), appVersion: '0.0.1', now: () => T0 });
     first.db.close();
-    const up = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.2', now: () => T0 + 1 });
+    const up = await openStorage({ dataDir: dir, migrations: MIGRATIONS.slice(0, 2), appVersion: '0.0.2', now: () => T0 + 1 });
     expect([up.from, up.to]).toEqual([1, 2]);
     expect(up.backupPath).toMatch(/prdash-1-2-/);
     expect(up.db.prepare("SELECT name FROM sqlite_master WHERE name = 'cost_ledger'").get()).toBeTruthy();

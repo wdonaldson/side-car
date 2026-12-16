@@ -67,6 +67,39 @@ export function requestDrain(dbPath: string): number {
   }
 }
 
+/** One value of the `meta` table, read-only; undefined when there is no database, no table or no such key. */
+export function readMetaValue(dbPath: string, key: string): string | undefined {
+  if (!existsSync(dbPath)) return undefined;
+  const db = new Database(dbPath, { readonly: true });
+  try {
+    return (db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined)?.value;
+  } catch {
+    return undefined;
+  } finally {
+    db.close();
+  }
+}
+
+/** Opens an existing, current database for a short command (`prdash resume`): no migration, no backup. Undefined when there is none. */
+export function openExistingDatabase(dbPath: string): Database.Database | undefined {
+  if (!existsSync(dbPath)) return undefined;
+  const db = new Database(dbPath);
+  db.pragma('busy_timeout = 5000');
+  return db;
+}
+
+/** Takes the drain request back (the upgrade was called off): the workers lease again. */
+export function cancelDrain(dbPath: string): number {
+  if (!existsSync(dbPath)) return 0;
+  const db = new Database(dbPath);
+  try {
+    db.pragma('busy_timeout = 5000');
+    return db.prepare('UPDATE worker_heartbeat SET draining = 0').run().changes;
+  } finally {
+    db.close();
+  }
+}
+
 /** Jobs per state, read-only, for `prdash status` (works with the service and worker down). */
 export function readJobDepth(dbPath: string): Record<string, number> {
   if (!existsSync(dbPath)) return {};

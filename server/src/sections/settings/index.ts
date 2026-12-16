@@ -6,6 +6,7 @@ export { createSettingsRegistry } from './domain/registry.js';
 export { SETTING_OVERRIDE_SCHEMA } from './domain/store.js';
 export type { OverrideRow, SettingsStore } from './domain/store.js';
 export { createMemorySettingsStore } from './adapters/memory-store.js';
+export { createKeyScopeTree } from './adapters/key-scope-tree.js';
 export { createMemoryScopeTree } from './adapters/memory-scope-tree.js';
 export { DAYS, describeWindow, isActive, nextChange } from './domain/active-window.js';
 export type { Change, Day, Window } from './domain/active-window.js';

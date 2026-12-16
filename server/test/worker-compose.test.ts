@@ -1,0 +1,185 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { REVIEW_ENGINE_CONTRACT_VERSION, type CostEstimate, type Principal, type ReviewEngine, type Ulid } from '@prdash/contracts';
+import { createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
+import { createMockEngine } from '@prdash/mock-engine';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRegistrations } from '../src/registrations.js';
+import { ACTIVITY_RETENTION_KEY, createActivity } from '../src/sections/activity/index.js';
+import { CAP_SETTING_KEYS, BREAKER_FAILURES_KEY } from '../src/sections/agent-runner/index.js';
+import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/sections/settings/index.js';
+import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
+import { MIGRATIONS, createSqliteActivityStore, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
+import { workerCompose } from '../src/worker-handlers.js';
+
+// The worker's composition root (#159, #179): the real settings resolver and active-hours gate, the SQLite Activity store,
+// the daily Activity prune, the caps read from settings and the breaker, all on the worker's own database connection.
+
+const USD = 1_000_000;
+const DAY = 86_400_000;
+const WED_10_ET = Date.parse('2026-03-04T15:00:00Z'); // 10:00 US Eastern
+const SAT_10_ET = Date.parse('2026-03-07T15:00:00Z');
+const estimate: CostEstimate = { p50Micros: 0.1 * USD, p90Micros: 0.2 * USD, turnsP90: 5, wallMsP90: 60_000, basis: 'heuristic', sampleSize: 0, billing: 'api-key' };
+const payload = (over: object = {}) => ({ source: 'gh:github.com', repo: 'acme/api', number: 101, trigger: 'unattended', engineId: 'mock', model: 'mock-model', estimate, ...over });
+
+const dirs: string[] = [];
+const workers: WorkerHandle[] = [];
+afterEach(async () => {
+  while (workers.length > 0) await workers.pop()?.stop({ graceMs: 0 });
+  while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
+});
+
+const scenario = {
+  engine: {
+    model: 'mock-model', stepMs: 0, rates: { inMicrosPerMTok: 3_000_000, outMicrosPerMTok: 15_000_000 },
+    scripts: [
+      { repo: 'acme/api', number: 101, turns: 4, tokensPerTurn: { in: 10_000, out: 500 }, findings: [{ path: 'a.ts', line: 1, severity: 'info', title: 't', body: 'b' }] },
+      { repo: 'acme/api', number: 103, failure: 'transient-error', turns: 1 },
+    ],
+  },
+};
+
+async function rig(start: number) {
+  const dir = mkdtempSync(join(tmpdir(), 'prdash-compose-'));
+  dirs.push(dir);
+  const clock = { now: start };
+  const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => clock.now });
+  const owner = readPrincipalId(migrated.db);
+  migrated.db.close();
+  const { settingKeys } = await createRegistrations({});
+  const engines = createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION });
+  engines.register(createMockEngine({ scenario, stepMs: 0 }));
+  const dest = memoryDestination();
+  let db!: Db;
+  const compose = workerCompose({ engines, settingKeys, now: () => clock.now });
+  const worker = await startWorker({
+    dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }),
+    schedule: () => () => undefined, processes: { alive: (pid) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined },
+    compose: (ctx) => { db = ctx.db; return compose(ctx); },
+  });
+  workers.push(worker);
+  const principal: Principal = { id: owner as Ulid, kind: 'local' };
+  // The same settings the worker reads, written from the outside the way the service will.
+  const settings = createSettings({
+    registry: settingKeys, store: createSqliteSettingsStore(db), tree: createKeyScopeTree(),
+    clock: { now: () => clock.now, localDay: () => '' }, ids: { ulid: createUlids({ now: () => clock.now }) },
+  });
+  const activity = createActivity({ store: createSqliteActivityStore(db), clock: { now: () => clock.now, localDay: () => '' }, ids: { ulid: createUlids({ now: () => clock.now }) } });
+  const enqueue = (over: object = {}) => worker.queue.enqueue('review.run', 1, payload(over), principal);
+  const settle = async (): Promise<void> => { await worker.poll(); await worker.idle(); };
+  const entries = () => activity.query.list(principal, { limit: 50 });
+  return { dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
+}
+
+describe('the real gate: active hours from settings (#152)', () => {
+  it('holds an unattended review on a Saturday, with the reason, and runs it on a Wednesday morning', async () => {
+    const r = await rig(SAT_10_ET);
+    const job = await r.enqueue();
+    await r.settle();
+    expect(await r.worker.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: 'outside active hours' });
+    r.clock.now = Date.parse('2026-03-09T10:00:00Z'); // Monday 06:00 EDT
+    await r.settle();
+    await r.settle(); // the day's housekeeping took the one slot on the first pass
+    expect((await r.worker.queue.get(job.id))?.state).toBe('succeeded');
+  });
+
+  it('reads a change to the setting at the next pass, and never gates a click', async () => {
+    const r = await rig(SAT_10_ET);
+    const manual = await r.enqueue({ trigger: 'manual', number: 101 });
+    await r.settle();
+    expect((await r.worker.queue.get(manual.id))?.state).toBe('succeeded');
+
+    const auto = await r.enqueue({ number: 101 });
+    await r.settle();
+    expect((await r.worker.queue.get(auto.id))?.state).toBe('deferred');
+    await r.settings.set(TIME_KEYS.activeHours, GLOBAL, { timeZone: 'America/New_York', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], start: '00:00', end: '24:00' }, r.principal);
+    const later = await r.enqueue({ number: 101 });
+    await r.settle();
+    expect((await r.worker.queue.get(later.id))?.state).toBe('succeeded'); // read at this pass, no restart
+    expect((await r.worker.queue.get(auto.id))?.state).toBe('deferred'); // the first still waits for the window it was told
+  });
+});
+
+describe('the Activity entries of the worker go to SQLite', () => {
+  it('records pause and resume, and the entries are there for the Activity view', async () => {
+    const r = await rig(WED_10_ET);
+    const { setPaused } = await import('../src/sections/service/pause.js');
+    setPaused(r.dir, true);
+    await r.settle();
+    setPaused(r.dir, false);
+    await r.settle();
+    await new Promise((res) => setTimeout(res, 10));
+    expect((await r.entries()).map((e) => [e.data.kind, 'event' in e.data ? e.data.event : ''])).toEqual([['system', 'resumed'], ['system', 'paused']]);
+  });
+});
+
+describe('the caps come from settings', () => {
+  it('defers a run that a cap in settings does not allow, with the ledger’s reason, and runs it once the cap is raised', async () => {
+    const r = await rig(WED_10_ET);
+    await r.settings.set(CAP_SETTING_KEYS.runsPerDay, GLOBAL, 0, r.principal);
+    const job = await r.enqueue();
+    await r.settle();
+    expect(await r.worker.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/daily run cap/i) });
+    await r.settings.set(CAP_SETTING_KEYS.runsPerDay, GLOBAL, 20, r.principal);
+    r.clock.now += DAY;
+    await r.settle();
+    expect((await r.worker.queue.get(job.id))?.state).toBe('succeeded');
+  });
+
+  it('applies a repo’s own tighter cap to that repo only', async () => {
+    const r = await rig(WED_10_ET);
+    await r.settings.set(CAP_SETTING_KEYS.runsPerDay, { level: 'repo', key: 'gh:github.com/acme/api' }, 0, r.principal);
+    const tight = await r.enqueue();
+    const other = await r.enqueue({ repo: 'acme/web', number: 7 });
+    await r.settle();
+    expect((await r.worker.queue.get(tight.id))?.state).toBe('deferred');
+    expect((await r.worker.queue.get(other.id))?.state).not.toBe('deferred');
+  });
+});
+
+describe('the breaker writes its reason to Activity', () => {
+  it('stops auto-review after N failures in a row (N from settings), records breaker-tripped, and lets a click through', async () => {
+    const r = await rig(WED_10_ET);
+    await r.settings.set(BREAKER_FAILURES_KEY, GLOBAL, 2, r.principal);
+    const fail = await r.enqueue({ number: 103 });
+    await r.settle();
+    r.clock.now += 120_000;
+    await r.settle(); // the retry fails: two in a row
+    await new Promise((res) => setTimeout(res, 10));
+    const tripped = (await r.entries()).filter((e) => e.data.kind === 'system' && e.data.event === 'breaker-tripped');
+    expect(tripped).toHaveLength(1);
+    expect(tripped[0]?.data).toMatchObject({ detail: 'Auto-review stopped: 2 runs failed in a row' });
+    expect(tripped[0]?.summary).toContain('2 runs failed in a row');
+
+    const next = await r.enqueue({ number: 101 });
+    await r.settle();
+    expect(await r.worker.queue.get(next.id)).toMatchObject({ state: 'deferred', reason: expect.stringMatching(/auto-review is stopped/i) });
+    const click = await r.enqueue({ number: 101, trigger: 'manual' });
+    await r.settle();
+    expect((await r.worker.queue.get(click.id))?.state).toBe('succeeded');
+    void fail;
+  });
+});
+
+describe('the daily Activity prune (AC-F13-4.4)', () => {
+  it('is one recurring job that survives while paused, removes entries past the retention setting, keeps posts for a year, and re-arms itself', async () => {
+    const r = await rig(WED_10_ET);
+    const [job] = await r.worker.queue.list({ kind: 'activity.prune' });
+    expect(job).toMatchObject({ state: 'queued', notBefore: WED_10_ET + DAY });
+
+    await r.settings.set(ACTIVITY_RETENTION_KEY, GLOBAL, 90, r.principal); // the default is 180 days
+    const store = createSqliteActivityStore(r.db);
+    const row = (id: string, kind: 'sync' | 'post', ageDays: number) => ({ id, ownerId: r.principal.id as string, kind, at: WED_10_ET - ageDays * DAY, subject: null, summary: id, why: null, actionId: null, runId: null, costMicros: null, durationMs: null, correlation: '{}', data: '{}' });
+    for (const x of [row('old-sync', 'sync', 120), row('new-sync', 'sync', 10), row('old-post', 'post', 200), row('ancient-post', 'post', 400)]) await store.append(x);
+
+    const { setPaused } = await import('../src/sections/service/pause.js');
+    setPaused(r.dir, true);
+    r.clock.now = WED_10_ET + DAY;
+    await r.settle();
+    const left = (await store.query({ ownerId: r.principal.id, limit: 50 })).map((e) => e.id);
+    expect(left.filter((id) => !/^[0-9A-Z]{26}$/.test(id)).sort()).toEqual(['new-sync', 'old-post']); // and the pause entry the test itself caused
+    expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
+    expect((await r.worker.queue.list({ kind: 'activity.prune' }))).toHaveLength(1);
+  });
+});

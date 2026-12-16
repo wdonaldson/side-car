@@ -58,7 +58,7 @@ describe('the background worker under PM2 (AC-F00-9.4)', () => {
     expect(status).toMatch(/service\s+running/);
     expect(status).toMatch(/worker\s+running/);
     expect(status).toMatch(/paused\s+yes/);
-    expect(status).toMatch(/queued 1/);
+    expect(status).toMatch(/queued 2/); // the held review, and the daily Activity housekeeping
     expect(status).not.toMatch(/token=/);
 
     // Resume: the held job runs to the end.
