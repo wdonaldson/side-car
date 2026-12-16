@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createFixedClock } from '../src/index.js';
 import { start } from './helpers.js';
 
-const WEB = '/repos/harbor-works/web-app';
+const WEB = '/repos/contoso/web-app';
 const RESET = Date.parse('2026-03-02T10:00:00Z') / 1000 + 3600;
 
 describe('faults set on the server', () => {
@@ -47,10 +47,10 @@ describe('faults set on the server', () => {
 
   it('SSO required: 403 with the X-GitHub-SSO header, for the named org only', async () => {
     const { mock, get } = await start();
-    mock.faults.add({ kind: 'sso-required', org: 'harbor-works' });
+    mock.faults.add({ kind: 'sso-required', org: 'contoso' });
     const res = await get(`${WEB}/pulls`);
     expect(res.status).toBe(403);
-    expect(String(res.headers['x-github-sso'])).toMatch(/^required; url=https?:\/\/.+harbor-works/);
+    expect(String(res.headers['x-github-sso'])).toMatch(/^required; url=https?:\/\/.+contoso/);
     expect(res.json<any>().message).toMatch(/SAML/);
     expect((await get('/user')).status).toBe(200);
   });
@@ -88,9 +88,9 @@ describe('faults set on the server', () => {
 
   it('pathPrefix: a fault touches only matching paths', async () => {
     const { mock, get } = await start();
-    mock.faults.add({ kind: 'server-error', pathPrefix: '/repos/harbor-works/jobs' });
+    mock.faults.add({ kind: 'server-error', pathPrefix: '/repos/contoso/jobs' });
     expect((await get(`${WEB}/pulls`)).status).toBe(200);
-    expect((await get('/repos/harbor-works/jobs/pulls')).status).toBe(500);
+    expect((await get('/repos/contoso/jobs/pulls')).status).toBe(500);
   });
 
   it('can be set at construction, listed and cleared', async () => {

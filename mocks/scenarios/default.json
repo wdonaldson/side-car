@@ -15,8 +15,8 @@
   ],
   "orgs": [
     {
-      "login": "harbor-works",
-      "name": "Harbor Works",
+      "login": "contoso",
+      "name": "Contoso",
       "teams": [
         { "slug": "web", "name": "Web", "description": "TypeScript web app", "members": ["priya-raman", "sofia-alvarez", "jun-takeda"] },
         { "slug": "billing", "name": "Billing", "description": "C# billing API", "members": ["tomas-berg", "jun-takeda"] },
@@ -27,13 +27,13 @@
   ],
   "repos": [
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "web-app",
       "description": "The customer-facing web app",
       "language": "TypeScript",
       "private": true,
       "files": {
-        ".github/CODEOWNERS": "# Owners\n* @harbor-works/web\n/package.json @harbor-works/platform\n/package-lock.json @harbor-works/platform\n/scripts/ @harbor-works/platform\n/src/billing/ @harbor-works/billing\n",
+        ".github/CODEOWNERS": "# Owners\n* @contoso/web\n/package.json @contoso/platform\n/package-lock.json @contoso/platform\n/scripts/ @contoso/platform\n/src/billing/ @contoso/billing\n",
         "README.md": "# web-app\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -109,13 +109,13 @@
       ]
     },
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "billing-api",
       "description": "Invoices, payments and refunds",
       "language": "C#",
       "private": true,
       "files": {
-        "CODEOWNERS": "* @harbor-works/billing\n/infra/ @harbor-works/platform\n",
+        "CODEOWNERS": "* @contoso/billing\n/infra/ @contoso/platform\n",
         "README.md": "# billing-api\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -165,13 +165,13 @@
       ]
     },
     {
-      "org": "harbor-works",
+      "org": "contoso",
       "name": "jobs",
       "description": "Nightly and scheduled data jobs",
       "language": "Python",
       "private": true,
       "files": {
-        ".github/CODEOWNERS": "* @harbor-works/data\n",
+        ".github/CODEOWNERS": "* @contoso/data\n",
         "README.md": "# jobs\n\nSynthetic sample repository.\n"
       },
       "prs": [
@@ -206,5 +206,460 @@
         }
       ]
     }
-  ]
+  ],
+  "ado": {
+    "org": "contoso",
+    "identities": [
+      {
+        "key": "tomas-berg",
+        "displayName": "Tomas Berg",
+        "uniqueName": "tomas.berg@contoso.example"
+      },
+      {
+        "key": "priya-raman",
+        "displayName": "Priya Raman",
+        "uniqueName": "priya.raman@contoso.example"
+      },
+      {
+        "key": "jun-takeda",
+        "displayName": "Jun Takeda",
+        "uniqueName": "jun.takeda@contoso.example"
+      },
+      {
+        "key": "mina-okafor",
+        "displayName": "Mina Okafor",
+        "uniqueName": "mina.okafor@contoso.example"
+      },
+      {
+        "key": "sofia-alvarez",
+        "displayName": "Sofia Alvarez",
+        "uniqueName": "sofia.alvarez@contoso.example"
+      },
+      {
+        "key": "autofix-agent",
+        "displayName": "Autofix Agent",
+        "uniqueName": "autofix-agent@contoso.example",
+        "type": "service"
+      }
+    ],
+    "tokens": [
+      {
+        "value": "mock-ado-pat-tomas",
+        "identity": "tomas-berg"
+      },
+      {
+        "value": "mock-ado-pat-priya",
+        "identity": "priya-raman",
+        "expiresAt": "2026-03-02T12:00:00Z"
+      },
+      {
+        "value": "mock-ado-pat-expired",
+        "identity": "jun-takeda",
+        "expiresAt": "2026-02-28T00:00:00Z"
+      }
+    ],
+    "projects": [
+      {
+        "name": "Billing Platform",
+        "description": "Invoices, payments and the jobs that feed them",
+        "teams": [
+          {
+            "name": "Billing Platform Team",
+            "description": "The default team",
+            "members": [
+              "tomas-berg",
+              "jun-takeda",
+              "priya-raman"
+            ]
+          },
+          {
+            "name": "Data Team",
+            "members": [
+              "mina-okafor",
+              "sofia-alvarez"
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "id": 1,
+            "type": "minimum-reviewers",
+            "repo": "billing-api",
+            "minimumApproverCount": 2,
+            "creatorVoteCounts": false,
+            "resetOnSourcePush": true
+          },
+          {
+            "id": 2,
+            "type": "required-reviewers",
+            "repo": "billing-api",
+            "requiredReviewers": [
+              "jun-takeda"
+            ],
+            "filenamePatterns": [
+              "/src/Billing/*"
+            ],
+            "message": "Billing owners review invoice code"
+          },
+          {
+            "id": 3,
+            "type": "build",
+            "repo": "billing-api",
+            "buildName": "billing-api-ci"
+          },
+          {
+            "id": 4,
+            "type": "comment-requirements"
+          },
+          {
+            "id": 5,
+            "type": "work-item-linking",
+            "repo": "billing-api",
+            "isBlocking": false
+          },
+          {
+            "id": 6,
+            "type": "minimum-reviewers",
+            "repo": "jobs",
+            "minimumApproverCount": 1
+          },
+          {
+            "id": 7,
+            "type": "build",
+            "repo": "jobs",
+            "buildName": "jobs-ci"
+          }
+        ],
+        "repos": [
+          {
+            "name": "billing-api",
+            "files": {
+              "README.md": "# billing-api\n\nSynthetic sample repository.\n",
+              "src/Billing/InvoiceCalculator.cs": "namespace Billing;\n\npublic class InvoiceCalculator { }\n"
+            },
+            "prs": [
+              {
+                "id": 2001,
+                "title": "Round invoice totals per line item",
+                "description": "Rounds each line item before summing so totals match the printed invoice.",
+                "createdBy": "tomas-berg",
+                "sourceBranch": "fix/line-item-rounding",
+                "creationDate": "2026-02-20T10:00:00Z",
+                "mergeStatus": "conflicts",
+                "labels": [
+                  "bug"
+                ],
+                "reviewers": [
+                  {
+                    "identity": "jun-takeda",
+                    "vote": -5,
+                    "isRequired": true
+                  },
+                  {
+                    "identity": "Billing Platform Team",
+                    "isRequired": false
+                  },
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T10:00:00Z",
+                    "reason": "create",
+                    "description": "Initial change",
+                    "changes": [
+                      {
+                        "path": "/src/Billing/InvoiceCalculator.cs",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/tests/Billing.Tests/InvoiceCalculatorTests.cs",
+                        "changeType": "edit"
+                      }
+                    ]
+                  },
+                  {
+                    "createdDate": "2026-03-01T09:15:00Z",
+                    "reason": "push",
+                    "description": "Address review",
+                    "changes": [
+                      {
+                        "path": "/src/Billing/InvoiceCalculator.cs",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/tests/Billing.Tests/InvoiceCalculatorTests.cs",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/src/Billing/Rounding.cs",
+                        "changeType": "add"
+                      }
+                    ]
+                  }
+                ],
+                "threads": [
+                  {
+                    "id": 501,
+                    "status": "active",
+                    "filePath": "/src/Billing/InvoiceCalculator.cs",
+                    "line": 43,
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "jun-takeda",
+                        "content": "Does this round half away from zero? Refunds use banker's rounding.",
+                        "publishedDate": "2026-02-26T15:18:00Z"
+                      },
+                      {
+                        "id": 2,
+                        "author": "tomas-berg",
+                        "content": "Good point, I will check the refund path.",
+                        "publishedDate": "2026-02-27T08:00:00Z",
+                        "parentCommentId": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": 502,
+                    "status": "fixed",
+                    "filePath": "/src/Billing/Rounding.cs",
+                    "line": 7,
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Nit: name this RoundHalfEven.",
+                        "publishedDate": "2026-02-27T10:00:00Z"
+                      }
+                    ]
+                  },
+                  {
+                    "id": 503,
+                    "status": "active",
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Please add a test for negative lines.",
+                        "publishedDate": "2026-02-27T10:05:00Z"
+                      }
+                    ]
+                  },
+                  {
+                    "id": 504,
+                    "status": "closed",
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "jun-takeda",
+                        "content": "Jun Takeda voted -5",
+                        "publishedDate": "2026-02-26T15:20:00Z",
+                        "commentType": "system"
+                      }
+                    ]
+                  }
+                ],
+                "workItems": [
+                  4101,
+                  4102
+                ],
+                "policyEvaluations": [
+                  {
+                    "policyId": 3,
+                    "status": "rejected",
+                    "buildId": 88
+                  }
+                ]
+              },
+              {
+                "id": 2002,
+                "title": "WIP: statement export",
+                "createdBy": "tomas-berg",
+                "isDraft": true,
+                "sourceBranch": "feature/statement-export",
+                "creationDate": "2026-03-01T13:00:00Z",
+                "mergeStatus": "succeeded",
+                "iterations": [
+                  {
+                    "createdDate": "2026-03-01T13:00:00Z",
+                    "reason": "create",
+                    "changes": [
+                      {
+                        "path": "/src/Billing/StatementExporter.cs",
+                        "changeType": "add"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 2003,
+                "title": "Bump NuGet packages",
+                "description": "Automated update of package versions.",
+                "createdBy": "autofix-agent",
+                "sourceBranch": "autofix/bump-nuget",
+                "creationDate": "2026-03-02T06:00:00Z",
+                "mergeStatus": "succeeded",
+                "labels": [
+                  "dependencies",
+                  "agent-authored"
+                ],
+                "reviewers": [
+                  {
+                    "identity": "Billing Platform Team",
+                    "isRequired": true
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-03-02T06:00:00Z",
+                    "reason": "create",
+                    "changes": [
+                      {
+                        "path": "/Directory.Packages.props",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/src/Billing.Api/Billing.Api.csproj",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/build/postinstall.ps1",
+                        "changeType": "add"
+                      }
+                    ]
+                  }
+                ],
+                "policyEvaluations": [
+                  {
+                    "policyId": 3,
+                    "status": "approved",
+                    "buildId": 91
+                  }
+                ]
+              },
+              {
+                "id": 2004,
+                "title": "Fix currency rounding in refunds",
+                "createdBy": "tomas-berg",
+                "status": "completed",
+                "sourceBranch": "fix/refund-rounding",
+                "creationDate": "2026-02-10T10:00:00Z",
+                "closedDate": "2026-02-12T12:00:00Z",
+                "mergeStatus": "succeeded",
+                "reviewers": [
+                  {
+                    "identity": "jun-takeda",
+                    "vote": 10,
+                    "isRequired": true
+                  },
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-10T10:00:00Z",
+                    "reason": "create",
+                    "changes": [
+                      {
+                        "path": "/src/Billing/RefundService.cs",
+                        "changeType": "edit"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "jobs",
+            "defaultBranch": "main",
+            "files": {
+              "README.md": "# jobs\n\nSynthetic sample repository.\n"
+            },
+            "prs": [
+              {
+                "id": 2010,
+                "title": "Add retry with backoff to the nightly export",
+                "createdBy": "mina-okafor",
+                "sourceBranch": "feature/retry-backoff",
+                "creationDate": "2026-02-27T08:00:00Z",
+                "mergeStatus": "succeeded",
+                "reviewers": [
+                  {
+                    "identity": "Data Team",
+                    "isRequired": false
+                  },
+                  {
+                    "identity": "sofia-alvarez",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T08:00:00Z",
+                    "reason": "create",
+                    "changes": [
+                      {
+                        "path": "/jobs/export_nightly.py",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/jobs/retry.py",
+                        "changeType": "add"
+                      }
+                    ]
+                  }
+                ],
+                "policyEvaluations": [
+                  {
+                    "policyId": 7,
+                    "status": "approved",
+                    "buildId": 95
+                  }
+                ]
+              },
+              {
+                "id": 2011,
+                "title": "Export metrics for retry attempts",
+                "description": "Stacked on 2010.",
+                "createdBy": "mina-okafor",
+                "sourceBranch": "feature/retry-metrics",
+                "targetBranch": "feature/retry-backoff",
+                "creationDate": "2026-02-28T08:00:00Z",
+                "mergeStatus": "succeeded",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-28T08:00:00Z",
+                    "reason": "create",
+                    "changes": [
+                      {
+                        "path": "/jobs/metrics.py",
+                        "changeType": "add"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 2012,
+                "title": "Try a cron rewrite",
+                "createdBy": "sofia-alvarez",
+                "status": "abandoned",
+                "sourceBranch": "spike/cron",
+                "creationDate": "2026-02-15T08:00:00Z",
+                "closedDate": "2026-02-16T08:00:00Z",
+                "mergeStatus": "succeeded"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

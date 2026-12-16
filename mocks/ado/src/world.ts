@@ -1,0 +1,215 @@
+import { createHash } from 'node:crypto';
+import { parseAdoScenario, type AdoPolicy, type AdoScenario, type PolicyType } from './scenario.js';
+
+/** The scenario with defaults filled in and ids derived, ready to be served. Read-only in this slice. */
+
+const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
+/** A stable GUID from a seed, so ids are the same on every run. */
+export const guid = (seed: string): string => {
+  const h = sha1(seed);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+};
+
+export interface WorldIdentity { key: string; id: string; displayName: string; uniqueName: string; service: boolean }
+export interface WorldToken { value: string; identity: string; expiresAt: number | null }
+export interface WorldTeam { id: string; name: string; description: string | null; members: string[] }
+export type Vote = 10 | 5 | 0 | -5 | -10;
+
+export interface WorldReviewer {
+  /** Identity key, or the team name for a group reviewer. */
+  identity: string;
+  id: string;
+  isContainer: boolean;
+  vote: Vote;
+  isRequired: boolean;
+  hasDeclined: boolean;
+  isFlagged: boolean;
+}
+
+export interface WorldComment { id: number; parentCommentId: number; author: string; content: string; publishedDate: string; commentType: string }
+export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; comments: WorldComment[] }
+export interface WorldChange { changeId: number; changeType: string; path: string; originalPath: string | null; objectId: string; originalObjectId: string | null }
+export interface WorldIteration {
+  id: number; createdDate: string; reason: string; description: string;
+  sourceCommit: string; targetCommit: string; changes: WorldChange[];
+}
+export interface WorldEvaluation { policyId: number; status: string; buildId: number | null }
+
+export interface WorldPr {
+  id: number;
+  title: string;
+  description: string | null;
+  createdBy: string;
+  status: 'active' | 'abandoned' | 'completed';
+  isDraft: boolean;
+  sourceRefName: string;
+  targetRefName: string;
+  creationDate: string;
+  closedDate: string | null;
+  mergeStatus: string;
+  labels: string[];
+  reviewers: WorldReviewer[];
+  iterations: WorldIteration[];
+  threads: WorldThread[];
+  workItems: number[];
+  scriptedEvaluations: WorldEvaluation[];
+  mergeId: string;
+  mergeCommit: string;
+}
+
+export interface WorldRepo {
+  id: string;
+  name: string;
+  defaultBranch: string;
+  files: Map<string, string>;
+  prs: WorldPr[];
+  project: WorldProject;
+}
+
+export interface WorldPolicy {
+  id: number;
+  type: PolicyType;
+  repo: string | null;
+  refName: string;
+  isBlocking: boolean;
+  isEnabled: boolean;
+  spec: AdoPolicy;
+}
+
+export interface WorldProject {
+  id: string;
+  name: string;
+  description: string | null;
+  teams: WorldTeam[];
+  policies: WorldPolicy[];
+  repos: WorldRepo[];
+}
+
+export interface World {
+  name: string;
+  now: string;
+  org: string;
+  orgId: string;
+  identities: Map<string, WorldIdentity>;
+  tokens: Map<string, WorldToken>;
+  projects: WorldProject[];
+  identityById(id: string): WorldIdentity | undefined;
+  project(nameOrId: string): WorldProject | undefined;
+  repo(nameOrId: string, within?: WorldProject): WorldRepo | undefined;
+  /** Every PR with where it lives. */
+  allPrs(within?: WorldProject): { pr: WorldPr; repo: WorldRepo }[];
+}
+
+const refOf = (branch: string): string => (branch.startsWith('refs/') ? branch : `refs/heads/${branch}`);
+
+export function buildWorld(input: unknown): World {
+  const s: AdoScenario = parseAdoScenario(input);
+  const a = s.ado;
+  const identities = new Map<string, WorldIdentity>(
+    a.identities.map((i) => [i.key, { key: i.key, id: guid(`identity:${i.key}`), displayName: i.displayName, uniqueName: i.uniqueName, service: i.type === 'service' }]),
+  );
+  const tokens = new Map<string, WorldToken>(
+    a.tokens.map((t) => [t.value, { value: t.value, identity: t.identity, expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt) }]),
+  );
+
+  const projects: WorldProject[] = a.projects.map((p) => {
+    const projectId = guid(`project:${p.name}`);
+    const teams: WorldTeam[] = p.teams.map((t) => ({ id: guid(`team:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
+    const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, policies: [], repos: [] };
+
+    project.policies = p.policies.map((x) => ({
+      id: x.id, type: x.type, repo: x.repo ?? null, refName: refOf(x.branch ?? 'main'),
+      isBlocking: x.isBlocking ?? true, isEnabled: x.isEnabled ?? true, spec: x,
+    }));
+
+    const headOf = (repo: string, branch: string, prId: number, iteration: number): string => sha1(`${repo}:${branch}:${prId}:${iteration}`);
+
+    project.repos = p.repos.map((r) => {
+      const repoId = guid(`repo:${p.name}/${r.name}`);
+      const defaultBranch = refOf(r.defaultBranch ?? 'main');
+      const repo: WorldRepo = { id: repoId, name: r.name, defaultBranch, files: new Map(Object.entries(r.files ?? {})), prs: [], project };
+      repo.prs = (r.prs ?? []).map((pr): WorldPr => {
+        const target = refOf(pr.targetBranch ?? defaultBranch);
+        const stackedOn = (r.prs ?? []).find((q) => refOf(q.sourceBranch) === target);
+        const targetCommit = stackedOn ? headOf(r.name, stackedOn.sourceBranch, stackedOn.id, 1) : sha1(`${r.name}:${target}:base`);
+        const rawIterations = pr.iterations && pr.iterations.length > 0 ? pr.iterations : [{ createdDate: pr.creationDate }];
+        const iterations: WorldIteration[] = rawIterations.map((it, idx) => ({
+          id: idx + 1,
+          createdDate: it.createdDate,
+          reason: it.reason ?? (idx === 0 ? 'create' : 'push'),
+          description: it.description ?? '',
+          sourceCommit: headOf(r.name, pr.sourceBranch, pr.id, idx + 1),
+          targetCommit,
+          changes: (('changes' in it ? it.changes : undefined) ?? []).map((c, ci) => ({
+            changeId: ci + 1,
+            changeType: c.changeType ?? 'edit',
+            path: c.path,
+            originalPath: c.originalPath ?? null,
+            objectId: sha1(`${r.name}:${pr.id}:${idx + 1}:${c.path}`),
+            originalObjectId: (c.changeType ?? 'edit') === 'add' ? null : sha1(`${r.name}:${target}:${c.path}`),
+          })),
+        }));
+        const reviewers: WorldReviewer[] = (pr.reviewers ?? []).map((v) => {
+          const person = identities.get(v.identity);
+          const team = teams.find((t) => t.name === v.identity);
+          return {
+            identity: v.identity,
+            id: person ? person.id : (team?.id ?? ''),
+            isContainer: person === undefined,
+            vote: (v.vote ?? 0) as Vote,
+            isRequired: v.isRequired ?? false,
+            hasDeclined: v.hasDeclined ?? false,
+            isFlagged: v.isFlagged ?? false,
+          };
+        });
+        return {
+          id: pr.id,
+          title: pr.title,
+          description: pr.description ?? null,
+          createdBy: pr.createdBy,
+          status: pr.status ?? 'active',
+          isDraft: pr.isDraft ?? false,
+          sourceRefName: refOf(pr.sourceBranch),
+          targetRefName: target,
+          creationDate: pr.creationDate,
+          closedDate: pr.closedDate ?? null,
+          mergeStatus: pr.mergeStatus ?? 'notSet',
+          labels: pr.labels ?? [],
+          reviewers,
+          iterations,
+          threads: (pr.threads ?? []).map((t) => ({
+            id: t.id,
+            status: t.status ?? 'active',
+            filePath: t.filePath ?? null,
+            line: t.line ?? null,
+            comments: t.comments.map((c) => ({
+              id: c.id, parentCommentId: c.parentCommentId ?? 0, author: c.author, content: c.content,
+              publishedDate: c.publishedDate, commentType: c.commentType ?? 'text',
+            })),
+          })),
+          workItems: pr.workItems ?? [],
+          scriptedEvaluations: (pr.policyEvaluations ?? []).map((e) => ({ policyId: e.policyId, status: e.status, buildId: e.buildId ?? null })),
+          mergeId: guid(`merge:${pr.id}`),
+          mergeCommit: sha1(`${r.name}:${pr.id}:merge`),
+        };
+      });
+      return repo;
+    });
+    return project;
+  });
+
+  const byId = new Map([...identities.values()].map((i) => [i.id, i]));
+  return {
+    name: s.name,
+    now: s.now,
+    org: a.org,
+    orgId: guid(`org:${a.org}`),
+    identities,
+    tokens,
+    projects,
+    identityById: (id) => byId.get(id),
+    project: (key) => projects.find((p) => p.id === key || p.name.toLowerCase() === key.toLowerCase()),
+    repo: (key, within) => (within ? [within] : projects).flatMap((p) => p.repos).find((r) => r.id === key || r.name.toLowerCase() === key.toLowerCase()),
+    allPrs: (within) => (within ? [within] : projects).flatMap((p) => p.repos).flatMap((repo) => repo.prs.map((pr) => ({ pr, repo }))),
+  };
+}

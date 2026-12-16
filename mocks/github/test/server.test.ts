@@ -20,7 +20,7 @@ describe('server', () => {
     const base = await mock.listen(0);
     expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     const headers = { authorization: `Bearer ${TOKEN}` };
-    const first = await fetch(`${base}/repos/harbor-works/web-app/pulls?per_page=2`, { headers });
+    const first = await fetch(`${base}/repos/contoso/web-app/pulls?per_page=2`, { headers });
     expect(first.status).toBe(200);
     const next = /<([^>]+)>; rel="next"/.exec(first.headers.get('link') ?? '')?.[1];
     expect(next).toMatch(new RegExp(`^${base}/`));

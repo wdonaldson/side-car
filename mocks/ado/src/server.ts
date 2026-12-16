@@ -1,0 +1,431 @@
+import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { createFixedClock, type MockClock } from './clock.js';
+import { FaultSet, parseFaultHeader, type Fault } from './faults.js';
+import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
+import { POLICY_TYPES } from './policies.js';
+import {
+  applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
+  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, type Ctx,
+} from './shapes.js';
+import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
+
+export type Flavor = 'services' | 'server';
+
+export interface MockAdoOptions {
+  /** The whole scenario file as JSON; its `ado` section is validated here. */
+  scenario: unknown;
+  /** `services` (dev.azure.com style, api-version up to 7.1) or `server` (Azure DevOps Server 2022, up to 7.0). Default `services`. */
+  flavor?: Flavor;
+  /** Defaults to a fixed clock at the scenario's `now`. */
+  clock?: MockClock;
+  faults?: readonly Fault[];
+  /** How `latency` faults wait; tests inject a recorder. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Where log lines go. Default: standard error. */
+  logDestination?: LogDestination;
+  logLevel?: LogLevel;
+}
+
+export interface MockAdo {
+  app: FastifyInstance;
+  world: World;
+  faults: FaultSet;
+  clock: MockClock;
+  flavor: Flavor;
+  /** Listens on loopback only. Port 0 picks a free port; returns the base URL. */
+  listen(port?: number): Promise<string>;
+  close(): Promise<void>;
+}
+
+const SERVICES_VERSIONS = ['5.0', '5.1', '6.0', '6.1', '7.0', '7.1'];
+const SERVER_VERSIONS = ['5.0', '5.1', '6.0', '6.1', '7.0'];
+const PR_STATUSES = ['active', 'abandoned', 'completed', 'all'];
+const TYPE_BASE = 'Microsoft.VisualStudio.Services.WebApi';
+
+interface ReqState { login?: string; fault?: string; pageCap?: number }
+type Q = Record<string, string | undefined>;
+interface Call { req: FastifyRequest; reply: FastifyReply; project: WorldProject | undefined; params: Record<string, string>; q: Q; ctx: Ctx; cap: number | undefined }
+interface RouteOptions { preview?: boolean; noVersion?: boolean; orgOnly?: boolean }
+
+export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
+  const world = buildWorld(options.scenario);
+  const flavor = options.flavor ?? 'services';
+  const versions = flavor === 'services' ? SERVICES_VERSIONS : SERVER_VERSIONS;
+  const latest = versions.at(-1) ?? '7.0';
+  const clock = options.clock ?? createFixedClock(world.now);
+  const faults = new FaultSet(options.faults);
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const log = createLoggerFactory({ destination: options.logDestination ?? process.stderr, level: options.logLevel ?? 'info' }).log('prdash:mocks:ado');
+
+  const app = Fastify({ logger: false, routerOptions: { ignoreTrailingSlash: true } });
+  const state = new WeakMap<FastifyRequest, ReqState>();
+  const st = (req: FastifyRequest): ReqState => state.get(req) ?? {};
+  const pathOf = (req: FastifyRequest): string => req.url.split('?')[0] ?? '/';
+  const ctxOf = (req: FastifyRequest): Ctx => ({ base: `http://${req.headers.host ?? 'localhost'}`, world });
+
+  // ---- errors, shaped like the service's -------------------------------------------------
+  const fail = (reply: FastifyReply, status: number, message: string, typeKey = 'VssServiceException'): FastifyReply =>
+    reply.code(status).send({
+      $id: '1', innerException: null, message, typeName: `${TYPE_BASE}.${typeKey}, ${TYPE_BASE}`, typeKey, errorCode: 0, eventId: 3000,
+    });
+  const unauthorized = (reply: FastifyReply, detail = ''): FastifyReply =>
+    reply.header('www-authenticate', 'Basic realm="mock-ado"').code(401).send({
+      $id: '1', innerException: null,
+      message: `TF400813: The user '' is not authorized to access this resource.${detail}`,
+      typeName: 'Microsoft.TeamFoundation.Framework.Server.InvalidAccessException, Microsoft.TeamFoundation.Framework.Server',
+      typeKey: 'InvalidAccessException', errorCode: 0, eventId: 3000,
+    });
+  const throttled = (reply: FastifyReply, seconds: number): FastifyReply =>
+    reply
+      .header('retry-after', String(seconds))
+      .header('x-ratelimit-resource', 'Git')
+      .header('x-ratelimit-delay', String(seconds))
+      .header('x-ratelimit-limit', '200')
+      .header('x-ratelimit-remaining', '0')
+      .header('x-ratelimit-reset', String(Math.floor(clock.now() / 1000) + seconds))
+      .code(429)
+      .send({
+        $id: '1', innerException: null,
+        message: "TF400733: The request has been canceled: Request was blocked due to exceeding usage of resource 'Git' in namespace ''.",
+        typeName: 'Microsoft.TeamFoundation.Framework.Server.RequestBlockedException, Microsoft.TeamFoundation.Framework.Server',
+        typeKey: 'RequestBlockedException', errorCode: 0, eventId: 3000,
+      });
+  const noPr = (reply: FastifyReply): FastifyReply =>
+    fail(reply, 404, 'TF401180: The requested pull request was not found.', 'GitPullRequestNotFoundException');
+  const noRepo = (reply: FastifyReply, key: string): FastifyReply =>
+    fail(reply, 404, `TF401019: The Git repository with name or identifier ${key} does not exist or you do not have permissions for the operation you are attempting.`, 'GitRepositoryNotFoundException');
+  const notFound = (reply: FastifyReply, what: string): FastifyReply => fail(reply, 404, `${what} was not found.`, 'ResourceNotFoundException');
+  const unimplemented = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
+    fail(reply, 501, `Mock Azure DevOps does not implement ${req.method} ${pathOf(req)}`, 'MockNotImplementedException');
+
+  // ---- api-version -----------------------------------------------------------------------
+  function versionProblem(req: FastifyRequest, preview: boolean): { status: number; message: string; key: string } | undefined {
+    const q = req.query as Q;
+    const viaAccept = /api-version=([^;,\s]+)/i.exec(String(req.headers.accept ?? ''))?.[1];
+    const requested = q['api-version'] ?? viaAccept;
+    if (requested === undefined || requested === '') {
+      return {
+        status: 400, key: 'VssInvalidApiResourceVersionException',
+        message: `No api-version was supplied for the "${req.method}" request. The version must be supplied either as part of the Content-Type header or as a query parameter.`,
+      };
+    }
+    const m = /^(\d+\.\d+)(-preview(?:\.\d+)?)?$/.exec(requested);
+    if (!m?.[1] || !versions.includes(m[1])) {
+      return {
+        status: 400, key: 'VssVersionOutOfRangeException',
+        message: `The requested version "${requested}" of the resource is not supported. The latest REST API version this server supports is "${latest}".`,
+      };
+    }
+    if (preview && m[2] === undefined) {
+      return {
+        status: 400, key: 'VssInvalidPreviewVersionException',
+        message: `The requested version "${requested}" of the resource is under preview. The -preview flag must be supplied in the api-version for such requests. For example: "${requested}-preview"`,
+      };
+    }
+    return undefined;
+  }
+
+  // ---- every request: auth, faults ---------------------------------------------------------
+  app.addHook('onRequest', async (req, reply) => {
+    const s: ReqState = {};
+    state.set(req, s);
+
+    let header: Fault[] = [];
+    const raw = req.headers['x-mock-fault'];
+    if (typeof raw === 'string' && raw !== '') {
+      try {
+        header = parseFaultHeader(raw);
+        s.fault = raw;
+      } catch (e) {
+        return fail(reply, 400, e instanceof Error ? e.message : String(e));
+      }
+    }
+
+    const authorization = req.headers.authorization;
+    if (authorization === undefined) {
+      if (flavor === 'server') return unauthorized(reply);
+      // The hosted service redirects an unauthenticated API call to its sign-in page and answers 203.
+      return reply
+        .header('x-tfs-fedauthredirect', `http://${req.headers.host ?? 'localhost'}/_signin?realm=mock`)
+        .type('text/html; charset=utf-8')
+        .code(203)
+        .send('<html><head><title>Sign In</title></head><body>Sign in to continue.</body></html>');
+    }
+    const basic = /^Basic (\S+)$/i.exec(authorization);
+    const decoded = basic?.[1] === undefined ? '' : Buffer.from(basic[1], 'base64').toString('utf8');
+    const pat = decoded.includes(':') ? decoded.slice(decoded.indexOf(':') + 1) : undefined;
+    const token = pat === undefined ? undefined : world.tokens.get(pat);
+    if (!token) return unauthorized(reply);
+    if (token.expiresAt !== null && clock.now() >= token.expiresAt) return unauthorized(reply, ' The personal access token has expired.');
+    s.login = token.identity;
+
+    const active = [...faults.take(pathOf(req)), ...header];
+    for (const f of active) if (f.kind === 'latency') await sleep(f.ms);
+    const cap = active.find((f) => f.kind === 'partial-pages');
+    if (cap) s.pageCap = cap.perPage ?? 1;
+    for (const f of active) {
+      switch (f.kind) {
+        case 'expired-token': return unauthorized(reply, ' The personal access token has expired.');
+        case 'throttle': return throttled(reply, f.retryAfterSeconds ?? 30);
+        case 'server-error': return fail(reply, f.status ?? 500, 'An unexpected error has occurred.', 'ServerErrorException');
+        default: break;
+      }
+    }
+    return undefined;
+  });
+
+  app.addHook('onResponse', (req, reply, done) => {
+    const s = st(req);
+    withCorrelation(req.id, () =>
+      log.info('mock.ado.request', {
+        method: req.method,
+        path: pathOf(req),
+        status: reply.statusCode,
+        ...(s.login === undefined ? {} : { login: s.login }),
+        ...(s.fault === undefined ? {} : { fault: s.fault }),
+      }),
+    );
+    done();
+  });
+
+  app.setNotFoundHandler((req, reply) => unimplemented(req, reply));
+  app.setErrorHandler((e, _req, reply) => {
+    if (e instanceof BadRequest) return fail(reply, 400, e.message, 'ArgumentException');
+    return fail(reply, 500, e instanceof Error ? e.message : String(e), 'ServerErrorException');
+  });
+
+  // ---- routes: /{org}/_apis/... and /{org}/{project}/_apis/... -------------------------------
+  function route(path: string, handler: (c: Call) => unknown, o: RouteOptions = {}): void {
+    const wrapped = async (req: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
+      const params = req.params as Record<string, string>;
+      if ((params['org'] ?? '').toLowerCase() !== world.org.toLowerCase()) return notFound(reply, `The organization or collection "${params['org']}"`);
+      let project: WorldProject | undefined;
+      if (params['project'] !== undefined) {
+        project = world.project(params['project']);
+        if (!project) {
+          return fail(reply, 404, `TF200016: The following project does not exist: ${params['project']}. Verify that the name of the project is correct and that the project exists on the specified Azure DevOps Server instance.`, 'ProjectDoesNotExistWithNameException');
+        }
+      }
+      if (!o.noVersion) {
+        const p = versionProblem(req, o.preview === true);
+        if (p) return fail(reply, p.status, p.message, p.key);
+      }
+      return handler({ req, reply, project, params, q: req.query as Q, ctx: ctxOf(req), cap: st(req).pageCap });
+    };
+    // The service matches resource names case-insensitively; clients use both spellings.
+    const spellings = new Set<string>();
+    for (const a of [path, path.replaceAll('pullRequests', 'pullrequests')]) for (const b of [a, a.replaceAll('workitems', 'workItems')]) spellings.add(b);
+    for (const p of spellings) {
+      app.get(`/:org/_apis${p}`, wrapped);
+      if (o.orgOnly !== true) app.get(`/:org/:project/_apis${p}`, wrapped);
+    }
+  }
+  const list = <T>(value: readonly T[]): { count: number; value: readonly T[] } => ({ count: value.length, value });
+
+  // --- who am I, identities
+  route('/connectionData', ({ ctx, req }) => {
+    const me = identityJson(ctx, st(req).login ?? '');
+    return {
+      authenticatedUser: me, authorizedUser: me,
+      instanceId: world.orgId, deploymentId: world.orgId, deploymentType: flavor === 'services' ? 'hosted' : 'onPremises',
+      locationServiceData: { serviceOwner: '00025394-6065-48ca-87d9-7f5672854ef7', defaultAccessMappingMoniker: 'PublicAccessMapping', lastChangeId: 1, lastChangeId64: 1 },
+    };
+  }, { noVersion: true, orgOnly: true });
+
+  route('/identities', ({ ctx, q, reply }) => {
+    const ids = q['identityIds']?.split(',').filter((x) => x !== '');
+    const text = q['filterValue']?.toLowerCase();
+    if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds or searchFilter and filterValue.', 'ArgumentException');
+    const people = [...world.identities.values()]
+      .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
+      .map((i) => identityJson(ctx, i.key));
+    const groups = ids === undefined ? [] : world.projects.flatMap((p) => p.teams.filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
+    return list([...people, ...groups]);
+  }, { preview: true, orgOnly: true });
+
+  // --- projects and teams
+  route('/projects', ({ req, reply, ctx, cap }) => {
+    const page = continuation(req, reply, world.projects, cap);
+    return list(page.map((p) => projectJson(ctx, p)));
+  }, { orgOnly: true });
+  const projectOf = (key: string | undefined): WorldProject | undefined => (key === undefined ? undefined : world.project(key));
+  route('/projects/:projectId', ({ params, reply, ctx }) => {
+    const p = projectOf(params['projectId']);
+    return p ? projectJson(ctx, p) : fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
+  }, { orgOnly: true });
+  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap }) => {
+    const p = projectOf(params['projectId']);
+    if (!p) return fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
+    return list(topSkip(req, p.teams, cap).map((t) => teamJson(ctx, p, t)));
+  }, { orgOnly: true });
+  const teamOf = (params: Record<string, string>): { p: WorldProject; t: WorldProject['teams'][number] } | undefined => {
+    const p = projectOf(params['projectId']);
+    const t = p?.teams.find((x) => x.id === params['teamId'] || x.name.toLowerCase() === (params['teamId'] ?? '').toLowerCase());
+    return p && t ? { p, t } : undefined;
+  };
+  route('/projects/:projectId/teams/:teamId', ({ params, reply, ctx }) => {
+    const f = teamOf(params);
+    return f ? teamJson(ctx, f.p, f.t) : notFound(reply, `The team "${params['teamId']}"`);
+  }, { orgOnly: true });
+  route('/projects/:projectId/teams/:teamId/members', ({ params, reply, req, ctx, cap }) => {
+    const f = teamOf(params);
+    return f ? list(topSkip(req, f.t.members, cap).map((m) => teamMemberJson(ctx, m))) : notFound(reply, `The team "${params['teamId']}"`);
+  }, { orgOnly: true });
+
+  // --- repositories, items
+  const repoIn = (project: WorldProject | undefined, key: string | undefined): WorldRepo | undefined => (key === undefined ? undefined : world.repo(key, project));
+  route('/git/repositories', ({ project, ctx }) => {
+    const repos = (project ? [project] : world.projects).flatMap((p) => p.repos);
+    return list(repos.map((r) => repoJson(ctx, r)));
+  });
+  route('/git/repositories/:repo', ({ project, params, reply, ctx }) => {
+    const r = repoIn(project, params['repo']);
+    return r ? repoJson(ctx, r) : noRepo(reply, params['repo'] ?? '');
+  });
+  route('/git/repositories/:repo/items', ({ project, params, reply, ctx, q, req }) => {
+    const r = repoIn(project, params['repo']);
+    if (!r) return noRepo(reply, params['repo'] ?? '');
+    const path = q['path'] ?? q['scopePath'] ?? '/';
+    const text = r.files.get(path.replace(/^\//, ''));
+    if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
+    if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
+    const commitId = r.prs[0]?.iterations[0]?.targetCommit ?? '0'.repeat(40);
+    return {
+      objectId: Buffer.from(path).toString('hex').padEnd(40, '0').slice(0, 40), gitObjectType: 'blob', commitId, path: `/${path.replace(/^\//, '')}`,
+      isFolder: false, ...(q['includeContent'] === 'true' ? { content: text } : {}),
+      url: `${ctx.base}/${world.org}/${r.project.id}/_apis/git/repositories/${r.id}/items?path=${encodeURIComponent(path)}`,
+    };
+  });
+
+  // --- pull requests
+  const prList = (call: Call, repo?: WorldRepo): unknown => {
+    const { project, q, ctx, reply, req, cap } = call;
+    const status = q['searchCriteria.status'] ?? 'active';
+    if (!PR_STATUSES.includes(status)) return fail(reply, 400, `The value "${status}" is not valid for searchCriteria.status.`, 'ArgumentException');
+    const scope = repo ? repo.prs.map((pr) => ({ pr, repo })) : world.allPrs(project);
+    const rows = scope
+      .filter(({ pr }) => status === 'all' || pr.status === status)
+      .filter(({ pr }) => q['searchCriteria.creatorId'] === undefined || world.identities.get(pr.createdBy)?.id === q['searchCriteria.creatorId'])
+      .filter(({ pr }) => q['searchCriteria.reviewerId'] === undefined || pr.reviewers.some((r) => r.id === q['searchCriteria.reviewerId']))
+      .filter(({ pr }) => q['searchCriteria.sourceRefName'] === undefined || pr.sourceRefName === q['searchCriteria.sourceRefName'])
+      .filter(({ pr }) => q['searchCriteria.targetRefName'] === undefined || pr.targetRefName === q['searchCriteria.targetRefName'])
+      .filter(({ repo: r }) => q['searchCriteria.repositoryId'] === undefined || r.id === q['searchCriteria.repositoryId'])
+      .sort((a, b) => (a.pr.creationDate < b.pr.creationDate ? 1 : a.pr.creationDate > b.pr.creationDate ? -1 : b.pr.id - a.pr.id));
+    return list(topSkip(req, rows, cap).map(({ pr, repo: r }) => prJson(ctx, r, pr)));
+  };
+  route('/git/pullRequests', (c) => prList(c));
+  route('/git/repositories/:repo/pullRequests', (c) => {
+    const r = repoIn(c.project, c.params['repo']);
+    return r ? prList(c, r) : noRepo(c.reply, c.params['repo'] ?? '');
+  });
+
+  /** Finds a PR by id, within a repo when the URL names one. Sends the 404 itself when it cannot. */
+  const prOf = (c: Call): { repo: WorldRepo; pr: WorldPr } | undefined => {
+    const id = Number(c.params['prId']);
+    if (c.params['repo'] !== undefined) {
+      const r = repoIn(c.project, c.params['repo']);
+      if (!r) return void noRepo(c.reply, c.params['repo']);
+      const pr = r.prs.find((x) => x.id === id);
+      return pr ? { repo: r, pr } : void noPr(c.reply);
+    }
+    const found = world.allPrs(c.project).find((x) => x.pr.id === id);
+    return found ? { repo: found.repo, pr: found.pr } : void noPr(c.reply);
+  };
+  const pr = (suffix: string, handler: (c: Call, f: { repo: WorldRepo; pr: WorldPr }) => unknown): void => {
+    route(`/git/repositories/:repo/pullRequests/:prId${suffix}`, (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
+    if (suffix === '') route('/git/pullRequests/:prId', (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
+  };
+
+  pr('', (c, f) => prJson(c.ctx, f.repo, f.pr));
+  pr('/reviewers', (c, f) => list(f.pr.reviewers.map((r) => reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo))));
+  route('/git/repositories/:repo/pullRequests/:prId/reviewers/:reviewerId', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const r = f.pr.reviewers.find((x) => x.id === c.params['reviewerId']);
+    return r ? reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo) : notFound(c.reply, `The reviewer "${c.params['reviewerId']}"`);
+  });
+  pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${world.org}/_apis/wit/workItems/${id}` }))));
+
+  pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
+  const iterationOf = (c: Call, f: { pr: WorldPr }) => f.pr.iterations.find((x) => x.id === Number(c.params['iterId']));
+  route('/git/repositories/:repo/pullRequests/:prId/iterations/:iterId', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const it = iterationOf(c, f);
+    return it ? iterationJson(c.ctx, f.repo, f.pr, it) : notFound(c.reply, `The iteration ${c.params['iterId']}`);
+  });
+  route('/git/repositories/:repo/pullRequests/:prId/iterations/:iterId/changes', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const it = iterationOf(c, f);
+    if (!it) return notFound(c.reply, `The iteration ${c.params['iterId']}`);
+    const { top, skip } = topSkipWindow(c.req, c.cap);
+    const more = skip + top < it.changes.length;
+    return { changeEntries: it.changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
+  });
+
+  pr('/threads', (c, f) => list(f.pr.threads.map((t) => threadJson(c.ctx, f.repo, f.pr, t))));
+  const threadOf = (c: Call, f: { pr: WorldPr }) => f.pr.threads.find((x) => x.id === Number(c.params['threadId']));
+  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const t = threadOf(c, f);
+    return t ? threadJson(c.ctx, f.repo, f.pr, t) : notFound(c.reply, `The thread ${c.params['threadId']}`);
+  });
+  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId/comments', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const t = threadOf(c, f);
+    return t ? list(t.comments.map((x) => commentJson(c.ctx, f.repo, f.pr, t, x))) : notFound(c.reply, `The thread ${c.params['threadId']}`);
+  });
+  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId/comments/:commentId', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const t = threadOf(c, f);
+    const cm = t?.comments.find((x) => x.id === Number(c.params['commentId']));
+    return t && cm ? commentJson(c.ctx, f.repo, f.pr, t, cm) : notFound(c.reply, `The comment ${c.params['commentId']}`);
+  });
+
+  // --- policies
+  const projectsOf = (p: WorldProject | undefined): WorldProject[] => (p ? [p] : world.projects);
+  route('/policy/configurations', ({ project, q, req, reply, ctx, cap }) => {
+    const rows = projectsOf(project).flatMap((p) => p.policies.map((pol) => ({ p, pol }))).filter(({ p, pol }) => {
+      const repoId = pol.repo === null ? null : p.repos.find((r) => r.name === pol.repo)?.id;
+      const repoOk = q['repositoryId'] === undefined || repoId === null || repoId === q['repositoryId'];
+      const refOk = q['refName'] === undefined || pol.refName === q['refName'];
+      const typeOk = q['policyType'] === undefined || q['policyType'] === POLICY_TYPES[pol.type].id;
+      return repoOk && refOk && typeOk;
+    }).sort((a, b) => a.pol.id - b.pol.id);
+    return list(continuation(req, reply, rows, cap).map(({ p, pol }) => policyConfigJson(ctx, p, pol)));
+  });
+  route('/policy/configurations/:id', ({ project, params, reply, ctx }) => {
+    for (const p of projectsOf(project)) {
+      const pol = p.policies.find((x) => x.id === Number(params['id']));
+      if (pol) return policyConfigJson(ctx, p, pol);
+    }
+    return notFound(reply, `The policy configuration ${params['id']}`);
+  });
+  route('/policy/evaluations', ({ project, q, reply, ctx }) => {
+    const wanted = q['artifactId'];
+    if (wanted === undefined || wanted === '') return fail(reply, 400, 'The artifactId query parameter is required.', 'ArgumentException');
+    for (const { pr: x, repo } of world.allPrs(project)) {
+      if (artifactId(repo.project, x) !== wanted) continue;
+      return list(applicablePolicies(repo.project, repo, x).map((pol) => evaluationJson(ctx, repo, x, pol)));
+    }
+    return noPr(reply);
+  }, { preview: true });
+
+  await app.ready();
+  return {
+    app, world, faults, clock, flavor,
+    async listen(port = 0) {
+      await app.listen({ port, host: '127.0.0.1' });
+      const addr = app.server.address();
+      const url = typeof addr === 'object' && addr ? `http://127.0.0.1:${addr.port}` : '';
+      log.info('mock.ado.listening', { url, scenario: world.name, flavor });
+      return url;
+    },
+    close: () => app.close(),
+  };
+}

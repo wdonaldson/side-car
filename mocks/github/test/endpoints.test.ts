@@ -2,26 +2,26 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH, start } from './helpers.js';
 
-const WEB = '/repos/harbor-works/web-app';
+const WEB = '/repos/contoso/web-app';
 
 describe('discovery', () => {
   it('lists the orgs of the authenticated user and their repos', async () => {
     const { get } = await start();
-    expect((await get('/user/orgs')).json<{ login: string }[]>().map((o) => o.login)).toEqual(['harbor-works']);
-    const repos = (await get('/orgs/harbor-works/repos')).json<{ full_name: string; language: string; default_branch: string; private: boolean }[]>();
-    expect(repos.map((r) => r.full_name)).toEqual(['harbor-works/web-app', 'harbor-works/billing-api', 'harbor-works/jobs']);
+    expect((await get('/user/orgs')).json<{ login: string }[]>().map((o) => o.login)).toEqual(['contoso']);
+    const repos = (await get('/orgs/contoso/repos')).json<{ full_name: string; language: string; default_branch: string; private: boolean }[]>();
+    expect(repos.map((r) => r.full_name)).toEqual(['contoso/web-app', 'contoso/billing-api', 'contoso/jobs']);
     expect(repos[0]).toMatchObject({ language: 'TypeScript', default_branch: 'main', private: true });
     expect((await get('/orgs/nobody/repos')).status).toBe(404);
   });
 
   it('lists teams, one team and its members', async () => {
     const { get } = await start();
-    const teams = (await get('/orgs/harbor-works/teams')).json<{ slug: string }[]>();
+    const teams = (await get('/orgs/contoso/teams')).json<{ slug: string }[]>();
     expect(teams.map((t) => t.slug)).toEqual(['web', 'billing', 'data', 'platform']);
-    expect((await get('/orgs/harbor-works/teams/billing')).json()).toMatchObject({ slug: 'billing', name: 'Billing' });
-    const members = (await get('/orgs/harbor-works/teams/billing/members')).json<{ login: string }[]>();
+    expect((await get('/orgs/contoso/teams/billing')).json()).toMatchObject({ slug: 'billing', name: 'Billing' });
+    const members = (await get('/orgs/contoso/teams/billing/members')).json<{ login: string }[]>();
     expect(members.map((m) => m.login)).toEqual(['tomas-berg', 'jun-takeda']);
-    expect((await get('/orgs/harbor-works/teams/nope')).status).toBe(404);
+    expect((await get('/orgs/contoso/teams/nope')).status).toBe(404);
   });
 });
 
@@ -35,7 +35,7 @@ describe('pull requests', () => {
     expect(prs[2]).toMatchObject({
       title: 'Add saved filters to the queue view',
       state: 'open',
-      head: { ref: 'feature/saved-filters', repo: { full_name: 'harbor-works/web-app' } },
+      head: { ref: 'feature/saved-filters', repo: { full_name: 'contoso/web-app' } },
       base: { ref: 'main' },
       requested_reviewers: [{ login: 'priya-raman' }],
       requested_teams: [{ slug: 'web' }],
@@ -46,7 +46,7 @@ describe('pull requests', () => {
 
   it('filters by state and keeps merged PRs under closed', async () => {
     const { get } = await start();
-    const billing = '/repos/harbor-works/billing-api/pulls';
+    const billing = '/repos/contoso/billing-api/pulls';
     expect((await get(billing)).json<any[]>().map((p) => p.number)).toEqual([57]);
     const closed = (await get(`${billing}?state=closed`)).json<any[]>();
     expect(closed.map((p) => p.number)).toEqual([58]);
@@ -67,14 +67,14 @@ describe('pull requests', () => {
       number: 101, merged: false, mergeable: true, mergeable_state: 'clean',
       additions: 120, deletions: 9, changed_files: 4, comments: 1, review_comments: 3,
     });
-    const conflicted = (await get('/repos/harbor-works/billing-api/pulls/57')).json<any>();
+    const conflicted = (await get('/repos/contoso/billing-api/pulls/57')).json<any>();
     expect(conflicted).toMatchObject({ mergeable: false, mergeable_state: 'dirty' });
-    const merged = (await get('/repos/harbor-works/billing-api/pulls/58')).json<any>();
+    const merged = (await get('/repos/contoso/billing-api/pulls/58')).json<any>();
     expect(merged).toMatchObject({ state: 'closed', merged: true });
-    const stacked = (await get('/repos/harbor-works/jobs/pulls/13')).json<any>();
+    const stacked = (await get('/repos/contoso/jobs/pulls/13')).json<any>();
     expect(stacked.base.ref).toBe('feature/retry-backoff');
     expect((await get(`${WEB}/pulls/999`)).status).toBe(404);
-    expect((await get('/repos/harbor-works/nope/pulls/1')).status).toBe(404);
+    expect((await get('/repos/contoso/nope/pulls/1')).status).toBe(404);
   });
 
   it('lists files with status, counts and patches', async () => {
@@ -145,8 +145,8 @@ describe('repository contents', () => {
     const { get } = await start();
     const f = (await get(`${WEB}/contents/.github/CODEOWNERS`)).json<any>();
     expect(f).toMatchObject({ type: 'file', name: 'CODEOWNERS', path: '.github/CODEOWNERS', encoding: 'base64' });
-    expect(Buffer.from(f.content, 'base64').toString('utf8')).toContain('@harbor-works/billing');
-    const root = (await get('/repos/harbor-works/billing-api/contents/CODEOWNERS')).json<any>();
+    expect(Buffer.from(f.content, 'base64').toString('utf8')).toContain('@contoso/billing');
+    const root = (await get('/repos/contoso/billing-api/contents/CODEOWNERS')).json<any>();
     expect(Buffer.from(root.content, 'base64').toString('utf8')).toContain('/infra/');
   });
 
@@ -175,7 +175,7 @@ describe('GraphQL review threads', () => {
   it('answers the review threads query at /graphql and /api/graphql', async () => {
     const { mock } = await start();
     for (const url of ['/graphql', '/api/graphql']) {
-      const res = await post(mock, url, { query: QUERY, variables: { owner: 'harbor-works', name: 'web-app', number: 101, first: 10 } });
+      const res = await post(mock, url, { query: QUERY, variables: { owner: 'contoso', name: 'web-app', number: 101, first: 10 } });
       expect(res.statusCode).toBe(200);
       const t = res.json().data.repository.pullRequest.reviewThreads;
       expect(t.pageInfo).toEqual({ hasNextPage: false, endCursor: expect.any(String) });
@@ -188,7 +188,7 @@ describe('GraphQL review threads', () => {
 
   it('pages threads with first and after', async () => {
     const { mock } = await start();
-    const v = { owner: 'harbor-works', name: 'web-app', number: 101, first: 1 };
+    const v = { owner: 'contoso', name: 'web-app', number: 101, first: 1 };
     const one = (await post(mock, '/graphql', { query: QUERY, variables: v })).json().data.repository.pullRequest.reviewThreads;
     expect(one.nodes).toHaveLength(1);
     expect(one.pageInfo.hasNextPage).toBe(true);
@@ -200,7 +200,7 @@ describe('GraphQL review threads', () => {
 
   it('reports a missing repository or PR as a GraphQL NOT_FOUND error', async () => {
     const { mock } = await start();
-    const res = await post(mock, '/graphql', { query: QUERY, variables: { owner: 'harbor-works', name: 'web-app', number: 999 } });
+    const res = await post(mock, '/graphql', { query: QUERY, variables: { owner: 'contoso', name: 'web-app', number: 999 } });
     expect(res.statusCode).toBe(200);
     expect(res.json().errors[0]).toMatchObject({ type: 'NOT_FOUND' });
   });
