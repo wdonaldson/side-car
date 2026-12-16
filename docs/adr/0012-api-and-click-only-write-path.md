@@ -10,6 +10,9 @@ Principles I and IV, restated in seven epics, must be enforced structurally (AC-
 
 ## Decision
 
+- **Posts are always made as the user** (owner, 2026-12-16): the write path accepts only the user's personal credential for the target source. A service-account or shared credential may sync and read, never post; the connector refuses the write with a clear reason. The confirmation names the account that will post (AC-F12-6.1–6.3).
+- **No standing rule changes reviewers** (owner, 2026-12-16): away mode holds requests locally and offers a one-click "Route to <backup>?" per request; the reviewer change is posted only on that click (AC-F03-6.6).
+
 - **API.** `/api/v1/*` defined by TypeBox route schemas in `packages/shared`; Fastify validates requests and responses from them; the web uses a typed client derived from the same definitions. WebSocket messages are `{v, type, …}` and carry invalidations only (`invalidate{keys, seq}`), never data or commands.
 - **Auth** is unchanged from ADR-0002: loopback only, per-launch token, Host and Origin checks, no CORS.
 - **One write path.** Every write to GitHub or Azure DevOps is an `Action` handled by the `actions` section (`contracts/actions.ts`):
