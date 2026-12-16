@@ -19,6 +19,18 @@
         "ref": "check:adrs"
       }
     ],
+    "AC-F00-4.1": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
+    "AC-F00-4.2": [
+      {
+        "kind": "check",
+        "ref": "check:docs"
+      }
+    ],
     "AC-F00-8.1": [
       {
         "kind": "check",

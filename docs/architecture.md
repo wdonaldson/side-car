@@ -227,7 +227,7 @@ Each is a versioned contract with a registry, a reference implementation and a c
 | Runaway cost or load | Estimate, reserve and settle; caps as ceilings; Pause all; battery and metered pause | [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
 | PAT files with loose permissions | Warn when readable by group or others | `credentials` |
 
-The full STRIDE threat model, with a test per control, is task #108.
+The full STRIDE threat model, with a control and a test id per threat and the structural controls for principles IV and V, is in the [threat model](security/threat-model.md); `npm run check:docs` checks it.
 
 ## Platform differences the model hides
 

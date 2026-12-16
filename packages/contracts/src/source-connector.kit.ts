@@ -196,7 +196,7 @@ export function sourceConnectorContract(name: string, factory: ConnectorFactory)
       });
 
       for (const name of WRITE_NAMES) {
-        it(`${name} refuses without an ActionContext and writes nothing`, async () => {
+        it(`${name} refuses without an ActionContext and writes nothing @TM-WRITE-CTX`, async () => {
           await expect(call(name, undefined)).rejects.toThrow();
           if (fx.writeCount) expect(fx.writeCount()).toBe(0);
         });
