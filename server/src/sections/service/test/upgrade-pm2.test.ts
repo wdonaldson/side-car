@@ -24,7 +24,8 @@ const failure = (p: Promise<unknown>): Promise<Failure> => p.then(() => ({ code:
 
 serialPm2();
 
-describe('prdash upgrade and prdash rollback', () => {
+// Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
+describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollback', () => {
   it('upgrades an older database with a backup, restarts on the new code, and rolls back to the backup', async () => {
     const { dataDir, env } = fresh();
     const dbPath = join(dataDir, 'review-queue.db');

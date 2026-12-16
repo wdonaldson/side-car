@@ -44,7 +44,8 @@ describe('autostart on', () => {
     expect(r.launchd.calls).toEqual([`load ${r.plist}`]);
   });
 
-  it('records a data folder that is not the default, and escapes what goes into the file', async () => {
+  // The folder name has < > & in it: Windows does not allow those in a path.
+  it.skipIf(process.platform === 'win32')('records a data folder that is not the default, and escapes what goes into the file', async () => {
     const dataDir = join(tmp(), 'a&b <x>');
     const r = rig({ dataDir, dataDirIsDefault: false });
     await autostartOn(r.deps);

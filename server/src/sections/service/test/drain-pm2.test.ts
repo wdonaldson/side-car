@@ -23,7 +23,8 @@ afterAll(async () => {
 
 serialPm2();
 
-describe('prdash start drains the worker before it migrates', () => {
+// Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
+describe.skipIf(process.platform === 'win32')('prdash start drains the worker before it migrates', () => {
   it('leaves the database alone, and the worker leasing again, when a review does not finish in time; migrates once it has', async () => {
     // A database one release behind, a worker that is running (fresh heartbeat, a live pid) and a review it is part-way through.
     const old = await openStorage({ dataDir, migrations: MIGRATIONS.slice(0, 2), appVersion: '0.0.1', now: Date.now });

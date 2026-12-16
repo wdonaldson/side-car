@@ -37,7 +37,8 @@ afterAll(async () => {
 
 serialPm2();
 
-describe('the worker is killed while a review runs (AC-F00-9.2)', () => {
+// Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
+describe.skipIf(process.platform === 'win32')('the worker is killed while a review runs (AC-F00-9.2)', () => {
   it('is restarted by PM2, recovers the job once, finishes it once and charges it once', async () => {
     await prdashCli(env, 'start');
     started = true;
