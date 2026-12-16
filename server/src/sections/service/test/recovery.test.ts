@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { CostEstimate } from '@prdash/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readWorkerHeartbeats } from '../../storage/index.js';
-import { alive, launcherEnv, openTestDb, prdashCli, until } from './pm2-helpers.js';
+import { alive, launcherEnv, openTestDb, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // @AC-F00-9.2: Given the worker is killed mid-run, when PM2 restarts it, then leased jobs are recovered or re-queued
 // exactly once, and no run is double-billed. The real PM2 starts the real worker on a temp data dir with the mock engine;
@@ -34,6 +34,8 @@ afterAll(async () => {
   if (started) await prdashCli(env, 'stop').catch(() => undefined);
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+serialPm2();
 
 describe('the worker is killed while a review runs (AC-F00-9.2)', () => {
   it('is restarted by PM2, recovers the job once, finishes it once and charges it once', async () => {
@@ -78,5 +80,5 @@ describe('the worker is killed while a review runs (AC-F00-9.2)', () => {
     expect(kinds()).toEqual(['reserve', 'settle']);
     expect((await t.queue.list({ kind: 'review.run' })).map((j) => j.state)).toEqual(['succeeded']);
     t.db.close();
-  }, 150_000);
+  }, scaled(150_000));
 });

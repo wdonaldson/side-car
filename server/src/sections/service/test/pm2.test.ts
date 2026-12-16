@@ -1,37 +1,23 @@
-import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { readWorkerHeartbeats } from '../../storage/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { logsDir, serviceInfoPath, tokenPath } from '../data-dir.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // @AC-F00-9.1: Given the repo's PM2 config, when started, then it runs the service and the background worker,
 // restarts either on a crash, and keeps rotated logs. This starts the real PM2 (a private daemon in a temp PM2_HOME)
 // through the real launcher, on a temp data dir, with the service on a random loopback port.
 
-const repo = fileURLToPath(new URL('../../../../../', import.meta.url));
-const exec = promisify(execFile);
 const dataDir = mkdtempSync(join(tmpdir(), 'prdash-pm2-'));
-const env = { ...process.env, PRDASH_HOME: dataDir, PM2_HOME: join(dataDir, 'pm2'), PRDASH_PORT: '0', PRDASH_NO_OPEN: '1', FORCE_COLOR: '0' } as Record<string, string>;
-delete env['PRDASH_TOKEN'];
+const env = launcherEnv(dataDir);
 
-const prdash = (...args: string[]): Promise<{ stdout: string; stderr: string }> =>
-  exec(process.execPath, ['--import', 'tsx', join(repo, 'server/src/bin/prdash.ts'), ...args], { cwd: repo, env, timeout: 60_000 });
+serialPm2();
+
+const prdash = (...args: string[]): Promise<{ stdout: string; stderr: string }> => prdashCli(env, ...args);
 /** The launch token, from its file: what `prdash open` reads (and what a test may, since it is the test's own temp folder). */
 const token = (): string => readFileSync(tokenPath(dataDir), 'utf8');
-
-const until = async <T>(what: string, probe: () => T | undefined | false, ms = 30_000): Promise<T> => {
-  const end = Date.now() + ms;
-  for (;;) {
-    const v = probe();
-    if (v !== undefined && v !== false) return v;
-    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 150));
-  }
-};
 
 const heartbeat = (): { pid: number }[] => readWorkerHeartbeats(join(dataDir, 'review-queue.db'));
 const info = (): { pid: number; port: number; url: string } | undefined =>
@@ -54,7 +40,7 @@ describe('PM2 runs the service and the worker (AC-F00-9.1)', () => {
     expect(out.stdout).not.toContain(token()); // the terminal never shows the token
     servicePid = (await until('the service file', info)).pid;
     workerPid = (await until('the worker heartbeat', () => heartbeat().at(-1)?.pid)) as number;
-  }, 90_000);
+  }, scaled(90_000));
 
   it('runs both apps, the service answering on loopback behind its token', async () => {
     const svc = info();
@@ -78,14 +64,14 @@ describe('PM2 runs the service and the worker (AC-F00-9.1)', () => {
       return i && i.pid !== servicePid ? i : undefined;
     }, 40_000);
     expect((await fetch(`http://127.0.0.1:${again.port}/api/health?token=${token()}`)).status).toBe(200);
-  }, 90_000);
+  }, scaled(90_000));
 
   it.skipIf(process.platform === 'win32')('prdash open hands a fake browser a one-time launch URL, with no token in it, and prints no token', async () => {
     const seen = join(dataDir, 'browser-saw.txt');
     const fake = join(dataDir, 'fake-browser.sh');
     writeFileSync(fake, `#!/bin/sh\nprintf '%s' "$1" > '${seen}'\n`);
     chmodSync(fake, 0o755);
-    const opened = await exec(process.execPath, ['--import', 'tsx', join(repo, 'server/src/bin/prdash.ts'), 'open'], { cwd: repo, env: { ...env, BROWSER: fake }, timeout: 60_000 });
+    const opened = await prdashCli({ ...env, BROWSER: fake }, 'open');
     expect(opened.stdout).toMatch(/Opened PR Review Dash/);
     expect(opened.stdout + opened.stderr).not.toContain(token());
     const url = readFileSync(seen, 'utf8');
@@ -97,7 +83,7 @@ describe('PM2 runs the service and the worker (AC-F00-9.1)', () => {
     expect(first.status).toBe(302);
     expect(first.headers.get('set-cookie')).toContain('prdash_token=');
     expect((await fetch(url, { redirect: 'manual' })).status).toBe(401);
-  }, 60_000);
+  }, scaled(60_000));
 
   it('keeps its own rotated log files for both processes, and none from PM2 itself', async () => {
     const files = readdirSync(logsDir(dataDir));
@@ -125,6 +111,6 @@ describe('PM2 runs the service and the worker (AC-F00-9.1)', () => {
       }
     };
     await until('both processes gone', () => live.every((p) => !alive(p)), 20_000);
-  }, 60_000);
+  }, scaled(60_000));
 });
 

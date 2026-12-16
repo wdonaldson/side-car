@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, openStorage, readDatabaseVersions, readWorkerHeartbeats } from '../../storage/index.js';
 import { serviceInfoPath } from '../data-dir.js';
-import { launcherEnv, prdashCli, until } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // ADR-0020: `prdash upgrade` and `prdash rollback`, through the real launcher and the real PM2, on a temp data dir.
 
@@ -21,6 +21,8 @@ const fresh = (): { dataDir: string; env: Record<string, string> } => {
 };
 type Failure = { stdout?: string; stderr?: string; code?: number };
 const failure = (p: Promise<unknown>): Promise<Failure> => p.then(() => ({ code: 0 }), (e: Failure) => e);
+
+serialPm2();
 
 describe('prdash upgrade and prdash rollback', () => {
   it('upgrades an older database with a backup, restarts on the new code, and rolls back to the backup', async () => {
@@ -65,7 +67,7 @@ describe('prdash upgrade and prdash rollback', () => {
     expect(readDatabaseVersions(dbPath)).toEqual({ schema: 2, appVersion: '0.0.1' });
     expect(existsSync(serviceInfoPath(dataDir))).toBe(false);
     expect(readdirSync(join(dataDir, 'backups')).some((f) => f.startsWith('prdash-rolledback-4-2-'))).toBe(true);
-  }, 120_000);
+  }, scaled(120_000));
 
   it('refuses a database newer than this build, in start and in upgrade, before it stops or changes anything', async () => {
     const { dataDir, env } = fresh();
@@ -86,5 +88,5 @@ describe('prdash upgrade and prdash rollback', () => {
     expect(existsSync(join(dataDir, 'backups')) ? readdirSync(join(dataDir, 'backups')) : []).toEqual([]);
     const version = await prdashCli(env, 'version');
     expect(version.stdout).toMatch(/schema 5.*newer than this build knows \(4\).*9\.9\.9/s);
-  }, 60_000);
+  }, scaled(60_000));
 });

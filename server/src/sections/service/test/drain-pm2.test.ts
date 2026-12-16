@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Principal, Ulid } from '@prdash/contracts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, openStorage, pendingMigrations, readWorkerHeartbeats } from '../../storage/index.js';
-import { launcherEnv, prdashCli, until } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // ADR-0009: `prdash start` on a database that needs upgrading first asks the running worker to drain, waits for its running
 // reviews (with a limit and a plain message), and only then backs up and migrates. The real launcher and the real PM2,
@@ -20,6 +20,8 @@ afterAll(async () => {
   if (started) await prdashCli(env, 'stop').catch(() => undefined);
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+serialPm2();
 
 describe('prdash start drains the worker before it migrates', () => {
   it('leaves the database alone, and the worker leasing again, when a review does not finish in time; migrates once it has', async () => {
@@ -52,5 +54,5 @@ describe('prdash start drains the worker before it migrates', () => {
       return b !== undefined && b.pid !== process.pid ? b : undefined;
     });
     expect(beat.draining).toBe(false);
-  }, 120_000);
+  }, scaled(120_000));
 });

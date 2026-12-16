@@ -6,7 +6,7 @@ import type { CostEstimate } from '@prdash/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readWorkerHeartbeats } from '../../storage/index.js';
 import { pausePath } from '../pause.js';
-import { alive, launcherEnv, openTestDb, prdashCli, repo, until } from './pm2-helpers.js';
+import { alive, launcherEnv, openTestDb, prdashCli, repo, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // @AC-F00-9.4: with the app running under PM2 and no UI open, the user can pause everything from the command line,
 // only one worker runs jobs, and `prdash status` says what is going on. (The sleep, wake, credential, gate and clean-up
@@ -32,6 +32,8 @@ afterAll(async () => {
   if (started) await prdashCli(env, 'stop').catch(() => undefined);
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+serialPm2();
 
 describe('the background worker under PM2 (AC-F00-9.4)', () => {
   it('pauses from the command line: nothing is leased while paused, a running review is cancelled, and resume carries on', async () => {
@@ -67,7 +69,7 @@ describe('the background worker under PM2 (AC-F00-9.4)', () => {
     await until('the held job to finish', async () => (await t.queue.get(held.id))?.state === 'succeeded', 30_000);
     expect((await prdashCli(env, 'status')).stdout).toMatch(/paused\s+no/);
     t.db.close();
-  }, 120_000);
+  }, scaled(120_000));
 
   it('does not run a second worker on the same data dir: it exits with the code PM2 does not restart, and the first carries on', async () => {
     const first = readWorkerHeartbeats(dbPath).at(-1)?.pid as number;
@@ -78,5 +80,5 @@ describe('the background worker under PM2 (AC-F00-9.4)', () => {
     expect(readWorkerHeartbeats(dbPath).at(-1)?.pid).toBe(first);
     const logs = (await prdashCli(env, 'logs', '-n', '50')).stdout;
     expect(logs).toMatch(/worker\.another-instance/);
-  }, 60_000);
+  }, scaled(60_000));
 });
