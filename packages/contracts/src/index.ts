@@ -5,6 +5,7 @@
  */
 export * from './actions.js';
 export * from './activity.js';
+export * from './background-gate.js';
 export * from './change-events.js';
 export * from './criteria.js';
 export * from './extension.js';

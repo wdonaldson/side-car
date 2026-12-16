@@ -184,7 +184,7 @@ description: "Tasks for F00 Architecture foundation"
 
 ## Phase 11: Polish and cross-cutting
 
-- [ ] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
+- [x] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
 - [ ] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md in scripts/baseline/ (#147)
 - [ ] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [ ] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in eval/ (#146)
