@@ -4,12 +4,29 @@
     "rootDir": ".",
     "outDir": "dist/types",
     "tsBuildInfoFile": "dist/.tsbuildinfo",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    "types": [
+      "vite/client"
+    ]
   },
-  "include": ["src", "test", "vite.config.ts"],
-  "references": [{ "path": "../packages/shared" }]
+  "include": [
+    "src",
+    "test",
+    "vite.config.ts",
+    ".storybook",
+    "__dev",
+    "vitest.stories.config.ts"
+  ],
+  "references": [
+    {
+      "path": "../packages/shared"
+    }
+  ]
 }

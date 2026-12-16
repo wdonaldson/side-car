@@ -29,6 +29,7 @@ npm run affected        # print which sections and projects your change touches 
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you
 npm run e2e             # every Playwright project, against the built web shell served by the local service
 npm run e2e:affected    # only the affected Playwright projects
+npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
 Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it.
