@@ -14,7 +14,7 @@ Decided by the owner on 2026-12-16 ([#151](https://github.com/wdonaldson/side-ca
 
 ## Checks
 
-- `check:licences` (`scripts/check-licences.ts`, in `npm run ci`) reads `package-lock.json`. It fails on a "not allowed" licence or an unknown one in production or development, naming the package and its licence, and lists every "allowed with a note" package. SPDX expressions are evaluated: `OR` takes the better side, `AND` the worse. AGPL passes only for `pm2` and `@pm2/*`. The allow lists are constants at the top of the script; changing them is a policy change.
+- `check:licences` (`scripts/check-licences.ts`, in `npm run ci`) reads `package-lock.json`. It fails on a "not allowed" licence or an unknown one in production or development, naming the package and its licence, and lists every "allowed with a note" package. SPDX expressions are evaluated: `OR` takes the better side, `AND` the worse. AGPL passes only for `pm2` and `@pm2/*`. An old-style `licenses` list is read as alternatives, and the SPDX look-alike `Apache-2` as Apache-2.0. The allow lists are constants at the top of the script; changing them is a policy change.
 - Each release ships an SBOM (CycloneDX 1.5) generated from the lockfile: `npm run sbom` writes `dist/sbom.cdx.json`. It is not part of `ci`.
 - Dependabot (`.github/dependabot.yml`): weekly, grouped by ecosystem (npm production, npm development; GitHub Actions is added with the first workflow); security updates immediately (a repository setting, not part of the file). Major versions are separate PRs.
 

@@ -39,13 +39,34 @@ export interface Dep {
 }
 export type Class = 'allowed' | 'note' | 'denied';
 
+/** SPDX look-alikes that name an allowed licence; anything else not in a list stays unknown. */
+const ALIASES: Record<string, string> = { 'Apache-2': 'Apache-2.0' };
+
+/**
+ * The licence text of a `license` or `licenses` value. Old packages write an object or an array of them
+ * (`[{type: 'Public Domain'}, {type: 'MIT'}]`): several entries are alternatives, so they read as `OR`.
+ */
+export function licenceOf(value: unknown): string | undefined {
+  const one = (v: unknown): string | undefined => {
+    if (typeof v === 'string') return v.trim() === '' ? undefined : v.trim();
+    if (typeof v === 'object' && v !== null && typeof (v as { type?: unknown }).type === 'string') return one((v as { type: string }).type);
+    return undefined;
+  };
+  if (Array.isArray(value)) {
+    // A name with spaces ('Public Domain') becomes one token, which is not in any list.
+    const parts = value.map(one).filter((x): x is string => x !== undefined).map((x) => (/[()]|\b(AND|OR)\b/.test(x) ? x : x.replace(/\s+/g, '-')));
+    return parts.length === 0 ? undefined : parts.length === 1 ? parts[0] : `(${parts.join(' OR ')})`;
+  }
+  return one(value);
+}
+
 /** Dependencies from the lockfile: every `node_modules/...` entry that is not a link to one of our workspaces. */
 export function packagesOf(lock: Lockfile, readLicence?: (path: string) => string | undefined): Dep[] {
   const out: Dep[] = [];
   for (const [path, p] of Object.entries(lock.packages)) {
     const at = path.lastIndexOf('node_modules/');
     if (path === '' || at < 0 || p.link === true) continue;
-    const licence = typeof p.license === 'string' && p.license !== '' ? p.license : readLicence?.(path);
+    const licence = licenceOf(p.license) ?? licenceOf((p as { licenses?: unknown }).licenses) ?? readLicence?.(path);
     out.push({ name: path.slice(at + 'node_modules/'.length), version: p.version ?? '?', path, dev: p.dev === true, licence });
   }
   return out;
@@ -95,7 +116,7 @@ export function classify(licence: string | undefined, dep: { name: string; dev: 
       return inner;
     }
     if (tokens[i] === 'WITH') i += 2;
-    return single(t, dep);
+    return single(ALIASES[t] ?? t, dep);
   };
   try {
     const result = parseOr();
@@ -138,8 +159,8 @@ function main(): number {
   const readLicence = (path: string): string | undefined => {
     const file = join(root, path, 'package.json');
     if (!existsSync(file)) return undefined;
-    const json = JSON.parse(readFileSync(file, 'utf8')) as { license?: unknown };
-    return typeof json.license === 'string' ? json.license : undefined;
+    const json = JSON.parse(readFileSync(file, 'utf8')) as { license?: unknown; licenses?: unknown };
+    return licenceOf(json.license) ?? licenceOf(json.licenses);
   };
   const res = checkLicences(lock, readLicence);
   if (res.notes.length > 0) process.stdout.write(`check:licences: allowed with a note (${res.notes.length}):\n${res.notes.map((n) => `  - ${n}`).join('\n')}\n`);

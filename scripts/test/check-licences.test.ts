@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkLicences, classify, packagesOf, type Lockfile } from '../check-licences.js';
+import { checkLicences, classify, licenceOf, packagesOf, type Lockfile } from '../check-licences.js';
 
 const lock = (packages: Record<string, Record<string, unknown>>): Lockfile => ({ packages: { '': { name: 'root' }, ...packages } }) as Lockfile;
 const pkg = (license: string | undefined, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ version: '1.0.0', ...(license === undefined ? {} : { license }), ...extra });
@@ -47,6 +47,24 @@ describe('classify (the policy in docs/practices/dependencies-and-licences.md) @
     expect(classify(undefined, { name: 'x', dev: false })).toBe('denied');
     expect(classify('', { name: 'x', dev: false })).toBe('denied');
     expect(classify('(MIT', { name: 'x', dev: false })).toBe('denied');
+  });
+});
+
+describe('old-style licence fields @AC-F00-5.1', () => {
+  it('reads an array of licences as alternatives', () => {
+    expect(licenceOf([{ type: 'Public Domain' }, { type: 'MIT' }])).toBe('(Public-Domain OR MIT)');
+    expect(licenceOf({ type: 'MIT' })).toBe('MIT');
+    expect(licenceOf([])).toBeUndefined();
+    expect(licenceOf(42)).toBeUndefined();
+  });
+
+  it('allows a dual licence with an allowed side, and refuses one without', () => {
+    const res = checkLicences(lock({ 'node_modules/tv4': pkg(undefined, { licenses: [{ type: 'Public Domain' }, { type: 'MIT' }] }), 'node_modules/bad': pkg(undefined, { licenses: [{ type: 'GPL-3.0' }] }) }));
+    expect(res.problems).toEqual(['bad@1.0.0 (production): GPL-3.0 is not allowed.']);
+  });
+
+  it('reads Apache-2 as Apache-2.0', () => {
+    expect(classify('Apache-2', { name: 'x', dev: false })).toBe('allowed');
   });
 });
 
