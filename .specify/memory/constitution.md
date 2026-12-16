@@ -79,7 +79,7 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 
 - The UI is fluid and responsive from a 360 px phone to a wide monitor, with full review on a phone. This is a foundation, not a polish pass: it is built into the layout system and tokens from the first screen.
 - Layout comes from shared fluid primitives (grid and flex, `clamp()` type and spacing tokens, container queries); no fixed column widths and no horizontal page scroll.
-- Every acceptance criterion with a screen is proven at phone, tablet and desktop viewports. Touch targets are at least 44 px on touch layouts.
+- Every acceptance criterion with a screen is proven at phone, tablet and desktop viewports, in three browser engines: Chromium, Firefox and WebKit (the closest to Safari; the phone viewport in WebKit uses an iPhone profile). Touch targets are at least 44 px on touch layouts.
 
 ## Constraints
 
@@ -98,4 +98,4 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 - Amendments: a PR labelled `constitution` that changes this file, explains why, updates dependent templates and docs, and is approved by the owner. Versioning is semantic: MAJOR removes or redefines a principle, MINOR adds one or materially expands it, PATCH clarifies wording.
 - Every plan's Constitution Check lists the principles it touches. A justified exception goes in the plan's Complexity Tracking table and needs the owner's approval on the PR.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks; 1.5.0: criteria as data with fact providers and operators as extension points (VII), tagged proof per AC (X))
+**Version**: 1.6.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks; 1.5.0: criteria as data with fact providers and operators as extension points (VII), tagged proof per AC (X); 1.6.0: three browser engines (XII))

@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal, Ulid } from '@prdash/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
+import { removeDir } from './tmp.js';
 import { drainBeforeMigrate } from '../drain.js';
 import type { ProcessOps } from '../processes.js';
 import { WORKER_STALE_MS } from '../status.js';
@@ -15,7 +16,7 @@ const T0 = Date.parse('2026-03-02T10:00:00Z');
 const who: Principal = { id: '01HZZZZZZZZZZZZZZZZZZZZZZZ' as Ulid, kind: 'local' };
 const dirs: string[] = [];
 afterEach(() => {
-  while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
+  while (dirs.length > 0) removeDir(dirs.pop() as string);
 });
 
 const aliveOps = (...pids: number[]): ProcessOps => ({ alive: (pid) => pids.includes(pid), startedAt: () => undefined, killGroup: () => undefined });

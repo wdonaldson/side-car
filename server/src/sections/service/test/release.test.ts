@@ -144,7 +144,8 @@ describe('what the release runs, with plain node and no tsx', () => {
     expect((await fetch(info.url)).status).toBe(401);
     const exited = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
     child.kill('SIGTERM');
-    expect(await exited).toBe(0);
+    // Windows has no SIGTERM: the process is ended outright and has no exit code (ADR-0020: best effort there).
+    expect(await exited).toBe(process.platform === 'win32' ? null : 0);
   }, 30_000);
 
   it('the worker and the service refuse a database newer than the release, exit 78 (which PM2 does not restart), and change nothing', async () => {

@@ -24,7 +24,7 @@ describe('every scenario that ships', () => {
         expect(tips?.get(pr.baseRef), `${repo.fullName}#${pr.number} base`).toBe(pr.baseSha);
       }
     }
-  });
+  }, 30_000); // builds real git repositories: a CI runner needs more than the 5 s default
 
   it('the large queue is large: over a hundred open PRs, so the queue has to page', async () => {
     const { mock } = await start({ scenario: loadScenario('large-queue') });

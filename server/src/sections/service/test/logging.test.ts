@@ -34,7 +34,7 @@ describe('rotated log files (AC-F00-9.1: rotated logs)', () => {
 describe('data dir', () => {
   it('is PRDASH_HOME when set, else ~/.review-queue', () => {
     expect(resolveDataDir({ PRDASH_HOME: '/data/prdash' }, '/home/u')).toBe('/data/prdash');
-    expect(resolveDataDir({}, '/home/u')).toBe('/home/u/.review-queue');
-    expect(resolveDataDir({ PRDASH_HOME: '' }, '/home/u')).toBe('/home/u/.review-queue');
+    expect(resolveDataDir({}, '/home/u')).toBe(join('/home/u', '.review-queue'));
+    expect(resolveDataDir({ PRDASH_HOME: '' }, '/home/u')).toBe(join('/home/u', '.review-queue'));
   });
 });
