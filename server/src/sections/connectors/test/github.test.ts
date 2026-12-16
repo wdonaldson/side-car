@@ -71,7 +71,7 @@ describe.each<Layout>(['github.com', 'ghes'])('discovery, %s layout', (layout) =
     await all(reads.discover(src));
     const log = mock.requestLog.list();
     const prefix = layout === 'ghes' ? '/api/v3' : '';
-    expect(log.map((r) => r.path)).toEqual([`${prefix}/user/orgs`, `${prefix}/orgs/contoso/repos`]);
+    expect(log.map((r) => r.path)).toEqual([`${prefix}/user/orgs`, `${prefix}/orgs/contoso/repos`, `${prefix}/user/repos`]);
     expect(log.every((r) => r.method === 'GET' && r.auth === 'bearer' && r.status === 200)).toBe(true);
     expect(mock.writeLog.list()).toEqual([]);
   });
@@ -92,6 +92,36 @@ describe.each<Layout>(['github.com', 'ghes'])('discovery, %s layout', (layout) =
     expect(byKey.get(`gh:${host}/fabrikam`)).toMatchObject({ level: 'org', access: 'sso-required' });
     expect(nodes.filter((n) => n.parent === byKey.get(`gh:${host}/fabrikam`)?.platformId)).toEqual([]);
     expect(nodes.filter((n) => n.naturalKey.startsWith(`gh:${host}/contoso/`))).toHaveLength(3);
+  });
+
+  it('lists the viewer\'s own repositories and ones they collaborate on under their owner, as a namespace node beside the organisations', async () => {
+    const withUserRepos = scenario((x) => {
+      x.repos.push(
+        { org: 'priya-raman', name: 'dotfiles' },
+        { org: 'priya-raman', name: 'notes' },
+        { org: 'tomas-berg', name: 'tools', collaborators: ['priya-raman'] },
+        { org: 'tomas-berg', name: 'private-thing' },
+      );
+    });
+    const { reads, src, host } = await start(layout, withUserRepos);
+    const nodes = await all(reads.discover(src));
+    const key = (n: { naturalKey: string }): string => n.naturalKey;
+    const owner = nodes.find((n) => n.naturalKey === `gh:${host}/priya-raman`);
+    expect(owner).toMatchObject({ level: 'org', name: 'priya-raman', platformId: expect.stringMatching(/\S/) });
+    expect(nodes.filter((n) => n.parent === owner?.platformId).map(key).sort()).toEqual([`gh:${host}/priya-raman/dotfiles`, `gh:${host}/priya-raman/notes`]);
+    const tomas = nodes.find((n) => n.naturalKey === `gh:${host}/tomas-berg`);
+    expect(nodes.filter((n) => n.parent === tomas?.platformId).map(key)).toEqual([`gh:${host}/tomas-berg/tools`]);
+    // The organisation's repos are listed once, however many ways the platform lists them.
+    expect(new Set(nodes.map(key)).size).toBe(nodes.length);
+    expect(nodes.filter((n) => n.naturalKey.startsWith(`gh:${host}/contoso/`))).toHaveLength(3);
+  });
+
+  it('carries on with no namespace nodes when the user-repository list is refused', async () => {
+    const refuse: typeof fetch = (input, init) =>
+      String(input).includes('/user/repos') ? Promise.resolve(new Response('{}', { status: 403 })) : fetch(input, init);
+    const { reads, src } = await start(layout, scenario(), undefined, { fetch: refuse });
+    const nodes = await all(reads.discover(src));
+    expect(nodes.filter((n) => n.level === 'repo')).toHaveLength(3);
   });
 
   it('says rate-limited, with when to retry, and stops, rather than returning part of the list as the whole', async () => {
@@ -214,7 +244,7 @@ describe('credentials and failures', () => {
     const connector = createGithubConnector({ fetch: fetchStub as typeof fetch });
     const { reads } = connector.create({ sourceId: 'x', baseUrl: 'https://ghe.contoso.test', edition: 'ghes' }, tokens());
     expect(await all(reads.discover({ sourceId: 'x', baseUrl: 'https://ghe.contoso.test', edition: 'ghes' }))).toEqual([]);
-    expect(seen).toEqual(['https://ghe.contoso.test/api/v3/user/orgs?per_page=100']);
+    expect(seen).toEqual(['https://ghe.contoso.test/api/v3/user/orgs?per_page=100', 'https://ghe.contoso.test/api/v3/user/repos?affiliation=owner,collaborator&per_page=100']);
   });
 
   it('keeps the rate budget from the x-ratelimit headers of the last answer', async () => {

@@ -90,9 +90,40 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
     }
   }
 
+  /**
+   * Repositories the credential reaches outside the organisations it belongs to: its own, and ones it collaborates on. Each
+   * owner is a namespace node (level `org`, named by its login) holding those repos; an organisation already listed is not
+   * listed twice. A refusal here does not hide the rest.
+   */
+  async function* ownNamespaces(listed: ReadonlySet<string>): AsyncIterable<ScopeNodeDto> {
+    const byOwner = new Map<string, { node_id: string; repos: { name: string; node_id: string }[] }>();
+    try {
+      for await (const page of client.pages(`/user/repos?affiliation=owner,collaborator&per_page=${PER_PAGE}`, { what: 'your repositories' })) {
+        for (const r of parseResponse(RepoList, 'your repositories', page)) {
+          if (listed.has(r.owner.login)) continue;
+          const entry = byOwner.get(r.owner.login) ?? { node_id: r.owner.node_id, repos: [] };
+          entry.repos.push({ name: r.name, node_id: r.node_id });
+          byOwner.set(r.owner.login, entry);
+        }
+      }
+    } catch (e) {
+      if (e instanceof ConnectorFailure && (e.code === 'sso-required' || e.code === 'no-access' || e.code === 'not-found')) {
+        log.info('github.discover.own-repos-denied', { code: e.code });
+        return;
+      }
+      throw e;
+    }
+    for (const [login, owner] of byOwner) {
+      yield { level: 'org', platformId: owner.node_id, naturalKey: orgKey(login), name: login };
+      for (const r of owner.repos) yield { level: 'repo', platformId: r.node_id, naturalKey: `${orgKey(login)}/${r.name}`, name: r.name, parent: owner.node_id };
+    }
+  }
+
   return {
     async *discover() {
+      const orgLogins = new Set<string>();
       for await (const org of orgs()) {
+        orgLogins.add(org.login);
         const node: ScopeNodeDto = { level: 'org', platformId: org.node_id, naturalKey: orgKey(org.login), name: org.login };
         const repos: ScopeNodeDto[] = [];
         try {
@@ -113,6 +144,7 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
         yield node;
         yield* repos;
       }
+      yield* ownNamespaces(orgLogins);
     },
 
     changeSource(src): ChangeSource {

@@ -46,7 +46,9 @@ export interface WorldPr {
 
 export interface WorldRepo {
   id: number;
+  /** The owner's login: an organisation, or a user for a repo in their own namespace. */
   org: string;
+  collaborators: string[];
   name: string;
   fullName: string;
   description: string | null;
@@ -166,6 +168,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
     return {
       id: 3000 + ri,
       org: r.org,
+      collaborators: [...(r.collaborators ?? [])],
       name: r.name,
       fullName,
       description: r.description ?? null,

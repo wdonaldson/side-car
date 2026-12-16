@@ -137,6 +137,7 @@ const Pr = Type.Object(
 
 const Repo = Type.Object(
   {
+    /** The owner: an organisation, or a user's login for a repo in their own namespace. */
     org: Slug,
     name: Type.String({ pattern: '^[A-Za-z0-9._-]+$' }),
     description: Type.Optional(Type.String()),
@@ -146,6 +147,8 @@ const Repo = Type.Object(
     /** Files on the default branch, by path: CODEOWNERS, README, anything the connector reads. */
     files: Type.Optional(Type.Record(Type.String(), Type.String())),
     prs: Type.Optional(Type.Array(Pr)),
+    /** Users who can read and write this repo without being in its owner's organisation (a user-owned repo's collaborators). */
+    collaborators: Type.Optional(Type.Array(Login)),
   },
   strict,
 );
@@ -206,7 +209,8 @@ export function parseScenario(json: unknown): Scenario {
   for (const repo of s.repos) {
     const full = `${repo.org}/${repo.name}`;
     const teams = teamsByOrg.get(repo.org);
-    if (!teams) problems.push(`${full}: unknown org "${repo.org}"`);
+    if (!teams && !logins.has(repo.org)) problems.push(`${full}: unknown org "${repo.org}"`);
+    repo.collaborators?.forEach((l) => need(l, `${full} collaborators`));
     const prs = repo.prs ?? [];
     dupes(prs.map((p) => p.number), `PR number in ${full}`);
     for (const pr of prs) {

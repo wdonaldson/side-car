@@ -18,7 +18,7 @@ export const UserResponse = Type.Object({
 });
 export const OrgResponse = Type.Object({ login: Str, node_id: Str });
 export const OrgList = Type.Array(OrgResponse);
-export const RepoResponse = Type.Object({ name: Str, node_id: Str, owner: Type.Object({ login: Str }) });
+export const RepoResponse = Type.Object({ name: Str, node_id: Str, owner: Type.Object({ login: Str, node_id: Str }) });
 export const RepoList = Type.Array(RepoResponse);
 export const TeamResponse = Type.Object({
   slug: Str,

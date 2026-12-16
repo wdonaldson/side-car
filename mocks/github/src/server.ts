@@ -326,6 +326,21 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       return paginate(req, reply, mine, st(req).pageCap).map((o) => orgJson(ctx, o));
     });
 
+    // The repos the viewer owns, collaborates on, or reaches through an organisation, by `affiliation` (default: all three).
+    api.get<{ Querystring: { affiliation?: string } }>('/user/repos', (req, reply) => {
+      const me = st(req).login ?? '';
+      const asked = (req.query.affiliation ?? 'owner,collaborator,organization_member').split(',').map((a) => a.trim());
+      const inOrg = (org: string): boolean => cur.world.orgs.get(org)?.teams.some((t) => t.members.includes(me)) === true;
+      const mine = cur.world.repos.filter(
+        (r) =>
+          (asked.includes('owner') && r.org === me) ||
+          (asked.includes('collaborator') && r.collaborators.includes(me)) ||
+          (asked.includes('organization_member') && inOrg(r.org)),
+      );
+      const ctx = ctxOf(req);
+      return paginate(req, reply, mine, st(req).pageCap).map((r) => repoJson(ctx, r));
+    });
+
     api.get<{ Params: { org: string } }>('/orgs/:org/repos', (req, reply) => {
       if (!cur.world.orgs.has(req.params.org)) return notFound(reply);
       const ctx = ctxOf(req);
