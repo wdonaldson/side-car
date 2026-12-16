@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Manifest } from './check-sections.js';
-import { playwrightProjects, vitestProjects, type RepoFs } from './lib/projects.js';
+import { playwrightProjects, projectNameFor, selectedBrowsers, vitestProjects, type RepoFs } from './lib/projects.js';
 import { diskFs } from './lib/repo-fs.js';
 
 export interface Plan {
@@ -186,7 +186,9 @@ function main(args: string[]): number {
   }
   if (run === undefined) return 0;
 
-  const names = run === 'vitest' ? plan.vitest : plan.playwright;
+  // A Playwright project exists per browser (PRDASH_E2E_BROWSERS; Chromium only by default).
+  const browsers = selectedBrowsers(process.env['PRDASH_E2E_BROWSERS']);
+  const names = run === 'vitest' ? plan.vitest : plan.playwright.flatMap((n) => browsers.map((b) => projectNameFor(n, b.id)));
   if (names.length === 0) {
     process.stdout.write(`affected ${run}: nothing to run\n`);
     return 0;

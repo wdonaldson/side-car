@@ -13,6 +13,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { expandScript } from './lib/npm-scripts.js';
 
 export interface Budget {
   id: string;
@@ -100,7 +101,7 @@ export function checkBudgets(input: BudgetsInput): string[] {
   }
 
   const perf = input.scripts['perf'] ?? '';
-  const ci = input.scripts['ci'] ?? '';
+  const ci = expandScript(input.scripts, 'ci');
   for (const b of reg.budgets) {
     if (b.runs === 'perf' && /^(perf|bench):/.test(b.check) && b.status === 'active') {
       if (input.scripts[b.check] === undefined) problems.push(`${file}: "${b.id}": "${b.check}" is not a script in package.json. Fix: add it.`);

@@ -8,7 +8,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 
 - **`npm run ci`**: every pull request, fast (the whole gate stays under 90 s).
 - **`npm run perf`**: on a developer machine before a change that could move a number, and on a schedule once CI has a perf job. It builds the web harness, then runs the timing checks in one desktop Chrome, one test at a time (`playwright.perf.config.ts`, `e2e/perf/`). It is not part of `npm run ci`, because timings are slow and noisy.
-- **`npm run e2e`**: the per-section Playwright projects.
+- **`npm run e2e`**: the per-section Playwright projects, in the browsers below.
 
 `PRDASH_E2E_CHANNEL=chrome` uses an installed Chrome; nothing downloads a browser.
 
@@ -53,6 +53,20 @@ The table above is generated from [budgets.json](budgets.json). `npm run check:b
 | `perf:cold-start` | Start the service process from nothing, open the shell, read first contentful paint: process start to first paint under 3 s. "From cache" joins it when the PR cache exists. |
 | `perf:memory` | The resident memory of the same service process after the shell loaded, under 300 MB. The worker's 600 MB is held by the PM2 ceiling now and measured under load when sync and agent runs exist. |
 | Per-PR gate | `scripts/affected.ts` fails a run over its budget (unit 90 s, Playwright 180 s). |
+
+## Browsers
+
+The app runs in the browsers of the developers who use it, so every screen is proven in three engines (constitution XII), each at phone (390), tablet (768) and desktop (1440):
+
+| Browser | Engine | Phone viewport | Where CI runs it |
+|---|---|---|---|
+| Chromium | Chrome, Edge | desktop Chrome profile with touch | Linux |
+| Firefox | Gecko | desktop Firefox profile with touch | Linux |
+| WebKit | Safari | iPhone profile (closest to mobile Safari) | macOS |
+
+They are Playwright's own engines: nothing to install beyond `npx playwright install`, and no cloud device service. The Storybook story tests (render, play function, axe) and the Playwright suites run in all three on every pull request (`browser (chromium|firefox|webkit)` in `.github/workflows/ci.yml`). Visual snapshots keep one baseline per platform and browser and run with the `approved-for-ci` label. The static checks and unit tests run on Linux, macOS and Windows.
+
+One list drives it: `BROWSERS` in `scripts/lib/projects.ts` (Edge, the `msedge` channel, is already there and off by default; adding another is one line). Locally the suites run in Chromium only; `PRDASH_E2E_BROWSERS=all` (or `firefox,webkit`) runs more, and `PRDASH_E2E_CHANNEL=chrome` uses an installed Chrome for the Chromium runs.
 
 ## Offline
 

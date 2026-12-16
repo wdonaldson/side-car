@@ -46,10 +46,11 @@ The app supports these practices directly: risk tiers ([F04](https://github.com/
 
 | Workflow | Runs | What |
 |---|---|---|
-| `ci.yml` job `gate` | every pull request and push to main, on ubuntu, macos and windows | `npm run ci`, with `origin/main` fetched (the contract check needs it) and the Playwright browser installed for the story tests |
-| `ci.yml` jobs `e2e`, `perf`, `visual` | main, and a pull request that carries the `approved-for-ci` label | every Playwright project at 390, 768 and 1440 px; `npm run perf` (the budgets in [quality-attributes](../architecture/quality-attributes.md)); visual snapshots against Linux baselines, which the job generates and uploads when the repository has none |
+| `ci.yml` job `gate` | every pull request and push to main, on ubuntu, macos and windows | `npm run ci:core`: lint, typecheck, every `check:*`, the unit tests of the touched sections. `origin/main` is fetched (the contract check needs it). No browser. |
+| `ci.yml` job `browser` | every pull request and push to main: Chromium and Firefox on ubuntu, WebKit on macos | the Storybook story tests and every Playwright project (390, 768 and 1440 px) in that browser. With `gate` this is `npm run ci` plus `npm run e2e` |
+| `ci.yml` jobs `perf`, `visual` | main, and a pull request that carries the `approved-for-ci` label | `npm run perf` (the budgets in [quality-attributes](../architecture/quality-attributes.md)); visual snapshots in the three browsers against Linux baselines, which the job generates and uploads when the repository has none |
 | `ci.yml` job `full-tests` | push to main | `npm test`, every project (the gate only runs the sections a change touches) |
 | `pr-checks.yml` | pull request opened or edited | title is `<summary> (#N)`, body says `Closes #N` or `Refs #N` |
 | `claim.yml` | pull request opened or edited | fails when a lower-numbered open PR names the same issue (the lowest wins) |
 
-Branch protection on `main` (a repository setting, set by the owner): require pull requests, require the status checks `gate (ubuntu-latest)`, `gate (macos-latest)`, `gate (windows-latest)`, `title and body` and `lowest-numbered open PR wins`, require branches to be up to date, block force pushes and deletions, and apply to administrators. Do not require the heavy jobs: they are skipped on a pull request without the label.
+Branch protection on `main` (a repository setting, set by the owner): require pull requests, require the status checks `gate (ubuntu-latest)`, `gate (macos-latest)`, `gate (windows-latest)`, `browser (chromium)`, `browser (firefox)`, `browser (webkit)`, `title and body` and `lowest-numbered open PR wins`, require branches to be up to date, block force pushes and deletions, and apply to administrators. Do not require `perf` or `visual`: they are skipped on a pull request without the label.
