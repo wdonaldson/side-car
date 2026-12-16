@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Principal, Ulid } from '@prdash/contracts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, openStorage, pendingMigrations, readWorkerHeartbeats } from '../../storage/index.js';
-import { launcherEnv, prdashCli, until } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // ADR-0009: `prdash start` on a database that needs upgrading first asks the running worker to drain, waits for its running
 // reviews (with a limit and a plain message), and only then backs up and migrates. The real launcher and the real PM2,
@@ -20,6 +20,8 @@ afterAll(async () => {
   if (started) await prdashCli(env, 'stop').catch(() => undefined);
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+serialPm2();
 
 // Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
 describe.skipIf(process.platform === 'win32')('prdash start drains the worker before it migrates', () => {
@@ -53,5 +55,5 @@ describe.skipIf(process.platform === 'win32')('prdash start drains the worker be
       return b !== undefined && b.pid !== process.pid ? b : undefined;
     });
     expect(beat.draining).toBe(false);
-  }, 120_000);
+  }, scaled(120_000));
 });

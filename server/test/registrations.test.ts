@@ -30,6 +30,7 @@ describe('registrations', () => {
 
   it('wires the settings keys: the time model\'s are there, and an extension\'s join them', async () => {
     expect(settingKeys.list().map((d) => d.key)).toEqual(expect.arrayContaining(['time.activeHours', 'time.timeZone', 'time.businessHours', 'time.holidays']));
+    expect(settingKeys.list().map((d) => d.key)).toEqual(expect.arrayContaining(['sync.intervalMinutes', 'sync.excluded', 'sync.rateReservePercent', 'sync.eventRetentionDays', 'sync.fullRefreshEvery']));
     const { settingKeys: keys } = await createRegistrations({ PRDASH_ENGINE: 'mock' });
     expect(keys.list().map((d) => d.key)).toEqual(settingKeys.list().map((d) => d.key)); // the mock engine adds none
   });

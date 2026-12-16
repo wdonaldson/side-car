@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./kits/source-connector": "./src/source-connector.kit.ts",
+    "./kits/source-connector-shapes": "./src/source-connector-shapes.kit.ts",
     "./kits/review-engine": "./src/review-engine.kit.ts"
   },
   "dependencies": {
