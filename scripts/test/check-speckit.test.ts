@@ -141,7 +141,10 @@ describe('check:speckit', () => {
       .map((e) => ({ dir: e.name, tasks: existsSync(`${root}specs/${e.name}/tasks.md`) ? readFileSync(`${root}specs/${e.name}/tasks.md`, 'utf8') : '', spec: '' }));
     const real = (files: string[], body: string) => checkSpeckit({ title: 'x (#9)', body, files, sections: manifest.sections, specs });
     expect(real(['docs/x.md', 'AGENTS.md'], 'Closes #9').problems).toEqual([]);
-    expect(real(['server/src/sections/sync/x.ts'], 'Closes #9').problems[0]).toMatch(/F01 not pulled through spec-kit/);
+    // Whichever section's epics are not pulled yet (this changes as features are pulled): code there needs the pull first.
+    const pulled = new Set(specs.map((x) => featureOfDir(x.dir)));
+    const unpulled = manifest.sections.find((x) => x.epics.every((e) => !pulled.has(e)));
+    if (unpulled !== undefined) expect(real([`${unpulled.paths[0] ?? ''}/x.ts`], 'Closes #9').problems[0]).toMatch(/not pulled through spec-kit/);
     expect(real(['web/src/shell/Sheet.tsx'], 'Closes #148\nT059').problems[0]).toBeUndefined();
   });
 });
