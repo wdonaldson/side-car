@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import type { ActivityEntry, Ulid } from '@prdash/contracts';
@@ -51,7 +51,7 @@ const readAll = (dir: string): Record<string, string> => {
     for (const name of readdirSync(d)) {
       const path = join(d, name);
       if (statSync(path).isDirectory()) walk(path);
-      else out[path.slice(dir.length + 1)] = readFileSync(path, 'utf8');
+      else out[path.slice(dir.length + 1).split(sep).join('/')] = readFileSync(path, 'utf8');
     }
   };
   walk(dir);
@@ -101,7 +101,7 @@ describe('the diagnostics bundle @AC-F00-8.5', () => {
 
   it('is found clean by check:secrets, the same scan CI runs @TM-SECRET-SCAN', () => {
     const res = buildDiagnosticsBundle(input());
-    const out = execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'scripts/check-secrets.ts'), res.dir], { cwd: root, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, ['--import', 'tsx', join(root, 'scripts/check-secrets.ts'), res.dir], { cwd: root, encoding: 'utf8' });
     expect(out).toMatch(/check:secrets: 6 files scanned, no token-shaped values/);
   });
 
