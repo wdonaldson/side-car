@@ -128,7 +128,25 @@ const json = (v: unknown): string => `${JSON.stringify(v, null, 2)}\n`;
 export function buildDiagnosticsBundle(input: DiagnosticsInput): DiagnosticsResult {
   const pseudo = createPseudonymizer(input.pseudonymize === false ? undefined : input.names, input.homeDir);
   const clean = (text: string): string => pseudo.apply(redactString(text));
-  const cleanData = (value: unknown): unknown => JSON.parse(clean(JSON.stringify(redactSecrets(value)))) as unknown;
+  /** Redacts secrets, then rewrites string values only: a name that is also a property name never renames the property. */
+  const mapStrings = (value: unknown): unknown => {
+    if (typeof value === 'string') return clean(value);
+    if (Array.isArray(value)) return value.map(mapStrings);
+    if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapStrings(v)]));
+    return value;
+  };
+  const cleanData = (value: unknown): unknown => mapStrings(redactSecrets(value));
+  /** A JSON log line keeps its keys; anything else is text. */
+  const cleanLine = (line: string): string => {
+    if (line.trimStart().startsWith('{')) {
+      try {
+        return JSON.stringify(cleanData(JSON.parse(line)));
+      } catch {
+        // not JSON: fall through to text
+      }
+    }
+    return clean(line);
+  };
 
   const settings = input.settings.map((s) => {
     const value = s.secretRef === true ? redactSecrets(s.value) : (redactSecrets({ [s.key]: s.value }) as Record<string, unknown>)[s.key];
@@ -141,19 +159,17 @@ export function buildDiagnosticsBundle(input: DiagnosticsInput): DiagnosticsResu
   const name = `prdash-diagnostics-${stamp}`;
   const manifest = typeof input.manifest === 'string' ? (JSON.parse(input.manifest) as unknown) : input.manifest;
   const text: Record<string, string> = {
-    'bundle.json': clean(
-      json({
-        createdAt: new Date(input.now).toISOString(),
-        period: { from: new Date(input.period.from).toISOString(), to: new Date(input.period.to).toISOString() },
-        pseudonymized: input.pseudonymize !== false,
-        note: 'Made on this machine and never uploaded. Secrets are removed; home folder shown as ~.',
-      }),
-    ),
-    'versions.json': clean(json(cleanData(input.versions))),
-    'settings.json': clean(json(cleanData(settings))),
+    'bundle.json': json({
+      createdAt: new Date(input.now).toISOString(),
+      period: { from: new Date(input.period.from).toISOString(), to: new Date(input.period.to).toISOString() },
+      pseudonymized: input.pseudonymize !== false,
+      note: 'Made on this machine and never uploaded. Secrets are removed; home folder shown as ~.',
+    }),
+    'versions.json': json(cleanData(input.versions)),
+    'settings.json': json(cleanData(settings)),
     'sections.json': json(manifest),
-    'activity.json': clean(json(cleanData(input.activity))),
-    'logs/app.log': `${input.logs.map(clean).join('\n')}${input.logs.length > 0 ? '\n' : ''}`,
+    'activity.json': json(cleanData(input.activity)),
+    'logs/app.log': `${input.logs.map(cleanLine).join('\n')}${input.logs.length > 0 ? '\n' : ''}`,
   };
   // The sections manifest names no one; it is also scanned like the rest.
   assertNoSecrets(text);
