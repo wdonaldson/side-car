@@ -118,6 +118,22 @@ export function isActive(now: number, w: Window): boolean {
   return merged(windowsAround(now, w, -2, 1)).some(([open, close]) => now >= open && now < close);
 }
 
+/**
+ * The milliseconds between two instants that fall inside the window: business time between a request and a review (F14).
+ * Zero for an empty or backwards interval. A holiday or a day not listed adds nothing.
+ */
+export function activeMsBetween(from: number, to: number, w: Window): number {
+  if (!(to > from)) return 0;
+  const span = Math.ceil((to - from) / DAY) + 1;
+  let total = 0;
+  for (const [open, close] of merged(windowsAround(from, w, -2, span + 1))) {
+    const a = Math.max(open, from);
+    const b = Math.min(close, to);
+    if (b > a) total += b - a;
+  }
+  return total;
+}
+
 /** The next instant after `now` at which the window opens or closes, or undefined if it never will. */
 export function nextChange(now: number, w: Window): Change | undefined {
   // Ten days ahead covers a window of one day a week (and a holiday on it); two days back covers a window that opened yesterday.

@@ -19,6 +19,7 @@
     "dev:mock": "npm run build:harness -w @prdash/web && tsx server/src/bin/dev-mock.ts",
     "mocks:build": "tsx scripts/build-mock-repos.ts",
     "eval:agent": "tsx mocks/eval/src/bin/eval-agent.ts",
+    "baseline": "tsx server/src/bin/baseline.ts",
     "build": "npm run build -w @prdash/web",
     "build:harness": "npm run build:harness -w @prdash/web",
     "storybook": "npm run storybook -w @prdash/web",

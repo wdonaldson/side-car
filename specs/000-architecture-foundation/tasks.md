@@ -185,7 +185,7 @@ description: "Tasks for F00 Architecture foundation"
 ## Phase 11: Polish and cross-cutting
 
 - [x] T065 [P] Time model: detect the time zone, set it at Global, override per source, project or repo; business hours for wait facts (#152)
-- [ ] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md in scripts/baseline/ (#147)
+- [X] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md: `npm run baseline`, the metrics section (`server/src/sections/metrics`, a facts port, a mock-scenario source), business hours from the time settings keys (#147). Team health showing it beside the bands is F14's.
 - [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [X] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in mocks/eval/ (`npm run eval:agent`, labelled cases in mocks/eval/cases, regression gate `--check` in `npm run ci`) (#146)
 - [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
