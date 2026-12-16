@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, RollbackError, listBackups, openStorage, pendingMigrations, rollbackToBackup } from '../sections/storage/index.js';
 import { logsDir, resolveDataDir, serviceInfoPath } from '../sections/service/data-dir.js';
-import { UnsupportedPlatformError, autostartOff, autostartOn, autostartStatus, createRealLaunchd, removeDataDir, type AutostartDeps } from '../sections/service/autostart.js';
+import { UnsupportedPlatformError, autostartOff, autostartOn, autostartStatus, createRealLaunchd, createRealSystemd, createRealTaskScheduler, removeDataDir, type AutostartDeps } from '../sections/service/autostart.js';
 import { drainBeforeMigrate } from '../sections/service/drain.js';
 import { resumeAutoReview } from '../sections/service/auto-review.js';
 import { isPaused, setPaused } from '../sections/service/pause.js';
@@ -284,6 +284,10 @@ const autostartDeps = (): AutostartDeps => ({
   platform: process.platform,
   home: homedir(),
   launchd: createRealLaunchd(process.getuid?.() ?? 0),
+  systemd: createRealSystemd(),
+  taskScheduler: createRealTaskScheduler(join(dataDir, 'run')),
+  ...(process.env['XDG_CONFIG_HOME'] ? { configHome: process.env['XDG_CONFIG_HOME'] } : {}),
+  ...(process.env['USERNAME'] ? { windowsUser: process.env['USERDOMAIN'] ? `${process.env['USERDOMAIN']}\\${process.env['USERNAME']}` : process.env['USERNAME'] } : {}),
   nodePath: process.execPath,
   repoRoot: fileURLToPath(new URL('../../../', import.meta.url)),
   launcher: fileURLToPath(import.meta.url),
@@ -292,7 +296,9 @@ const autostartDeps = (): AutostartDeps => ({
   uid: process.getuid?.() ?? 0,
 });
 
-/** Start at login (opt-in): one launchd agent on macOS, said plainly, undone by `off`. */
+const WHAT = { launchd: 'a launchd agent', systemd: 'a systemd user unit', task: 'a Task Scheduler task' } as const;
+
+/** Start at login (opt-in): one launchd agent, systemd user unit or Task Scheduler task for this user, said plainly, undone by `off`. */
 async function autostart(args: string[]): Promise<void> {
   const [what] = args;
   if (what !== 'on' && what !== 'off' && what !== 'status') return fail('Usage: prdash autostart <on|off|status>');
@@ -301,22 +307,22 @@ async function autostart(args: string[]): Promise<void> {
     if (what === 'on') {
       const r = await autostartOn(deps);
       out(r.changed
-        ? `PR Review Dash will now start when you log in. This added one file outside the data folder: ${r.plistPath}\nUndo it with \`prdash autostart off\`.`
-        : `Start at login is already on (${r.plistPath}).`);
+        ? `PR Review Dash will now start when you log in. This added ${WHAT[r.kind]} outside the data folder: ${r.entry}\nUndo it with \`prdash autostart off\`.${r.kind === 'task' ? '\nStart at login on Windows is best effort: tell us if it does not start.' : ''}`
+        : `Start at login is already on (${r.entry}).`);
     } else if (what === 'off') {
       out(offMessage(await autostartOff(deps)));
     } else {
       const s = await autostartStatus(deps);
-      out(!s.supported ? 'Start at login: not supported on this system yet (macOS only so far).' : s.installed ? `Start at login: on${s.loaded ? '' : ' (installed but not loaded; run `prdash autostart on` again)'}. File: ${s.plistPath}` : 'Start at login: off');
+      out(!s.supported ? 'Start at login: not supported on this system (macOS, Linux with systemd and Windows only).' : s.installed ? `Start at login: on${s.loaded ? '' : ' (installed but not active; run `prdash autostart on` again)'}. ${s.kind === 'task' ? 'Task' : 'File'}: ${s.entry}` : 'Start at login: off');
     }
   } catch (e) {
     if (e instanceof UnsupportedPlatformError) return fail(e.message);
-    throw e;
+    return fail(e instanceof Error ? e.message : String(e));
   }
 }
 
 const offMessage = (r: Awaited<ReturnType<typeof autostartOff>>): string =>
-  r.removed ? `Start at login is off; removed ${r.plistPath}.` : r.notOurs ? `${r.plistPath} was not installed by PR Review Dash, so it was left alone.` : 'Start at login was not on.';
+  r.removed ? `Start at login is off; removed ${r.entry}.` : r.notOurs ? `${r.entry} was not installed by PR Review Dash, so it was left alone.` : 'Start at login was not on.';
 
 /** Stop everything and take the login entry away. Keeps the data folder. */
 async function disable(): Promise<void> {

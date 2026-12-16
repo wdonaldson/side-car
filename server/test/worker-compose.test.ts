@@ -263,3 +263,79 @@ describe('the disk quota for worktrees and logs', () => {
     expect(existsSync(join(root, 'wt-a'))).toBe(true);
   });
 });
+
+describe('housekeeping by age: logs 7 days, run folders 30 days or 500 MB (ADR-0009)', () => {
+  const MB = 1024 * 1024;
+  const at = (hoursAgo: number): number => (WED_10_ET - hoursAgo * 3_600_000) / 1000;
+  function aged(path: string, mb: number, hoursAgo: number): void {
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, 'big.bin'), '');
+    truncateSync(join(path, 'big.bin'), mb * MB); // apparent size only: no disk is used
+    utimesSync(path, at(hoursAgo), at(hoursAgo));
+  }
+  function logFile(dir: string, name: string, hoursAgo: number): string {
+    mkdirSync(dir, { recursive: true });
+    const p = join(dir, name);
+    writeFileSync(p, 'x');
+    utimesSync(p, at(hoursAgo), at(hoursAgo));
+    return p;
+  }
+  const trims = async (r: Awaited<ReturnType<typeof rig>>): Promise<string[]> =>
+    (await r.entries()).filter((e) => e.data.kind === 'system' && e.data.event === 'quota-trimmed').map((e) => e.summary);
+
+  it('removes logs older than the keep-days setting, keeps the newest of each process, and does not fill Activity with it', async () => {
+    const r = await rig(WED_10_ET);
+    const logs = join(r.dir, 'logs');
+    const old = logFile(logs, 'prdash-worker.2026-02-20.1.log', 14 * 24);
+    const older = logFile(logs, 'prdash-service.2026-02-01.1.log', 30 * 24);
+    const recent = logFile(logs, 'prdash-worker.2026-03-03.1.log', 20);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(recent)).toBe(true);
+    expect(existsSync(older)).toBe(true); // the only log of the service, however old
+    expect(await trims(r)).toEqual([]);
+    // The setting is read each time: a longer keep brings nothing back, a shorter one trims more.
+    const mid = logFile(logs, 'prdash-worker.2026-03-01.1.log', 3 * 24);
+    await r.settings.set(SERVICE_KEYS.logsKeepDays, GLOBAL, 1, r.principal);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(mid)).toBe(false);
+    expect(existsSync(recent)).toBe(true);
+  });
+
+  it('removes run folders older than 30 days, says so in Activity, and keeps the rest', async () => {
+    const r = await rig(WED_10_ET);
+    const runs = join(r.dir, 'runs');
+    aged(join(runs, '2026-01-20', '01HOLDRUN'), 50, 44 * 24);
+    aged(join(runs, '2026-02-25', '01HRECENT'), 50, 7 * 24);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(join(runs, '2026-01-20'))).toBe(false);
+    expect(existsSync(join(runs, '2026-02-25', '01HRECENT'))).toBe(true);
+    expect(await trims(r)).toEqual(['quota-trimmed: Run folders older than 30 days were removed: 1 item, freeing 50 MB.']);
+  });
+
+  it('keeps run folders as long as the setting says', async () => {
+    const r = await rig(WED_10_ET);
+    aged(join(r.dir, 'runs', '2026-01-20', '01HOLDRUN'), 10, 44 * 24);
+    await r.settings.set(SERVICE_KEYS.runsKeepDays, GLOBAL, 90, r.principal);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(join(r.dir, 'runs', '2026-01-20', '01HOLDRUN'))).toBe(true);
+    expect(await trims(r)).toEqual([]);
+  });
+
+  it('trims run folders to 500 MB oldest first, and says so', async () => {
+    const r = await rig(WED_10_ET);
+    const runs = join(r.dir, 'runs');
+    aged(join(runs, '2026-02-20', '01HA'), 300, 12 * 24);
+    aged(join(runs, '2026-02-26', '01HB'), 300, 6 * 24);
+    aged(join(runs, '2026-03-02', '01HC'), 50, 2 * 24);
+    r.clock.now += 3_600_000;
+    await r.settle();
+    expect(existsSync(join(runs, '2026-02-20'))).toBe(false);
+    expect(existsSync(join(runs, '2026-02-26', '01HB'))).toBe(true);
+    expect(await trims(r)).toEqual(['quota-trimmed: Run folders were over their 500 MB limit (650 MB): removed 1 oldest idle item, freeing 300 MB. Now 350 MB.']);
+  });
+});

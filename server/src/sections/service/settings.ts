@@ -12,6 +12,9 @@ export const SERVICE_KEYS = {
   engineNice: 'service.engineNice',
   worktreeQuotaBytes: 'service.worktreeQuotaBytes',
   logsQuotaBytes: 'service.logsQuotaBytes',
+  logsKeepDays: 'service.logsKeepDays',
+  runsQuotaBytes: 'service.runsQuotaBytes',
+  runsKeepDays: 'service.runsKeepDays',
 } as const;
 
 const MB = 1024 * 1024;
@@ -24,6 +27,11 @@ export const SERVICE_DEFAULTS = {
   worktreeQuotaBytes: 5 * 1024 * MB,
   /** Data-model Retention: logs 7 days or 100 MB. */
   logsQuotaBytes: 100 * MB,
+  /** Data-model Retention: logs 7 days. */
+  logsKeepDays: 7,
+  /** ADR-0009: per-run logs `<data dir>/runs/<day>/<runId>/` are kept 30 days or 500 MB. */
+  runsQuotaBytes: 500 * MB,
+  runsKeepDays: 30,
 } as const;
 
 export function registerServiceSettings(registry: SettingsRegistry): void {
@@ -34,6 +42,9 @@ export function registerServiceSettings(registry: SettingsRegistry): void {
   registry.define({ key: SERVICE_KEYS.engineNice, schema: Type.Integer({ minimum: 0, maximum: 19 }), default: SERVICE_DEFAULTS.engineNice, ...common });
   registry.define({ key: SERVICE_KEYS.worktreeQuotaBytes, schema: Type.Integer({ minimum: 100 * MB }), default: SERVICE_DEFAULTS.worktreeQuotaBytes, ...common });
   registry.define({ key: SERVICE_KEYS.logsQuotaBytes, schema: Type.Integer({ minimum: 10 * MB }), default: SERVICE_DEFAULTS.logsQuotaBytes, ...common });
+  registry.define({ key: SERVICE_KEYS.logsKeepDays, schema: Type.Integer({ minimum: 1, maximum: 365 }), default: SERVICE_DEFAULTS.logsKeepDays, ...common });
+  registry.define({ key: SERVICE_KEYS.runsQuotaBytes, schema: Type.Integer({ minimum: 50 * MB }), default: SERVICE_DEFAULTS.runsQuotaBytes, ...common });
+  registry.define({ key: SERVICE_KEYS.runsKeepDays, schema: Type.Integer({ minimum: 1, maximum: 365 }), default: SERVICE_DEFAULTS.runsKeepDays, ...common });
 }
 
 const GLOBAL = { level: 'global', key: 'global' } as const;
