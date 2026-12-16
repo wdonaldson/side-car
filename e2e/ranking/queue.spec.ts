@@ -63,7 +63,7 @@ test.describe('Full queue: the ranked list', () => {
     const s = await scores(page);
     expect(s.length).toBeGreaterThan(10);
     expect(s).toEqual([...s].sort((a, b) => b - a));
-    await expect(page.getByText('Waiting on me', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('.app-queue__view strong')).toHaveText('Waiting on me');
     await expect(count(page)).toHaveText(`${s.length} PRs`);
     expect(await sidebarCount(page, 'Waiting on me')).toBe(s.length);
     await shot(page, testInfo, 'queue-waiting-on-me');
@@ -76,7 +76,11 @@ test.describe('Full queue: the ranked list', () => {
     await expect(first.locator('.app-qcard__title')).not.toBeEmpty();
     await expect(first).toContainText(/GitHub|Azure DevOps/);
     await expect(first).toContainText(/[\w-]+\/[\w-]+ #\d+/);
-    await expect(first.getByRole('link', { name: /^Open in (GitHub|Azure DevOps) \(opens in a new tab\)$/ })).toHaveAttribute('href', /^https:\/\//);
+    // The link sits beside the card (an option may not contain controls), one per row.
+    const links = list(page).locator('a.app-open');
+    await expect(links).toHaveCount(await cards(page).count());
+    await expect(links.first()).toHaveAttribute('href', /^https:\/\//);
+    await expect(links.first()).toHaveAttribute('aria-label', /^Open in (GitHub|Azure DevOps) \(opens in a new tab\)$/);
     await expect(first).toContainText(/\((human|agent)/);
     await expect(first).toContainText(/(High|Medium|Low) risk/);
     await expect(first).toContainText(/\+[\d,]+ −[\d,]+ in \d+ files?/);
@@ -128,7 +132,6 @@ test.describe('Full queue: the ranked list', () => {
     await page.keyboard.press('k');
     await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => here(page)).toMatch(/sel=/);
-    await page.getByRole('searchbox', { name: 'Search titles' }).first().focus().catch(() => undefined);
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('jjj');
     await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
   });
@@ -165,12 +168,12 @@ test.describe('Full queue: views, search and filters', () => {
 
   test('[AC-F02-4.1] search lists the PRs that match, across every view', async ({ page }) => {
     await open(page);
-    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('proration');
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('billing-api');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(cards(page).first()).toBeVisible();
-    for (const card of await cards(page).all()) await expect(card).toContainText(/proration/i);
-    expect(await here(page)).toContain('q=proration');
-    await expect(page.getByText('All open', { exact: true }).first()).toBeVisible();
+    for (const card of await cards(page).all()) await expect(card).toContainText('billing-api');
+    expect(await here(page)).toContain('q=billing-api');
+    await expect(page.locator('.app-queue__view strong')).toHaveText('All open');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('zzznothing');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
@@ -228,7 +231,6 @@ test.describe('Full queue: why it is ranked here and the AI state', () => {
 
   test('a PR in a new team says its p75 is the Global default', async ({ page }) => {
     await open(page, '#tab=queue&view=all&q=onboarding');
-    await cards(page).first().click().catch(() => undefined);
     const any = cards(page).first();
     if ((await any.count()) > 0) await any.click();
     const docs = page.getByRole('article');
@@ -271,7 +273,7 @@ test.describe('Full queue: columns and states', () => {
       await route.continue();
     });
     await page.goto(`/?token=${token}#tab=queue`);
-    await expect(page.getByRole('status', { name: /Loading Pull requests/ }).or(page.locator('[aria-busy="true"]')).first()).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]:visible').first()).toBeVisible();
     await expect(page.getByText('The Full queue is empty')).toHaveCount(0);
     await expect(cards(page).first()).toBeVisible();
   });
@@ -331,8 +333,9 @@ test.describe('Full queue: the selected PR on every device', () => {
     await fits(page);
     await shot(page, testInfo, 'queue-detail');
     await closeDetail(page);
-    await expect(detail).toHaveCount(mode === 'medium' ? 1 : 0).catch(() => undefined);
-    await expect.poll(() => here(page)).not.toContain('sel=');
+    // Beside the list (a desktop) the selection stays; over it (a tablet drawer) or instead of it (a phone) it is cleared.
+    if (mode === 'wide') await expect(detail).toBeVisible();
+    else await expect.poll(() => here(page)).not.toContain('sel=');
   });
 
   test('on a phone, browser Back from a PR returns to the list with its view', async ({ page }) => {
@@ -348,7 +351,7 @@ test.describe('Full queue: the selected PR on every device', () => {
   });
 
   test('a link to a PR that is not in the view says so', async ({ page }) => {
-    await open(page, '#tab=queue&sel=gh%3Agone');
+    await page.goto(`/?token=${token}#tab=queue&sel=gh%3Agone`);
     await expect(page.getByText('That PR is not in this view')).toBeVisible();
   });
 
@@ -387,7 +390,7 @@ test.describe('Full queue: the selected PR on every device', () => {
     await open(page);
     for (const name of ['Source', 'Risk', 'Author']) expect((await page.getByRole('combobox', { name, exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect((await cards(page).first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    const link = cards(page).first().getByRole('link', { name: /^Open in/ });
+    const link = list(page).locator('a.app-open').first();
     const box = await link.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(43.5);
     expect(box?.width).toBeGreaterThanOrEqual(43.5);

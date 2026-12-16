@@ -460,6 +460,7 @@
 }
 
 .app-qcard__title {
+  padding-inline-end: var(--target);
   font-weight: 600;
 }
 
@@ -514,6 +515,10 @@
   min-block-size: var(--target);
   margin-block: calc(-1 * var(--space-2));
   color: var(--accent);
+}
+
+.card-list__aside .app-open {
+  margin: 0;
 }
 
 .app-open:focus-visible {

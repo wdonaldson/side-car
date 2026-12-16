@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { nextIndex } from './card-nav.js';
 import { EmptyState, LoadingRows } from './states.js';
 import './ui.css';
@@ -15,6 +15,12 @@ export interface CardListProps<T> {
   items: readonly T[];
   getKey: (item: T) => string;
   renderCard: (item: T, state: CardState) => ReactNode;
+  /**
+   * Links or buttons that belong to a card but sit beside it, not inside it: an option may not contain controls (a
+   * screen reader reads its content as plain text). They are placed over the card's top corner, and are reachable by
+   * pointer and touch; the same action must also be available in the card's details for keyboard users.
+   */
+  renderAside?: (item: T, state: CardState) => ReactNode;
   /** The selected card's key (controlled). Omit to let the list keep it. */
   selectedKey?: string | null;
   onSelect?: (key: string, item: T) => void;
@@ -103,22 +109,32 @@ export function CardList<T>(props: CardListProps<T>) {
       {items.map((item, index) => {
         const key = keys[index] as string;
         const selected = index === selectedIndex;
+        const aside = props.renderAside?.(item, { selected, index });
+        const option = {
+          role: 'option',
+          'aria-selected': selected,
+          tabIndex: index === tabStop ? 0 : -1,
+          'data-index': index,
+          className: 'card-list__item',
+          onClick: (e: MouseEvent<HTMLElement>) => {
+            // A control inside the card (snooze, a link) does its own thing.
+            if ((e.target as Element).closest(INTERACTIVE) !== null) return;
+            select(index, false);
+            onActivate?.(key, item);
+          },
+        } as const;
+        const card = renderCard(item, { selected, index });
+        if (aside === undefined || aside === null) {
+          return (
+            <li key={key} {...option}>
+              {card}
+            </li>
+          );
+        }
         return (
-          <li
-            key={key}
-            role="option"
-            aria-selected={selected}
-            tabIndex={index === tabStop ? 0 : -1}
-            data-index={index}
-            className="card-list__item"
-            onClick={(e) => {
-              // A control inside the card (snooze, a link) does its own thing.
-              if ((e.target as Element).closest(INTERACTIVE) !== null) return;
-              select(index, false);
-              onActivate?.(key, item);
-            }}
-          >
-            {renderCard(item, { selected, index })}
+          <li key={key} role="presentation" className="card-list__row">
+            <div {...option}>{card}</div>
+            <div className="card-list__aside">{aside}</div>
           </li>
         );
       })}

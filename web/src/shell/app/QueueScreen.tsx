@@ -96,7 +96,7 @@ export function QueueScreen({ api, place, go, back, backTo, titleRef }: QueueScr
   const views = data?.views ?? [];
   const current: QueueViewInfo | undefined = views.find((v) => v.id === f.view);
   const selected = items.find((i) => i.prKey === f.sel);
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState(f.sel !== '');
   const [viewsOpen, setViewsOpen] = useState(false);
 
   const withParams = useCallback(
@@ -254,6 +254,7 @@ export function QueueScreen({ api, place, go, back, backTo, titleRef }: QueueScr
           onSelect={select}
           onActivate={choose}
           renderCard={(i) => <QueueCard item={i} />}
+          renderAside={(i) => <OpenInSource item={i} tabbable={false} />}
           globalKeys={mode !== 'narrow'}
           empty={
             <EmptyState
@@ -284,7 +285,7 @@ export function QueueScreen({ api, place, go, back, backTo, titleRef }: QueueScr
       right={right}
       rightLabel="Selected pull request"
       activePane={viewsOpen ? 'left' : f.sel !== '' ? 'right' : 'middle'}
-      drawerOpen={drawer && selected !== undefined}
+      drawerOpen={drawer && f.sel !== ''}
       onDrawerOpenChange={(o) => !o && closeDetail()}
     />
   );
@@ -294,11 +295,12 @@ function SourceTag({ item }: { item: QueueItem }) {
   return <Tag>{SOURCE_NAME[item.source] ?? item.source}</Tag>;
 }
 
-function OpenInSource({ item }: { item: QueueItem }) {
+/** In a row it is a pointer and touch shortcut, hidden from assistive technology (a listbox may hold only options); the details pane has the same link. */
+function OpenInSource({ item, tabbable = true }: { item: QueueItem; tabbable?: boolean }) {
   const href = safeHref(item.url);
   const name = SOURCE_NAME[item.source] ?? item.source;
   return href === undefined ? null : (
-    <a className="app-open" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open in ${name} (opens in a new tab)`}>
+    <a className="app-open" href={href} target="_blank" rel="noopener noreferrer" {...(tabbable ? {} : { tabIndex: -1, 'aria-hidden': true })} aria-label={`Open in ${name} (opens in a new tab)`}>
       <Icon name="external" />
     </a>
   );
@@ -323,7 +325,6 @@ function QueueCard({ item }: { item: QueueItem }) {
           <span>
             {item.repo} #{item.number}
           </span>
-          <OpenInSource item={item} />
           {item.stack === undefined ? null : (
             <span>
               stack {item.stack.position} of {item.stack.of}
@@ -401,6 +402,7 @@ function QueueDetail({ item, missing, mode, onClose }: { item: QueueItem | undef
     return (
       <div className="app-detail">
         {mode === 'narrow' ? close : null}
+        {mode === 'narrow' ? <h1 className="ui-visually-hidden">Pull request</h1> : null}
         <EmptyState title={missing ? 'That PR is not in this view' : 'Select a pull request'} hint={missing ? 'It may have been reviewed, merged or moved to another view.' : 'You will see why it is ranked here, its readiness and what the AI found.'} />
       </div>
     );
