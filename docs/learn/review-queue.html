@@ -2684,7 +2684,7 @@ function renderFocus(){
     : L.length ? '' : `<div class="fempty"><b>No “${esc(({requested:'Review requested', raised:'Raised by auto-review', owner:'You own these paths', mention:'Mentioned', mine:'Your PRs'})[fFilter] || fFilter)}” items.</b><div class="next"><button class="btn" data-ff="all">Show all ${all.length}</button></div></div>`;
   $('#focus').innerHTML = `<div class="fwrap">
     <div class="fhead"><h1>${total ? `${pl(total, 'PR')} ${total === 1 ? 'needs' : 'need'} you` : 'Nothing needs you right now'}</h1><span class="sp"></span><button class="btn sm" data-do="awaymenu" aria-haspopup="menu" aria-expanded="false">${away ? 'Away · ' + fmtDur(Date.now() - awaySince) : 'Away…'} ▾</button></div>
-    ${away ? `<div class="awaybar"><span aria-hidden="true">🌙</span> <span title="New review requests go to your backup, Sam P., and nothing new counts against you."><b>Away until ${esc(awayUntil)}</b></span><span class="sp" style="flex:1"></span><button class="btn sm" data-away="back">I'm back</button></div>` : ''}
+    ${away ? `<div class="awaybar"><span aria-hidden="true">🌙</span> <span title="New requests are held here and nothing new counts against you. Each one offers Route to Sam P.? (one click; nothing changes on GitHub or Azure DevOps until you click)."><b>Away until ${esc(awayUntil)}</b></span><span class="sp" style="flex:1"></span><button class="btn sm" data-away="back">I'm back</button></div>` : ''}
     <div class="fstat"><span title="Reviews you have started. ${WIP_CAP} at a time keeps them finishing.">In progress <b>${started}/${WIP_CAP}</b>${started >= WIP_CAP ? ' · full' : ''}</span>${fus.length ? `<span title="Things you told someone you would do">Follow-ups <b>${fus.length}</b></span>` : ''}</div>
     ${fireBar()}
     ${accessHidden ? `<div class="hid"><span><b>Hidden from Critical</b> · contoso-ops access expires in 14 days</span><button class="btn sm" data-fireshow="access">Show in Critical</button><button class="btn sm primary" data-scope="ado-ops" data-stab="creds" data-hl="renew">Renew PAT</button></div>` : ''}
@@ -3238,12 +3238,12 @@ function openThemeMenu(){
 function fmtDur(ms){ const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + ' min' : '').trim(); }
 function setAway(on, until){
   away = on; if (on){ awaySince = Date.now(); awayUntil = until; } 
-  logAct(on ? `You are away until ${until}. New requests go to Sam P.; nothing new counts against you.` : 'Welcome back. Requests come to you again.', on ? () => { away = false; render(); } : null); render();
+  logAct(on ? `You are away until ${until}. New requests are held; route each to Sam P. with one click; nothing new counts against you.` : 'Welcome back. Requests come to you again.', on ? () => { away = false; render(); } : null); render();
 }
 function openAwayMenu(anchor){
   if (!$('#pop').hidden && popKind === 'away'){ hidePop(true); return; }
   showPop(anchor, away ? `<div class="mh">Away until ${esc(awayUntil)} · for ${fmtDur(Date.now() - awaySince)}</div><button role="menuitem" data-away="back">I am back</button>`
-    : `<div class="mh">Set yourself away</div>${['1 hour', 'tomorrow 9:00', 'Monday 9:00'].map(d => `<button role="menuitem" data-away="${d}">${d === '1 hour' ? 'For 1 hour' : 'Until ' + d}</button>`).join('')}<div class="note">New review requests go to your backup, Sam P., and nothing new counts against you.</div>`,
+    : `<div class="mh">Set yourself away</div>${['1 hour', 'tomorrow 9:00', 'Monday 9:00'].map(d => `<button role="menuitem" data-away="${d}">${d === '1 hour' ? 'For 1 hour' : 'Until ' + d}</button>`).join('')}<div class="note">New requests are held here and nothing new counts against you. Each one offers Route to Sam P.? (one click; nothing changes on GitHub or Azure DevOps until you click).</div>`,
     {kind:'away', label:'Away', align:'left'});
 }
 
@@ -3442,7 +3442,7 @@ document.addEventListener('click', e => {
   if (dd === 'mgo'){ const g = modalGo; closeModal(); g && g(); return; }
   if (dd === 'mcancel' || t.id === 'modal'){ closeModal(); return; }
   if (dd === 'firemore'){ fireOpen = !fireOpen; renderFocus(); return; }
-  if (dd === 'away'){ away = !away; toast(away ? 'Away until Monday. Requests go to Sam P.' : 'Welcome back.'); render(); return; }
+  if (dd === 'away'){ away = !away; toast(away ? 'Away until Monday. New requests are held for you; route any to Sam P. with one click.' : 'Welcome back.'); render(); return; }
   const tpk = t.closest('[data-theme-pick]'); if (tpk){ SET.theme = tpk.dataset.themePick; applyTheme(); renderSettings(); return; }
   const bpk = t.closest('[data-brand-pick]'); if (bpk){ SET.brand = bpk.dataset.brandPick; applyTheme(); renderSettings(); return; }
   const fmb = t.closest('[data-fm]'); if (fmb){ fMenu = fMenu === fmb.dataset.fm ? null : fmb.dataset.fm; renderFocus(); syncPop(true); return; }
