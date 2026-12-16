@@ -135,7 +135,7 @@ describe('correlation', () => {
 });
 
 describe('redaction', () => {
-  it('never lets a canary Secret reach the output, however it is logged', () => {
+  it('never lets a canary Secret reach the output, however it is logged @TM-SECRET-LOG', () => {
     const { out, log } = setup('trace');
     const s = new Secret(CANARY);
     const err = Object.assign(new Error('auth failed'), { credential: s, token: CANARY });

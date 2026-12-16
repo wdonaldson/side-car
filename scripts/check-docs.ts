@@ -3,7 +3,9 @@
  *   1. docs/architecture/ac-owners.md is what the epics snapshot, the rules and sections.json produce, and every AC
  *      of F01-F18 has an owning section (AC-F00-1.2; scripts/ac-owners.ts);
  *   2. every relative link in every Markdown file points at a file or folder that exists;
- *   3. docs/architecture.md has the C4 context and container views and a component view, links every ADR in the
+ *   3. docs/security/threat-model.md covers every surface and STRIDE category, names a control and an existing (or planned)
+ *      test for each threat, and has structural controls for principles IV and V (AC-F00-4.1, AC-F00-4.2; scripts/check-threats.ts);
+ *   4. docs/architecture.md has the C4 context and container views and a component view, links every ADR in the
  *      ADR index, and links the AC owners table (AC-F00-1.1).
  * Not covered: "the spec moves with the code" (AGENTS.md); that needs a diff and stays a review rule.
  */
@@ -12,6 +14,7 @@ import { posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkAcOwners } from './ac-owners.js';
 import { parseReadmeTable } from './check-adrs.js';
+import { checkThreats } from './check-threats.js';
 
 const LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
@@ -68,7 +71,7 @@ function markdownFiles(root: string, dir = ''): string[] {
 }
 
 export function checkDocs(root: string): string[] {
-  const problems = [...checkAcOwners(root)];
+  const problems = [...checkAcOwners(root), ...checkThreats(root)];
   const files: Record<string, string> = {};
   for (const f of markdownFiles(root)) files[f] = readFileSync(`${root}${f}`, 'utf8');
   problems.push(...checkLinks(files, (p) => existsSync(`${root}${p}`) && (statSync(`${root}${p}`).isFile() || statSync(`${root}${p}`).isDirectory())));
@@ -84,7 +87,7 @@ function main(): number {
     process.stderr.write(`check:docs failed with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map((p) => `  - ${p}`).join('\n')}\n`);
     return 1;
   }
-  process.stdout.write('check:docs: AC owners up to date, Markdown links resolve, architecture overview complete.\n');
+  process.stdout.write('check:docs: AC owners up to date, threat model complete, Markdown links resolve, architecture overview complete.\n');
   return 0;
 }
 
