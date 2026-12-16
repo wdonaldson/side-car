@@ -214,3 +214,10 @@ description: "Tasks for F00 Architecture foundation"
 2. **With #18**: Phase 2, then US8 and US2 together. This is the MVP: sections, logger, contracts, mocks and the affected gate, enough to start M1 safely.
 3. **Then**: US9, US4, US5, US6, and Phase 11.
 4. Each PR closes one issue; run `/speckit-github-sync` after each.
+
+## Phase 12: Convergence
+
+**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T016 SSH, T027, T028, T030, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
+
+- [ ] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial)
+- [ ] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial)
