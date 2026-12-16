@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PORT } from '@prdash/shared';
+import { connectors, engines } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
@@ -21,6 +22,7 @@ try {
     webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)),
     now: Date.now,
     logs: rotating.factory,
+    about: { sources: connectors.list(), engines: engines.list() },
     appVersion: APP_VERSION,
   });
 } catch (e) {

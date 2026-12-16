@@ -16,6 +16,20 @@ for (const id of ids) if (!(id in ENGINES)) throw new Error(`PRDASH_E2E_BROWSERS
 // An installed browser to drive (Chrome, Edge) applies when every selected browser is a Chromium one.
 const chromiumOnly = ids.every((id) => ENGINES[id] === 'chromium');
 const channel = !chromiumOnly ? undefined : (process.env.PRDASH_E2E_CHANNEL ?? (ids.length === 1 && ids[0] === 'msedge' ? 'msedge' : undefined));
+// Dependencies the stories pull in, pre-bundled up front. Vite otherwise finds some of them (typebox, through
+// @prdash/shared) only when a story file first imports them, re-optimises, and reloads the page in the middle of
+// collecting tests: a cold cache (CI always) then fails whole story files that pass on a re-run.
+const PREBUNDLE = [
+  'react',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+  'react-dom',
+  'react-dom/client',
+  'storybook/test',
+  '@sinclair/typebox',
+  '@sinclair/typebox/value',
+  '@storybook/addon-a11y > axe-core',
+];
 const configDir = fileURLToPath(new URL('.storybook', import.meta.url));
 
 export default defineConfig({
@@ -30,6 +44,7 @@ export default defineConfig({
       ] as const
     ).map(([theme, brand]) => ({
       plugins: [storybookTest({ configDir, initialGlobals: { theme, brand } })],
+      optimizeDeps: { include: PREBUNDLE },
       test: {
         name: brand === 'default' ? `stories-${theme}` : `stories-${brand}-${theme}`,
         browser: {

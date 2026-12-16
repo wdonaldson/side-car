@@ -56,7 +56,7 @@ describe('what the release holds', () => {
 
   it('packs the built web, the compiled server, the PM2 file and the licence, and no source, tests or node_modules', () => {
     const files = built.files;
-    expect(files).toEqual(expect.arrayContaining(['package.json', 'LICENSE', 'ecosystem.config.cjs', 'web/dist/index.html', 'web/dist/assets/app.js', 'server/src/bin/prdash.js', 'server/src/bin/service.js', 'server/src/bin/worker.js']));
+    expect(files).toEqual(expect.arrayContaining(['package.json', 'LICENSE', 'sections.json', 'ecosystem.config.cjs', 'web/dist/index.html', 'web/dist/assets/app.js', 'server/src/bin/prdash.js', 'server/src/bin/service.js', 'server/src/bin/worker.js']));
     expect(files.filter((f) => /\.tsx?$/.test(f) || f.includes('node_modules') || f.includes('/test/'))).toEqual([]);
   });
 
@@ -137,10 +137,11 @@ describe('what the release runs, with plain node and no tsx', () => {
     for (let i = 0; i < 100 && !existsSync(infoPath); i++) await new Promise((r) => setTimeout(r, 100));
     const info = JSON.parse(readFileSync(infoPath, 'utf8')) as { url: string; version: string };
     expect(info.version).toBe(built.version);
-    const page = await fetch(info.url);
+    const token = readFileSync(join(dir, 'run', 'token'), 'utf8');
+    const page = await fetch(`${info.url}?token=${token}`);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('release test web shell');
-    expect((await fetch(info.url.split('?')[0] as string)).status).toBe(401);
+    expect((await fetch(info.url)).status).toBe(401);
     const exited = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
     child.kill('SIGTERM');
     // Windows has no SIGTERM: the process is ended outright and has no exit code (ADR-0020: best effort there).
