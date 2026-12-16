@@ -177,7 +177,7 @@ description: "Tasks for F00 Architecture foundation"
 - [ ] T060 [US9] ecosystem.config.cjs (prdash-service, prdash-worker, restart, pino-roll) and the launcher `start`, `stop`, `logs` in server/src/bin/prdash.ts; proof `@AC-F00-9.1` (#159)
 - [ ] T061 [US9] Test first, then the job queue in server/src/sections/storage/ (dedupe key, `not_before`, lease, attempts, payload version) (#159)
 - [ ] T062 [US9] Kill-the-worker proof: a run in progress, the worker killed, PM2 restarts it, the job completes once and is charged once, in e2e/agent-runner/recovery.spec.ts `@AC-F00-9.2` (#159)
-- [ ] T063 [US9] Test first, then the cost ledger in server/src/sections/agent-runner/domain/cost.ts: P50/P90 estimate, P90 reservation, settle in micro-USD, caps combine by minimum, subscription run cap; proof `@AC-F00-9.3` (#160)
+- [X] T063 [US9] Test first, then the cost ledger in server/src/sections/agent-runner/domain/cost.ts: P50/P90 estimate, P90 reservation, settle in micro-USD, caps combine by minimum, subscription run cap; proof `@AC-F00-9.3` (#160)
 - [ ] T064 [US9] Background lifecycle: pause file and `prdash pause`, single-instance lock and heartbeat, coalesced ticks after sleep, waiting on a locked credential, start-up cleanup of leases, processes and worktrees; proof `@AC-F00-9.4` (#159)
 
 ---
