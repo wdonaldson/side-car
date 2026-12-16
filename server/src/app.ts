@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { routes } from '@prdash/shared';
+import { routes, type AboutItem } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { installLaunchGuard } from './sections/service/index.js';
+import { APP_VERSION, LICENCE } from './version.js';
 
 export interface AppOptions {
   /** Launch token; every request must carry it (query once, then cookie). */
@@ -13,6 +14,8 @@ export interface AppOptions {
   readonly webRoot: string;
   /** The write path. Without it the service has no write routes at all. Composed by the caller, never by a worker. */
   readonly actions?: ActionsDeps;
+  /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
+  readonly about?: { readonly dataDir?: string; readonly sources?: readonly AboutItem[]; readonly engines?: readonly AboutItem[] };
 }
 
 /** Builds the local service. Callers bind it to the loopback address only. */
@@ -22,7 +25,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ ok: true }));
   mountRoutes(app, [
-    handler(routes.version, () => ({ api: 'v1' as const, app: 'prdash' })),
+    handler(routes.version, () => ({
+      api: 'v1' as const,
+      app: 'prdash',
+      version: APP_VERSION,
+      dataDir: opts.about?.dataDir ?? '',
+      licence: LICENCE,
+      sources: (opts.about?.sources ?? []).map(({ id }) => ({ id })),
+      engines: (opts.about?.engines ?? []).map(({ id }) => ({ id })),
+    })),
     ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
   ]);
 

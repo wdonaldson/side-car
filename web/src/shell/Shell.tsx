@@ -1,15 +1,102 @@
-import './shell.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createApiClient, type ApiClient } from '@prdash/shared';
+import { AppFrame } from './AppFrame.js';
+import { useLayoutMode } from './layout-mode.js';
+import { AboutScreen } from './app/AboutScreen.js';
+import { describeTarget, keyAction } from './app/keys.js';
+import { HAS_BACK, titleOf, type Place } from './app/routes.js';
+import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
+import { Shortcuts } from './app/Shortcuts.js';
+import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
+import { MainNav, TopBar } from './app/TopBar.js';
+import { useRoute } from './app/useRoute.js';
+import './app/app.css';
 
-/** The empty app frame (F18 fills it in). */
-export function Shell() {
+export interface ShellProps {
+  /** The typed client of the service's API. Tests pass one that talks to a fake. */
+  api?: ApiClient;
+}
+
+/**
+ * The app frame (F18): the top navigation, the places and their addresses, the keyboard basics, and the screens
+ * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
+ */
+export function Shell({ api }: ShellProps) {
+  const client = useMemo(() => api ?? createApiClient(), [api]);
+  const mode = useLayoutMode();
+  const main = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const { place, backTo, moves, go, back } = useRoute(main);
+  const [searchText, setSearchText] = useState(place.params['q'] ?? '');
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeChoice>(() => readTheme(browserStore()));
+
+  // The system choice is the page's own default, so it is only written when the user changes it (or has chosen light/dark).
+  const themeTouched = useRef(theme !== 'system');
+  useEffect(() => {
+    if (theme !== 'system') themeTouched.current = true;
+    if (themeTouched.current) applyTheme(theme);
+  }, [theme]);
+  const chooseTheme = useCallback((choice: ThemeChoice) => {
+    writeTheme(browserStore(), choice);
+    setTheme(choice);
+  }, []);
+
+  // The search box shows the search of the place: it follows Back, Forward and a copied link.
+  useEffect(() => {
+    setSearchText(place.tab === 'queue' ? (place.params['q'] ?? '') : '');
+  }, [place]);
+
+  useEffect(() => {
+    document.title = titleOf(place);
+  }, [place]);
+
+  // A move to a new screen puts focus at its top, where a keyboard or screen-reader user starts reading.
+  useEffect(() => {
+    if (moves > 0) title.current?.focus({ preventScroll: true });
+  }, [moves]);
+
+  const canGoBack = HAS_BACK.includes(place.tab);
+  const onKey = useCallback(
+    (e: KeyboardEvent) => {
+      const action = keyAction(e, { target: describeTarget(e.target), layerOpen: keysOpen, canGoBack, searchHasText: (search.current?.value ?? '') !== '' });
+      if (action === null) return;
+      e.preventDefault();
+      if (action === 'focus-search') search.current?.focus();
+      else if (action === 'shortcuts') setKeysOpen(true);
+      else if (action === 'clear-search') setSearchText('');
+      else if (action === 'blur') (document.activeElement as HTMLElement | null)?.blur();
+      else back();
+    },
+    [keysOpen, canGoBack, back],
+  );
+  // On the window, after the document: a menu or sheet that handled Esc has already said so (defaultPrevented).
+  useEffect(() => {
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onKey]);
+
+  const goTo = useCallback((next: Place) => go(next), [go]);
+  const screen = { titleRef: title, place, go: goTo, back, backTo };
   return (
-    <div className="shell">
-      <header className="shell-top">
-        <span className="shell-brand">PR Review Dash</span>
-      </header>
-      <main className="shell-main">
-        <p className="shell-empty">Nothing to review yet. Connect a source to get started.</p>
-      </main>
-    </div>
+    <AppFrame
+      mainRef={main}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} />}
+      {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : {})}
+    >
+      {place.tab === 'about' ? (
+        <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
+      ) : place.tab === 'settings' ? (
+        <SettingsScreen {...screen} />
+      ) : place.tab === 'health' ? (
+        <HealthScreen {...screen} />
+      ) : place.tab === 'queue' ? (
+        <QueueScreen {...screen} />
+      ) : (
+        <FocusScreen {...screen} />
+      )}
+      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} tab={place.tab} />
+    </AppFrame>
   );
 }

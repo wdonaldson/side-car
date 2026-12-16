@@ -18,7 +18,31 @@ export const ActionKindSchema = Type.Union(ACTION_KINDS.map((k) => Type.Literal(
 export const ErrorResponse = Type.Object({ error: Type.String(), detail: Type.Optional(Type.String()) }, { additionalProperties: false });
 export type ErrorResponse = Static<typeof ErrorResponse>;
 
-export const VersionResponse = Type.Object({ api: Type.Literal('v1'), app: Type.String() }, { additionalProperties: false });
+/** A connected source or a review engine, as About lists it: its id (e.g. `github`, `claude-cli`). Never a secret. */
+export const AboutItem = Type.Object({ id: Type.String({ minLength: 1 }) }, { additionalProperties: false });
+export type AboutItem = Static<typeof AboutItem>;
+
+/**
+ * `GET /version`: what is running. `version`, `dataDir`, `licence`, `sources` and `engines` are what About shows
+ * (AC-F18-6.2); none of them is a secret.
+ */
+export const VersionResponse = Type.Object(
+  {
+    api: Type.Literal('v1'),
+    app: Type.String(),
+    /** The running version of the app (semver). */
+    version: Type.String({ minLength: 1 }),
+    /** The folder that holds the database, logs and worktrees. */
+    dataDir: Type.String(),
+    /** SPDX id of the licence. */
+    licence: Type.String({ minLength: 1 }),
+    /** The connected sources (platform connectors). */
+    sources: Type.Array(AboutItem),
+    /** The registered review engines. */
+    engines: Type.Array(AboutItem),
+  },
+  { additionalProperties: false },
+);
 export type VersionResponse = Static<typeof VersionResponse>;
 
 /** What the UI sends when the user clicks: the exact write it is about to ask for, and what the user was shown. */

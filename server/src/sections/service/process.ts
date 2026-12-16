@@ -382,6 +382,8 @@ export interface ServiceDeps {
   logs: LoggerFactory;
   pid?: number;
   processes?: ProcessOps;
+  /** The connected sources and registered engines About lists (ids only). */
+  about?: { sources?: readonly { id: string }[]; engines?: readonly { id: string }[] };
 }
 
 export interface ServiceHandle {
@@ -396,7 +398,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   // One service per data dir: it owns the port and the token file (ADR-0009).
   mkdirSync(runDir(deps.dataDir), { recursive: true });
   const lock = acquireLock({ path: join(runDir(deps.dataDir), 'service.lock'), name: 'service', pid: deps.pid ?? process.pid, processes: deps.processes ?? realProcessOps, now: deps.now });
-  const app = await buildApp({ token, webRoot: deps.webRoot });
+  const app = await buildApp({ token, webRoot: deps.webRoot, about: { dataDir: deps.dataDir, ...deps.about } });
   try {
     await app.listen({ host: LOOPBACK_HOST, port: deps.port });
   } catch (e) {

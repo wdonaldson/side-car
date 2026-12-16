@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { createLoggerFactory } from '@prdash/core';
 import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
-import { engines } from '../registrations.js';
+import { connectors, engines } from '../registrations.js';
+import { resolveDataDir } from '../sections/service/data-dir.js';
 
 const token = process.env.PRDASH_TOKEN ?? randomBytes(24).toString('base64url');
 const port = Number(process.env.PRDASH_PORT ?? DEFAULT_PORT);
 const webRoot = fileURLToPath(new URL('../../../web/dist', import.meta.url));
 
-const app = await buildApp({ token, webRoot });
+const app = await buildApp({ token, webRoot, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list() } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;
