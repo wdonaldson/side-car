@@ -94,8 +94,11 @@ describe('the service', () => {
     stops.push(() => service.stop());
     expect(service.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?token=test-token-0123456789$/);
 
-    const info = JSON.parse(readFileSync(serviceInfoPath(dir), 'utf8')) as { pid: number; port: number; token: string; startedAt: number; url: string };
-    expect(info).toMatchObject({ pid: process.pid, startedAt: T0, token: 'test-token-0123456789', url: service.url });
+    const info = JSON.parse(readFileSync(serviceInfoPath(dir), 'utf8')) as { pid: number; port: number; startedAt: number; url: string };
+    // service.json says where the service is and holds no token; the token is its own owner-only file (ADR-0020).
+    expect(info).toMatchObject({ pid: process.pid, startedAt: T0, url: `http://127.0.0.1:${info.port}/` });
+    expect(info).not.toHaveProperty('token');
+    expect(readFileSync(join(dir, 'run', 'token'), 'utf8')).toBe('test-token-0123456789');
     if (process.platform !== 'win32') expect(statSync(serviceInfoPath(dir)).mode & 0o777).toBe(0o600);
 
     const base = `http://127.0.0.1:${info.port}`;
@@ -116,7 +119,8 @@ describe('the service', () => {
     const other: ProcessOps = { alive: () => true, startedAt: () => undefined, killGroup: () => undefined };
     await expect(startService({ dataDir: dir, port: 0, webRoot: join(dir, 'no-web'), now: () => T0, logs, pid: process.pid + 1, processes: other })).rejects.toBeInstanceOf(AnotherInstanceError);
     const info = JSON.parse(readFileSync(serviceInfoPath(dir), 'utf8')) as { url: string; port: number };
-    expect(info.url).toBe(first.url);
+    expect(info.url).toBe(`http://127.0.0.1:${info.port}/`);
+    expect(first.url).toContain(`:${info.port}/?token=`);
     await first.stop();
     const again = await startService({ dataDir: dir, port: 0, webRoot: join(dir, 'no-web'), now: () => T0, logs });
     stops.push(() => again.stop());
