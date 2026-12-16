@@ -1,6 +1,6 @@
 # 0006: Settings and credentials cascade by scope
 
-- Status: Accepted
+- Status: Accepted. Amended by [ADR-0015](0015-agent-cost-ledger-and-budgets.md) (2026-12-16): cost and run caps combine by minimum along the scope path; a lower scope can tighten a cap, never raise it.
 - Date: 2026-12-16
 - Deciders: owner
 

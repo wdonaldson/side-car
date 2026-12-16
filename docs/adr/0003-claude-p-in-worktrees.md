@@ -1,6 +1,6 @@
 # 0003: `claude -p` by default, in a detached worktree per PR
 
-- Status: Accepted
+- Status: Accepted. Amended by [ADR-0016](0016-agent-sandbox-hardening.md) (2026-12-16): no Bash, child environment allowlist, the repo's own hooks and MCP servers not loaded, canary gate.
 - Date: 2026-12-16
 - Deciders: owner
 

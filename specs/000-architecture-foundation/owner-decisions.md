@@ -15,13 +15,15 @@ Questions only the owner can answer, ranked by what they block and how soon. Eac
 | — | No telemetry | ADR-0021, constitution Constraints, #150 |
 | — | Time zone detected, set at Global, overridable per source, project or repo | #152 |
 | — | Trial the spec-kit loop after the open decisions and planning | #149 |
-| 1 | ADR-0001 and ADRs 0007–0014, 0017–0020 accepted; 0015 and 0016 wait on decisions 8 and 10 | ADR index, #141 |
+| 1 | ADR-0001 and ADRs 0007–0020 accepted | ADR index, #141 |
 | 2 | Constitution VII: criteria as data; fact providers and criteria operators are extension points | Constitution 1.5.0 |
 | 3 | Constitution X: a tagged proof per AC, Playwright by default, declared in `ac-proof.json` otherwise | Constitution 1.5.0, AGENTS.md |
 | 4 | Pull forward to M1: team p75 (#76), the write-path core (#54), the content check (#153), directory (#154, #155); F06 compares file content via the API until range-diff lands | #142, ROADMAP |
 | 6 | Identity in F01 (US5) and app teams in F02 (US5): the `directory` section | #143, #154, #155 |
 | 9 | Activity log in F13 (US4, Transparency) | #143, #156 |
 | 12 | PM2 used unmodified (AGPL-3.0) behind the launcher; licence policy with `check:licences` and an SBOM | `docs/practices/dependencies-and-licences.md`, #151 |
+| 8 | Unattended reviews may use a subscription login, with a daily run cap, a "shares your plan" warning and a pause on usage limits; an API key past the cap | ADR-0015, ADR-0016, F09 |
+| 10 | Caps combine by minimum: a lower scope can tighten, never raise; hard ceiling only in the config file | ADR-0015 (amends ADR-0006) |
 | — | Sample code for the mocks lives in `wdonaldson/pr-reviewer-samplerepo` | ADR-0022, #144 |
 
 ## Open

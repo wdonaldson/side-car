@@ -1,6 +1,6 @@
 # 0016: Agent sandbox hardening (amends 0003)
 
-- Status: Proposed: accept with owner decisions 8 (subscription or API key for unattended reviews) and 10 (caps combine by minimum)
+- Status: **Accepted** (owner, 2026-12-16), with decision 8: Unattended reviews may run on a Claude subscription login, with a daily run-count cap that leaves headroom for the developer's own use, a "shares your plan" warning at setup, and the queue pausing on a usage-limit event; past the subscription run cap, unattended runs need an API key; and decision 10: cost and run caps combine by minimum along the scope path, so a source, project or repo can lower a Global cap but never raise it; overrides show the cost delta; a hard ceiling lives only in the config file.
 - Date: 2026-12-16
 - Deciders: owner
 
