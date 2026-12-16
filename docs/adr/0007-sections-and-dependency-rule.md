@@ -1,6 +1,6 @@
 # 0007: Sections, tiers and the dependency rule
 
-- Status: Proposed
+- Status: **Accepted** (owner, 2026-12-16)
 - Date: 2026-12-16
 - Deciders: owner
 

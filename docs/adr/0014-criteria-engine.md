@@ -1,6 +1,6 @@
 # 0014: Criteria engine for views, urgency, triggers and pre-filters
 
-- Status: Proposed
+- Status: **Accepted** (owner, 2026-12-16)
 - Date: 2026-12-16
 - Deciders: owner
 

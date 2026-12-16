@@ -1,6 +1,6 @@
 # 0010: Storage ports, ids and migrations
 
-- Status: Proposed
+- Status: **Accepted** (owner, 2026-12-16)
 - Date: 2026-12-16
 - Deciders: owner
 

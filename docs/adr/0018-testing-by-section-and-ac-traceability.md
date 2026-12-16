@@ -1,6 +1,6 @@
 # 0018: Testing by section and AC traceability
 
-- Status: Proposed
+- Status: **Accepted** (owner, 2026-12-16)
 - Date: 2026-12-16
 - Deciders: owner
 

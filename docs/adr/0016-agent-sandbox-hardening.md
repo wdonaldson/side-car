@@ -1,6 +1,6 @@
 # 0016: Agent sandbox hardening (amends 0003)
 
-- Status: Proposed
+- Status: Proposed: accept with owner decisions 8 (subscription or API key for unattended reviews) and 10 (caps combine by minimum)
 - Date: 2026-12-16
 - Deciders: owner
 

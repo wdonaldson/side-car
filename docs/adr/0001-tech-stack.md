@@ -1,6 +1,6 @@
 # 0001: Tech stack
 
-- Status: **Proposed.** Direction set by the owner on 2026-12-16: a **Node** stack, with **PM2** running the service and the background auto-review worker. The F00 plan ([specs/000-architecture-foundation/plan.md](../../specs/000-architecture-foundation/plan.md)) finalized the details below; the owner marks this Accepted.
+- Status: **Accepted** (owner, 2026-12-16): Node 22 and TypeScript, PM2 for the service and the background worker, Storybook for components.
 - Date: 2026-12-16
 - Deciders: owner
 

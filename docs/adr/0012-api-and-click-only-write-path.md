@@ -1,6 +1,6 @@
 # 0012: Server–web API and the click-only write path
 
-- Status: Proposed
+- Status: **Accepted** (owner, 2026-12-16)
 - Date: 2026-12-16
 - Deciders: owner
 

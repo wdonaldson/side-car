@@ -45,7 +45,7 @@ A user-facing capability works on GitHub and Azure DevOps, or the spec says why 
 ### VII. Built to grow
 
 - The architecture is set by the **F00 Architecture foundation** feature before feature work starts, and changed only by an ADR.
-- Growth happens at named **extension points** behind versioned contracts: source connectors, review engines, auto-review rules, ranking signals, urgency criteria, Focus reasons, notification channels, settings keys, and themes and brand packs. A new platform, engine or rule is a new implementation of a contract, not a change across the codebase.
+- Growth happens at named **extension points** behind versioned contracts: source connectors, review engines, **fact providers** and **criteria operators** (the vocabulary of the criteria engine), ranking signals, Focus reasons, notification channels, settings keys, and themes and brand packs. Views, urgency criteria and auto-review rules are **data**: criteria over facts, edited in Settings, versioned, and resolved through the scope cascade ([ADR-0014](../../docs/adr/0014-criteria-engine.md)); safety floors stay in code. A new platform, engine, fact or rule is a new implementation or a new criterion, not a change across the codebase.
 - UI styling comes only from semantic design tokens, so a theme or a client's brand pack changes the look without touching components. No theme may change what a status colour means.
 - Settings resolve through the scope cascade (Global → source → org/project → repo); nothing reads a raw setting.
 - Storage changes are numbered migrations with a backup first. Contracts and the schema are versioned.
@@ -67,7 +67,7 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 
 - The app is divided into **sections** (connectors, sync, ranking and Focus, review, agent runner, settings, and so on; the list lives in `docs/architecture.md`). Each section owns its code, its tests, its end-to-end suite and its log namespace.
 - **Test-first where it pays.** A section's logic (rules, eligibility, ranking, resolvers, whose-turn, cost estimates, event handling) is written test-first: a failing test, then the code. UI layout is tested alongside, not first.
-- **Work is proven end to end.** Each section has a Playwright suite on fixture data. Every acceptance criterion it delivers has a test tagged with its ID (`@AC-F03-1.2`). A PR is proven when its section's suite passes and its screenshots are attached.
+- **Work is proven end to end.** Each section has a Playwright suite against the mock platforms. Every acceptance criterion has a **tagged proof** with its ID (`@AC-F03-1.2`): a Playwright test by default, or a `unit`, `integration` or `check` proof when the AC has no screen and `ac-proof.json` declares it. A PR is proven when its sections' proofs pass and its screenshots are attached.
 - **Fast by design.** A PR runs the unit and e2e tests of the sections it touches. The full suite runs on `main` and before a release. A rule that makes the gate slow gets fixed, not skipped.
 
 ### XI. Transparent by default
@@ -98,4 +98,4 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 - Amendments: a PR labelled `constitution` that changes this file, explains why, updates dependent templates and docs, and is approved by the owner. Versioning is semantic: MAJOR removes or redefines a principle, MINOR adds one or materially expands it, PATCH clarifies wording.
 - Every plan's Constitution Check lists the principles it touches. A justified exception goes in the plan's Complexity Tracking table and needs the owner's approval on the PR.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks)
+**Version**: 1.5.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks; 1.5.0: criteria as data with fact providers and operators as extension points (VII), tagged proof per AC (X))

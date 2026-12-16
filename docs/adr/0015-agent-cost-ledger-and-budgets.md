@@ -1,6 +1,6 @@
 # 0015: Agent cost ledger and budgets
 
-- Status: Proposed
+- Status: Proposed: accept with owner decisions 8 (subscription or API key for unattended reviews) and 10 (caps combine by minimum)
 - Date: 2026-12-16
 - Deciders: owner
 
