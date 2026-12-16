@@ -5,7 +5,7 @@ description: Use when writing, placing or running tests, or creating or updating
 
 # Tests and fixtures
 
-- **Gate:** `npm run ci` runs lint, typecheck, `check:sections`, `check:adrs`, `check:docs`, `check:ac` and the unit tests of the **sections your change touches** (`test:affected`; constitution X; [testing ADR](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)). Run it before every commit. Run `npm run e2e:affected` on every push: the Playwright suites run against the mocks and need no approval. `npm test` and `npm run e2e` run everything; do that on `main` after a merge. Only live-API contract tests are opt-in. `check:skills` and `check:secrets` are coming.
+- **Gate:** `npm run ci` runs lint, typecheck, `check:sections`, `check:adrs`, `check:docs`, `check:skills`, `check:secrets`, `check:ac` and the unit tests of the **sections your change touches** (`test:affected`; constitution X; [testing ADR](../../docs/adr/0018-testing-by-section-and-ac-traceability.md)). Run it before every commit. Run `npm run e2e:affected` on every push: the Playwright suites run against the mocks and need no approval. `npm test` and `npm run e2e` run everything; do that on `main` after a merge. Only live-API contract tests are opt-in.
 - **Test-first by section:** write a section's logic test-first (rules, resolvers, ranking, eligibility, cost estimates, event handling). UI layout is tested alongside.
 - **Every AC has a tagged proof:** a Playwright test named or tagged `@AC-Fnn-x.y` in the section's suite, on fixture data; `check:ac` reports ACs with no proof.
 - **Where tests go:** next to the module (`*.test.ts`). Each acceptance criterion in an issue maps to at least one test or one screenshot in the PR. Regression tests go in the module's existing test file, not a new file per bug.
@@ -17,5 +17,5 @@ description: Use when writing, placing or running tests, or creating or updating
   Recorded API responses are scrubbed of secrets.
 - **Connector contract tests** run the same suite against both connectors' fixtures.
 - **The resolver** gets property tests over random scope trees.
-- **UI:** Playwright drives the app on fixture data, and also captures PR evidence screenshots (`npm run shots -- <route>`).
+- **UI:** Playwright drives the app on fixture data, and also captures PR evidence screenshots (a `page.screenshot` call against the running mocks; attach the images to the PR, do not commit them).
 - **The agent runner** uses a fake engine for unit tests, plus one opt-in test with the real `claude -p` (skipped unless `PRDASH_REAL_AGENT=1`).

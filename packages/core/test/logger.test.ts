@@ -35,7 +35,7 @@ describe('namespace', () => {
 });
 
 describe('logger', () => {
-  it('writes one JSON line per entry with level, time, ns, evt and data', () => {
+  it('writes one JSON line per entry with level, time, ns, evt and data @AC-F00-8.4', () => {
     const { out, log } = setup();
     log.info('sync.cycle.done', { prs: 3 });
     expect(out.entries()).toHaveLength(1);
@@ -87,7 +87,7 @@ describe('logger', () => {
 });
 
 describe('correlation', () => {
-  it('stamps every entry inside withCorrelation, across awaits and timers', async () => {
+  it('stamps every entry inside withCorrelation, across awaits and timers @AC-F00-8.4', async () => {
     const { out, log } = setup();
     await withCorrelation('req-1', async () => {
       log.info('a');
@@ -135,7 +135,7 @@ describe('correlation', () => {
 });
 
 describe('redaction', () => {
-  it('never lets a canary Secret reach the output, however it is logged @TM-SECRET-LOG', () => {
+  it('never lets a canary Secret reach the output, however it is logged @TM-SECRET-LOG @AC-F00-8.4', () => {
     const { out, log } = setup('trace');
     const s = new Secret(CANARY);
     const err = Object.assign(new Error('auth failed'), { credential: s, token: CANARY });

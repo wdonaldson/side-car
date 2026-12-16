@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, openStorage, readDatabaseVersions, readWorkerHeartbeats } from '../../storage/index.js';
 import { serviceInfoPath } from '../data-dir.js';
-import { launcherEnv, prdashCli, until } from './pm2-helpers.js';
+import { launcherEnv, prdashCli, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // ADR-0020: `prdash upgrade` and `prdash rollback`, through the real launcher and the real PM2, on a temp data dir.
 
@@ -21,6 +21,8 @@ const fresh = (): { dataDir: string; env: Record<string, string> } => {
 };
 type Failure = { stdout?: string; stderr?: string; code?: number };
 const failure = (p: Promise<unknown>): Promise<Failure> => p.then(() => ({ code: 0 }), (e: Failure) => e);
+
+serialPm2();
 
 // Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
 describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollback', () => {
@@ -66,7 +68,7 @@ describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollbac
     expect(readDatabaseVersions(dbPath)).toEqual({ schema: 2, appVersion: '0.0.1' });
     expect(existsSync(serviceInfoPath(dataDir))).toBe(false);
     expect(readdirSync(join(dataDir, 'backups')).some((f) => f.startsWith(`prdash-rolledback-${MIGRATIONS.length}-2-`))).toBe(true);
-  }, 120_000);
+  }, scaled(120_000));
 
   it('refuses a database newer than this build, in start and in upgrade, before it stops or changes anything', async () => {
     const { dataDir, env } = fresh();
@@ -87,5 +89,5 @@ describe.skipIf(process.platform === 'win32')('prdash upgrade and prdash rollbac
     expect(existsSync(join(dataDir, 'backups')) ? readdirSync(join(dataDir, 'backups')) : []).toEqual([]);
     const version = await prdashCli(env, 'version');
     expect(version.stdout).toMatch(new RegExp(`schema ${MIGRATIONS.length + 1}.*newer than this build knows \\(${MIGRATIONS.length}\\).*9\\.9\\.9`, 's'));
-  }, 60_000);
+  }, scaled(60_000));
 });
