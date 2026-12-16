@@ -19,6 +19,8 @@ Nothing you click here reaches GitHub or Azure DevOps. Votes, comments and merge
 | Select a few low-risk PRs and pick Approve in the bulk panel | Full queue | Why most PRs can't be bulk-approved, and the skip reasons |
 | Turn on "Advanced" in the scope tree, then open billing-api | Settings | How Global, source, project and repo settings combine |
 | Read the coverage line and tiles | Team health | What the team numbers mean and where they come from |
+| Open History, filter by outcome and source, search a title, open a row | Full queue → History | Finding what you reviewed, said and what the AI found, on a closed PR you cannot change |
+| Click the (i) in the header | About | That the platforms stay the systems of record and this app is a helper |
 
 A new agent PR arrives about 20 seconds after load and is reviewed by the local agent. Click "Synced" to make it arrive now.
 
@@ -38,6 +40,8 @@ The docs link straight to a screen by adding a `#` fragment to the file's addres
 | `#tab=settings&scope=global&stab=focus` | A Settings tab at a scope (`&adv=1` shows all levels) |
 | `#tab=health` | Team health |
 | `#sel=4` | Full queue with PR 4 selected |
+| `#view=history` | History: closed PRs you took part in (`&hsel=5` selects one, `&hout=done\|dropped`, `&hsrc=gh\|ado`, `&hrepo=<repo>`, `&hdays=7\|30\|90`, `&hq=<title text>` filter it) |
+| `#tab=about` | About: what the tool is and is not, version, data folder, sources, engines, licence |
 | `#ff=owner` | Focus filtered to one reason (`requested`, `raised`, `owner`, `mention`, `mine`) |
 | `#away=1` | Focus in away mode |
 | `#theme=dark` | Dark theme (`light`, `dark`, `system`) |

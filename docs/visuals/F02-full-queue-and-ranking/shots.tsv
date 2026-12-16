@@ -2,3 +2,9 @@
 queue-waiting-on-me.png	1440x900	#tab=queue	Full queue, default view "Waiting on me": ranked rows with score, risk, size, readiness, AI state and wait against the SLA
 queue-why-ranked.png	1440x900	#tab=queue&sel=2&at=text:Ranking and provenance	The action column scrolled to "Why it's ranked here": every signal with its points
 queue-past-p75.png	1440x900	#view=stale	The "Past p75 wait" attention view
+history-list.png	1440x900	#view=history	History: closed PRs you took part in, newest first, each with its final state, when it closed and what you did; filters and title search above
+history-readonly.png	1440x900	#view=history&hsel=5	A closed PR opened read-only: the "Closed: read-only" banner, what you did, your own comments and the AI findings as they were
+history-filtered.png	1440x900	#view=history&hsrc=ado&hout=dropped	History filtered to Azure DevOps PRs that were abandoned
+history-tablet.png	768x1024	#view=history	Tablet: History with the views column and the list; the details open in the drawer
+# history-phone.png	390x844	#view=history	Phone: History as cards with the filters on top
+# history-phone-detail.png	390x844	#view=history&hsel=5&detail=1	Phone: a closed PR as a pushed read-only page
