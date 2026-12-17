@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkContract, classify, contractFiles, extractApi, parseReport, requiredBump } from '../check-contracts.js';
+import { beforeFirstRelease, checkContract, classify, contractFiles, extractApi, parseReport, requiredBump } from '../check-contracts.js';
 
 // AC-F00-2.4: when a contract changes incompatibly and its version is not bumped, CI fails. The shape of each contract
 // file is committed as a baseline (packages/contracts/api/<name>.api.md); a change is breaking, additive or neither,
@@ -130,6 +130,26 @@ describe('requiredBump and checkContract @AC-F00-2.4', () => {
 
   it('has nothing to compare for a contract new in this change', () => {
     expect(checkContract('thing', undefined, api(base))).toEqual([]);
+  });
+});
+
+describe('before v0.1 @AC-F00-2.4', () => {
+  const broken = base.replace('size: number;', 'size: string;');
+  const asSchema = (s: string) => s.replace('THING_CONTRACT_VERSION', 'THING_SCHEMA_VERSION');
+
+  it('is every version below 0.1.0', () => {
+    expect(['0.0.0', '0.0.9', '0.1.0', '1.0.0'].map(beforeFirstRelease)).toEqual([true, true, false, false]);
+  });
+
+  it('lets a code contract change without a bump, breaking or additive, but never go backwards', () => {
+    expect(checkContract('thing', api(base), api(broken), true)).toEqual([]);
+    expect(checkContract('thing', api(base), api(`${base}\nexport interface Extra { x: number }`), true)).toEqual([]);
+    expect(checkContract('thing', api(base), api(withVersion(base, '1.1.0')), true)[0]).toMatch(/went backwards/);
+  });
+
+  it('still fails a data schema that changes without a bump, and one renamed to escape the rule', () => {
+    expect(checkContract('thing', api(asSchema(base)), api(asSchema(broken)), true)).toHaveLength(1);
+    expect(checkContract('thing', api(asSchema(base)), api(broken), true)).toHaveLength(1);
   });
 });
 

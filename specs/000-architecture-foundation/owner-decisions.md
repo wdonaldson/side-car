@@ -28,22 +28,22 @@ Questions only the owner can answer, ranked by what they block and how soon. Eac
 | 7 | The user's own account is recorded per source apart from the sync credential; service-account or shared credentials can read, never post; confirmations name the posting account | F12 (US6), ADR-0012, ADR-0006 |
 | — | Sample code for the mocks lives in `wdonaldson/pr-reviewer-samplerepo` | ADR-0022, #144 |
 
+## Decided (2026-12-17, architecture review)
+
+| Decision | Recorded in |
+|---|---|
+| D4: real PRs in the installed app's queue come first, with facts not built yet shown as unknown; F17 and F03 pause after a close-out | #324, #306, the "Paused" sections of `specs/017-*/tasks.md` and `specs/003-focus/tasks.md` |
+| D5: a read-only live check against this repository on github.com; Azure DevOps when the owner names an organisation | #578 |
+| D6: an early trial of `claude -p` review on 20 merged PRs | #583 |
+| D7: the responsive layout stays; full review on a phone waits for a secure way to connect one (amends 11) | Constitution 1.7.0 (XII), #123 |
+| D8: no version bumps on internal code contracts before v0.1 | ADR-0013, #101 |
+| D9: Chromium only until the cross-browser pass | Constitution 1.7.0 (XII), #442 |
+| The project board tracks the core build; smaller items are repository issues. Paused work is closed out | Constitution 1.7.0 (III) |
+
 ## Open
 
 | # | Decision | Recommendation | Alternative | Blocks |
 |---|---|---|---|---|
-| 1 | **Accept ADR-0001 and the F00 ADR set (0007–0020)** | Accept 0001 now; accept 0007–0013 and 0019–0020 with it; accept 0014–0018 after decisions 2, 3, 8 and 10 | Accept piecemeal as M1 needs each | Scaffold #18 and all of M0 (AC-F00-3.1, 3.2) |
-| 2 | **Constitution VII amendment (MINOR)**: urgency criteria and auto-review rules become data kinds of the criteria engine; **fact providers** and **criteria operators** join the code extension points; a code `SystemAlertSource` stays for non-PR urgency | Amend; the nine named extension points stay, so AC-F00-2.1 still holds | Keep both as code contracts and run F17 beside them (two ways to define the same rule) | #103, #104, AC-F00-2.1, 2.5; F17 M1 |
-| 3 | **Constitution X wording: proof per AC.** Today it reads "a Playwright test for every AC" | Amend (PATCH): "a tagged proof per AC: Playwright by default; `unit`, `integration` or `check` when declared in `ac-proof.json`"; `connectors` and `workspace` have integration suites | Playwright for every AC, adding fake screens for back-end ACs | `check:ac` design (AC-F00-8.3), section suites (AC-F00-8.1) |
-| 4 | **Milestone inversions.** M1 features need: p75 (F14, M5), platform writes (F05, M2), the content check (F08, M4), and range-diff (F09, M3, used by F06 at M2) | Pull the cores forward: `metrics` p75 and `directory` into M1; the `actions` core into M1; the content check into `facts` at M1; F06 at M2 compares file content via the API and adopts range-diff when `workspace` lands | Move the dependent ACs (AC-F02-3.2, AC-F03-3.2, 4.2, 6.4, AC-F04-2.2, F02 fast-path view) to later milestones | ROADMAP and M1 sub-issues; SC-F00-3 |
-| 5 | **Away mode routes new requests to a backup (AC-F03-6.6)**: an automatic reviewer change, against principle IV and ADR-0004 | Make it a prompted one-click action per request ("Route to Sam?"), or local-only (hide and count nothing against you); edit the AC on F03 | Amend IV to allow a standing, user-configured rule (weakens "no setting can turn automatic posting on") | F03 spec; ADR-0012 |
-| 6 | **Who owns teams and cross-platform identity** (who is "me" per source, the same person on GitHub and ADO, team ↔ repos, review load) | A `directory` section with ACs added to F01 (identity) and F02 (teams): app-defined teams seeded from platform teams and groups | A new epic, or platform teams only (no cross-platform teams) | F02, F03, F04, F08, F14; `directory` section |
-| 7 | **Service-account tokens (ADR-0006) vs "posted as me"**: under a service-account PAT, "requested from me" and "posted as my comment" resolve to the service account | Store the human's account per source apart from the credential's identity (`platform_account`); refuse posting with a non-personal credential, or label it clearly in the confirmation | Allow it and show the service account as the author | F12 M1, connector contract (`getIdentity`), F03 "me" |
-| 8 | **Unattended reviews on a subscription or an API key** | Allow on a subscription with a run-count cap that leaves headroom, a clear "shares your plan" warning and pause on plan limits; require an API key for more than N runs a day. Check the firm's policy on automated use of subscription seats | Require an API key for any unattended run (simpler, and `--bare` hardening applies) | F09 M3 first-run setup, ADR-0015, ADR-0016 profile |
-| 9 | **Activity log home epic** (constitution XI requires it; no epic has testable ACs) | A "Transparency" user story in F13 (Activity view, diagnostics bundle), with AC-F00-8.5 as the architecture AC | Its own small epic | `activity` section ACs; SC "every post shows its click" |
-| 10 | **Caps: a repo can lower, not raise, a Global cap** (amends ADR-0006) | Accept: cap keys combine by minimum along the scope path; overrides show the cost delta; a hard ceiling only in the config file | Keep caps Global-only (ADR-0006 today): no per-project tightening | F09/F11 limits, ADR-0015 |
-| 11 | **Minimum supported width** | Full three-column layout from 1280 px; 1024–1279 px with the action column in a drawer; below 1024 read-only single column (as F18 proposes) | 1024 px as the full layout | F18 M2, AC-F18-3.2, layout tokens |
-| 12 | **PM2 distribution and licence**: pinned local dependency (AGPL-3.0, unmodified) behind the `prdash` launcher; Windows best effort | Accept, with a licence check by whoever owns legal review | Global PM2 install; or drop PM2 for end users and keep it for developers and the pilot | ADR-0020, AC-F00-9.1 |
 | 13 | **AI states**: add "stale" (head moved after a review) and keep "queued (runs at hh:mm)" distinct from "skipped" (AC-F09-3.4 says "shown as skipped") | Add "stale"; show deferred runs as "skipped for now: reason · runs at hh:mm" so AC-F09-3.4 holds | Leave the state list as is | Principle II wording (PATCH), F09 |
 | 14 | **Criteria cascade depth**: may a lower scope replace a criterion's `when` entirely, or only change `enabled` and `params`? | Params and enabled at every scope; full `when` replacement only at Global and source, in the Advanced editor | Full replacement at every scope | F17 M2 editor, ADR-0014 |
 | 15 | **Start at login default** | Off by default; offered in first-run setup with a one-line explanation | On by default | ADR-0009; F13 |
@@ -57,7 +57,6 @@ Questions only the owner can answer, ranked by what they block and how soon. Eac
 | 23 | **"Run once anyway" past a cap** | Allow, with the estimate shown, still under the hard ceiling | No override | F09 |
 | 24 | **Diagnostics bundle names** | Pseudonymize org, repo and user names by default | Real names by default | ADR-0017 |
 | 25 | **Fails-on-base check** | Blocking for `type:bug`, advisory for features | Blocking for all | ADR-0018 |
-| 26 | **Recording sandbox orgs and credentials** | Owned by the owner, on a maintainer machine | A shared CI secret | Fixture recordings, connector contract suite |
 | 27 | **Epic housekeeping**: `spec.md` lacks AC-F00-2.5 (the epic has it); AC-F00-1.2 and #102 say "F01–F15" but F16–F18 exist | Re-pull #101 before `/speckit-tasks`; edit AC-F00-1.2 to "F01–F18" (or "every feature epic") | Leave as is (the traceability table already covers F01–F18) | `/speckit-tasks` for F00 |
 | 28 | **Launch token after a PM2 restart** | New token per launch; open tabs show "run `prdash open`" | Keep a token per `prdash start` session across restarts | ADR-0020, constitution V wording |
 
