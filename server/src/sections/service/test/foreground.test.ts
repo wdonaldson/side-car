@@ -90,6 +90,17 @@ describe('foreground mode', () => {
     expect(after).toMatch(/worker\s+(stopped|not running)/i);
   }, scaled(120_000));
 
+  it('serves the sync status and refuses it without the launch token, like the PM2 service (F01 T041)', async () => {
+    const run = foreground(scratch());
+    await run.ready();
+    const url = new URL(/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(run.out())?.[0] ?? '');
+    const status = await fetch(`${url.origin}/api/v1/sync/status?token=${url.searchParams.get('token')}`);
+    expect(status.status).toBe(200);
+    expect(await status.json()).toEqual({ sources: [] });
+    expect((await fetch(`${url.origin}/api/v1/sync/status`)).status).toBe(401);
+    await interrupt(run);
+  }, scaled(120_000));
+
   it('`npm start` runs the same thing: the script points at the foreground entry, which starts and stops cleanly', async () => {
     const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     expect(pkg.scripts['start']).toBe('tsx server/src/bin/foreground.ts');
