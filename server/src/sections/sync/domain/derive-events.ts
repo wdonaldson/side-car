@@ -32,6 +32,9 @@ export interface DeriveInput {
 
 type Payload = DerivedEvent['payload'];
 
+/** A payload string is an id, not text: the log refuses one over 256 characters, and a refusal would roll back the whole PR. */
+const clip = (s: string): string => (s.length > 200 ? s.slice(0, 200) : s);
+
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** An `@` of the account: `@login` (GitHub, Azure DevOps by name) or `@<id>` (Azure DevOps by id), not a longer login or an email address. */
@@ -92,7 +95,7 @@ function revisionChanges(previous: PullRequestDetail, next: PullRequestDetail, e
     if (known.has(revision.revisionId)) continue;
     // GitHub names a push by its head sha; Azure DevOps by the iteration number.
     const eventKey = revision.kind === 'iteration' ? `pr:${next.platformId}:iteration:${revision.revisionId}` : `push:${next.prKey}:${revision.sha}`;
-    emit('pr.pushed', eventKey, revision.pushedAt, { revisionId: revision.revisionId, forcePush: revision.forcePush });
+    emit('pr.pushed', eventKey, revision.pushedAt, { revisionId: clip(revision.revisionId), forcePush: revision.forcePush });
   }
 }
 
@@ -102,12 +105,12 @@ function threadChanges(previous: PullRequestDetail, next: PullRequestDetail, me:
   for (const thread of next.threads) {
     for (const c of thread.comments) {
       if (knownComments.has(c.platformId)) continue;
-      emit('comment.added', `comment:${c.platformId}`, c.createdAt, { threadId: thread.platformId, authorId: c.author.platformUserId });
+      emit('comment.added', `comment:${c.platformId}`, c.createdAt, { threadId: clip(thread.platformId), authorId: clip(c.author.platformUserId) });
       for (const account of me) {
-        if (mentions(c.body, account)) emit('mention.received', `mention:${c.platformId}:${account.platformUserId}`, c.createdAt, { commentId: c.platformId, accountId: account.platformUserId });
+        if (mentions(c.body, account)) emit('mention.received', `mention:${c.platformId}:${account.platformUserId}`, c.createdAt, { commentId: clip(c.platformId), accountId: clip(account.platformUserId) });
       }
     }
-    if (thread.resolved && wasResolved.get(thread.platformId) === false) emit('thread.resolved', `resolved:${thread.platformId}:${next.updatedAt}`, next.updatedAt, { threadId: thread.platformId });
+    if (thread.resolved && wasResolved.get(thread.platformId) === false) emit('thread.resolved', `resolved:${thread.platformId}:${next.updatedAt}`, next.updatedAt, { threadId: clip(thread.platformId) });
   }
   // The description counts as a place to be mentioned in; "comment id" is the PR's own.
   for (const account of me) {
@@ -124,10 +127,10 @@ function reviewerChanges(previous: PullRequestDetail, next: PullRequestDetail, e
     if (before.has(r.reviewerRef)) continue;
     // Azure DevOps does not say when a reviewer was added: the PR's own update time is the platform fact nearest to it.
     const at = r.requestedAt ?? next.updatedAt;
-    emit('review.requested', `reqrev:${next.prKey}:${r.reviewerRef}:${at}`, at, { reviewerRef: r.reviewerRef, kind: r.kind, required: r.required });
+    emit('review.requested', `reqrev:${next.prKey}:${r.reviewerRef}:${at}`, at, { reviewerRef: clip(r.reviewerRef), kind: r.kind, required: r.required });
   }
   for (const r of previous.reviewers) {
-    if (!after.has(r.reviewerRef)) emit('reviewer.removed', `unreq:${next.prKey}:${r.reviewerRef}:${next.updatedAt}`, next.updatedAt, { reviewerRef: r.reviewerRef });
+    if (!after.has(r.reviewerRef)) emit('reviewer.removed', `unreq:${next.prKey}:${r.reviewerRef}:${next.updatedAt}`, next.updatedAt, { reviewerRef: clip(r.reviewerRef) });
   }
 }
 
@@ -139,7 +142,7 @@ function voteChanges(previous: PullRequestDetail, next: PullRequestDetail, emit:
   const seen = new Set(previous.votes.map((v) => `${v.reviewerRef}:${v.value}:${v.votedAt}`));
   for (const v of next.votes) {
     if (seen.has(`${v.reviewerRef}:${v.value}:${v.votedAt}`)) continue;
-    emit('vote.changed', `vote:${next.prKey}:${v.reviewerRef}:${v.value}:${v.votedAt}`, v.votedAt, { reviewerRef: v.reviewerRef, value: v.value, stale: v.stale });
+    emit('vote.changed', `vote:${next.prKey}:${v.reviewerRef}:${v.value}:${v.votedAt}`, v.votedAt, { reviewerRef: clip(v.reviewerRef), value: v.value, stale: v.stale });
   }
 }
 
@@ -147,7 +150,7 @@ function checkChanges(previous: PullRequestDetail, next: PullRequestDetail, emit
   const seen = new Set(previous.checks.map((c) => `${c.revisionId}\u0000${c.name}\u0000${c.state}`));
   for (const c of next.checks) {
     if (seen.has(`${c.revisionId}\u0000${c.name}\u0000${c.state}`)) continue;
-    emit('check.changed', `check:${next.prKey}:${c.revisionId}:${c.name}:${c.state}`, c.completedAt ?? c.startedAt ?? next.updatedAt, { name: c.name, state: c.state, required: c.required, revisionId: c.revisionId });
+    emit('check.changed', `check:${next.prKey}:${c.revisionId}:${c.name}:${c.state}`, c.completedAt ?? c.startedAt ?? next.updatedAt, { name: clip(c.name), state: c.state, required: c.required, revisionId: clip(c.revisionId) });
   }
 }
 
@@ -155,6 +158,6 @@ function policyChanges(previous: PullRequestDetail, next: PullRequestDetail, emi
   const seen = new Set(previous.policies.map((p) => `${p.name}\u0000${p.state}`));
   for (const p of next.policies) {
     if (seen.has(`${p.name}\u0000${p.state}`)) continue;
-    emit('policy.changed', `policy:${next.prKey}:${p.name}:${p.state}:${next.headSha}`, next.updatedAt, { name: p.name, state: p.state, blocking: p.blocking });
+    emit('policy.changed', `policy:${next.prKey}:${p.name}:${p.state}:${next.headSha}`, next.updatedAt, { name: clip(p.name), state: p.state, blocking: p.blocking });
   }
 }

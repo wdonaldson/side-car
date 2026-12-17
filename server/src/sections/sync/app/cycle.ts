@@ -1,0 +1,308 @@
+import type {
+  ActivityData, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
+  SyncStateStore, SyncTrigger, TxHandles, UnitOfWork, Ulid,
+} from '@prdash/contracts';
+import type { Logger } from '@prdash/core';
+import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index.js';
+import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
+import type { PrCache } from './pr-cache.js';
+import type { SourceCredentials } from './sources.js';
+
+/**
+ * One poll of one source (plan D3). Reads what changed since the cursor, fetches those PRs, and for each one in a single
+ * transaction writes the PR and its involvement and appends the events the change derives to; then records the cycle. A source
+ * that runs out of budget stops alone and says when it may try again; what it fetched stays, and the cursor only moves past
+ * what it fetched, so the next cycle resumes where this one stopped.
+ *
+ * It only reads: the connector's read port is all it is given (FR-010).
+ */
+
+/** Why a cycle could not start at all: the job turns `no-credential` into a wait and logs the rest. */
+export class CycleError extends Error {
+  constructor(readonly code: 'no-credential' | 'no-connector', message: string) {
+    super(message);
+    this.name = 'CycleError';
+  }
+}
+
+export interface CycleDeps {
+  /** Reads. Every write goes through the unit of work, so a PR, its events and the cursor land together or not at all. */
+  stores: { sources: SourceStore; identities: SourceIdentityStore; state: SyncStateStore };
+  unitOfWork: UnitOfWork;
+  cache: PrCache;
+  connectors: { list(): readonly SourceConnector[] };
+  credentials: SourceCredentials;
+  /** The resolved `sync.excluded` of a scope (the settings cascade): an excluded repo is dropped before any request. */
+  excluded(scope: ScopeRef): Promise<boolean>;
+  /** The resolved `sync.rateReservePercent`. */
+  reservePercent(): Promise<number>;
+  now: () => number;
+  ulid: () => Ulid;
+  /** The Activity writer: one `sync` entry per cycle. */
+  activity?: (data: ActivityData) => Promise<void>;
+  log?: Logger;
+  /** Details fetched at once. Default 4. */
+  concurrency?: number;
+}
+
+export interface CycleOptions {
+  trigger: SyncTrigger;
+  signal: AbortSignal;
+}
+
+export type CycleResult =
+  /** The source was removed: nothing ran. */
+  | { state: 'gone' }
+  | { state: 'ok' | 'partial' | 'failed'; cycleId: string; prsChanged: number; events: number; apiCalls: number; reason?: string; resumeAt?: number; waitFor?: 'credential' };
+
+/** Changes older than this are read again each cycle, so a platform clock a little behind ours cannot hide one. Safe because events dedupe. */
+export const DEFAULT_OVERLAP_MS = 5 * 60_000;
+const CHANGES = 'changes';
+const WHOLE_SOURCE = '';
+const DEFAULT_CONCURRENCY = 4;
+
+const silent: Logger = {
+  trace: () => undefined, debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined, fatal: () => undefined,
+  child: () => silent,
+};
+
+interface Fetch {
+  prKey: PrKey;
+  /** Platform time of the change that put it on the list. */
+  at: number;
+  reasons: readonly InvolvementReason[];
+}
+
+const codeOf = (e: unknown): string | undefined => {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : undefined;
+};
+const retryAtOf = (e: unknown): number | undefined => {
+  const at = (e as { retryAt?: unknown } | null)?.retryAt;
+  return typeof at === 'number' ? at : undefined;
+};
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export interface Cycle {
+  run(sourceId: string, options: CycleOptions): Promise<CycleResult>;
+}
+
+export function createCycle(deps: CycleDeps): Cycle {
+  const { stores, unitOfWork, cache, now } = deps;
+  const log = deps.log ?? silent;
+  const concurrency = Math.max(1, deps.concurrency ?? DEFAULT_CONCURRENCY);
+  const stateTx = (tx: TxHandles): Sync<SyncStateStore> => tx.repo<Sync<SyncStateStore>>(REPOSITORIES.syncState);
+  const eventsTx = (tx: TxHandles): Sync<EventLogStore> => tx.repo<Sync<EventLogStore>>(REPOSITORIES.events);
+
+  async function readsFor(source: SourceRow, ref: SourceRef): Promise<ConnectorReads> {
+    const connector = deps.connectors.list().find((c) => c.platform === source.platform);
+    if (connector === undefined) throw new CycleError('no-connector', `No connector is registered for ${source.platform}.`);
+    const tokens = deps.credentials.tokenSource(ref);
+    if (tokens === undefined) throw new CycleError('no-credential', `No credential is set up for ${source.displayName}.`);
+    return connector.create(ref, tokens).reads;
+  }
+
+  /** The repo scopes this source reads: the repos the credential can see, minus the excluded ones. Nothing else is asked about. */
+  async function includedScopes(sourceId: string): Promise<string[]> {
+    const nodes = await stores.sources.nodes(sourceId);
+    const keep: string[] = [];
+    for (const n of nodes) {
+      if (n.level !== 'repo' || n.access !== 'ok') continue;
+      if (await deps.excluded({ level: 'repo', key: n.naturalKey })) continue;
+      keep.push(n.naturalKey);
+    }
+    return keep;
+  }
+
+  const meOf = (identity: SourceIdentityRow | undefined): MeAccount[] => (identity === undefined ? [] : [{ platformUserId: identity.platformUserId, login: identity.login }]);
+
+  async function run(sourceId: string, options: CycleOptions): Promise<CycleResult> {
+    const source = await stores.sources.get(sourceId);
+    if (source === undefined) return { state: 'gone' };
+    const ref: SourceRef = { sourceId, baseUrl: source.baseUrl, edition: source.edition };
+    const reads = await readsFor(source, ref);
+
+    const startedAt = now();
+    const cycleId = deps.ulid();
+    const correlationId = `sync-${cycleId}`;
+    const cycle: SyncCycleRow = { id: cycleId, sourceId, startedAt, finishedAt: null, state: 'running', partialReason: null, resumeAt: null, prsChanged: 0, events: 0, apiCalls: 0, rateRemaining: null, trigger: options.trigger, correlationId };
+    await unitOfWork.run((tx) => stateTx(tx).startCycle(cycle));
+    const ids = { source: sourceId, cycle: cycleId, correlationId };
+    const clog = {
+      info: (evt: string, data: Record<string, string | number | boolean> = {}): void => log.info(evt, { ...ids, ...data }),
+      warn: (evt: string, data: Record<string, string | number | boolean> = {}): void => log.warn(evt, { ...ids, ...data }),
+      error: (evt: string, data: Record<string, string | number | boolean> = {}): void => log.error(evt, { ...ids, ...data }),
+    };
+
+    let prsChanged = 0;
+    let events = 0;
+    let details = 0;
+    let stop: { state: 'partial' | 'failed'; reason: string; resumeAt?: number; waitFor?: 'credential' } | undefined;
+    let cursorAt: number | undefined;
+
+    // A budget that is shut says so before anything is asked.
+    const budget = await stores.state.getBudget(sourceId);
+    if (budget?.resumeAt != null && budget.resumeAt > startedAt) {
+      stop = { state: 'partial', reason: 'rate-limited', resumeAt: budget.resumeAt };
+    }
+
+    const identity = await stores.identities.get(sourceId);
+    const me = meOf(identity);
+    const row = await stores.state.getCursor(sourceId, WHOLE_SOURCE, CHANGES);
+    // Until a cycle has gone through to its end, everything it records is history (a first sync can take several cycles).
+    const backfill = row === undefined || row.lastFullAt === null;
+    const overlap = row?.overlapMs ?? DEFAULT_OVERLAP_MS;
+    const since = row?.cursorAt == null ? undefined : Math.max(0, row.cursorAt - overlap);
+
+    let queue: Fetch[] = [];
+    if (stop === undefined) {
+      try {
+        const scopes = await includedScopes(sourceId);
+        queue = await listFetches(reads, ref, scopes, since, options.signal, identity?.platformUserId);
+      } catch (e) {
+        stop = stopFor(e, 'listing changes');
+        clog.warn('cycle.list-failed', { code: codeOf(e) ?? 'unknown', reason: stop.reason });
+      }
+    }
+
+    let reserve = 0;
+    if (stop === undefined) reserve = await deps.reservePercent();
+
+    let done = 0;
+    while (stop === undefined && done < queue.length) {
+      if (options.signal.aborted) {
+        stop = { state: 'partial', reason: 'stopped' };
+        break;
+      }
+      const batch = queue.slice(done, done + concurrency);
+      const fetched = await Promise.allSettled(batch.map((f) => reads.getPrDetail(f.prKey)));
+      details += batch.length;
+      let stoppedAt = batch.length;
+      for (let i = 0; i < batch.length; i += 1) {
+        const f = batch[i] as Fetch;
+        const r = fetched[i] as PromiseSettledResult<PullRequestDetail>;
+        if (r.status === 'rejected') {
+          const code = codeOf(r.reason);
+          if (code === 'rate-limited' || code === 'unauthorized' || code === 'unreachable') {
+            stop = stopFor(r.reason, `fetching ${f.prKey}`);
+            stoppedAt = i;
+            break;
+          }
+          // A PR that is gone, or that this credential may not read, does not stop the others.
+          clog.warn('cycle.pr-skipped', { prKey: f.prKey, code: code ?? 'unknown' });
+          continue;
+        }
+        try {
+          const result = await ingest(sourceId, f, r.value, me, identity?.platformUserId, backfill);
+          prsChanged += 1;
+          events += result;
+        } catch (e) {
+          clog.error('cycle.ingest-failed', { prKey: f.prKey, error: messageOf(e) });
+        }
+      }
+      done += stoppedAt;
+      if (stop !== undefined) break;
+      // Out of budget (below the user's reserve): stop here, keep what was fetched.
+      const snapshot = reads.rateBudget();
+      await unitOfWork.run((tx) => stateTx(tx).putBudget({
+        sourceId, limit: snapshot.limit ?? 0, remaining: snapshot.remaining, used: snapshot.used ?? 0, resetAt: snapshot.resetAt, resumeAt: null, observedAt: now(), kind: 'primary',
+      }));
+      if (snapshot.limit !== undefined && snapshot.limit > 0 && (snapshot.remaining / snapshot.limit) * 100 < reserve && done < queue.length) {
+        stop = { state: 'partial', reason: 'rate reserve reached', resumeAt: snapshot.resetAt };
+      }
+    }
+
+    // The cursor moves only past what was fetched: to the oldest change not yet read, or, when all was read, the newest one.
+    const unfetched = queue.slice(done);
+    if (stop === undefined) {
+      const newest = queue.reduce((m, f) => Math.max(m, f.at), 0);
+      cursorAt = Math.max(row?.cursorAt ?? 0, newest) || startedAt;
+    } else if (unfetched.length > 0) {
+      cursorAt = Math.min(...unfetched.map((f) => f.at));
+    }
+
+    const finishedAt = now();
+    const snapshot = reads.rateBudget();
+    const state: 'ok' | 'partial' | 'failed' = stop?.state ?? 'ok';
+    const apiCalls = Math.max(details, snapshot.used ?? 0);
+    const cycleEvent: DerivedEvent = {
+      sourceId, eventKey: `cycle:${cycleId}`, kind: state === 'ok' ? 'sync.cycle.completed' : 'sync.cycle.partial', platformAt: finishedAt, backfill: false,
+      payload: { cycleId, state, prsChanged, events },
+    };
+    await unitOfWork.run((tx) => {
+      const s = stateTx(tx);
+      if (stop?.reason === 'rate-limited' && stop.resumeAt !== undefined) {
+        s.putBudget({ sourceId, limit: snapshot.limit ?? 0, remaining: 0, used: snapshot.used ?? 0, resetAt: snapshot.resetAt, resumeAt: stop.resumeAt, observedAt: finishedAt, kind: 'retry-after' });
+      } else if (budget?.resumeAt != null && stop === undefined) {
+        s.putBudget({ ...budget, resumeAt: null, observedAt: finishedAt });
+      }
+      if (cursorAt !== undefined) {
+        s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: CHANGES, cursorAt, cursorToken: null, lastFullAt: stop === undefined ? finishedAt : row?.lastFullAt ?? null, overlapMs: overlap });
+      }
+      s.finishCycle(cycleId, {
+        finishedAt, state, partialReason: stop?.reason ?? null, resumeAt: stop?.resumeAt ?? null, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining,
+      });
+      eventsTx(tx).append([cycleEvent]);
+    });
+    clog.info('cycle.finished', { state, prsChanged, events, apiCalls, ...(stop === undefined ? {} : { reason: stop.reason }) });
+    await deps.activity?.({
+      kind: 'sync', source: sourceId, durationMs: finishedAt - startedAt, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining, ...(stop === undefined ? {} : { partial: stop.reason }),
+    }).catch((e: unknown) => clog.warn('activity.failed', { error: messageOf(e) }));
+
+    return { state, cycleId, prsChanged, events, apiCalls, ...(stop?.reason === undefined ? {} : { reason: stop.reason }), ...(stop?.resumeAt === undefined ? {} : { resumeAt: stop.resumeAt }), ...(stop?.waitFor === undefined ? {} : { waitFor: stop.waitFor }) };
+  }
+
+  /** Why a cycle stopped: a limit waits for its reset, a rejected credential waits for a new one, anything else is a failed cycle the next tick retries. */
+  function stopFor(e: unknown, what: string): { state: 'partial' | 'failed'; reason: string; resumeAt?: number; waitFor?: 'credential' } {
+    switch (codeOf(e)) {
+      case 'rate-limited': return { state: 'partial', reason: 'rate-limited', resumeAt: retryAtOf(e) ?? now() + 60_000 };
+      case 'unauthorized': return { state: 'failed', reason: 'credential rejected', waitFor: 'credential' };
+      case 'unreachable': return { state: 'failed', reason: 'platform unreachable' };
+      case 'no-access': case 'sso-required': return { state: 'failed', reason: `no access (${what})` };
+      default: return { state: 'failed', reason: `${what}: ${messageOf(e)}` };
+    }
+  }
+
+  /** One PR, one transaction: the PR and its children, why the user is involved, and the events the change derives. Returns how many events were new. */
+  async function ingest(sourceId: string, f: Fetch, detail: PullRequestDetail, me: readonly MeAccount[], accountId: string | undefined, backfill: boolean): Promise<number> {
+    let appended = 0;
+    await cache.ingest({ detail, sourceId }, accountId !== undefined && f.reasons.length > 0 ? { accountId, reasons: f.reasons } : undefined, {
+      ...(detail.prKey === f.prKey ? {} : { knownAs: f.prKey }),
+      inTransaction: ({ previous, tx }) => {
+        appended = eventsTx(tx).append(deriveEvents({ sourceId, previous: previous?.detail, next: detail, me, backfill })).inserted;
+      },
+    });
+    return appended;
+  }
+
+  /** What to fetch: every PR that changed since the cursor, and every PR a search finds that is not cached yet, oldest change first. */
+  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], since: number | undefined, signal: AbortSignal, accountId: string | undefined): Promise<Fetch[]> {
+    const wanted = new Map<PrKey, Fetch>();
+    if (scopes.length === 0) return [];
+    for await (const hint of reads.changeSource(ref, scopes, since).poll(signal)) {
+      if (hint.prKey === undefined) continue;
+      const at = hint.platformAt ?? 0;
+      const known = wanted.get(hint.prKey);
+      wanted.set(hint.prKey, { prKey: hint.prKey, at: Math.max(at, known?.at ?? 0), reasons: [] });
+    }
+    if (accountId !== undefined) {
+      const found = new Map<PrKey, { reasons: Set<InvolvementReason>; at: number }>();
+      for await (const hit of reads.involvement(ref, scopes, signal)) {
+        const entry = found.get(hit.prKey) ?? { reasons: new Set<InvolvementReason>(), at: 0 };
+        for (const r of hit.reasons) entry.reasons.add(r);
+        entry.at = Math.max(entry.at, hit.updatedAt);
+        found.set(hit.prKey, entry);
+      }
+      for (const [prKey, entry] of found) {
+        const reasons = [...entry.reasons];
+        const hinted = wanted.get(prKey);
+        if (hinted !== undefined) wanted.set(prKey, { ...hinted, reasons });
+        else if ((await cache.get(prKey)) === undefined) wanted.set(prKey, { prKey, at: entry.at, reasons });
+        else await cache.recordInvolvement(accountId, [{ prKey, reasons }]);
+      }
+    }
+    return [...wanted.values()].sort((a, b) => a.at - b.at || (a.prKey < b.prKey ? -1 : 1));
+  }
+
+  return { run };
+}

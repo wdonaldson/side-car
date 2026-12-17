@@ -1,17 +1,17 @@
 import { join } from 'node:path';
-import type { Principal, ReviewEngine, SettingsRegistry, Ulid } from '@prdash/contracts';
+import type { Principal, ReviewEngine, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory, Registry } from '@prdash/core';
 import { ACTIVITY_RETENTION_KEY, createActivity, pruneActivity } from './sections/activity/index.js';
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
 import { describeAgeTrim, describeTrim, enforceAge, enforceQuota, type ItemKind, type QuotaResult } from './sections/service/quota.js';
-import { recurringHandler, type RecurringSpec } from './sections/service/recurring.js';
+import { recurringHandler, recurringKey, type RecurringSpec } from './sections/service/recurring.js';
 import { notDetectedEnvironment, type HostEnvironment } from './sections/service/environment.js';
 import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
-import { SYNC_KEYS, createScopeNodeTree } from './sections/sync/index.js';
-import { createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, createSqliteSourceStore, pruneEvents, type Db } from './sections/storage/index.js';
+import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -23,6 +23,13 @@ export interface WorkerWiring {
   /** The registered settings keys (`registrations.ts`): the resolver reads defaults and schemas from it. */
   settingKeys: SettingsRegistry;
   now: () => number;
+  /** The registered connectors (`registrations.ts`): the poll reads each source through the one for its platform. Default: none registered. */
+  connectors?: { list(): readonly SourceConnector[] };
+  /**
+   * The token source for a source. Credentials (F12, #29) are not built: until they are, no source has one, so a poll waits for
+   * a credential and no request is made.
+   */
+  credentials?: SourceCredentials;
   /** What the machine says about power and network. Default: not detected, so nothing here reads the host; only `bin/worker.ts` passes the real reader (#212). */
   environment?: HostEnvironment;
 }
@@ -46,6 +53,11 @@ export const ACTIVITY_PRUNE_EVERY_MS = 24 * 3_600_000;
 
 export const EVENTS_PRUNE_KIND = 'events.prune';
 export const EVENTS_PRUNE_EVERY_MS = 24 * 3_600_000;
+
+export const SYNC_RECONCILE_KIND = 'sync.reconcile';
+export const SYNC_RECONCILE_EVERY_MS = 60_000;
+/** A new source's first poll runs within this long, spread so several added at once do not poll at the same second. */
+export const SYNC_FIRST_POLL_JITTER_MS = 30_000;
 
 export const QUOTA_KIND = 'service.quota';
 export const QUOTA_EVERY_MS = 3_600_000;
@@ -128,6 +140,41 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
+    // Sync: one `sync.poll` row per source, each re-arming itself (plan D2). A source added after the worker started has no row yet:
+    // a minute-by-minute reconcile makes sure each source has its one row, its first poll soon, and never a second one.
+    const unitOfWork = createUnitOfWork(db);
+    registerStorageRepositories(unitOfWork, { now, ulid, localDay });
+    const sourceStore = createSqliteSourceStore({ db });
+    const noCredentials: SourceCredentials = { tokenSource: () => undefined };
+    const syncCycle = createCycle({
+      stores: { sources: sourceStore, identities: createSqliteSourceIdentityStore({ db }), state: createSqliteSyncStateStore({ db }) },
+      unitOfWork: unitOfWork.unitOfWork(),
+      cache: createPrCache({ unitOfWork: unitOfWork.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
+      connectors: wiring.connectors ?? { list: () => [] },
+      credentials: wiring.credentials ?? noCredentials,
+      excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
+      reservePercent: async () => (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value,
+      now, ulid, activity: record, log: logs.log('prdash:sync:cycle'),
+    });
+    const pollJob = createPollHandler({
+      cycle: syncCycle,
+      intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
+      now,
+      log: logs.log('prdash:sync:poll'),
+    });
+    const queue = createJobQueue({ store: createSqliteJobStore(db), now, ulid });
+    const reconcile: RecurringSpec = { kind: SYNC_RECONCILE_KIND, payloadVersion: 1, payload: {}, everyMs: SYNC_RECONCILE_EVERY_MS };
+    const reconcileJob = recurringHandler(
+      reconcile,
+      async () => {
+        for (const source of await sourceStore.list(principal.id)) {
+          await queue.enqueue(POLL_KIND, POLL_PAYLOAD_VERSION, { sourceId: source.id }, principal, { dedupeKey: recurringKey(POLL_KIND, source.id), notBefore: now() + Math.floor(Math.random() * SYNC_FIRST_POLL_JITTER_MS) });
+        }
+      },
+      now,
+      { pausable: false },
+    );
+
     // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
     let nice: number = SERVICE_DEFAULTS.engineNice;
     const guard = createResourceGuard({
@@ -177,6 +224,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, eventsPruneJob, quotaJob], gate, activity: record, recurring: [prune, eventsPrune, quota], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, eventsPruneJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, eventsPrune, quota, reconcile], guard, niceLevel: () => nice };
   };
 }

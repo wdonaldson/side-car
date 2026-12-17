@@ -1,0 +1,206 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { ChangeEvent } from '@prdash/contracts';
+import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
+import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
+import { createMockGithub, type MockGithub } from '@prdash/mock-github';
+import { loadScenario } from '@prdash/mock-shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
+import {
+  createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
+} from '../src/sections/storage/index.js';
+import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, type Cycle, type PrCache, type SourcesService } from '../src/sections/sync/index.js';
+
+// F01 T017: one poll of one source against the mock platforms, with the real connectors. It reads what changed, caches it, derives
+// the change events in the same transaction, records the cycle, and never writes to the platform (FR-010). A source that is out
+// of budget pauses alone and says when it may try again.
+
+const OWNER = 'owner-1';
+const GH_TOKEN = 'mock-token-priya';
+const ADO_TOKEN = 'mock-ado-pat-tomas';
+const T0 = Date.UTC(2026, 2, 2, 10);
+
+let github: MockGithub;
+let ado: MockAdo;
+let db: Db;
+let now = T0;
+let hasCredential = true;
+let excluded = new Set<string>();
+let sources: SourcesService;
+let cache: PrCache;
+let cycle: Cycle;
+let ghId = '';
+let adoId = '';
+let counter = 0;
+const activity: unknown[] = [];
+
+const scenario = (): any => JSON.parse(JSON.stringify(loadScenario('default')));
+
+beforeEach(async () => {
+  now = T0;
+  hasCredential = true;
+  excluded = new Set();
+  counter = 0;
+  activity.length = 0;
+  const s = scenario();
+  github = await createMockGithub({ scenario: s, logDestination: memoryDestination() });
+  const ghUrl = await github.listen(0);
+  ado = await createMockAdo({ scenario: s, flavor: 'services', logDestination: memoryDestination() });
+  const adoUrl = await ado.listen(0);
+  db = openMemoryStorage();
+  const ulid = (): never => `ULID${String(++counter).padStart(8, '0')}` as never;
+  const registry = createUnitOfWork(db);
+  registerStorageRepositories(registry, { now: () => now, ulid, localDay: () => '2026-03-02' });
+  const logs = createLoggerFactory({ destination: memoryDestination(), level: 'debug' });
+  const connectors = { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] };
+  const credentials = { tokenSource: (src: { sourceId: string }) => (hasCredential ? { getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? ADO_TOKEN : GH_TOKEN)) } : undefined) };
+  const sourceStore = createSqliteSourceStore({ db });
+  const identities = createSqliteSourceIdentityStore({ db });
+  sources = createSourcesService({ stores: { sources: sourceStore, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, ownerId: OWNER, now: () => now });
+  cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => now }), involvement: createSqliteInvolvementStore({ db }) }, now: () => now });
+  cycle = createCycle({
+    stores: { sources: sourceStore, identities, state: createSqliteSyncStateStore({ db }) },
+    unitOfWork: registry.unitOfWork(),
+    cache, connectors, credentials,
+    excluded: (scope) => Promise.resolve(excluded.has(scope.key)),
+    reservePercent: () => Promise.resolve(10),
+    now: () => now, ulid,
+    activity: (data) => { activity.push(data); return Promise.resolve(); },
+  });
+  ghId = (await sources.add({ platform: 'github', edition: 'ghes', url: ghUrl })).source.id;
+  adoId = (await sources.add({ platform: 'ado', edition: 'ado-services', url: `${adoUrl}/contoso` })).source.id;
+});
+afterEach(async () => {
+  await github.close();
+  await ado.close();
+  db.close();
+});
+
+const run = (sourceId: string, trigger: 'scheduled' | 'manual' = 'scheduled') => cycle.run(sourceId, { trigger, signal: new AbortController().signal });
+const events = (sourceId: string): Promise<ChangeEvent[]> => createSqliteEventLog({ db, now: () => now, ulid: () => `X${++counter}` as never }).readAfter(0, 10_000).then((all) => all.filter((e) => e.sourceId === sourceId));
+const prEvents = async (sourceId: string): Promise<ChangeEvent[]> => (await events(sourceId)).filter((e) => !e.kind.startsWith('sync.'));
+const kinds = (list: readonly ChangeEvent[]): string[] => list.map((e) => e.kind);
+
+describe('a GitHub poll', () => {
+  it('reads every open PR on the first poll, caches them, records them as discovered history and writes nothing ', async () => {
+    const result = await run(ghId);
+    expect(result).toMatchObject({ state: 'ok' });
+    expect(result.state === 'ok' && result.prsChanged).toBeGreaterThan(0);
+
+    const cached = await cache.list();
+    expect(cached.length).toBe(github.world.repos.flatMap((r) => r.prs).filter((p) => p.state === 'open').length);
+    expect(cached.every((p) => p.sourceId === ghId)).toBe(true);
+
+    const log = await prEvents(ghId);
+    expect(new Set(kinds(log))).toEqual(new Set(['pr.discovered']));
+    expect(log.every((e) => e.backfill)).toBe(true);
+    expect(log.length).toBe(cached.length);
+    expect(github.writeLog.list()).toEqual([]);
+  });
+
+  it('records the cycle, one cycle event and one Activity entry, and moves the cursor to the platform time of the newest change', async () => {
+    const result = await run(ghId);
+    const cycleId = result.state === 'gone' ? '' : result.cycleId;
+    const state = createSqliteSyncStateStore({ db });
+    expect(await state.cycle(cycleId)).toMatchObject({ state: 'ok', trigger: 'scheduled', startedAt: T0, finishedAt: T0, partialReason: null });
+    const cursor = await state.getCursor(ghId, '', 'changes');
+    const newest = Math.max(...github.world.repos.flatMap((r) => r.prs).filter((p) => p.state === 'open').map((p) => Date.parse(p.updatedAt)));
+    expect(cursor).toMatchObject({ cursorAt: newest, lastFullAt: T0 });
+    expect(kinds(await events(ghId)).filter((k) => k.startsWith('sync.'))).toEqual(['sync.cycle.completed']);
+    expect(activity).toEqual([expect.objectContaining({ kind: 'sync', source: ghId, prsChanged: result.state === 'gone' ? 0 : result.prsChanged })]);
+    expect(activity[0]).not.toHaveProperty('partial');
+  });
+
+  it('a second poll with nothing new adds no PR event, however many times it runs ', async () => {
+    await run(ghId);
+    const first = (await prEvents(ghId)).length;
+    now += 5 * 60_000;
+    await run(ghId);
+    now += 5 * 60_000;
+    await run(ghId);
+    expect((await prEvents(ghId)).length).toBe(first);
+    expect(kinds(await events(ghId)).filter((k) => k === 'sync.cycle.completed')).toHaveLength(3);
+    expect((await cache.list()).length).toBe(first);
+    expect(github.writeLog.list()).toEqual([]);
+  });
+
+  it('a new comment is one event after the first poll, and not again on the next @AC-F01-2.3', async () => {
+    await run(ghId);
+    const pr = github.world.repos.find((r) => r.name === 'web-app')?.prs.find((p) => p.state === 'open') as NonNullable<MockGithub['world']['repos'][number]['prs'][number]>;
+    pr.issueComments.push({ id: 777_001, user: 'tomas-berg', body: 'Please add a test.', createdAt: new Date(T0 + 60_000).toISOString() });
+    pr.updatedAt = new Date(T0 + 60_000).toISOString();
+    now += 5 * 60_000;
+    await run(ghId);
+    await run(ghId);
+    const added = (await prEvents(ghId)).filter((e) => e.kind === 'comment.added');
+    expect(added.filter((e) => e.platformAt === T0 + 60_000)).toHaveLength(1);
+    expect(added.every((e) => !e.backfill)).toBe(true);
+  });
+
+  it('skips a repo that is excluded: its PRs are never read', async () => {
+    excluded = new Set([`${ghId}/contoso/web-app`]);
+    await run(ghId);
+    const keys = (await cache.list()).map((p) => p.prKey);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.some((k) => k.includes('/contoso/web-app#'))).toBe(false);
+    expect(github.requestLog.list().some((r) => r.path.includes('web-app'))).toBe(false);
+  });
+});
+
+describe('an Azure DevOps poll', () => {
+  it('reads the open PRs, caches them as discovered history and writes nothing ', async () => {
+    const result = await run(adoId);
+    expect(result).toMatchObject({ state: 'ok' });
+    const cached = (await cache.list()).filter((p) => p.sourceId === adoId);
+    expect(cached.length).toBeGreaterThan(0);
+    const log = await prEvents(adoId);
+    expect(new Set(kinds(log))).toEqual(new Set(['pr.discovered']));
+    expect(log.every((e) => e.backfill)).toBe(true);
+    expect(ado.writeLog.list()).toEqual([]);
+
+    const again = (await prEvents(adoId)).length;
+    now += 5 * 60_000;
+    await run(adoId);
+    expect((await prEvents(adoId)).length).toBe(again);
+  });
+});
+
+describe('a source that cannot be polled', () => {
+  it('without a credential throws a no-credential error: the job waits for one', async () => {
+    hasCredential = false;
+    await expect(run(ghId)).rejects.toMatchObject({ name: 'CycleError', code: 'no-credential' });
+    expect(await createSqliteSyncStateStore({ db }).latestCycle(ghId)).toBeUndefined();
+  });
+
+  it('that was removed answers gone, and starts nothing', async () => {
+    await sources.remove(ghId);
+    expect(await run(ghId)).toEqual({ state: 'gone' });
+  });
+
+  it('pauses alone when it hits its rate limit, keeps what it had, and does not ask again before it may', async () => {
+    await run(ghId);
+    const before = (await prEvents(ghId)).length;
+    github.faults.add({ kind: 'primary-rate-limit' });
+    now += 5 * 60_000;
+    const limited = await run(ghId);
+    expect(limited).toMatchObject({ state: 'partial', reason: 'rate-limited' });
+    const resumeAt = limited.state === 'partial' ? limited.resumeAt : undefined;
+    expect(resumeAt).toBeGreaterThan(now);
+    expect(await createSqliteSyncStateStore({ db }).getBudget(ghId)).toMatchObject({ resumeAt, kind: 'retry-after' });
+
+    // Shut: no request goes out at all until the reset.
+    github.faults.clear();
+    const requests = github.requestLog.list().length;
+    expect(await run(ghId)).toMatchObject({ state: 'partial', reason: 'rate-limited', resumeAt });
+    expect(github.requestLog.list().length).toBe(requests);
+    expect((await prEvents(ghId)).length).toBe(before);
+
+    // Another source is not held by it.
+    expect(await run(adoId)).toMatchObject({ state: 'ok' });
+
+    // Open again after the reset: the cycle goes through.
+    now = (resumeAt ?? now) + 1000;
+    expect(await run(ghId)).toMatchObject({ state: 'ok' });
+    expect(await createSqliteSyncStateStore({ db }).getBudget(ghId)).toMatchObject({ resumeAt: null });
+  });
+});

@@ -4,8 +4,10 @@ import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
-import { createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories } from '../sections/storage/index.js';
-import { adoPlatform, createSourcesService, githubPlatform, type SourcesService } from '../sections/sync/index.js';
+import type { Principal, Ulid } from '@prdash/contracts';
+import type { LiveDeps } from '../sections/service/index.js';
+import { createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
+import { POLL_KIND, adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
 
 /**
  * The Sources service for the development server and the e2e run: an in-memory database, the real GitHub and Azure DevOps
@@ -15,6 +17,9 @@ import { adoPlatform, createSourcesService, githubPlatform, type SourcesService 
  */
 export interface DevSources {
   service: SourcesService;
+  /** Sync status and Sync now, and the live channel, on the same database: a poll runs in this process, at once, when asked. */
+  sync: SyncHandlerDeps;
+  live: LiveDeps;
   /** Where the mock platforms are, for the add flow: type these. */
   urls: { github: string; ado: string };
   close(): Promise<void>;
@@ -53,19 +58,50 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const registry = createUnitOfWork(db);
   registerStorageRepositories(registry, { now: Date.now, ulid: () => `DEV${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` as never, localDay: () => new Date().toISOString().slice(0, 10) });
   const logs = createLoggerFactory({ destination: { write: () => undefined } });
+  const now = Date.now;
+  let counter = 0;
+  const ulid = (): Ulid => `DEV${now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase() as Ulid;
+  const credentials = { tokenSource: (src: { sourceId: string }) => ({ getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? MOCK_ADO_TOKEN : MOCK_GITHUB_TOKEN)) }) };
+  const connectors = { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] };
   const service = createSourcesService({
     stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
     unitOfWork: registry.forSection('sync'),
-    connectors: { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] },
+    connectors,
     platforms: [githubPlatform, adoPlatform],
-    credentials: { tokenSource: (src) => ({ getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? MOCK_ADO_TOKEN : MOCK_GITHUB_TOKEN)) }) },
+    credentials,
     ownerId: 'dev-owner',
-    now: Date.now,
+    now,
   });
+
+  // Sync, in this process: no worker and no job queue here, so Sync now runs the poll itself, in the background, and the queue the
+  // handlers see says whether one is running. The real service enqueues a job the worker leases (T018).
+  const stores = { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }), state: createSqliteSyncStateStore({ db }) };
+  const cycle = createCycle({
+    stores, unitOfWork: registry.unitOfWork(), connectors, credentials,
+    cache: createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
+    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), now, ulid,
+  });
+  const running = new Map<string, number>();
+  const aborter = new AbortController();
+  const queue = {
+    enqueue: (kind: string, _v: number, payload: unknown) => {
+      const { sourceId } = payload as PollPayload;
+      running.set(sourceId, now());
+      void cycle.run(sourceId, { trigger: 'manual', signal: aborter.signal }).catch(() => undefined).finally(() => running.delete(sourceId));
+      return Promise.resolve({ id: `dev-${kind}-${sourceId}`, created: true });
+    },
+    list: () => Promise.resolve([...running.keys()].map((sourceId) => ({ id: `dev-${sourceId}`, kind: POLL_KIND, state: 'running', payload: { sourceId, manual: true } }))),
+  } as unknown as Pick<JobQueueAdmin, 'enqueue' | 'list'>;
+  const principal: Principal = { id: 'dev-owner' as Ulid, kind: 'local' };
+  const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
+  const live: LiveDeps = { events: createSqliteEventLog({ db, now, ulid }), keysFor: liveKeysFor, pollMs: 100 };
   return {
     service,
+    sync,
+    live,
     urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
+      aborter.abort();
       await Promise.all(started.map((s) => s.close()));
       db.close();
     },
