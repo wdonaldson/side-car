@@ -38,7 +38,7 @@ test.describe('a place that no longer exists', () => {
     await expect(note(page, /no longer open/)).toHaveAttribute('role', 'status');
     await noSidewaysScroll(page);
     await shot(page, testInfo, 'place-closed-note');
-    await expectAccessible(page);
+    await expectAccessible(page, 'the note');
   });
 
   test('Dismiss removes the note and keeps the list', async ({ page }) => {
@@ -76,7 +76,7 @@ test.describe('a deep link to a PR the user cannot see', () => {
     await expect.poll(() => here(page)).toBe('#tab=focus');
     await noSidewaysScroll(page);
     await shot(page, testInfo, 'place-unseen-note');
-    await expectAccessible(page);
+    await expectAccessible(page, 'the note');
   });
 
   test('puts text from the address in the note as text, never as markup', async ({ page }) => {
