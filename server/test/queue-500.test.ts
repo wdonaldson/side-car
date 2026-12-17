@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
 import { createCacheQueuePort } from '../src/sections/ranking/adapters/cache-queue.js';
-import { createQueue, type Queue } from '../src/sections/ranking/domain/queue.js';
+import type { Queue } from '../src/sections/ranking/domain/queue.js';
+import { createQueue } from '../src/sections/ranking/test/views-support.js';
 import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
 
 // F02 T045 (AC-F02-5.1, #611): the queue's list on the real cache at 500 PRs. 500 open PRs of realistic size (30 files, 3 revisions,

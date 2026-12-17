@@ -2,7 +2,8 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS, createApiClient, type QueueViewId } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../../../app.js';
-import { DEFAULT_PAGE, MAX_PAGE, byRank, createQueue, matchesText, selectQueue, toItem, type QueueReadPort, type QueueRecord } from '../index.js';
+import { DEFAULT_PAGE, MAX_PAGE, byRank, matchesText, toItem, type QueueReadPort, type QueueRecord } from '../index.js';
+import { createQueue, selectQueue } from './views-support.js';
 
 // The Full queue read model (F02 T002): view selection, filters, ordering, paging and counts over what a read port hands
 // over. Hand-built records here; the 50-PR fixture adapter is T003.
@@ -201,9 +202,19 @@ describe('GET /api/v1/queue', () => {
     await app.close();
   });
 
-  it('refuses an unknown view or filter with a 400, and is read-only: any other method is a 404', async () => {
+  it('says a view that is not an enabled view criterion is not found (404), and a name that cannot be a view id is a 400', async () => {
     const { app } = await client([]);
-    for (const url of ['/api/v1/queue?view=everything', '/api/v1/queue?risk=extreme', '/api/v1/queue?nonsense=1', '/api/v1/queue?limit=ten']) {
+    for (const view of ['everything', 'view.custom.deleted-long-ago']) {
+      const res = await app.inject({ url: `/api/v1/queue?view=${view}`, cookies: { prdash_token: 't' } });
+      expect([res.statusCode, (res.json() as { error?: string }).error], view).toEqual([404, 'unknown-view']);
+    }
+    expect((await app.inject({ url: '/api/v1/queue?view=Not%20A%20View!', cookies: { prdash_token: 't' } })).statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('refuses an unknown filter with a 400, and is read-only: any other method is a 404', async () => {
+    const { app } = await client([]);
+    for (const url of ['/api/v1/queue?risk=extreme', '/api/v1/queue?nonsense=1', '/api/v1/queue?limit=ten']) {
       expect((await app.inject({ url, cookies: { prdash_token: 't' } })).statusCode, url).toBe(400);
     }
     for (const method of ['POST', 'PUT', 'DELETE'] as const) {

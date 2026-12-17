@@ -12,18 +12,9 @@
       "description": "I, or a team I am in, am a requested reviewer (including a re-request after a push) and have not responded since the last push.",
       "enabled": true,
       "when": {
-        "all": [
-          {
-            "fact": "reviewers.viewerRequested",
-            "op": "eq",
-            "value": true
-          },
-          {
-            "fact": "approvals.viewerApprovalStale",
-            "op": "eq",
-            "value": false
-          }
-        ]
+        "fact": "reviewers.viewerRequested",
+        "op": "eq",
+        "value": true
       },
       "then": {
         "section": "my-queue",
@@ -85,11 +76,9 @@
       "label": "My teams",
       "enabled": true,
       "when": {
-        "fact": "author.team",
-        "op": "in",
-        "value": {
-          "setting": "directory.myTeams"
-        }
+        "fact": "reviewers.teamRequested",
+        "op": "eq",
+        "value": true
       },
       "then": {
         "section": "my-queue",
@@ -114,6 +103,11 @@
           {
             "any": [
               {
+                "fact": "threads.unresolved",
+                "op": "gt",
+                "value": 0
+              },
+              {
                 "fact": "readiness.conflict",
                 "op": "eq",
                 "value": true
@@ -122,11 +116,6 @@
                 "fact": "checks.required",
                 "op": "eq",
                 "value": "failing"
-              },
-              {
-                "fact": "approvals.changesRequested",
-                "op": "eq",
-                "value": true
               }
             ]
           }

@@ -12,7 +12,7 @@ import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -111,7 +111,13 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
       now,
     });
-    const queue = createQueue({ port: queuePort, settings: (who) => readRankingSettings(settings.resolver, who) });
+    const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
+    const queue = createQueue({
+      port: queuePort,
+      settings: (who) => readRankingSettings(settings.resolver, who),
+      // The queue's views are the `view` criteria in force at Global, decided by the engine (F17 T015).
+      views: async (who) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion)),
+    });
     // Focus reads the same candidates as the queue, through the same draft setting, and the criteria in force at each PR's repository.
     const focus = createFocusService({
       candidates: queuePort,
