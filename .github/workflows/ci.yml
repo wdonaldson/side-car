@@ -1,9 +1,9 @@
-# The gate (AC of #19), on every pull request and every push to main:
-#   - `gate`: the static checks and unit tests (`npm run ci:core`) on Linux, macOS and Windows: path and line-ending
-#     bugs in the local server show up here;
-#   - `browser`: the Storybook story tests and the Playwright suites (phone 390, tablet 768, desktop 1440) in Chromium,
-#     Firefox and WebKit, Playwright's own engines (WebKit on macOS, the closest to Safari; no cloud service). Together
-#     they are `npm run ci` plus `npm run e2e`.
+# The gate (AC of #19), on every pull request and every push to main. The build is standardised on Chromium on Linux
+# (owner decision 2026-12-17): Firefox, WebKit, Windows and macOS defects are filed as `cross-browser` issues and fixed
+# in the cross-browser pass once the features are about 90% built; `cross-browser.yml` runs them by hand.
+#   - `gate`: the static checks and unit tests (`npm run ci:core`) on Linux;
+#   - `browser`: the Storybook story tests and the Playwright suites (phone 390, tablet 768, desktop 1440) in Chromium.
+#     Together they are `npm run ci` plus `npm run e2e`.
 # Heavy jobs (the timing budgets, visual snapshots) run only when the pull request carries the `approved-for-ci` label,
 # and on main. docs/practices/repo-and-ci-practices.md, sections 5 and 7.
 #
@@ -22,7 +22,8 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push supersedes an older run, on a pull request and on main alike: main's latest commit is the one that counts.
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -37,10 +38,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The one list of operating systems the gate runs on. macOS was removed on 2026-12-16 (owner decision: its
-        # runners queued for 15+ minutes on every PR); a full pass on a Mac is #260 and docs/known-issues.md.
-        # Change the list and the required checks together (docs/practices/repo-and-ci-practices.md, section 7).
-        os: [ubuntu-latest, windows-latest]
+        # Linux only: Windows and macOS run in cross-browser.yml (docs/known-issues.md). Change the list and the required
+        # checks together (docs/practices/repo-and-ci-practices.md, section 7).
+        os: [ubuntu-latest]
     steps:
       # Contract baselines and snapshots are compared as text: keep LF on Windows.
       - name: Keep LF line endings
@@ -70,20 +70,17 @@ jobs:
           # On main the diff is the push itself; on a pull request it is origin/main (the script's default).
           AFFECTED_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
 
-  # The browser matrix: story tests and e2e in each engine, on every pull request. One list: delete an entry to trim it
-  # (and its required check in the branch protection). All three run on Linux; WebKit on Linux is not Safari on macOS (#260).
+  # Story tests and e2e in Chromium. Firefox and WebKit run in cross-browser.yml. Change the list and the required checks
+  # together.
   browser:
     name: browser (${{ matrix.browser }})
     if: github.event.action != 'labeled' || github.event.label.name == 'approved-for-ci'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { browser: chromium, os: ubuntu-latest }
-          - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: ubuntu-latest }
+        browser: [chromium]
     env:
       PRDASH_E2E_BROWSERS: ${{ matrix.browser }}
     steps:
@@ -159,14 +156,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps chromium
       # Baselines are per platform and browser (web/visual/__screenshots__/<platform>/<browser>/). Linux ones are made
       # here, not on a developer's Mac: without them this job generates them and uploads them (commit them under
-      # linux/); with them it compares and fails on a difference.
+      # linux/); with them it compares and fails on a difference. Chromium only, like the rest of the build.
       - name: Compare, or generate, the Linux baselines
         shell: bash
         run: |
-          export PRDASH_E2E_BROWSERS=all
           if [ -d web/visual/__screenshots__/linux ]; then
             npm run test:visual
           else
