@@ -214,6 +214,15 @@ export function sourceConnectorContract(name: string, factory: ConnectorFactory)
         }
       });
 
+      it('reads change hints from a cursor: none after every update, and the same hints from the beginning of time', async (t) => {
+        if (fx.unfinished?.includes('changes') === true) t.skip();
+        const signal = new AbortController().signal;
+        const all = await collect(reads.changeSource(fx.src, [fx.scope]).poll(signal));
+        expect(await collect(reads.changeSource(fx.src, [fx.scope], Date.UTC(9999, 0, 1)).poll(signal))).toEqual([]);
+        const fromStart = await collect(reads.changeSource(fx.src, [fx.scope], 0).poll(signal));
+        for (const e of all) expect(fromStart.map((x) => x.eventKey), e.eventKey).toContain(e.eventKey);
+      });
+
       it('reads only the scopes it is given: none in, nothing out, and no write', async () => {
         const before = fx.writeCount?.() ?? 0;
         if (!todo('changes')) expect(await collect(reads.changeSource(fx.src, []).poll(new AbortController().signal))).toEqual([]);

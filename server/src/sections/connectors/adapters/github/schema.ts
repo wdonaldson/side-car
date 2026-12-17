@@ -35,3 +35,126 @@ export function parseResponse<S extends TSchema>(schema: S, what: string, value:
   const problems = [...Value.Errors(schema, value)].slice(0, 5).map((e) => `${e.path === '' ? '/' : e.path} ${e.message.toLowerCase()}`);
   throw new ConnectorFailure('unsupported', `GitHub answered ${what} in a form this app does not understand (${problems.join('; ')}). The server may be a version it does not support.`);
 }
+
+// ---- pull request reads (F01 T010) ----------------------------------------------------------------------------------
+
+const Nullable = <T extends TSchema>(t: T) => Type.Union([t, Type.Null()]);
+const Time = Str;
+const Actor = Type.Object({ login: Str, node_id: Str, type: Type.String() });
+const NullableActor = Nullable(Actor);
+
+export const PullResponse = Type.Object({
+  node_id: Str,
+  number: Type.Integer(),
+  state: Type.String(),
+  title: Type.String(),
+  body: Type.Optional(Nullable(Type.String())),
+  draft: Type.Optional(Type.Boolean()),
+  user: NullableActor,
+  created_at: Time,
+  updated_at: Time,
+  closed_at: Nullable(Type.String()),
+  merged_at: Type.Optional(Nullable(Type.String())),
+  merged: Type.Optional(Type.Boolean()),
+  mergeable: Type.Optional(Nullable(Type.Boolean())),
+  labels: Type.Array(Type.Object({ name: Type.String() })),
+  requested_reviewers: Type.Optional(Type.Array(Actor)),
+  requested_teams: Type.Optional(Type.Array(Type.Object({ slug: Str, node_id: Str }))),
+  head: Type.Object({ ref: Str, sha: Str }),
+  base: Type.Object({ ref: Str }),
+});
+
+export const ReviewList = Type.Array(
+  Type.Object({ user: NullableActor, state: Type.String(), submitted_at: Type.Optional(Nullable(Type.String())), commit_id: Type.Optional(Nullable(Type.String())) }),
+);
+export const FileList = Type.Array(
+  Type.Object({ filename: Str, status: Type.String(), additions: Type.Integer(), deletions: Type.Integer(), previous_filename: Type.Optional(Type.String()) }),
+);
+export const IssueCommentList = Type.Array(
+  Type.Object({ node_id: Str, user: NullableActor, body: Type.String(), created_at: Time, updated_at: Time }),
+);
+export const CheckRunsPage = Type.Object({
+  check_runs: Type.Array(
+    Type.Object({
+      name: Str,
+      status: Type.String(),
+      conclusion: Nullable(Type.String()),
+      html_url: Type.Optional(Nullable(Type.String())),
+      details_url: Type.Optional(Nullable(Type.String())),
+      started_at: Type.Optional(Nullable(Type.String())),
+      completed_at: Type.Optional(Nullable(Type.String())),
+    }),
+  ),
+});
+export const StatusPage = Type.Object({
+  statuses: Type.Array(Type.Object({ context: Str, state: Type.String(), target_url: Type.Optional(Nullable(Type.String())), created_at: Time })),
+});
+export const ProtectionResponse = Type.Object({
+  required_status_checks: Type.Optional(
+    Type.Object({ contexts: Type.Optional(Type.Array(Type.String())), checks: Type.Optional(Type.Array(Type.Object({ context: Str }))) }),
+  ),
+  required_pull_request_reviews: Type.Optional(Type.Object({ required_approving_review_count: Type.Optional(Type.Integer()), require_code_owner_reviews: Type.Optional(Type.Boolean()) })),
+  required_conversation_resolution: Type.Optional(Type.Object({ enabled: Type.Boolean() })),
+});
+export const RuleList = Type.Array(Type.Object({ type: Type.String(), parameters: Type.Optional(Type.Record(Type.String(), Type.Unknown())) }));
+
+export const SearchPage = Type.Object({
+  total_count: Type.Integer(),
+  incomplete_results: Type.Optional(Type.Boolean()),
+  items: Type.Array(Type.Object({ number: Type.Integer(), updated_at: Time, repository_url: Str, pull_request: Type.Optional(Type.Object({}, { additionalProperties: true })) })),
+});
+export const MyTeamList = Type.Array(Type.Object({ slug: Str, organization: Type.Object({ login: Str }) }));
+
+const GqlActor = Nullable(Type.Object({ __typename: Type.String(), login: Str, id: Type.Optional(Type.String()) }));
+const GqlComment = Type.Object({
+  id: Str,
+  author: GqlActor,
+  body: Type.String(),
+  createdAt: Time,
+  lastEditedAt: Type.Optional(Nullable(Type.String())),
+  replyTo: Type.Optional(Nullable(Type.Object({ id: Str }))),
+  originalCommit: Type.Optional(Nullable(Type.Object({ oid: Str }))),
+});
+export const GqlThread = Type.Object({
+  id: Str,
+  isResolved: Type.Boolean(),
+  isOutdated: Type.Boolean(),
+  path: Nullable(Type.String()),
+  line: Type.Optional(Nullable(Type.Integer())),
+  originalLine: Type.Optional(Nullable(Type.Integer())),
+  diffSide: Type.Optional(Nullable(Type.String())),
+  resolvedBy: Type.Optional(GqlActor),
+  comments: Type.Object({ totalCount: Type.Integer(), nodes: Type.Array(GqlComment) }),
+});
+export const GqlPrDetail = Type.Object({
+  repository: Nullable(
+    Type.Object({
+      pullRequest: Nullable(
+        Type.Object({
+          reviewThreads: Type.Object({
+            totalCount: Type.Integer(),
+            pageInfo: Type.Object({ hasNextPage: Type.Boolean(), endCursor: Nullable(Type.String()) }),
+            nodes: Type.Array(GqlThread),
+          }),
+          closingIssuesReferences: Type.Object({
+            nodes: Type.Array(
+              Type.Object({
+                number: Type.Integer(),
+                title: Type.String(),
+                state: Type.String(),
+                url: Type.Optional(Type.String()),
+                repository: Type.Object({ nameWithOwner: Str }),
+                labels: Type.Optional(Nullable(Type.Object({ nodes: Type.Array(Type.Object({ name: Type.String() })) }))),
+              }),
+            ),
+          }),
+          timelineItems: Type.Object({
+            nodes: Type.Array(Type.Object({ __typename: Type.String(), createdAt: Type.Optional(Type.String()), afterCommit: Type.Optional(Nullable(Type.Object({ oid: Str }))) })),
+          }),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const RepoInfo = Type.Object({ default_branch: Str });

@@ -5,9 +5,9 @@ import type { PrKey } from '@prdash/contracts';
 import { afterEach } from 'vitest';
 import { createGithubConnector } from '../adapters/github/connector.js';
 
-// F01 T008: the GitHub connector against the contract kit (ADR-0013), for the github.com layout and the Enterprise Server
-// layout of the mock GitHub. The parts that come with T010 (PR detail, change hints, involvement), T012 (ownership) and
-// F05 (writes) are declared unfinished until they land; the kit skips them by name.
+// F01 T008, T010: the GitHub connector against the contract kit (ADR-0013), for the github.com layout and the Enterprise Server
+// layout of the mock GitHub. The part that comes later (F05's writes) is declared unfinished until it lands;
+// the kit skips them by name.
 
 const open: MockGithub[] = [];
 afterEach(async () => {
@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 const CANARY = 'mock-token-canary-do-not-use-0000';
-const UNFINISHED = ['detail', 'changes', 'involvement', 'ownership', 'writes'] as const;
+const UNFINISHED = ['writes'] as const;
 
 for (const layout of ['github.com', 'ghes'] as const) {
   sourceConnectorContract(`GitHub connector, ${layout} layout`, async (): Promise<ConnectorUnderTest> => {

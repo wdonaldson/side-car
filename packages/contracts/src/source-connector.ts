@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '2.1.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '3.0.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
@@ -231,8 +231,12 @@ export interface ConnectorReads {
    * Hints, not facts: the events it yields are `pr.updated` with `eventKey` `upd:<prKey>:<updatedAt>` and a `prKey`, one per
    * PR that changed in the scopes since the poller's cursor. Sync fetches the detail and derives the real events itself
    * (one implementation for both platforms, ADR-0011). Only the scopes it is given are read.
+   *
+   * `since` is the poller's cursor, UTC ms of platform time: only PRs updated at or after it are hinted, in any state, oldest
+   * first, so a read cut short by a rate limit resumes from the last update it reached. Without it the scopes' open PRs are
+   * hinted (a first sync) and the events are marked `backfill`.
    */
-  changeSource(src: SourceRef, scopes: readonly string[]): ChangeSource;
+  changeSource(src: SourceRef, scopes: readonly string[], since?: number): ChangeSource;
   /** The PRs the user is involved in, with why, found by the platform's own searches. Only the scopes it is given are read. */
   involvement(src: SourceRef, scopes: readonly string[], signal: AbortSignal): AsyncIterable<InvolvementHit>;
   /** Rejects with a `ConnectorError` (`not-found`, `no-access`, `rate-limited`, ...). */

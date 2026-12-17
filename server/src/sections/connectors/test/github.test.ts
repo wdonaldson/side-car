@@ -267,16 +267,7 @@ describe('credentials and failures', () => {
   });
 });
 
-describe('the parts that come with later tasks, and posting', () => {
-  it('says unsupported for PR detail, change hints, involvement and ownership until T010 and T012, without a request', async () => {
-    const { reads, mock, src } = await start('ghes');
-    await expect(reads.getPrDetail('gh:x/a/b#1' as never)).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(reads.getOwnershipRules('a/b', 'main')).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(reads.involvement(src, ['gh:x/a/b'], new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(reads.changeSource(src, ['gh:x/a/b']).poll(new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
-    expect(mock.requestLog.list()).toEqual([]);
-  });
-
+describe('the part that comes later: posting', () => {
   it('refuses every write without a confirmed action, and with one says posting is not built yet: nothing is sent either way', async () => {
     const { made, mock } = await start('ghes');
     // The guard in actions/test/write-path.test.ts keeps the write port's name out of this file; the port is only reached, not named.
