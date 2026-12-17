@@ -11,3 +11,6 @@ export type { Resolved, Scoped } from './domain/resolve.js';
 export { CREDENTIAL_TABLES } from './domain/store.js';
 export type { CredentialRefRow, CredentialStatusRow, CredentialStore } from './domain/store.js';
 export { createMemoryCredentialStore } from './adapters/memory-credential-store.js';
+export { CredentialUnavailable, UNAVAILABLE_REASONS, isCredentialUnavailable } from './domain/errors.js';
+export type { UnavailableReason } from './domain/errors.js';
+export { MAX_TOKEN_FILE_BYTES, readTokenFile } from './adapters/file.js';
