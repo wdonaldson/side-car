@@ -11,7 +11,7 @@ import {
   type SourceConnector,
 } from '@prdash/contracts';
 import { createRegistry, type Registry } from '@prdash/core';
-import { createAdoConnector, createGithubConnector } from './sections/connectors/index.js';
+import { createAdoConnector, createGithubConnector, createNetworkFetch, networkFromEnv } from './sections/connectors/index.js';
 import { registerActivitySettings, registerHistorySettings } from './sections/activity/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
@@ -44,8 +44,11 @@ export async function createRegistrations(env: Env) {
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
   // The connectors are built without a log destination: they log nothing until a bin passes one (their errors reach the poll's own log).
-  add(connectors, createGithubConnector());
-  add(connectors, createAdoConnector());
+  // Behind a company network: an HTTPS proxy and a custom CA bundle from the environment, one dispatcher for both connectors. A proxy
+  // that is not a URL, or a CA bundle that cannot be read, stops the start with a message that names it.
+  const { fetch: networkFetch } = createNetworkFetch(networkFromEnv(env));
+  add(connectors, createGithubConnector({ fetch: networkFetch }));
+  add(connectors, createAdoConnector({ fetch: networkFetch }));
 
   // The mock engine is for development and tests only: it is imported, and registered, only when asked for.
   const choice = env['PRDASH_ENGINE'];
