@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { ApiError } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { SourcesPanel } from './SourcesPanel.js';
-import { ADO_SOURCE, GITHUB_SOURCE, NOW, UNREACHABLE_SOURCE, fakeSourcesApi } from './sources-fixtures.js';
+import { ADO_SOURCE, GITHUB_SOURCE, NOW, UNREACHABLE_SOURCE, fakeSourcesApi, withExclusion } from './sources-fixtures.js';
 
 // F01 T015: the Sources panel. Fictional data; the service is faked at the four routes.
 
@@ -179,5 +179,78 @@ describe('rediscover and remove', () => {
     await user.click(screen.getByRole('button', { name: 'Remove github.com and its cached data' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The service had a problem.');
     expect(card('github.com')).toBeInTheDocument();
+  });
+});
+
+describe('excluding what is not wanted', () => {
+  const ORG = 'gh:github.com/contoso';
+  const REPO = 'gh:github.com/contoso/web-app';
+  const row = (gh: ReturnType<typeof within>, name: string) => gh.getByText(name, { selector: '.sync-node__name' }).closest('.sync-node') as HTMLElement;
+
+  it('has a button per readable node that says what it will do, and none where the credential has no access', async () => {
+    show();
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    for (const name of ['contoso', 'web-app', 'billing-api', 'old-tools']) expect(gh.getByRole('button', { name: `Exclude ${name}` })).toHaveAttribute('aria-pressed', 'false');
+    expect(gh.queryByRole('button', { name: /acme-sso/ })).toBeNull();
+    expect(within(card('contoso')).queryByRole('button', { name: /Payroll/ })).toBeNull();
+  });
+
+  it('excludes a repo, says so, and includes it again', async () => {
+    const api = show();
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    await userEvent.click(gh.getByRole('button', { name: 'Exclude web-app' }));
+    expect(api.excluded).toEqual([{ id: 'gh:github.com', key: REPO, excluded: true }]);
+    expect(await gh.findByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(row(gh, 'web-app')).getByText('Excluded')).toBeInTheDocument();
+    expect(gh.getByRole('button', { name: 'Exclude billing-api' })).toBeInTheDocument();
+
+    await userEvent.click(gh.getByRole('button', { name: 'Include web-app' }));
+    expect(await gh.findByRole('button', { name: 'Exclude web-app' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(row(gh, 'web-app')).queryByText('Excluded')).toBeNull();
+    expect(api.excluded[1]).toEqual({ id: 'gh:github.com', key: REPO, excluded: false });
+  });
+
+  it('shows the repos under an excluded organisation as excluded by it, in words', async () => {
+    const api = show();
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    await userEvent.click(gh.getByRole('button', { name: 'Exclude contoso' }));
+    await waitFor(() => expect(within(row(gh, 'web-app')).getByText('Excluded by contoso')).toBeInTheDocument());
+    expect(within(row(gh, 'billing-api')).getByText('Excluded by contoso')).toBeInTheDocument();
+    expect(within(row(gh, 'contoso')).getByText('Excluded')).toBeInTheDocument();
+    expect(api.excluded).toHaveLength(1);
+    expect(gh.getByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says a repo included again under an excluded organisation was included here', async () => {
+    const source = withExclusion(GITHUB_SOURCE, ORG, true);
+    const own = { ...source, nodes: source.nodes.map((n) => (n.key === REPO ? { ...n, exclusion: { excluded: false, own: true } } : n)) };
+    show({ sources: [own, ADO_SOURCE] });
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    expect(within(row(gh, 'web-app')).getByText('Included here')).toBeInTheDocument();
+    expect(gh.getByRole('button', { name: 'Exclude web-app' })).toBeInTheDocument();
+    expect(within(row(gh, 'billing-api')).getByText('Excluded by contoso')).toBeInTheDocument();
+  });
+
+  it('names a source or Settings as the origin when the exclusion comes from there', async () => {
+    const source = { ...GITHUB_SOURCE, nodes: GITHUB_SOURCE.nodes.map((n) => (n.key === REPO ? { ...n, exclusion: { excluded: true, own: false, by: { key: 'gh:github.com', name: 'github.com', level: 'source' as const } } } : n.key === 'gh:github.com/contoso/billing-api' ? { ...n, exclusion: { excluded: true, own: false, by: { key: 'global', name: 'your settings', level: 'global' as const } } } : n)) };
+    show({ sources: [source] });
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    expect(within(row(gh, 'web-app')).getByText('Excluded by github.com')).toBeInTheDocument();
+    expect(within(row(gh, 'billing-api')).getByText('Excluded by your settings')).toBeInTheDocument();
+  });
+
+  it('keeps the node as it was and says why when the service refuses', async () => {
+    show({ failExclude: new ApiError(502, 'unreachable', 'The service could not save that.') });
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    await userEvent.click(gh.getByRole('button', { name: 'Exclude web-app' }));
+    expect(await gh.findByRole('alert')).toHaveTextContent('The service could not save that.');
+    expect(gh.getByRole('button', { name: 'Exclude web-app' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('announces the change for a screen reader', async () => {
+    show();
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    await userEvent.click(gh.getByRole('button', { name: 'Exclude web-app' }));
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent).join(' ')).toMatch(/Excluded web-app: sync no longer reads it/));
   });
 });

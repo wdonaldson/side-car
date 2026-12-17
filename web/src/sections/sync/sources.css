@@ -191,6 +191,31 @@
   font-size: var(--font-size-small);
 }
 
+/* What the node says of being left out of sync, and the button that changes it. The state is words first: colour only adds to it. */
+.sync-node__state {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.sync-node__state[data-excluded] {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.sync-node__toggle {
+  margin-inline-start: auto;
+  min-inline-size: var(--target);
+  min-block-size: var(--target);
+}
+
+.sync-node__toggle[aria-pressed='true'] {
+  border-color: var(--line);
+}
+
+.sync-node--own {
+  justify-content: flex-end;
+}
+
 .sync-actions {
   display: flex;
   flex-wrap: wrap;

@@ -247,6 +247,17 @@ export const ScopeNodeView = Type.Object(
     name: Type.String(),
     access: Type.Union([Type.Literal('ok'), Type.Literal('no-access'), Type.Literal('sso-required')]),
     archived: Type.Boolean(),
+    /** Whether sync leaves this node alone, and why: set on the node itself, or inherited from the org, source or settings above it. */
+    exclusion: Type.Object(
+      {
+        excluded: Type.Boolean(),
+        /** True when the value is set on this node itself. */
+        own: Type.Boolean(),
+        /** Where an inherited value comes from. */
+        by: Type.Optional(Type.Object({ key: Type.String(), name: Type.String(), level: Type.Union([Type.Literal('source'), Type.Literal('org'), Type.Literal('repo'), Type.Literal('global')]) }, { additionalProperties: false })),
+      },
+      { additionalProperties: false },
+    ),
   },
   { additionalProperties: false },
 );
@@ -302,6 +313,13 @@ export type AddSourceRequest = Static<typeof AddSourceRequest>;
 
 export const SourceIdRequest = Type.Object({ id: Type.String({ minLength: 1 }) }, { additionalProperties: false });
 export type SourceIdRequest = Static<typeof SourceIdRequest>;
+
+/** Excludes or includes one organisation, project or repository of a source (`key` is the node's key). The reply is the source as it now stands. */
+export const SetExclusionRequest = Type.Object(
+  { id: Type.String({ minLength: 1 }), key: Type.String({ minLength: 1 }), excluded: Type.Boolean() },
+  { additionalProperties: false },
+);
+export type SetExclusionRequest = Static<typeof SetExclusionRequest>;
 
 export const RemoveSourceResponse = Type.Object({ removed: Type.Literal(true) }, { additionalProperties: false });
 export type RemoveSourceResponse = Static<typeof RemoveSourceResponse>;
@@ -595,6 +613,7 @@ export const routes = {
   addSource: route('POST', `${API_PREFIX}/sources`, AddSourceRequest, SourceView),
   rediscoverSource: route('POST', `${API_PREFIX}/sources/rediscover`, SourceIdRequest, SourceView),
   removeSource: route('POST', `${API_PREFIX}/sources/remove`, SourceIdRequest, RemoveSourceResponse),
+  setExclusion: route('POST', `${API_PREFIX}/sources/exclusion`, SetExclusionRequest, SourceView),
   syncStatus: route('GET', `${API_PREFIX}/sync/status`, undefined, SyncStatusResponse),
   syncNow: route('POST', `${API_PREFIX}/sync/now`, SyncNowRequest, SyncNowResponse),
   directory: route('GET', `${API_PREFIX}/directory`, undefined, DirectoryResponse),
