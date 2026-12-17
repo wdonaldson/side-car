@@ -18,3 +18,4 @@ export type { AdoConnectorOptions } from './adapters/ado/connector.js';
 export { matchPathPolicies } from './domain/path-policy.js';
 export { createNetworkFetch, describeNetwork, isDirect, networkFromEnv } from './adapters/http.js';
 export type { NetworkConfig, NetworkFetch } from './adapters/http.js';
+export { webUrlOf } from './domain/web-url.js';
