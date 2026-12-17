@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.0.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.1.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
@@ -189,6 +189,14 @@ export interface IdentityDto {
   displayName?: string;
   /** False when the credential cannot read team or group membership: the directory says what degrades. */
   groupsReadable?: boolean;
+  /**
+   * What the credential may do, by the platform's own names (`repo`, `read:org`), when the platform says. Names only,
+   * never a value from the credential. Absent when the platform does not report them (a fine-grained token, Azure DevOps):
+   * absent means unknown, not none. F12 shows these and warns when one a source needs is missing.
+   */
+  scopes?: readonly string[];
+  /** When the credential stops working, in epoch milliseconds, when the platform says. Absent means unknown, not never. */
+  tokenExpiresAt?: number;
 }
 
 export interface TeamDto {

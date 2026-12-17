@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
 import { createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
-import { adoPlatform, createSourcesService, githubPlatform, type SourceCredentials } from '../src/sections/sync/index.js';
+import { createMemorySettingsStore, createSettings, createSettingsRegistry } from '../src/sections/settings/index.js';
+import { SYNC_KEYS, adoPlatform, createExclusions, createScopeNodeTree, createSourcesService, githubPlatform, registerSyncSettings, type SourceCredentials } from '../src/sections/sync/index.js';
 
 // F01 T013 over the wire: the Sources routes, with the real GitHub connector against the mock GitHub (Enterprise Server layout,
 // so the mock's own address is the host). Add, list, rediscover and remove, and that nothing in a reply or the database is a token.
@@ -23,6 +24,7 @@ let adoMock: MockAdo | undefined;
 let db: Db;
 let app: FastifyInstance;
 let hasCredential = true;
+let settings: ReturnType<typeof createSettings>;
 let adoBase = '';
 let now = Date.UTC(2026, 2, 2, 10);
 
@@ -45,10 +47,17 @@ async function start(s: unknown = scenario(), withAdo = false): Promise<string> 
   const credentials: SourceCredentials = {
     tokenSource: (src) => (hasCredential ? { getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? ADO_TOKEN : TOKEN)) } : undefined),
   };
+  const sourceStore = createSqliteSourceStore({ db });
+  const registryOfSettings = createSettingsRegistry();
+  registerSyncSettings(registryOfSettings);
+  const me = { id: OWNER as never, kind: 'local' as const };
+  settings = createSettings({ registry: registryOfSettings, store: createMemorySettingsStore(), tree: createScopeNodeTree({ sources: sourceStore, ownerId: OWNER }), clock: { now: () => now, localDay: () => '2026-03-02' }, ids: { ulid: () => `S${now}${Math.random()}` as never } });
+  const exclusions = createExclusions({ settings, principal: me, sources: sourceStore });
   app = await buildApp({
     token: 'launch-token-0123456789',
     webRoot: '/nonexistent-web-root',
     sources: {
+      exclusions,
       sources: createSourcesService({
         stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
         unitOfWork: registry.forSection('sync'),
@@ -123,6 +132,40 @@ describe('Settings → Sources routes', () => {
     const repo = added.nodes.find((n) => n.name === 'web-app');
     expect(repo?.parent).toBe(`${added.id}/contoso`);
     expect(repo?.key).toBe(`${added.id}/contoso/web-app`);
+  });
+
+  it('says on every node whether sync leaves it alone, and excludes and includes one at a time @AC-F01-4.1', async () => {
+    const url = await start();
+    const api = client();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    expect(added.nodes.every((n) => n.exclusion.excluded === false && n.exclusion.own === false && n.exclusion.by === undefined)).toBe(true);
+
+    const org = added.nodes.find((n) => n.level === 'org' && n.name === 'contoso');
+    const repo = added.nodes.find((n) => n.name === 'web-app');
+    const other = added.nodes.find((n) => n.name === 'billing-api');
+    const out = await api.setExclusion({ id: added.id, key: org?.key as string, excluded: true });
+    const byKey = (s: SourceView, key: string) => s.nodes.find((n) => n.key === key)?.exclusion;
+    expect(byKey(out, org?.key as string)).toEqual({ excluded: true, own: true });
+    expect(byKey(out, repo?.key as string)).toEqual({ excluded: true, own: false, by: { key: org?.key, name: 'contoso', level: 'org' } });
+
+    const back = await api.setExclusion({ id: added.id, key: repo?.key as string, excluded: false });
+    expect(byKey(back, repo?.key as string)).toEqual({ excluded: false, own: true });
+    expect(byKey(back, other?.key as string)?.excluded).toBe(true);
+    // The list a later read gets says the same, and the sync setting holds it.
+    expect(byKey((await api.sources()).sources[0] as SourceView, repo?.key as string)).toEqual({ excluded: false, own: true });
+    expect((await settings.resolver.get<boolean>(SYNC_KEYS.excluded, { level: 'org', key: org?.key as string }, { id: OWNER as never, kind: 'local' })).value).toBe(true);
+
+    const cleared = await api.setExclusion({ id: added.id, key: org?.key as string, excluded: false });
+    expect(byKey(cleared, org?.key as string)).toEqual({ excluded: false, own: false });
+  });
+
+  it('refuses to exclude something that is not under the source, and a body the schema does not allow', async () => {
+    const url = await start();
+    const api = client();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    await expect(api.setExclusion({ id: added.id, key: 'gh:elsewhere/org/repo', excluded: true })).rejects.toMatchObject({ status: 404 });
+    await expect(api.setExclusion({ id: 'gh:nope', key: added.nodes[0]?.key as string, excluded: true })).rejects.toMatchObject({ status: 404 });
+    await expect(api.setExclusion({ id: added.id, key: added.nodes[0]?.key as string, excluded: 'yes' } as never)).rejects.toMatchObject({ status: 400 });
   });
 
   it('refuses the same host twice, a body the schema does not allow, and a source with no credential', async () => {
