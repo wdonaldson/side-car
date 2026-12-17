@@ -388,8 +388,27 @@ export const DirectorySuggestion = Type.Object(
 );
 export type DirectorySuggestion = Static<typeof DirectorySuggestion>;
 
+/** One feature that works less well because the credential cannot read groups: what it is, how it degrades, and what would fix it. */
+export const DirectoryDegradation = Type.Object(
+  {
+    feature: Type.Union([Type.Literal('team-review-requests'), Type.Literal('codeowners-teams'), Type.Literal('load-by-team')]),
+    title: Type.String(),
+    effect: Type.String(),
+    fix: Type.String(),
+  },
+  { additionalProperties: false },
+);
+export type DirectoryDegradation = Static<typeof DirectoryDegradation>;
+
+/** A connected source, and what its credential cannot do. `groupsReadable` is left out when the platform did not say; then nothing is claimed. */
+export const DirectorySource = Type.Object(
+  { id: Type.String(), name: Type.String(), groupsReadable: Type.Optional(Type.Boolean()), degraded: Type.Array(DirectoryDegradation) },
+  { additionalProperties: false },
+);
+export type DirectorySource = Static<typeof DirectorySource>;
+
 export const DirectoryResponse = Type.Object(
-  { accounts: Type.Array(DirectoryAccount), people: Type.Array(DirectoryPerson), suggestions: Type.Array(DirectorySuggestion) },
+  { sources: Type.Array(DirectorySource), accounts: Type.Array(DirectoryAccount), people: Type.Array(DirectoryPerson), suggestions: Type.Array(DirectorySuggestion) },
   { additionalProperties: false },
 );
 export type DirectoryResponse = Static<typeof DirectoryResponse>;

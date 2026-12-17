@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
-import { createIdentityBuilder, createLinkingService } from '../src/sections/directory/index.js';
+import { createIdentityBuilder, createLinkingService, directoryView } from '../src/sections/directory/index.js';
 import { createSqliteDirectoryStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { adoPlatform, createIdentityReader, createSourcesService, githubPlatform } from '../src/sections/sync/index.js';
 
@@ -50,14 +50,21 @@ async function boot(adoToken = 'mock-ado-pat-priya', tweak: (s: any) => void = (
   await service.add({ platform: 'github', edition: 'ghes', url: ghUrl });
   await service.add({ platform: 'ado', edition: 'ado-services', url: `${adoUrl}/contoso` });
   const store = createSqliteDirectoryStore(db);
-  const builder = createIdentityBuilder({ store, reader: createIdentityReader({ stores: { sources, identities } }), ownerId: OWNER, ulid });
+  const reader = createIdentityReader({ stores: { sources, identities } });
+  const builder = createIdentityBuilder({ store, reader, ownerId: OWNER, ulid });
   const linking = createLinkingService({ store, ownerId: OWNER, ulid, now: () => T0 });
   refresh = () => builder.refresh();
   autoLink = () => linking.autoLink();
   app = await buildApp({
     token: 'launch-token-0123456789',
     webRoot: '/nonexistent-web-root',
-    directory: { service: linking, sourceNames: async () => new Map((await sources.list(OWNER)).map((s) => [s.id, s.displayName])) },
+    directory: {
+      service: linking,
+      sources: async () => {
+        const seen = await reader.read(OWNER);
+        return (await sources.list(OWNER)).map((s) => ({ id: s.id, name: s.displayName, platform: s.platform, groupsReadable: seen.find((i) => i.source.id === s.id)?.identity.groupsReadable ?? null }));
+      },
+    },
   });
 }
 
@@ -145,5 +152,27 @@ describe('two accounts that do not share a verified email', () => {
     expect(result.status).toBe(200);
     expect(result.body.people).toHaveLength(1);
     expect(await createSqliteDirectoryStore(db).links(OWNER)).toMatchObject([{ linkKind: 'user' }, { linkKind: 'user' }]);
+  });
+});
+
+describe('a credential that cannot read groups', () => {
+  it('says which features degrade and how, per source, and nothing for a source that can @AC-F01-6.3', async () => {
+    // Priya's GitHub token has no read:org scope; her Azure DevOps token can read the Graph.
+    await boot('mock-ado-pat-priya', (s) => { s.tokens[0].scopes = ['repo', 'user:email']; });
+    await refresh();
+    const view = await get();
+    const gh = view.sources.find((s) => s.id.startsWith('gh'));
+    const adoSource = view.sources.find((s) => s.id.startsWith('ado'));
+    expect(view.sources).toHaveLength(2);
+    expect(gh?.groupsReadable).toBe(false);
+    expect(gh?.degraded.map((d) => d.feature)).toEqual(['team-review-requests', 'codeowners-teams', 'load-by-team']);
+    expect(gh?.degraded[0]?.fix).toMatch(/read:org/);
+    expect(adoSource?.degraded).toEqual([]);
+  });
+
+  it('claims nothing when the platform did not say @AC-F01-6.3', () => {
+    // A fine-grained token, or an edition without a Graph, leaves the question open: the source is listed, with no claim.
+    const view = directoryView({ accounts: [], people: [], suggestions: [] }, [{ id: 'gh:1', name: 'GitHub', platform: 'github', groupsReadable: null }]);
+    expect(view.sources).toEqual([{ id: 'gh:1', name: 'GitHub', degraded: [] }]);
   });
 });
