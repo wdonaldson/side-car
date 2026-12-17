@@ -25,7 +25,7 @@ try {
     logs: rotating.factory,
     about: { sources: connectors.list(), engines: engines.list() },
     appVersion: APP_VERSION,
-    compose: serviceCompose({ settingKeys, now: Date.now }),
+    compose: serviceCompose({ settingKeys, connectors, env: process.env, now: Date.now }),
   });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;

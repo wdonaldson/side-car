@@ -65,7 +65,7 @@ As a contributor adding a platform, engine, rule, signal, criterion, reason, cha
 - **AC-F00-2.1** **Given** the nine extension points above, **when** the contracts are published, **then** each has a versioned interface, a registry, a reference implementation and a contract test suite in the repo.
 - **AC-F00-2.2** **Given** a sample "fake platform" connector in the test tree, **when** it is registered, **then** its PRs appear in the queue and Focus with no code changed outside the connector and its registration.
 - **AC-F00-2.3** **Given** a sample review engine and a sample urgency criterion, **when** each is registered, **then** it runs through the same path as the built-in ones and its contract suite passes.
-- **AC-F00-2.4** **Given** a contract changes incompatibly, **when** its version is not bumped, **then** CI fails.
+- **AC-F00-2.4** **Given** a contract changes incompatibly, **when** its version is not bumped, **then** CI fails. Until v0.1 is released this applies to data schemas only; an internal code contract needs an updated baseline but no version bump (owner, 2026-12-17).
 - **AC-F00-2.5** **Given** views, urgency criteria, auto-review triggers and bulk pre-filters, **when** designed, **then** they are data evaluated by one criteria engine over a documented fact catalogue (F17); adding a fact is the code extension point, and safety floors stay in code.
 
 ---
