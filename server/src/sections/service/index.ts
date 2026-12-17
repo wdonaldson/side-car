@@ -5,3 +5,4 @@ export { LAUNCH_PARAM, LAUNCH_TTL_MS, createLaunchVerifier, issueLaunchCode, lau
 export type { LaunchVerifier } from './launch-code.js';
 export { registerLive } from './live.js';
 export type { LiveDeps } from './live.js';
+export { isPaused } from './pause.js';

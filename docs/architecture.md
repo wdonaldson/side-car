@@ -251,7 +251,7 @@ Each is a versioned contract with a registry, a reference implementation and a c
 | PR content steering the agent | Read, Grep, Glob only; no Bash, web or MCP; repo hooks and config not loaded; prompt fences PR text; canary gate | `agent-runner`, [ADR-0016](adr/0016-agent-sandbox-hardening.md) |
 | Agent touching the user's work | Detached worktree under the worktree root; `cwd` check; clone snapshot before and after | `workspace`, [ADR-0003](adr/0003-claude-p-in-worktrees.md) |
 | Billing or credential switching silently | Child env from an allowlist; billing source recorded; breaker on change; no credential fallback | `agent-runner`, [ADR-0009](adr/0009-background-operations-lifecycle.md), [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
-| Runaway cost or load | Estimate, reserve and settle; caps as ceilings; Pause all; battery and metered pause | [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
+| Runaway cost or load | Estimate, reserve and settle; caps as ceilings; Pause all | [ADR-0015](adr/0015-agent-cost-ledger-and-budgets.md) |
 | PAT files with loose permissions | Warn when readable by group or others | `credentials` |
 
 The full STRIDE threat model, with a control and a test id per threat and the structural controls for principles IV and V, is in the [threat model](security/threat-model.md); `npm run check:docs` checks it.

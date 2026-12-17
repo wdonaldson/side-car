@@ -168,6 +168,14 @@ describe('events and Activity (T021) @AC-F12-4.2', () => {
     },
   );
 
+  it('a credential that is both expiring and refused gets both entries, each once a day', async () => {
+    const r = rig();
+    const { credential } = await r.service.create(token({ expiresAt: T0 + 2 * DAY_MS }));
+    await r.service.recordStatus(credential.id, { lastTestAt: T0, lastResult: 'rejected', lastResultDetail: 'The platform rejected this credential.' });
+    await r.service.list();
+    expect(r.activity.map((x) => x.event).sort()).toEqual(['expiring', 'failed']);
+  });
+
   it('says nothing for a Test that works', async () => {
     const r = rig();
     const { credential } = await r.service.create(token());
