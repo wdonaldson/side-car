@@ -106,7 +106,7 @@ export const RediscoverFailed: Story = {
 export const ExcludedRepo: Story = {
   args: { api: fakeSourcesApi({ sources: [withExclusion(GITHUB_SOURCE, REPO, true), ADO_SOURCE] }) },
   play: async ({ canvasElement }) => {
-    const c = within(canvasElement);
+    const c = within(await within(canvasElement).findByRole('listitem', { name: 'github.com' }));
     await expect(await c.findByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
     await expect(c.getByText('Excluded')).toBeInTheDocument();
     await expect(c.getByRole('button', { name: 'Exclude billing-api' })).toBeInTheDocument();
