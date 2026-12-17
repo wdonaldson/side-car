@@ -1,0 +1,278 @@
+/* The Focus screen's parts (F03). Tokens only (web/src/theme/tokens.css); every size is fluid so it fits 390, 768 and 1440. */
+.focus-muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.focus-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.focus-section-title {
+  margin: 0;
+  font-size: inherit;
+}
+
+.focus-section-title__count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* ---- Reason tiles ---- */
+.focus-tiles__sentinel {
+  block-size: 1px;
+}
+
+.focus-tiles {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--surface);
+}
+
+.focus-tiles__row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.focus-tile-item {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.focus-tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'icon label'
+    'count count';
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.focus-tile:hover {
+  background: var(--hover);
+}
+
+.focus-tile[aria-pressed='true'] {
+  border-color: var(--selection-line);
+  background: var(--selection);
+  font-weight: 700;
+}
+
+.focus-tile:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 1px;
+}
+
+.focus-tile__count {
+  grid-area: count;
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+/* A slim row once the list has scrolled: one line, the count beside the label. */
+.focus-tiles[data-slim] .focus-tile {
+  grid-template-areas: 'icon label count';
+  grid-template-columns: auto 1fr auto;
+}
+
+.focus-tiles[data-slim] .focus-tile__count {
+  font-size: inherit;
+}
+
+.focus-tiles[data-slim] .focus-tiles__note {
+  display: none;
+}
+
+.focus-tiles__note {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---- Critical ---- */
+.focus-critical {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.focus-critical__warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--warning);
+  border-radius: var(--radius-1);
+  background: var(--warning-bg);
+}
+
+.focus-critical__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.focus-critical-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--danger);
+  border-radius: var(--radius-1);
+  background: var(--danger-bg);
+}
+
+.focus-critical-row__main {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.focus-critical-row__title {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.focus-critical-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---- Card ---- */
+.focus-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+}
+
+.focus-card[data-selected] {
+  border-color: var(--selection-line);
+  background: var(--selection);
+}
+
+.focus-card__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.focus-card__title {
+  min-block-size: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.focus-card__title:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 1px;
+}
+
+.focus-card__hidden,
+.focus-card__ai {
+  margin: 0;
+}
+
+.focus-card__ai {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+}
+
+.focus-reasons,
+.focus-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.focus-detail {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.focus-detail p {
+  margin: 0;
+}
+
+.focus-detail__label {
+  color: var(--ai);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.focus-detail__quote {
+  display: -webkit-box;
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--space-1) solid var(--line);
+  overflow: hidden;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.focus-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.focus-card__actions [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
