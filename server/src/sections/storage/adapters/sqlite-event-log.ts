@@ -1,7 +1,7 @@
 import type { ChangeEvent } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
 import { assertEvent, type EventLogDeps, type EventLogStore } from '../domain/event-log.js';
-import { asPromise } from './as-promise.js';
+import { promisified, type Sync } from './as-promise.js';
 
 interface Raw {
   seq: number; id: string; source_id: string; event_key: string; kind: string; pr_key: string | null;
@@ -24,6 +24,11 @@ const SEQ_KEY = 'change_event.last_seq';
  * underneath, so an append made on the job queue's connection inside its transaction becomes part of it.
  */
 export function createSqliteEventLog(deps: EventLogDeps & { db: Database.Database }): EventLogStore {
+  return promisified<EventLogStore>(createSqliteEventLogTx(deps));
+}
+
+/** The same log, synchronous: what a unit of work hands out, so an append joins the unit's transaction. */
+export function createSqliteEventLogTx(deps: EventLogDeps & { db: Database.Database }): Sync<EventLogStore> {
   const { db } = deps;
   const readCounter = db.prepare('SELECT value FROM meta WHERE key = ?');
   const maxSeq = db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM change_event');
@@ -61,21 +66,19 @@ export function createSqliteEventLog(deps: EventLogDeps & { db: Database.Databas
   });
 
   return {
-    append: (batch) => asPromise(() => append(batch)),
-    readAfter: (seq, limit) => asPromise(() => (readAfter.all(seq, Math.max(0, Math.floor(limit))) as Raw[]).map(toEvent)),
-    lastSeq: () => asPromise(last),
-    cursor: (name) => asPromise(() => (getCursor.get(name) as { seq: number } | undefined)?.seq ?? 0),
-    advance: (name, seq) =>
-      asPromise(() => {
-        if (seq > last()) throw new RangeError(`cursor ${name}: seq ${seq} is past the end of the log (${last()})`);
-        const now = (getCursor.get(name) as { seq: number } | undefined)?.seq ?? 0;
-        if (seq > now) setCursor.run(name, seq, deps.now());
-      }),
-    reset: (name, seq) =>
-      asPromise(() => {
-        if (!Number.isInteger(seq) || seq < 0 || seq > last()) throw new RangeError(`cursor ${name}: seq ${seq} is outside 0..${last()}`);
-        setCursor.run(name, seq, deps.now());
-      }),
-    prune: (before) => asPromise(() => prune.run(before).changes),
+    append: (batch) => append(batch),
+    readAfter: (seq, limit) => (readAfter.all(seq, Math.max(0, Math.floor(limit))) as Raw[]).map(toEvent),
+    lastSeq: () => last(),
+    cursor: (name) => (getCursor.get(name) as { seq: number } | undefined)?.seq ?? 0,
+    advance: (name, seq) => {
+      if (seq > last()) throw new RangeError(`cursor ${name}: seq ${seq} is past the end of the log (${last()})`);
+      const now = (getCursor.get(name) as { seq: number } | undefined)?.seq ?? 0;
+      if (seq > now) setCursor.run(name, seq, deps.now());
+    },
+    reset: (name, seq) => {
+      if (!Number.isInteger(seq) || seq < 0 || seq > last()) throw new RangeError(`cursor ${name}: seq ${seq} is outside 0..${last()}`);
+      setCursor.run(name, seq, deps.now());
+    },
+    prune: (before) => prune.run(before).changes,
   };
 }

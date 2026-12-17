@@ -244,7 +244,7 @@ Work that runs with no UI open has its own lifecycle ([ADR-0009](../../docs/adr/
 | Settings key | code | [settings.ts](../../packages/contracts/src/settings.ts) | `settings` | every section's keys |
 | Fact provider | code (new) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | providers in sync, facts, directory, conversations, metrics, review, agent-runner |
 | Criteria operator | code (new) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | `eq` … `countFiles` |
-| Urgency criterion | data kind `urgency` (+ code `SystemAlertSource`) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | the ten built-in criteria in `packs/builtin.json`; credential expiry, worker down, canary failed |
+| Urgency criterion | data kind `urgency` (+ code `SystemAlertSource`) | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | the nine urgency criteria in `packs/builtin.json`, plus the credential-expiry system alert; worker down, canary failed |
 | Auto-review rule | data kind `auto-review` | [criteria.ts](../../packages/contracts/src/criteria.ts) | `criteria` | the five seeded rules |
 | Theme and brand pack | data (JSON Schema) | [theme-pack.ts](../../packages/contracts/src/theme-pack.ts) | `theming` | Light, Dark, a sample client pack |
 

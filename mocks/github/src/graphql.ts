@@ -1,9 +1,9 @@
 import type { World, WorldPr, WorldRepo } from './world.js';
 
 /**
- * The one GraphQL query shape the mock answers: a PR's review threads
- * (`repository { pullRequest { reviewThreads { nodes comments } } }`), paged with `first` and `after`.
- * Any other operation is a loud 501 naming it, so a connector that needs more fails a test
+ * The GraphQL the mock answers: one PR's `repository { pullRequest { ... } }` with whichever of these the query names,
+ * `reviewThreads` (paged with `first` and `after`), `closingIssuesReferences`, `timelineItems` (force pushes of the head
+ * branch), plus `rateLimit`. Any other operation is a loud 501 naming it, so a connector that needs more fails a test
  * instead of silently getting nothing.
  */
 
@@ -17,6 +17,12 @@ const decode = (c: unknown): number => {
 };
 
 interface Thread { root: WorldPr['reviewComments'][number]; comments: WorldPr['reviewComments'] }
+
+/** A comment's author as the GraphQL `Actor` the connector reads: its type, login and node id (the same id REST gives). */
+function actor(world: World, login: string): Record<string, unknown> {
+  const u = world.users.get(login);
+  return { __typename: u?.type ?? 'User', login, id: `U_${u?.id ?? 0}` };
+}
 
 function threadsOf(pr: WorldPr): Thread[] {
   const byId = new Map(pr.reviewComments.map((c) => [c.id, c]));
@@ -63,13 +69,13 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
 
   if (isMutation(b) && mutation !== undefined) return setResolved(world, query, b.variables ?? {}, login, mutation === 'resolveReviewThread', now);
 
-  if (isMutation(b) || !/\breviewThreads\b/.test(query)) {
+  if (isMutation(b) || !/\b(reviewThreads|closingIssuesReferences|timelineItems)\b/.test(query)) {
     const name = OPERATION.exec(query)?.[1] ?? 'anonymous';
     return {
       status: 501,
       body: {
         message: `Mock GitHub does not implement GraphQL operation "${name}"`,
-        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only the review threads query and the resolveReviewThread and unresolveReviewThread mutations are served.` }],
+        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only a pull request's review threads, closing issues and timeline, and the resolveReviewThread and unresolveReviewThread mutations are served.` }],
       },
     };
   }
@@ -84,48 +90,62 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
     return { status: 200, body: { data: { repository: { pullRequest: null } }, errors: [{ type: 'NOT_FOUND', path: ['repository', 'pullRequest'], message: `Could not resolve to a PullRequest with the number of ${String(v['number'])}.` }] } };
   }
 
-  const all = threadsOf(pr);
-  const first = Math.min(Math.max(Number(v['first'] ?? 30) || 30, 1), 100);
-  const start = decode(v['after']) + 1;
-  const page = all.slice(start, start + first);
-  const nodes = page.map((t) => ({
-    id: `PRRT_${t.root.id}`,
-    isResolved: t.root.resolved,
-    isOutdated: t.root.outdated,
-    path: t.root.path,
-    line: t.root.line,
-    originalLine: t.root.line,
-    diffSide: 'RIGHT',
-    resolvedBy: t.root.resolved ? { login: t.root.resolvedBy ?? t.comments.at(-1)?.user ?? t.root.user } : null,
-    comments: {
-      totalCount: t.comments.length,
-      nodes: t.comments.map((c) => ({
-        id: `PRRC_${c.id}`,
-        databaseId: c.id,
-        author: { login: c.user, __typename: world.users.get(c.user)?.type ?? 'User' },
-        body: c.body,
-        createdAt: c.createdAt,
-        path: c.path,
-        line: c.line,
-        replyTo: c.replyTo === undefined ? null : { databaseId: c.replyTo },
-      })),
-    },
-  }));
-  const end = start + page.length;
-  return {
-    status: 200,
-    body: {
-      data: {
-        repository: {
-          pullRequest: {
-            reviewThreads: {
-              totalCount: all.length,
-              pageInfo: { hasNextPage: end < all.length, endCursor: encode(Math.max(end - 1, 0)) },
-              nodes,
-            },
-          },
-        },
+  const asked = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(query);
+  const out: Record<string, unknown> = {};
+
+  if (asked('reviewThreads')) {
+    const all = threadsOf(pr);
+    const first = Math.min(Math.max(Number(v['first'] ?? 30) || 30, 1), 100);
+    const start = decode(v['after']) + 1;
+    const page = all.slice(start, start + first);
+    const nodes = page.map((t) => ({
+      id: `PRRT_${t.root.id}`,
+      isResolved: t.root.resolved,
+      isOutdated: t.root.outdated,
+      path: t.root.path,
+      line: t.root.line,
+      originalLine: t.root.line,
+      diffSide: 'RIGHT',
+      resolvedBy: t.root.resolved ? actor(world, t.root.resolvedBy ?? t.comments.at(-1)?.user ?? t.root.user) : null,
+      comments: {
+        totalCount: t.comments.length,
+        nodes: t.comments.map((c) => ({
+          id: `PRRC_${c.id}`,
+          databaseId: c.id,
+          author: actor(world, c.user),
+          body: c.body,
+          createdAt: c.createdAt,
+          lastEditedAt: null,
+          originalCommit: { oid: pr.headSha },
+          path: c.path,
+          line: c.line,
+          replyTo: c.replyTo === undefined ? null : { id: `PRRC_${c.replyTo}`, databaseId: c.replyTo },
+        })),
       },
-    },
-  };
+    }));
+    const end = start + page.length;
+    out['reviewThreads'] = { totalCount: all.length, pageInfo: { hasNextPage: end < all.length, endCursor: encode(Math.max(end - 1, 0)) }, nodes };
+  }
+  if (asked('closingIssuesReferences')) {
+    out['closingIssuesReferences'] = {
+      nodes: pr.linkedIssues.map((i) => ({
+        id: `I_${i.repo}#${i.number}`,
+        number: i.number,
+        title: i.title,
+        state: i.state === 'open' ? 'OPEN' : 'CLOSED',
+        url: `https://mock.invalid/${i.repo}/issues/${i.number}`,
+        repository: { nameWithOwner: i.repo },
+        labels: { nodes: i.labels.map((name) => ({ name })) },
+      })),
+    };
+  }
+  if (asked('timelineItems')) {
+    out['timelineItems'] = {
+      nodes: pr.forcePushes.map((f) => ({ __typename: 'HeadRefForcePushedEvent', createdAt: f.at, afterCommit: { oid: f.sha } })),
+    };
+  }
+  const data: Record<string, unknown> = { repository: { pullRequest: out } };
+  // One point per query, as GitHub costs a small one; the numbers are the mock's own allowance.
+  if (asked('rateLimit')) data['rateLimit'] = { cost: 1, limit: 5000, remaining: 4999, resetAt: new Date(Date.parse(now) + 3_600_000).toISOString() };
+  return { status: 200, body: { data } };
 }

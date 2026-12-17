@@ -46,8 +46,8 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
 - [X] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
 - [X] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
-- [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
-- [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
+- [X] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
+- [X] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
 - [X] T017 Build mock repos and PR scenarios with scripts/build-mock-repos.ts into mocks/scenarios/ (#144). The sample repo has no branches yet, so the history is built deterministically from each scenario; importing its branches is a follow-up
 - [X] T018 `npm run dev:mock` starts both mock servers, the mock engine and the app in package.json and server/src/bin/dev.ts (#144)
 - [X] T019 Mock review engine (scripted findings, usage, timeouts, refusals, usage-limit events) in mocks/engine/ (#146)
@@ -82,18 +82,18 @@ description: "Tasks for F00 Architecture foundation"
 
 - [X] T025 [P] [US2] Contract test kit for `SourceConnector` (reads, capabilities, write port behind `ActionContext`) in packages/contracts/src/source-connector.kit.ts (#103)
 - [X] T026 [P] [US2] Contract test kit for `ReviewEngine` (probe, estimate, run, usage, cancel) in packages/contracts/src/review-engine.kit.ts (#103)
-- [ ] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
-- [ ] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
+- [X] T027 [P] [US2] Contract test kits for ranking signal, Focus reason, notification channel, settings key and theme pack in packages/contracts/src/*.kit.ts; each returns an explanation (#104)
+- [X] T028 [P] [US2] Contract test kits for fact provider and criteria operator, and schema tests for the `urgency` and `auto-review` data kinds, in packages/contracts/src/criteria.kit.ts (#104)
 
 ### Implementation
 
 - [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
-- [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#226)
+- [X] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration, held to the contract kit, with no code outside it and its registration changed; the queue and Focus proof is T073 (#226)
 - [x] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
-- [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
-- [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
+- [X] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof `integration` server/test/fake-engine.test.ts `@AC-F00-2.3` (there is no screen that runs a review to drive with Playwright: the proof runs the registered engine through the worker's review path) (#104)
+- [X] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) and the pack schema and validator in server/src/sections/criteria, with no evaluation engine (F17 extends it); `unit` proof `@AC-F00-2.5` (#104)
 - [ ] T034 [US2] Edition capabilities in the connector contract (GitHub Enterprise Server, Azure DevOps Server API versions, HTTPS proxy, custom CA bundle) with kit cases run against both mocks (#145)
-- [ ] T035 [US2] Contract kits recorded as `AC-F00-2.1` proofs in ac-proof.json, one per extension point (#104)
+- [X] T035 [US2] Contract kits recorded as `AC-F00-2.1` proofs in ac-proof.json, one per extension point (#104)
 
 **Checkpoint**: US2 complete; fakes register with no other code changed.
 
@@ -148,7 +148,7 @@ description: "Tasks for F00 Architecture foundation"
 - [x] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
 - [X] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109). Registry docs/architecture/budgets.json, held by `check:budgets` in ci; the timing checks are in e2e/perf/ (`npm run perf`, not ci). Live now: cold start, memory, sync rate, gate; `perf:queue-render` waits for the `?cards=500` harness sample; the diff, criteria and API checks are named and wait for their sections
 - [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#227)
-- [ ] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#228)
+- [X] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#228)
 
 ---
 
@@ -162,7 +162,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T054 [US8] Generate Vitest projects and Playwright projects (phone 390, tablet 768, desktop 1440) from sections.json in vitest.workspace.ts and playwright.config.ts (#157)
 - [X] T055 [US8] Test first, then scripts/affected.ts: `npm run ci` and `e2e:affected` run only the touched sections plus contracts and core, and print a timing summary against 90 s and 3 min; proof `@AC-F00-8.2` (#157)
 - [X] T056 [US8] Test first, then scripts/check-ac.ts and ac-proof.json: a report of every AC of every pulled feature with its proofs and status, flagging ACs with none; proof `@AC-F00-8.3` (#157)
-- [ ] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#229)
+- [X] T057 [US8] Every section gets its logger from packages/core; `unit` proof `@AC-F00-8.4` that entries carry namespace and correlation id and redact secrets (#229)
 - [x] T058 [US8] Activity log core: `activity_entry`, the write port and entries for syncs, runs and posts; proof `@AC-F00-8.5` (#156)
 - [x] T059 [US8] Layout primitives `AppFrame`, `SplitView`, `Sheet` and `CardList` with Storybook stories for each state, in web/src/shell/; proof `@AC-F00-8.6` at three viewports (#148)
 
@@ -188,7 +188,7 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md: `npm run baseline`, the metrics section (`server/src/sections/metrics`, a facts port, a mock-scenario source), business hours from the time settings keys (#147). Team health showing it beside the bands is F14's.
 - [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [X] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in mocks/eval/ (`npm run eval:agent`, labelled cases in mocks/eval/cases, regression gate `--check` in `npm run ci`) (#146)
-- [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
+- [X] T069 Run quickstart.md against the scaffold and record the result in specs/000-architecture-foundation/quickstart.md (#149)
 - [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)
 
 ---
@@ -217,7 +217,9 @@ description: "Tasks for F00 Architecture foundation"
 
 ## Phase 12: Convergence
 
-**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T027, T028, T030, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
+**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T027, T028, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
 
-- [ ] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial) (#224)
-- [ ] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)
+- [X] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial) (#224)
+- [X] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)
+- [ ] T073 [US2] AC-F00-2.2 queue and Focus proof: `e2e/ranking/fake-platform.spec.ts` `@AC-F00-2.2` shows the fake platform's PRs in Full queue and Focus; blocked by the F02 Full queue screen (#40) and the F03 Focus screen (#42) (#264)
+- [X] T074 [US6] UnitOfWork implementation, every section's repositories registered (#271)

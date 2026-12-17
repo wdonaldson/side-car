@@ -5,12 +5,13 @@ import { ACTIVITY_RETENTION_KEY, createActivity, pruneActivity } from './section
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
 import { describeAgeTrim, describeTrim, enforceAge, enforceQuota, type ItemKind, type QuotaResult } from './sections/service/quota.js';
 import { recurringHandler, type RecurringSpec } from './sections/service/recurring.js';
-import { detectEnvironment, type HostEnvironment } from './sections/service/environment.js';
+import { notDetectedEnvironment, type HostEnvironment } from './sections/service/environment.js';
 import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
-import { GLOBAL, createBackgroundGate, createKeyScopeTree, createSettings, createTimeModel } from './sections/settings/index.js';
-import { DEFAULT_EVENT_RETENTION_DAYS, createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, pruneEvents, type Db } from './sections/storage/index.js';
+import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
+import { SYNC_KEYS, createScopeNodeTree } from './sections/sync/index.js';
+import { createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, createSqliteSourceStore, pruneEvents, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -22,7 +23,7 @@ export interface WorkerWiring {
   /** The registered settings keys (`registrations.ts`): the resolver reads defaults and schemas from it. */
   settingKeys: SettingsRegistry;
   now: () => number;
-  /** What the machine says about power and network. Default: the real one for this system (macOS reads `pmset`; others say not detected). */
+  /** What the machine says about power and network. Default: not detected, so nothing here reads the host; only `bin/worker.ts` passes the real reader (#212). */
   environment?: HostEnvironment;
 }
 
@@ -56,8 +57,8 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     const clock = { now, localDay: (at: number = now()): string => localDay(at) };
     const ids = { ulid };
 
-    // Settings: the SQLite store, and the scope tree read off the natural keys until sync's scope_node exists.
-    const settings = createSettings({ registry: wiring.settingKeys, store: createSqliteSettingsStore(db), tree: createKeyScopeTree(), clock, ids });
+    // Settings: the SQLite store, and the scope tree over sync's `scope_node` (an undiscovered scope falls back to its source's key chain).
+    const settings = createSettings({ registry: wiring.settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: createSqliteSourceStore({ db }), ownerId: principal.id }), clock, ids });
 
     // The Activity log. A write is synchronous underneath, so one made inside a job's transaction joins it.
     const activityStore = createSqliteActivityStore(db);
@@ -113,14 +114,14 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    // Housekeeping: prune the change-event log once a day (ADR-0011). The age is 90 days until `sync.eventRetentionDays` is
-    // registered (F01 T007), which then supplies it through the resolver. Runs while paused.
+    // Housekeeping: prune the change-event log once a day (ADR-0011). The age is `sync.eventRetentionDays` (default 90),
+    // read through the resolver on each run, so a change takes effect at the next prune. Runs while paused.
     const eventLog = createSqliteEventLog({ db, now, ulid });
     const eventsPrune: RecurringSpec = { kind: EVENTS_PRUNE_KIND, payloadVersion: 1, payload: {}, everyMs: EVENTS_PRUNE_EVERY_MS };
     const eventsPruneJob = recurringHandler(
       eventsPrune,
       async () => {
-        const removed = await pruneEvents({ log: eventLog, now, retentionDays: () => Promise.resolve(DEFAULT_EVENT_RETENTION_DAYS) });
+        const removed = await pruneEvents({ log: eventLog, now, retentionDays: async () => (await settings.resolver.get<number>(SYNC_KEYS.eventRetentionDays, GLOBAL, principal)).value });
         log.info('events.pruned', { removed });
       },
       now,
@@ -130,7 +131,7 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
     let nice: number = SERVICE_DEFAULTS.engineNice;
     const guard = createResourceGuard({
-      environment: wiring.environment ?? detectEnvironment(),
+      environment: wiring.environment ?? notDetectedEnvironment, // only the worker's launcher passes the real reader (#212)
       policy: async () => {
         nice = await readServiceSetting<number>(settings.resolver, principal, SERVICE_KEYS.engineNice);
         return readResourcePolicy(settings.resolver, principal);

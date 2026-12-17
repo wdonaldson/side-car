@@ -21,6 +21,9 @@ export default defineConfig({
         include: p.include,
         exclude: [...configDefaults.exclude, ...p.exclude],
         passWithNoTests: true,
+        // No test reads the host's power or network (#212): on a laptop on battery the worker would hold every run. Child
+        // processes a test starts (the PM2 launcher) inherit it. A test that wants a state injects a fake environment.
+        env: { PRDASH_HOST_ENVIRONMENT: 'none' },
         ...testTimeouts(), // slower on Windows, and by PRDASH_TEST_TIME_SCALE (#258)
       },
     })),

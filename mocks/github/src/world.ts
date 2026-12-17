@@ -3,7 +3,7 @@ import { parseScenario, type Scenario, type ScenarioPr } from './scenario.js';
 
 /** The scenario with defaults filled in and ids derived, ready to be served. Writes change it in place. */
 
-export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot' }
+export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot'; email: string | null; emailPublic: boolean }
 export interface WorldTeam { slug: string; id: number; name: string; description: string | null; members: string[] }
 export interface WorldOrg { login: string; id: number; name: string | null; teams: WorldTeam[] }
 export interface WorldToken { value: string; login: string; scopes: string[] }
@@ -38,15 +38,22 @@ export interface WorldPr {
     previousFilename?: string;
     sha: string;
   })[];
-  reviews: { id: number; user: string; state: string; body: string; submittedAt: string }[];
+  reviews: { id: number; user: string; state: string; body: string; submittedAt: string; commitSha: string | null }[];
   reviewComments: { id: number; reviewId?: number; user: string; body: string; path: string; line: number; createdAt: string; replyTo?: number; resolved: boolean; resolvedBy?: string; outdated: boolean }[];
   issueComments: { id: number; user: string; body: string; createdAt: string }[];
   checks: { id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; app: string }[];
+  statuses: { id: number; context: string; state: string; targetUrl: string | null; createdAt: string }[];
+  linkedIssues: { number: number; title: string; state: 'open' | 'closed'; labels: string[]; repo: string }[];
+  forcePushes: { sha: string; at: string }[];
 }
+
+export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean }
 
 export interface WorldRepo {
   id: number;
+  /** The owner's login: an organisation, or a user for a repo in their own namespace. */
   org: string;
+  collaborators: string[];
   name: string;
   fullName: string;
   description: string | null;
@@ -55,6 +62,9 @@ export interface WorldRepo {
   defaultBranch: string;
   files: Map<string, string>;
   prs: WorldPr[];
+  protection: (WorldRequirements & { branch: string }) | null;
+  rulesets: (WorldRequirements & { name: string; branch: string })[];
+  protectionHidden: boolean;
 }
 
 export interface World {
@@ -71,6 +81,13 @@ export interface World {
   prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
 }
 
+const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean; codeOwnerReview?: boolean }): WorldRequirements => ({
+  requiredChecks: [...(r.requiredChecks ?? [])],
+  requiredApprovals: r.requiredApprovals ?? 0,
+  threadResolution: r.threadResolution ?? false,
+  codeOwnerReview: r.codeOwnerReview ?? false,
+});
+
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 
 /** Where PR shas come from when real git repos back the mock: the tip of each branch, per `org/name`. */
@@ -83,7 +100,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
   let nextId = 90_000_000; // ids for reviews and comments the scenario did not number
 
   const users = new Map<string, WorldUser>(
-    s.users.map((u, i) => [u.login, { login: u.login, id: 1000 + i, name: u.name ?? null, type: u.type ?? (u.login.endsWith('[bot]') ? 'Bot' : 'User') }]),
+    s.users.map((u, i) => [u.login, { login: u.login, id: 1000 + i, name: u.name ?? null, type: u.type ?? (u.login.endsWith('[bot]') ? 'Bot' : 'User'), email: u.email ?? null, emailPublic: u.emailPublic ?? false }]),
   );
   const orgs = new Map<string, WorldOrg>(
     s.orgs.map((o, i) => [
@@ -138,7 +155,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
           ...(f.previousFilename === undefined ? {} : { previousFilename: f.previousFilename }),
           sha: sha1(`${fullName}:${p.number}:${f.filename}`),
         })),
-        reviews: (p.reviews ?? []).map((v) => ({ id: v.id ?? nextId++, user: v.user, state: v.state, body: v.body ?? '', submittedAt: v.submittedAt })),
+        reviews: (p.reviews ?? []).map((v) => ({ id: v.id ?? nextId++, user: v.user, state: v.state, body: v.body ?? '', submittedAt: v.submittedAt, commitSha: v.commitSha ?? null })),
         reviewComments: (p.reviewComments ?? []).map((c) => ({
           id: c.id,
           ...(c.reviewId === undefined ? {} : { reviewId: c.reviewId }),
@@ -161,11 +178,15 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
           completedAt: c.completedAt ?? null,
           app: c.app ?? 'github-actions',
         })),
+        statuses: (p.statuses ?? []).map((c) => ({ id: nextId++, context: c.context, state: c.state, targetUrl: c.targetUrl ?? null, createdAt: c.createdAt })),
+        linkedIssues: (p.linkedIssues ?? []).map((i) => ({ number: i.number, title: i.title, state: i.state ?? 'open', labels: i.labels ?? [], repo: i.repo ?? fullName })),
+        forcePushes: (p.forcePushes ?? []).map((f) => ({ sha: f.sha, at: f.at })),
       };
     });
     return {
       id: 3000 + ri,
       org: r.org,
+      collaborators: [...(r.collaborators ?? [])],
       name: r.name,
       fullName,
       description: r.description ?? null,
@@ -174,6 +195,9 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
       defaultBranch,
       files: new Map(Object.entries(r.files ?? {})),
       prs,
+      protection: r.branchProtection === undefined ? null : { branch: r.branchProtection.branch ?? defaultBranch, ...requirements(r.branchProtection) },
+      rulesets: (r.rulesets ?? []).map((x) => ({ name: x.name, branch: x.branch ?? defaultBranch, ...requirements(x) })),
+      protectionHidden: r.protectionHidden ?? false,
     };
   });
 

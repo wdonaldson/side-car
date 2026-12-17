@@ -1,0 +1,40 @@
+{
+  "packVersion": "1.0.0",
+  "schemaVersion": "1.0.0",
+  "facts": ">=1.0 <2",
+  "criteria": [
+    {
+      "schemaVersion": "1.0.0",
+      "id": "sample.urgent-security-review",
+      "kind": "urgency",
+      "version": 1,
+      "label": "A security reviewer is waiting more than a day",
+      "description": "A sample urgency criterion for the extension-point proof (AC-F00-2.3): it shows up as Critical in Focus once the criteria engine evaluates packs.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "review.requestedOfMe",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "wait.hours",
+            "op": "gte",
+            "value": 24
+          },
+          {
+            "fact": "pr.labels",
+            "op": "containsAny",
+            "value": [
+              "security"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "urgency": "now"
+      }
+    }
+  ]
+}

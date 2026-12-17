@@ -1,0 +1,195 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
+import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
+import { createMockGithub, type MockGithub } from '@prdash/mock-github';
+import { loadScenario } from '@prdash/mock-shared';
+import { ApiError, createApiClient, type SourceView } from '@prdash/shared';
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
+import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
+import { createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
+import { adoPlatform, createSourcesService, githubPlatform, type SourceCredentials } from '../src/sections/sync/index.js';
+
+// F01 T013 over the wire: the Sources routes, with the real GitHub connector against the mock GitHub (Enterprise Server layout,
+// so the mock's own address is the host). Add, list, rediscover and remove, and that nothing in a reply or the database is a token.
+
+const TOKEN = 'mock-token-priya';
+const ADO_TOKEN = 'mock-ado-pat-tomas';
+const OWNER = 'owner-1';
+
+let mock: MockGithub;
+let adoMock: MockAdo | undefined;
+let db: Db;
+let app: FastifyInstance;
+let hasCredential = true;
+let adoBase = '';
+let now = Date.UTC(2026, 2, 2, 10);
+
+const scenario = (tweak: (s: any) => void = () => undefined): unknown => {
+  const s = JSON.parse(JSON.stringify(loadScenario('default'))) as any;
+  tweak(s);
+  return s;
+};
+
+async function start(s: unknown = scenario(), withAdo = false): Promise<string> {
+  mock = await createMockGithub({ scenario: s, logDestination: memoryDestination() });
+  const url = await mock.listen(0);
+  if (withAdo) adoMock = await createMockAdo({ scenario: s, flavor: 'services', logDestination: memoryDestination() });
+  const adoUrl = adoMock === undefined ? '' : await adoMock.listen(0);
+  adoBase = `${adoUrl}/contoso`;
+  db = openMemoryStorage();
+  const registry = createUnitOfWork(db);
+  registerStorageRepositories(registry, { now: () => now, ulid: () => 'ULID' as never, localDay: () => '2026-03-02' });
+  const logs = createLoggerFactory({ destination: memoryDestination(), level: 'debug' });
+  const credentials: SourceCredentials = {
+    tokenSource: (src) => (hasCredential ? { getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? ADO_TOKEN : TOKEN)) } : undefined),
+  };
+  app = await buildApp({
+    token: 'launch-token-0123456789',
+    webRoot: '/nonexistent-web-root',
+    sources: {
+      sources: createSourcesService({
+        stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
+        unitOfWork: registry.forSection('sync'),
+        connectors: { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] },
+        platforms: [githubPlatform, adoPlatform],
+        credentials,
+        ownerId: OWNER,
+        now: () => now,
+      }),
+    },
+  });
+  return url;
+}
+
+const client = (): ReturnType<typeof createApiClient> =>
+  createApiClient({
+    fetch: (async (url: string, init?: RequestInit) => {
+      const res = await app.inject({
+        method: (init?.method ?? 'GET') as 'GET' | 'POST', url, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: 'prdash_token=launch-token-0123456789' },
+        ...(typeof init?.body === 'string' ? { payload: init.body } : {}),
+      });
+      return new Response(res.body, { status: res.statusCode });
+    }) as typeof fetch,
+  });
+
+beforeEach(() => { hasCredential = true; now = Date.UTC(2026, 2, 2, 10); });
+afterEach(async () => {
+  await app.close();
+  await mock.close();
+  await adoMock?.close();
+  adoMock = undefined;
+  db.close();
+});
+
+const names = (s: SourceView, level: 'org' | 'repo'): string[] => s.nodes.filter((n) => n.level === level).map((n) => n.name).sort();
+
+describe('Settings → Sources routes', () => {
+  it('adds a GitHub and an Azure DevOps source and lists their organisations, projects and repositories within 30 seconds @AC-F01-1.1', async () => {
+    const url = await start(scenario(), true);
+    const api = client();
+    const began = Date.now();
+    const gh = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    const ado = await api.addSource({ platform: 'ado', edition: 'ado-services', url: adoBase });
+    const { sources } = await api.sources();
+    expect(Date.now() - began).toBeLessThan(30_000);
+
+    expect(sources.map((s) => s.platform).sort()).toEqual(['ado', 'github']);
+    expect(names(gh, 'org')).toContain('contoso');
+    expect(names(gh, 'repo')).toEqual(expect.arrayContaining(['web-app', 'billing-api']));
+    expect(ado.nodes.filter((n) => n.level === 'project').map((n) => n.name)).toEqual(expect.arrayContaining(['Billing Platform']));
+    expect(ado.nodes.filter((n) => n.level === 'repo').length).toBeGreaterThan(0);
+    expect(ado.id).toMatch(/^ado:127\.0\.0\.1:\d+\/contoso$/);
+    for (const node of ado.nodes.filter((n) => n.level === 'repo')) expect(node.key.startsWith(`${ado.id}/`)).toBe(true);
+    expect(ado.identity).toMatchObject({ kind: 'person' });
+    expect(JSON.stringify(sources)).not.toContain(ADO_TOKEN);
+  });
+
+  it('adds a GitHub Enterprise Server source and lists its organisations and repositories, well inside 30 seconds', async () => {
+    const url = await start();
+    const api = client();
+    const began = Date.now();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    const { sources } = await api.sources();
+    expect(Date.now() - began).toBeLessThan(30_000);
+
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).toEqual(added);
+    expect(added).toMatchObject({ platform: 'github', edition: 'ghes', access: 'ok', identity: { login: 'priya-raman', kind: 'person' } });
+    expect(added.id).toMatch(/^gh:127\.0\.0\.1:\d+$/);
+    expect(names(added, 'org')).toContain('contoso');
+    expect(names(added, 'repo')).toEqual(expect.arrayContaining(['web-app']));
+    const repo = added.nodes.find((n) => n.name === 'web-app');
+    expect(repo?.parent).toBe(`${added.id}/contoso`);
+    expect(repo?.key).toBe(`${added.id}/contoso/web-app`);
+  });
+
+  it('refuses the same host twice, a body the schema does not allow, and a source with no credential', async () => {
+    const url = await start();
+    const api = client();
+    await api.addSource({ platform: 'github', edition: 'ghes', url });
+    await expect(api.addSource({ platform: 'github', edition: 'ghes', url })).rejects.toMatchObject({ status: 409, code: 'already-added' });
+    await expect(api.addSource({ platform: 'gitlab', edition: 'ghes', url } as never)).rejects.toMatchObject({ status: 400, code: 'bad-request' });
+    await expect(api.addSource({ platform: 'github', edition: 'ghes', url, token: 'nope' } as never)).rejects.toMatchObject({ status: 400, code: 'bad-request' }); // a token cannot be sent here at all
+    hasCredential = false;
+    await api.removeSource({ id: (await api.sources()).sources[0]?.id ?? '' });
+    await expect(api.addSource({ platform: 'github', edition: 'ghes', url })).rejects.toMatchObject({ status: 409, code: 'no-credential' });
+    expect((await api.sources()).sources).toEqual([]);
+  });
+
+  it('says why an address is refused, without storing anything', async () => {
+    await start();
+    const api = client();
+    await expect(api.addSource({ platform: 'github', edition: 'ghes', url: 'http://ghe.contoso.test' })).rejects.toMatchObject({ status: 400, code: 'bad-url', message: expect.stringContaining('https') });
+    await expect(api.addSource({ platform: 'github', edition: 'ado-services' as never, url: 'https://x.test' })).rejects.toMatchObject({ status: 400, code: 'unknown-edition' });
+    expect((await api.sources()).sources).toEqual([]);
+  });
+
+  it('rediscovers: a repository renamed since shows under its new name and the old one is gone', async () => {
+    const url = await start();
+    const api = client();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    expect(names(added, 'repo')).toContain('jobs');
+    expect(names(added, 'repo')).not.toContain('late-repo');
+    now += 3_600_000;
+    mock.loadScenario(scenario((s) => {
+      // The mock numbers repos by position, so the last one under a new name is the same repository renamed: its row keeps its identity.
+      s.repos.push({ ...s.repos.pop(), name: 'late-repo' });
+    }));
+    const again = await api.rediscoverSource({ id: added.id });
+    expect(names(again, 'repo')).toContain('late-repo');
+    expect(names(again, 'repo')).not.toContain('jobs');
+    expect(again.lastDiscoveredAt).toBe(now);
+    expect((await api.sources()).sources[0]).toEqual(again);
+  });
+
+  it('removes a source and everything under it, and says not-found the second time', async () => {
+    const url = await start();
+    const api = client();
+    const { id } = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    expect(await api.removeSource({ id })).toEqual({ removed: true });
+    expect((await api.sources()).sources).toEqual([]);
+    expect((db.prepare('SELECT count(*) AS n FROM scope_node').get() as { n: number }).n).toBe(0);
+    await expect(api.removeSource({ id })).rejects.toBeInstanceOf(ApiError);
+    await expect(api.rediscoverSource({ id })).rejects.toMatchObject({ status: 404, code: 'not-found' });
+  });
+
+  it('never carries the token, in a reply or in the database', async () => {
+    const url = await start();
+    const api = client();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    const everything = JSON.stringify([added, await api.sources()]);
+    expect(everything).not.toContain(TOKEN);
+    for (const t of (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name)) {
+      expect(JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all())).not.toContain(TOKEN);
+    }
+  });
+
+  it('answers 401 to every Sources route without the launch token', async () => {
+    await start();
+    for (const [method, url] of [['GET', '/api/v1/sources'], ['POST', '/api/v1/sources'], ['POST', '/api/v1/sources/rediscover'], ['POST', '/api/v1/sources/remove']] as const) {
+      expect((await app.inject({ method, url })).statusCode).toBe(401);
+    }
+  });
+});

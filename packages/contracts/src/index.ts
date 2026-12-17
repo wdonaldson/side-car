@@ -21,4 +21,5 @@ export * from './settings.js';
 export * from './settings-store.js';
 export * from './source-connector.js';
 export * from './storage.js';
+export * from './sync-store.js';
 export * from './theme-pack.js';

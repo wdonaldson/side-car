@@ -1,7 +1,7 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
 import {
   LoopbackListener, SCENARIO_DIR, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  ScenarioError, type GitStore, type ListenOptions,
+  ScenarioError, sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
 } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
@@ -10,9 +10,10 @@ import { repoSpecs } from './git-specs.js';
 import { handleGraphql, isMutation } from './graphql.js';
 import { paginate } from './paginate.js';
 import { parseScenario, type Scenario } from './scenario.js';
+import { searchPullRequests } from './search.js';
 import {
-  authedUserJson, checkRunJson, fileJson, issueCommentJson, orgJson, prJson, repoJson,
-  reviewCommentJson, reviewJson, teamJson, userJson, type Ctx,
+  authedUserJson, checkRunJson, fileJson, issueCommentJson, orgJson, prJson, protectionJson, repoJson,
+  reviewCommentJson, reviewJson, ruleJsons, searchItemJson, statusJson, teamJson, userJson, type Ctx,
 } from './shapes.js';
 import { buildWorld, type World, type WorldRepo } from './world.js';
 import { registerWrites } from './writes.js';
@@ -35,6 +36,12 @@ export interface MockGithubOptions {
    * does not need a clone does not pay for one.
    */
   git?: boolean;
+  /**
+   * Also serve those repos over SSH (needs `git: true` and an OpenSSH `sshd` on the machine): `git clone` with
+   * `mock.ssh.url('/org/repo.git')` and `mock.ssh.env()` runs the real `ssh` client against a real server, read-only.
+   * Throws `SshUnavailableError` where there is no `sshd`. Default off.
+   */
+  ssh?: boolean;
   /** Where `/__mock/scenario` finds named scenarios. Default: `mocks/scenarios`. */
   scenarioDir?: string;
 }
@@ -51,6 +58,8 @@ export interface MockGithub {
   requestLog: RequestLog;
   /** The git repos, when started with `git: true`. */
   readonly git: GitStore | undefined;
+  /** The SSH server for those repos, when started with `ssh: true`. Its routes follow the scenario when it is switched. */
+  readonly ssh: SshGit | undefined;
   /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
   loadScenario(scenario: unknown): void;
   /** Stops listening so a connect is refused, until `restore()` (or `forMs` passes). */
@@ -94,6 +103,10 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     return { world: buildWorld(parsed, git), git, faults };
   };
   let cur = load(options.scenario);
+  if (options.ssh === true && cur.git === undefined) throw new Error('ssh: true needs git: true: the SSH server serves the git repos.');
+  /** What a client may ask for a repo by: `ssh://host/org/repo.git`, `git@host:org/repo.git` (no leading slash), with or without `.git`. */
+  const sshAliases = (id: string): string[] => [`/${id}.git`, `${id}.git`, `/${id}`, id];
+  const ssh = options.ssh === true && cur.git !== undefined ? await startSshGit({ routes: sshRoutes(cur.git, sshAliases) }) : undefined;
   const clock = options.clock ?? createFixedClock(cur.world.now);
   const faults = new FaultSet([...cur.faults, ...(options.faults ?? [])]);
   const writes = new WriteLog(clock);
@@ -234,6 +247,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       reply.header('x-ratelimit-reset', String(s.rate.reset));
       reply.header('x-ratelimit-resource', 'core');
     }
+    if (s.token !== undefined) reply.header('x-oauth-scopes', (cur.world.tokens.get(s.token)?.scopes ?? []).join(', '));
     if (s.ghes) reply.header('x-github-enterprise-version', '3.12.0');
     done(null, payload);
   });
@@ -311,10 +325,52 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
 
     api.get('/user', (req) => authedUserJson(ctxOf(req), st(req).login ?? ''));
 
+    // The verified addresses: only with the `user:email` scope (GitHub answers 404 without it).
+    api.get('/user/emails', (req, reply) => {
+      const token = cur.world.tokens.get(st(req).token ?? '');
+      if (token === undefined || !token.scopes.includes('user:email')) return notFound(reply);
+      const user = cur.world.users.get(st(req).login ?? '');
+      return user?.email == null ? [] : [{ email: user.email, primary: true, verified: true, visibility: user.emailPublic ? 'public' : 'private' }];
+    });
+
     api.get('/user/orgs', (req, reply) => {
       const mine = [...cur.world.orgs.values()].filter((o) => o.teams.some((t) => t.members.includes(st(req).login ?? '')));
       const ctx = ctxOf(req);
       return paginate(req, reply, mine, st(req).pageCap).map((o) => orgJson(ctx, o));
+    });
+
+    // The teams the viewer is in, across organisations (`team-review-requested:` needs them).
+    api.get('/user/teams', (req, reply) => {
+      const me = st(req).login ?? '';
+      const ctx = ctxOf(req);
+      const mine = [...cur.world.orgs.values()].flatMap((o) => o.teams.filter((t) => t.members.includes(me)).map((t) => ({ o, t })));
+      return paginate(req, reply, mine, st(req).pageCap).map(({ o, t }) => ({ ...teamJson(ctx, o, t), organization: orgJson(ctx, o) }));
+    });
+
+    // Pull requests by qualifier. The search API has its own, smaller allowance on GitHub; the mock counts it with the rest.
+    api.get<{ Querystring: { q?: string; sort?: string; order?: string } }>('/search/issues', (req, reply) => {
+      const found = searchPullRequests(cur.world, req.query.q ?? '', st(req).login ?? '');
+      if ('error' in found) return fail(reply, 422, 'Validation Failed', { errors: [{ message: found.error, resource: 'Search', field: 'q', code: 'invalid' }] });
+      const dir = req.query.order === 'asc' ? 1 : -1;
+      const hits = [...found.hits].sort((a, b) => (Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt) || a.pr.id - b.pr.id) * dir);
+      const ctx = ctxOf(req);
+      const items = paginate(req, reply, hits, st(req).pageCap).map((h) => searchItemJson(ctx, h.repo, h.pr));
+      return { total_count: hits.length, incomplete_results: false, items };
+    });
+
+    // The repos the viewer owns, collaborates on, or reaches through an organisation, by `affiliation` (default: all three).
+    api.get<{ Querystring: { affiliation?: string } }>('/user/repos', (req, reply) => {
+      const me = st(req).login ?? '';
+      const asked = (req.query.affiliation ?? 'owner,collaborator,organization_member').split(',').map((a) => a.trim());
+      const inOrg = (org: string): boolean => cur.world.orgs.get(org)?.teams.some((t) => t.members.includes(me)) === true;
+      const mine = cur.world.repos.filter(
+        (r) =>
+          (asked.includes('owner') && r.org === me) ||
+          (asked.includes('collaborator') && r.collaborators.includes(me)) ||
+          (asked.includes('organization_member') && inOrg(r.org)),
+      );
+      const ctx = ctxOf(req);
+      return paginate(req, reply, mine, st(req).pageCap).map((r) => repoJson(ctx, r));
     });
 
     api.get<{ Params: { org: string } }>('/orgs/:org/repos', (req, reply) => {
@@ -341,6 +397,11 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       if (!team) return notFound(reply);
       const ctx = ctxOf(req);
       return paginate(req, reply, team.members, st(req).pageCap).map((l) => userJson(ctx, l));
+    });
+
+    api.get<RepoParams>('/repos/:owner/:repo', (req, reply) => {
+      const repo = repoOf(req.params);
+      return repo ? repoJson(ctxOf(req), repo) : notFound(reply);
     });
 
     api.get<RepoParams & { Querystring: { state?: string; sort?: string; direction?: string; base?: string } }>('/repos/:owner/:repo/pulls', (req, reply) => {
@@ -405,14 +466,43 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     // The ref may hold slashes (a branch name), so match the tail by hand.
     api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/commits/*', (req, reply) => {
       const tail = req.params['*'];
-      if (!tail.endsWith('/check-runs')) return unimplemented(req, reply);
       const repo = repoOf(req.params);
+      if (tail.endsWith('/status')) {
+        if (!repo) return notFound(reply);
+        const pr = cur.world.prForRef(repo, tail.slice(0, -'/status'.length));
+        const ctx = ctxOf(req);
+        const all = pr?.statuses ?? [];
+        const rank: Record<string, number> = { failure: 3, error: 3, pending: 2, success: 1 };
+        const worst = all.reduce((w, x) => ((rank[x.state] ?? 0) > (rank[w] ?? 0) ? x.state : w), 'success');
+        const state = all.length === 0 ? 'pending' : worst === 'error' ? 'failure' : worst;
+        const page = paginate(req, reply, all, st(req).pageCap);
+        return { state, total_count: all.length, sha: pr?.headSha ?? tail.slice(0, -'/status'.length), statuses: pr ? page.map((x) => statusJson(ctx, repo, pr, x)) : [] };
+      }
+      if (!tail.endsWith('/check-runs')) return unimplemented(req, reply);
       if (!repo) return notFound(reply);
       const pr = cur.world.prForRef(repo, tail.slice(0, -'/check-runs'.length));
       const ctx = ctxOf(req);
       const all = pr?.checks ?? [];
       const runs = paginate(req, reply, all, st(req).pageCap);
       return { total_count: all.length, check_runs: pr ? runs.map((c) => checkRunJson(ctx, repo, pr, c)) : [] };
+    });
+
+    // Classic branch protection: only a repo admin sees it (403 otherwise), and a branch without any answers 404.
+    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/branches/*', (req, reply) => {
+      const tail = req.params['*'];
+      if (!tail.endsWith('/protection')) return unimplemented(req, reply);
+      const repo = repoOf(req.params);
+      if (!repo) return notFound(reply);
+      if (repo.protectionHidden) return fail(reply, 403, 'Resource not accessible by personal access token');
+      if (repo.protection === null || repo.protection.branch !== tail.slice(0, -'/protection'.length)) return fail(reply, 404, 'Branch not protected');
+      return protectionJson(ctxOf(req), repo);
+    });
+
+    // The rules rulesets put on a branch: readable by anyone who can read the repo.
+    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/rules/branches/*', (req, reply) => {
+      const repo = repoOf(req.params);
+      if (!repo) return notFound(reply);
+      return ruleJsons(repo, req.params['*']);
     });
 
     api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/contents/*', (req, reply) => {
@@ -485,6 +575,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   const apply = (next: Loaded): void => {
     const old = cur;
     cur = next;
+    if (ssh !== undefined && next.git !== undefined) ssh.setRoutes(sshRoutes(next.git, sshAliases));
     old.git?.dispose();
     faults.clear();
     for (const f of next.faults) faults.add(f);
@@ -522,6 +613,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     app,
     get world() { return cur.world; },
     get git() { return cur.git; },
+    ssh,
     faults,
     clock,
     writeLog: writes,
@@ -537,6 +629,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     async close() {
       listener.dispose();
       await app.close();
+      await ssh?.close();
       cur.git?.dispose();
     },
   };

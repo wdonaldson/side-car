@@ -1,7 +1,7 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
 import {
   LoopbackListener, SCENARIO_DIR, ScenarioError, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  type GitStore, type ListenOptions,
+  sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
 } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
@@ -11,7 +11,7 @@ import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
   applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
-  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, type Ctx,
+  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
 } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
 import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
@@ -37,6 +37,12 @@ export interface MockAdoOptions {
    * at `/{org}/{project}/_git/{repo}`, with PR commits taken from them and completions merged in them. Default off.
    */
   git?: boolean;
+  /**
+   * Also serve those repos over SSH (needs `git: true` and an OpenSSH `sshd` on the machine), under the paths Azure
+   * DevOps uses: `v3/{org}/{project}/{repo}` (Services) and `/{org}/{project}/_git/{repo}` (Server). Read-only.
+   * Throws `SshUnavailableError` where there is no `sshd`. Default off.
+   */
+  ssh?: boolean;
   /** Where `/__mock/scenario` finds named scenarios. Default: `mocks/scenarios`. */
   scenarioDir?: string;
 }
@@ -54,6 +60,8 @@ export interface MockAdo {
   requestLog: RequestLog;
   /** The git repos, when started with `git: true`. */
   readonly git: GitStore | undefined;
+  /** The SSH server for those repos, when started with `ssh: true`. Its routes follow the scenario when it is switched. */
+  readonly ssh: SshGit | undefined;
   /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
   loadScenario(scenario: unknown): void;
   /** Stops listening so a connect is refused, until `restore()` (or `forMs` passes). */
@@ -98,6 +106,15 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     return { world: buildWorld(parsed, git), git, faults };
   };
   let cur = load(options.scenario);
+  if (options.ssh === true && cur.git === undefined) throw new Error('ssh: true needs git: true: the SSH server serves the git repos.');
+  // A repo is `project/name` in the store; a client asks for it by org too: Services' `v3/org/project/repo`, Server's `/org/project/_git/repo`.
+  const sshAliases = (world: () => World) => (id: string): string[] => {
+    const [project = '', ...rest] = id.split('/');
+    const repo = rest.join('/');
+    const org = world().org;
+    return [`v3/${org}/${project}/${repo}`, `/v3/${org}/${project}/${repo}`, `${org}/${project}/_git/${repo}`, `/${org}/${project}/_git/${repo}`];
+  };
+  const ssh = options.ssh === true && cur.git !== undefined ? await startSshGit({ routes: sshRoutes(cur.git, sshAliases(() => cur.world)) }) : undefined;
   const flavor = options.flavor ?? 'services';
   const versions = flavor === 'services' ? SERVICES_VERSIONS : SERVER_VERSIONS;
   const latest = versions.at(-1) ?? '7.0';
@@ -353,10 +370,13 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const p = projectOf(params['projectId']);
     return p ? projectJson(ctx, p) : fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
   }, { orgOnly: true });
-  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap }) => {
+  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap, q }) => {
     const p = projectOf(params['projectId']);
     if (!p) return fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
-    return list(topSkip(req, p.teams, cap).map((t) => teamJson(ctx, p, t)));
+    // `$mine=true`: only the teams the caller belongs to.
+    const me = st(req).login;
+    const teams = q['$mine'] === 'true' ? p.teams.filter((t) => me !== undefined && t.members.includes(me)) : p.teams;
+    return list(topSkip(req, teams, cap).map((t) => teamJson(ctx, p, t)));
   }, { orgOnly: true });
   const teamOf = (params: Record<string, string>): { p: WorldProject; t: WorldProject['teams'][number] } | undefined => {
     const p = projectOf(params['projectId']);
@@ -388,6 +408,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const path = q['path'] ?? q['scopePath'] ?? '/';
     const text = r.files.get(path.replace(/^\//, ''));
     if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
+    if (q['download'] === 'true' || q['$format'] === 'octetStream') return reply.type('application/octet-stream').send(Buffer.from(text, 'utf8'));
     if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
     const commitId = r.prs[0]?.iterations[0]?.targetCommit ?? '0'.repeat(40);
     return {
@@ -398,6 +419,16 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   });
 
   // --- pull requests
+  /** `searchCriteria.minTime` and `maxTime` on the creation date, or on the closing date with `queryTimeRangeType=closed`. */
+  const inRange = (pr: WorldPr, q: Q): boolean => {
+    const min = q['searchCriteria.minTime'];
+    const max = q['searchCriteria.maxTime'];
+    if (min === undefined && max === undefined) return true;
+    const closed = q['searchCriteria.queryTimeRangeType'] === 'closed';
+    const at = Date.parse(closed ? (pr.closedDate ?? '') : pr.creationDate);
+    if (Number.isNaN(at)) return false;
+    return (min === undefined || at >= Date.parse(min)) && (max === undefined || at <= Date.parse(max));
+  };
   const prList = (call: Call, repo?: WorldRepo): unknown => {
     const { project, q, ctx, reply, req, cap } = call;
     const status = q['searchCriteria.status'] ?? 'active';
@@ -410,6 +441,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
       .filter(({ pr }) => q['searchCriteria.sourceRefName'] === undefined || pr.sourceRefName === q['searchCriteria.sourceRefName'])
       .filter(({ pr }) => q['searchCriteria.targetRefName'] === undefined || pr.targetRefName === q['searchCriteria.targetRefName'])
       .filter(({ repo: r }) => q['searchCriteria.repositoryId'] === undefined || r.id === q['searchCriteria.repositoryId'])
+      .filter(({ pr }) => inRange(pr, q))
       .sort((a, b) => (a.pr.creationDate < b.pr.creationDate ? 1 : a.pr.creationDate > b.pr.creationDate ? -1 : b.pr.id - a.pr.id));
     return list(topSkip(req, rows, cap).map(({ pr, repo: r }) => prJson(ctx, r, pr)));
   };
@@ -541,6 +573,18 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     return noPr(reply);
   }, { preview: true });
 
+  // --- work items: a batch read by id
+  route('/wit/workitems', ({ q, reply, ctx, project }) => {
+    const ids = (q['ids'] ?? '').split(',').filter((x) => x !== '').map(Number);
+    if (ids.length === 0 || ids.some((n) => !Number.isInteger(n))) return fail(reply, 400, 'The ids query parameter must list work item ids.', 'ArgumentException');
+    if (ids.length > 200) return fail(reply, 400, 'VS403474: At most 200 work items can be read in one request.', 'ArgumentException');
+    const fields = q['fields']?.split(',');
+    const known = new Map(projectsOf(project).flatMap((p) => p.workItems).map((w) => [w.id, w]));
+    const missing = ids.filter((id) => !known.has(id));
+    if (missing.length > 0 && q['errorPolicy'] !== 'omit') return fail(reply, 404, `TF401232: Work item ${missing[0]} does not exist, or you do not have permissions to read it.`, 'WorkItemDoesNotExistException');
+    return list(ids.map((id) => (known.has(id) ? workItemJson(ctx, known.get(id) as never, fields) : null)));
+  });
+
   // ---- git over smart HTTP: /{org}/{project}/_git/{repo}, for clone and fetch ---------------------
   const gitRoute = async (req: FastifyRequest, reply: FastifyReply, subpath: string): Promise<unknown> => {
     const params = req.params as { org: string; project: string; repo: string };
@@ -576,6 +620,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   const apply = (next: Loaded): void => {
     const old = cur;
     cur = next;
+    if (ssh !== undefined && next.git !== undefined) ssh.setRoutes(sshRoutes(next.git, sshAliases(() => cur.world)));
     old.git?.dispose();
     faults.clear();
     for (const f of next.faults) faults.add(f);
@@ -612,6 +657,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     app,
     get world() { return cur.world; },
     get git() { return cur.git; },
+    ssh,
     faults,
     clock,
     flavor,
@@ -628,6 +674,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     async close() {
       listener.dispose();
       await app.close();
+      await ssh?.close();
       cur.git?.dispose();
     },
   };

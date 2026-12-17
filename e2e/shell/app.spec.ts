@@ -168,7 +168,7 @@ test.describe('app shell: keyboard', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
   });
 
-  test('[AC-F18-2.3] Tab reaches every control in reading order and each shows a focus ring', async ({ page }) => {
+  test('Tab reaches every control in reading order and each shows a focus ring, in every browser @AC-F18-2.3 @AC-F18-7.1', async ({ page }) => {
     await open(page);
     const seen: string[] = [];
     for (let i = 0; i < 11; i += 1) {
@@ -203,6 +203,25 @@ test.describe('app shell: keyboard', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  });
+
+  test('the ? list and the footer hints come from one table, and phones show no hints @AC-F18-2.1', async ({ page }) => {
+    await open(page);
+    const hints = page.getByRole('contentinfo', { name: 'Keyboard hints' });
+    if (modeOf(page) === 'narrow') {
+      await expect(hints).toHaveCount(0);
+    } else {
+      await expect(hints).toBeVisible();
+      await expect(hints).toContainText('Search the queue');
+      await expect(hints).toContainText('Show this list');
+      await noSidewaysScroll(page);
+    }
+    await page.getByRole('heading', { level: 1 }).focus();
+    await page.keyboard.press('?');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    for (const label of ['Search the queue', 'Show this list', 'Activate the focused button or link']) await expect(dialog).toContainText(label);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 
   test('the theme menu changes the theme and the choice survives a reload', async ({ page }) => {

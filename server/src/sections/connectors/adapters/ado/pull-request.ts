@@ -1,0 +1,370 @@
+import type {
+  AccountRef,
+  ChangedPath,
+  Check,
+  CheckState,
+  Comment,
+  Iteration,
+  PolicyRequirement,
+  PrKey,
+  PullRequestDetail,
+  Reviewer,
+  Thread,
+  Vote,
+  VoteValue,
+  WorkItemLink,
+} from '@prdash/contracts';
+import type { Static } from '@sinclair/typebox';
+import { ConnectorFailure } from '../../domain/errors.js';
+import type { AdoClient } from './client.js';
+import { isName } from './names.js';
+import { ChangeList, EvaluationList, IterationList, PrSummary, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
+
+/**
+ * One Azure DevOps pull request, read and mapped to the platform-neutral detail (F01 T011). A PR is the PR itself, its
+ * iterations (revisions), the threads, the policy evaluations, the changes of the last iteration and the linked work items.
+ * Azure DevOps gives no PR update time, no line counts per file and no vote times, so those are derived or absent as
+ * documented at each place below, and every answer is checked against its schema before any of it is mapped.
+ */
+
+export type Pr = Static<typeof PrSummary>;
+type Account = Pr['createdBy'];
+type ThreadRow = Static<typeof ThreadList>['value'][number];
+type IterationRow = Static<typeof IterationList>['value'][number];
+
+export interface PrRef { project: string; repo: string; id: number }
+
+/** `ado:<host>/<Project>/<repo>!<id>` to its parts, or undefined when it is not a key of this source. */
+export function parsePrKey(prefix: string, key: string): PrRef | undefined {
+  if (!key.startsWith(prefix)) return undefined;
+  const m = /^([^/!]+)\/([^/!]+)!(\d+)$/.exec(key.slice(prefix.length));
+  if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined || !isName(m[1]) || !isName(m[2])) return undefined;
+  return { project: m[1], repo: m[2], id: Number(m[3]) };
+}
+
+export const prKeyOf = (prefix: string, pr: Pick<Pr, 'pullRequestId' | 'repository'>): PrKey =>
+  `${prefix}${pr.repository.project.name}/${pr.repository.name}!${pr.pullRequestId}` as PrKey;
+
+const must = (iso: string | undefined, what: string): number => {
+  const t = iso === undefined ? NaN : Date.parse(iso);
+  if (!Number.isFinite(t)) throw new ConnectorFailure('unsupported', `Azure DevOps gave ${what} a time this app does not understand.`);
+  return t;
+};
+const at = (iso: string | null | undefined): number | undefined => {
+  const t = iso === undefined || iso === null ? NaN : Date.parse(iso);
+  return Number.isFinite(t) ? t : undefined;
+};
+
+/** Service identities (build service, app registrations) carry a `svc.` descriptor; everyone else is a person. */
+export function account(a: Account | undefined): AccountRef {
+  if (a === undefined) return { platformUserId: 'unknown', login: 'unknown', kind: 'person' };
+  const login = a.uniqueName !== undefined && a.uniqueName !== '' ? a.uniqueName : (a.displayName ?? a.id);
+  return { platformUserId: a.id, login, ...(a.displayName === undefined || a.displayName === '' ? {} : { displayName: a.displayName }), kind: a.descriptor?.startsWith('svc.') === true ? 'service' : 'person' };
+}
+
+const base = (id: number, repo: string): string => `/git/repositories/${encodeURIComponent(repo)}/pullRequests/${id}`;
+const PAGE = 1000;
+const MAX_FILES = 20_000;
+
+/** A read that is allowed to be refused: the answer then is `fallback`, because the PR is still worth showing without it. */
+async function optional<T>(read: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof ConnectorFailure && (e.code === 'no-access' || e.code === 'not-found')) return fallback;
+    throw e;
+  }
+}
+
+export async function readThreads(client: AdoClient, ref: { project: string; repo: string; id: number }, what: string, signal?: AbortSignal): Promise<ThreadRow[]> {
+  const res = await client.get(`${base(ref.id, ref.repo)}/threads`, { project: ref.project, what: `the threads of ${what}`, ...(signal === undefined ? {} : { signal }) });
+  return parseResponse(ThreadList, `the threads of ${what}`, await res.json()).value;
+}
+
+export async function readIterations(client: AdoClient, ref: { project: string; repo: string; id: number }, what: string, signal?: AbortSignal): Promise<IterationRow[]> {
+  const res = await client.get(`${base(ref.id, ref.repo)}/iterations`, { project: ref.project, what: `the iterations of ${what}`, ...(signal === undefined ? {} : { signal }) });
+  return parseResponse(IterationList, `the iterations of ${what}`, await res.json()).value.sort((a, b) => a.id - b.id);
+}
+
+/**
+ * When the PR last changed. Azure DevOps has no update time on a PR: it is the latest of its creation, its closing, its
+ * newest iteration and its newest thread (a push, a vote, a status change and every comment each leave one).
+ */
+export function lastActivity(pr: Pick<Pr, 'creationDate' | 'closedDate'>, iterations: readonly IterationRow[], threads: readonly ThreadRow[]): number {
+  const times = [at(pr.creationDate), at(pr.closedDate)];
+  for (const it of iterations) times.push(at(it.createdDate), at(it.updatedDate));
+  for (const t of threads) {
+    times.push(at(t.publishedDate), at(t.lastUpdatedDate));
+    for (const c of t.comments ?? []) times.push(at(c.publishedDate), at(c.lastContentUpdatedDate));
+  }
+  return Math.max(...times.filter((x): x is number => x !== undefined));
+}
+
+const RESOLVED = new Set(['fixed', 'closed', 'wontfix', 'bydesign', '2', '3', '4', '5']);
+const statusOf = (s: string | number | undefined): string => String(s ?? 'active').toLowerCase();
+const isSystem = (t: string | number | undefined): boolean => (t !== undefined && String(t).toLowerCase() === 'system') || t === 3;
+
+function mapThreads(rows: readonly ThreadRow[], what: string): Thread[] {
+  const out: Thread[] = [];
+  for (const t of rows) {
+    if (t.isDeleted === true) continue;
+    const comments: Comment[] = [];
+    for (const c of t.comments ?? []) {
+      if (c.isDeleted === true || isSystem(c.commentType)) continue;
+      const created = must(c.publishedDate, `a comment on ${what}`);
+      const edited = at(c.lastContentUpdatedDate);
+      comments.push({
+        platformId: `${t.id}.${c.id}`,
+        author: account(c.author),
+        body: c.content ?? '',
+        createdAt: created,
+        ...(edited !== undefined && edited > created ? { editedAt: edited } : {}),
+        ...((c.parentCommentId ?? 0) > 0 ? { inReplyTo: `${t.id}.${c.parentCommentId}` } : {}),
+      });
+    }
+    // A thread of system comments only (a push, a vote, a status change) is not a conversation.
+    if (comments.length === 0) continue;
+    const ctx = t.threadContext ?? undefined;
+    const right = ctx?.rightFileStart ?? undefined;
+    const left = ctx?.leftFileStart ?? undefined;
+    const line = right?.line ?? left?.line;
+    const revision = t.pullRequestThreadContext?.iterationContext?.secondComparingIteration;
+    out.push({
+      platformId: String(t.id),
+      kind: ctx?.filePath === undefined ? 'issue' : 'review',
+      ...(ctx?.filePath === undefined ? {} : { path: ctx.filePath.replace(/^\//, '') }),
+      ...(ctx?.filePath === undefined || line === undefined ? {} : { line }),
+      ...(ctx?.filePath === undefined ? {} : { side: right === undefined && left !== undefined ? ('base' as const) : ('head' as const) }),
+      ...(revision === undefined ? {} : { revisionId: String(revision) }),
+      resolved: RESOLVED.has(statusOf(t.status)),
+      // Azure DevOps tracks a comment to its line as the file changes: it is never reported as outdated.
+      outdated: false,
+      comments,
+    });
+  }
+  return out;
+}
+
+const VOTES: Record<number, VoteValue> = { 10: 'approved', 5: 'approved', '-5': 'waiting', '-10': 'rejected' };
+
+/**
+ * The vote times: a vote leaves a system thread (`CodeReviewThreadType: VoteUpdate`, `CodeReviewVoteResult`) written by the
+ * voter. The reviewer record itself carries no time.
+ */
+function voteTimes(rows: readonly ThreadRow[]): Map<string, { at: number; result: string }> {
+  const out = new Map<string, { at: number; result: string }>();
+  for (const t of rows) {
+    if (String(t.properties?.['CodeReviewThreadType']?.$value) !== 'VoteUpdate') continue;
+    const who = t.comments?.[0]?.author?.id;
+    const when = at(t.publishedDate) ?? at(t.comments?.[0]?.publishedDate);
+    if (who === undefined || when === undefined) continue;
+    const held = out.get(who);
+    if (held === undefined || when >= held.at) out.set(who, { at: when, result: String(t.properties?.['CodeReviewVoteResult']?.$value ?? '') });
+  }
+  return out;
+}
+
+function mapVotes(pr: Pr, rows: readonly ThreadRow[], iterations: readonly IterationRow[], created: number): Vote[] {
+  const times = voteTimes(rows);
+  const latest = iterations.at(-1);
+  const out: Vote[] = [];
+  for (const r of pr.reviewers ?? []) {
+    const value = VOTES[r.vote];
+    if (value === undefined) continue;
+    const seen = times.get(r.id);
+    // The time of the vote is only known when its system thread says it was this vote; otherwise the PR's creation is the
+    // earliest it can have been, and it is not called stale on a guess.
+    const known = seen !== undefined && seen.result === String(r.vote) ? seen.at : undefined;
+    const on = known === undefined ? undefined : [...iterations].reverse().find((it) => at(it.createdDate) !== undefined && (at(it.createdDate) as number) <= known);
+    out.push({
+      reviewerRef: r.id,
+      value,
+      platformValue: String(r.vote),
+      votedAt: known ?? created,
+      ...(on === undefined ? {} : { revisionId: String(on.id) }),
+      stale: on !== undefined && latest !== undefined && on.id < latest.id,
+    });
+  }
+  return out;
+}
+
+function mapReviewers(pr: Pr): Reviewer[] {
+  return (pr.reviewers ?? []).map((r): Reviewer => {
+    const group = r.isContainer === true;
+    const login = group ? (r.displayName ?? r.id) : (r.uniqueName ?? r.displayName ?? r.id);
+    return { reviewerRef: r.id, kind: group ? 'group' : 'account', login, required: r.isRequired === true };
+  });
+}
+
+const POLICY_KIND: Record<string, PolicyRequirement['kind']> = {
+  'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd': 'min-reviewers',
+  'fd2167ab-b0be-447a-8ec8-39368250530e': 'required-reviewers',
+  '0609b952-1397-4640-95ec-e00a01b2c241': 'build',
+  'c6a1889d-b943-4856-b76f-9e46bb6b0df2': 'comments-resolved',
+  '40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e': 'work-item',
+};
+const POLICY_STATE: Record<string, PolicyRequirement['state']> = { approved: 'satisfied', rejected: 'failing', broken: 'failing', running: 'pending', queued: 'pending', notapplicable: 'not-applicable' };
+const CHECK_STATE: Record<string, CheckState> = { approved: 'success', rejected: 'failure', broken: 'failure', running: 'pending', queued: 'pending', notapplicable: 'skipped' };
+
+function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: string): { policies: PolicyRequirement[]; checks: Check[] } {
+  const policies: PolicyRequirement[] = [];
+  const checks: Check[] = [];
+  for (const e of rows) {
+    if (e.configuration.isEnabled === false) continue;
+    const kind = POLICY_KIND[e.configuration.type.id.toLowerCase()] ?? 'other';
+    const settings = e.configuration.settings ?? {};
+    const typeName = e.configuration.type.displayName ?? 'Policy';
+    const name = kind === 'build' && typeof settings['displayName'] === 'string' && settings['displayName'] !== '' ? settings['displayName'] : typeName;
+    const blocking = e.configuration.isBlocking === true;
+    const status = e.status.toLowerCase();
+    const paths = kind === 'required-reviewers' && Array.isArray(settings['filenamePatterns']) ? settings['filenamePatterns'].filter((p): p is string => typeof p === 'string' && p !== '') : [];
+    policies.push({ name, kind, state: POLICY_STATE[status] ?? 'pending', blocking, ...(paths.length === 0 ? {} : { requiredPaths: paths }) });
+    if (kind === 'build') {
+      const started = at(e.startedDate);
+      const completed = at(e.completedDate);
+      checks.push({ name, state: CHECK_STATE[status] ?? 'neutral', required: blocking, revisionId, ...(started === undefined ? {} : { startedAt: started }), ...(completed === undefined ? {} : { completedAt: completed }) });
+    }
+  }
+  return { policies, checks };
+}
+
+const fileStatus = (t: string | number): ChangedPath['status'] => {
+  const s = String(t).toLowerCase();
+  if (s.includes('rename')) return 'renamed';
+  if (s.includes('delete') && !s.includes('undelete')) return 'removed';
+  if (s.includes('add') || s.includes('undelete')) return 'added';
+  return 'modified';
+};
+
+async function readChanges(client: AdoClient, ref: PrRef, iteration: number, what: string, log: Log): Promise<ChangedPath[]> {
+  const out: ChangedPath[] = [];
+  let skip = 0;
+  for (let n = 0; n < 100; n++) {
+    const res = await client.get(`${base(ref.id, ref.repo)}/iterations/${iteration}/changes`, {
+      project: ref.project,
+      what: `the files of ${what}`,
+      query: { $top: String(PAGE), $skip: String(skip), $compareTo: '0' },
+    });
+    const body = parseResponse(ChangeList, `the files of ${what}`, await res.json());
+    for (const c of body.changeEntries) {
+      const path = c.item?.path;
+      if (path === undefined || path === '') continue;
+      // No line counts exist anywhere in this API: a file is a file, and size facts for this platform are file counts.
+      out.push({
+        path: path.replace(/^\//, ''),
+        ...(c.originalPath === undefined || c.originalPath === '' ? {} : { oldPath: c.originalPath.replace(/^\//, '') }),
+        status: fileStatus(c.changeType),
+        additions: 0,
+        deletions: 0,
+        revisionId: String(iteration),
+      });
+    }
+    if (out.length >= MAX_FILES) {
+      log.warn('ado.changes.truncated', { pr: ref.id, files: MAX_FILES });
+      break;
+    }
+    const next = body.nextSkip ?? 0;
+    if (next <= skip) break;
+    skip = next;
+  }
+  return out;
+}
+
+async function readWorkItems(client: AdoClient, ref: PrRef, web: { base: string; project: string }, what: string): Promise<WorkItemLink[]> {
+  const refs = await optional(async () => parseResponse(WorkItemRefs, `the work items of ${what}`, await (await client.get(`${base(ref.id, ref.repo)}/workitems`, { project: ref.project, what: `the work items of ${what}` })).json()).value, []);
+  const ids = refs.map((r) => Number(r.id));
+  const out: WorkItemLink[] = [];
+  const fields = 'System.Title,System.State,System.WorkItemType,Microsoft.VSTS.Common.Priority,System.Tags';
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    // A work item the credential cannot read, or one that was deleted, comes back as null with `errorPolicy=omit`.
+    const rows = await optional(
+      async () => parseResponse(WorkItemBatch, `the work items of ${what}`, await (await client.get('/wit/workitems', { project: ref.project, what: `the work items of ${what}`, query: { ids: chunk.join(','), fields, errorPolicy: 'omit' } })).json()).value,
+      chunk.map(() => null),
+    );
+    chunk.forEach((id, k) => {
+      const row = rows[k] ?? null;
+      const f = row?.fields ?? {};
+      const str = (key: string): string | undefined => (typeof f[key] === 'string' && f[key] !== '' ? (f[key] as string) : undefined);
+      const priority = f['Microsoft.VSTS.Common.Priority'];
+      out.push({
+        ref: String(id),
+        title: str('System.Title') ?? `Work item ${id}`,
+        state: str('System.State') ?? 'unknown',
+        ...(str('System.WorkItemType') === undefined ? {} : { type: str('System.WorkItemType') as string }),
+        ...(typeof priority === 'number' ? { priority } : {}),
+        tags: (str('System.Tags') ?? '').split(';').map((t) => t.trim()).filter((t) => t !== ''),
+        url: `${web.base}/${encodeURIComponent(web.project)}/_workitems/edit/${id}`,
+      });
+    });
+  }
+  return out;
+}
+
+export interface Log { warn(msg: string, f?: Record<string, unknown>): void }
+
+export async function readPullRequest(client: AdoClient, o: { prefix: string; webBase: string; prKey: PrKey; log: Log }): Promise<PullRequestDetail> {
+  const ref = parsePrKey(o.prefix, o.prKey);
+  if (ref === undefined) throw new ConnectorFailure('not-found', `${o.prKey} is not a pull request of this Azure DevOps source.`);
+  const what = `pull request ${ref.project}/${ref.repo}!${ref.id}`;
+
+  const pr = parseResponse(PrSummary, what, await (await client.get(base(ref.id, ref.repo), { project: ref.project, what })).json());
+  // From here on the ids the PR itself reported are used: a renamed repository still answers to its old name, a rename later does not matter.
+  const at2 = { project: pr.repository.project.id, repo: pr.repository.id, id: pr.pullRequestId };
+  const [iterations, threadRows, evaluations, workItems] = await Promise.all([
+    readIterations(client, at2, what),
+    readThreads(client, at2, what),
+    optional(async () => {
+      const artifact = pr.artifactId ?? `vstfs:///CodeReview/CodeReviewId/${pr.repository.project.id}/${pr.pullRequestId}`;
+      const res = await client.get('/policy/evaluations', { project: pr.repository.project.id, what: `the policies of ${what}`, version: 'preview', query: { artifactId: artifact } });
+      return parseResponse(EvaluationList, `the policies of ${what}`, await res.json()).value;
+    }, []),
+    readWorkItems(client, at2, { base: o.webBase, project: pr.repository.project.name }, what),
+  ]);
+
+  const last = iterations.at(-1);
+  const created = must(pr.creationDate, what);
+  const closed = at(pr.closedDate);
+  const revisionId = last === undefined ? '0' : String(last.id);
+  const files = last === undefined ? [] : await readChanges(client, { ...at2, project: pr.repository.project.id }, last.id, what, o.log);
+  const { policies, checks } = mapPolicies(evaluations, revisionId);
+  const state = pr.status === 'completed' ? 'merged' : pr.status === 'abandoned' ? 'closed' : 'open';
+  const headSha = pr.lastMergeSourceCommit?.commitId ?? last?.sourceRefCommit?.commitId;
+  if (headSha === undefined) throw new ConnectorFailure('unsupported', `Azure DevOps did not say which commit ${what} is at.`);
+  const revisions: Iteration[] = iterations.map((it) => ({
+    revisionId: String(it.id),
+    kind: 'iteration',
+    sha: it.sourceRefCommit?.commitId ?? '',
+    pushedAt: must(it.createdDate, `an iteration of ${what}`),
+    forcePush: it.reason === 'forcePush' || it.reason === 'rebase',
+  }));
+
+  return {
+    prKey: o.prKey,
+    platformId: String(pr.pullRequestId),
+    repo: `${pr.repository.project.name}/${pr.repository.name}`,
+    number: pr.pullRequestId,
+    state,
+    draft: pr.isDraft === true,
+    title: pr.title,
+    body: pr.description ?? '',
+    author: account(pr.createdBy),
+    baseRef: pr.targetRefName.replace(/^refs\/heads\//, ''),
+    headRef: pr.sourceRefName.replace(/^refs\/heads\//, ''),
+    headSha,
+    createdAt: created,
+    updatedAt: lastActivity(pr, iterations, threadRows),
+    ...(state === 'open' || closed === undefined ? {} : { closedAt: closed }),
+    ...(state === 'merged' && closed !== undefined ? { mergedAt: closed } : {}),
+    mergeable: pr.mergeStatus === 'succeeded' ? 'mergeable' : pr.mergeStatus === 'conflicts' ? 'conflicting' : 'unknown',
+    labels: (pr.labels ?? []).filter((l) => l.active !== false).map((l) => l.name),
+    reviewers: mapReviewers(pr),
+    threads: mapThreads(threadRows, what),
+    votes: mapVotes(pr, threadRows, iterations, created),
+    checks,
+    policies,
+    revisions,
+    files,
+    workItems,
+  };
+}
