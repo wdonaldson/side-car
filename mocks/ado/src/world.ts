@@ -27,7 +27,8 @@ export interface WorldReviewer {
 }
 
 export interface WorldComment { id: number; parentCommentId: number; author: string; content: string; publishedDate: string; commentType: string }
-export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; comments: WorldComment[] }
+export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; comments: WorldComment[]; properties: Record<string, string> }
+export interface WorldWorkItem { id: number; title: string; state: string; type: string; priority: number | null; tags: string[] }
 export interface WorldChange { changeId: number; changeType: string; path: string; originalPath: string | null; objectId: string; originalObjectId: string | null }
 export interface WorldIteration {
   id: number; createdDate: string; reason: string; description: string;
@@ -86,6 +87,7 @@ export interface WorldProject {
   teams: WorldTeam[];
   policies: WorldPolicy[];
   repos: WorldRepo[];
+  workItems: WorldWorkItem[];
 }
 
 export interface World {
@@ -123,7 +125,8 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
   const projects: WorldProject[] = a.projects.map((p) => {
     const projectId = guid(`project:${p.name}`);
     const teams: WorldTeam[] = p.teams.map((t) => ({ id: guid(`team:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
-    const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, policies: [], repos: [] };
+    const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, policies: [], repos: [],
+      workItems: (p.workItems ?? []).map((w) => ({ id: w.id, title: w.title, state: w.state, type: w.type ?? 'Task', priority: w.priority ?? null, tags: w.tags ?? [] })) };
 
     project.policies = p.policies.map((x) => ({
       id: x.id, type: x.type, repo: x.repo ?? null, refName: refOf(x.branch ?? 'main'),
@@ -192,6 +195,7 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
             status: t.status ?? 'active',
             filePath: t.filePath ?? null,
             line: t.line ?? null,
+            properties: { ...(t.properties ?? {}) },
             comments: t.comments.map((c) => ({
               id: c.id, parentCommentId: c.parentCommentId ?? 0, author: c.author, content: c.content,
               publishedDate: c.publishedDate, commentType: c.commentType ?? 'text',

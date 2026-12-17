@@ -15,6 +15,9 @@ import type { Logger, LoggerFactory } from '@prdash/core';
 import { adoEdition } from '../../domain/ado-editions.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import { createAdoClient, type AdoClient } from './client.js';
+import { readPullRequest } from './pull-request.js';
+import { changeSource, involvement, type SearchDeps } from './search.js';
+import { isName } from './names.js';
 import { ConnectionData, MemberList, ProjectList, RepoList, TeamList, parseResponse } from './schema.js';
 
 export interface AdoConnectorOptions {
@@ -51,9 +54,6 @@ function requireContext(ctx: Ctx | undefined, op: string): void {
   if (ctx === undefined || ctx === null || ctx.__brand === undefined || !ctx.actionId) throw new Error(`${op}: a write needs a confirmed action`);
 }
 
-/** A project or repository name: what Azure DevOps allows has no slash, and `.` or `..` would climb out of the API path. */
-const isName = (s: string): boolean => s !== '' && s.trim() === s && !/[\\/]/.test(s) && !/^\.+$/.test(s);
-
 /**
  * The Azure DevOps connector (ADR-0013). So far: discovery of projects and repositories, identity, teams and file content
  * (F01 T009). PR reads and change hints come with the next task, posting with F05; until then they say `unsupported` and
@@ -72,18 +72,39 @@ export function createAdoConnector(options: AdoConnectorOptions = {}): SourceCon
     create(src: SourceRef, tokens: TokenSource) {
       const edition = adoEdition(src.edition);
       const client = createAdoClient({ root: edition.rest(src.baseUrl), apiVersion: edition.apiVersion, tokens, fetch: options.fetch ?? fetch, log, now });
-      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.vouchesForEmail, log), writes: writes() };
+      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.rest(src.baseUrl), edition.vouchesForEmail, log), writes: writes() };
     },
   };
 }
 
 const DENIED = new Set(['sso-required', 'no-access']);
 
-function reads(client: AdoClient, key: string, vouchesForEmail: boolean, log: Logger): ConnectorReads {
+function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail: boolean, log: Logger): ConnectorReads {
+  const prefix = `${key}/`;
+  let me: Promise<string> | undefined;
+  const deps: SearchDeps = { client, prefix, log, me: () => (me ??= identity().then((i) => i.platformUserId, (e: unknown) => { me = undefined; throw e; })) };
   async function* projects(signal?: AbortSignal): AsyncIterable<{ id: string; name: string }> {
     for await (const page of client.tokenPages('/projects', { what: 'your projects', ...(signal === undefined ? {} : { signal }) })) {
       for (const p of parseResponse(ProjectList, 'the project list', page).value) if (p.state === undefined || p.state === 'wellFormed') yield p;
     }
+  }
+
+  async function identity(): Promise<IdentityDto> {
+    const res = await client.get('/connectionData', { version: 'none', what: 'your account' });
+    const u = parseResponse(ConnectionData, 'your account', await res.json()).authenticatedUser;
+    const account = u.properties?.Account?.$value;
+    const displayName = u.customDisplayName ?? u.providerDisplayName;
+    const login = account ?? displayName;
+    if (login === undefined || login === '') throw new ConnectorFailure('unsupported', 'Azure DevOps did not say who this credential belongs to.');
+    const isEmail = account !== undefined && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(account);
+    return {
+      platformUserId: u.id,
+      login,
+      kind: u.properties?.SchemaClassName?.$value === 'Service' ? 'service' : 'person',
+      ...(displayName === undefined || displayName === '' ? {} : { displayName }),
+      // The sign-in name of an Entra or Microsoft account is vouched for by that identity provider; a Windows account is not an address.
+      ...(isEmail ? { email: account, emailVerified: vouchesForEmail } : {}),
+    };
   }
 
   return {
@@ -110,22 +131,13 @@ function reads(client: AdoClient, key: string, vouchesForEmail: boolean, log: Lo
       }
     },
 
-    changeSource(src): ChangeSource {
-      return {
-        sourceId: src.sourceId,
-        // eslint-disable-next-line require-yield
-        async *poll() {
-          throw notBuilt('what changed', 'the PR reads task');
-        },
-      };
+    changeSource(src, scopes, since): ChangeSource {
+      return changeSource(deps, src.sourceId, scopes, since);
     },
 
-    // eslint-disable-next-line require-yield
-    async *involvement(): AsyncIterable<InvolvementHit> {
-      throw notBuilt('the pull requests you are involved in', 'the PR reads task');
-    },
+    involvement: (_src, scopes, signal) => involvement(deps, scopes, signal),
 
-    getPrDetail: () => Promise.reject(notBuilt('pull request detail', 'the PR reads task')),
+    getPrDetail: (prKey) => readPullRequest(client, { prefix, webBase, prKey, log }),
 
     async getFileContent(repo, sha, path) {
       const [project, name, ...rest] = repo.split('/');
@@ -146,25 +158,9 @@ function reads(client: AdoClient, key: string, vouchesForEmail: boolean, log: Lo
       return res.bytes();
     },
 
-    getOwnershipRules: () => Promise.reject(notBuilt('code ownership', 'the PR reads task')),
+    getOwnershipRules: () => Promise.reject(notBuilt('required-reviewer path policies', 'the ownership task')),
 
-    async getIdentity(): Promise<IdentityDto> {
-      const res = await client.get('/connectionData', { version: 'none', what: 'your account' });
-      const u = parseResponse(ConnectionData, 'your account', await res.json()).authenticatedUser;
-      const account = u.properties?.Account?.$value;
-      const displayName = u.customDisplayName ?? u.providerDisplayName;
-      const login = account ?? displayName;
-      if (login === undefined || login === '') throw new ConnectorFailure('unsupported', 'Azure DevOps did not say who this credential belongs to.');
-      const isEmail = account !== undefined && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(account);
-      return {
-        platformUserId: u.id,
-        login,
-        kind: u.properties?.SchemaClassName?.$value === 'Service' ? 'service' : 'person',
-        ...(displayName === undefined || displayName === '' ? {} : { displayName }),
-        // The sign-in name of an Entra or Microsoft account is vouched for by that identity provider; a Windows account is not an address.
-        ...(isEmail ? { email: account, emailVerified: vouchesForEmail } : {}),
-      };
-    },
+    getIdentity: identity,
 
     async *listTeams(scope): AsyncIterable<TeamDto> {
       const prefix = `${key}/`;

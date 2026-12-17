@@ -262,6 +262,26 @@
       {
         "name": "Billing Platform",
         "description": "Invoices, payments and the jobs that feed them",
+        "workItems": [
+          {
+            "id": 4101,
+            "title": "Invoice totals differ from printed copy",
+            "state": "Active",
+            "type": "Bug",
+            "priority": 2,
+            "tags": [
+              "billing",
+              "rounding"
+            ]
+          },
+          {
+            "id": 4102,
+            "title": "Refund rounding policy",
+            "state": "New",
+            "type": "User Story",
+            "priority": 3
+          }
+        ],
         "teams": [
           {
             "name": "Billing Platform Team",
@@ -459,7 +479,28 @@
                         "publishedDate": "2026-02-26T15:20:00Z",
                         "commentType": "system"
                       }
-                    ]
+                    ],
+                    "properties": {
+                      "CodeReviewThreadType": "VoteUpdate",
+                      "CodeReviewVoteResult": "-5"
+                    }
+                  },
+                  {
+                    "id": 505,
+                    "status": "closed",
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Priya Raman voted 10",
+                        "publishedDate": "2026-02-27T10:30:00Z",
+                        "commentType": "system"
+                      }
+                    ],
+                    "properties": {
+                      "CodeReviewThreadType": "VoteUpdate",
+                      "CodeReviewVoteResult": "10"
+                    }
                   }
                 ],
                 "workItems": [

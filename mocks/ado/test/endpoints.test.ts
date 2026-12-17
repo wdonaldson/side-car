@@ -202,8 +202,8 @@ describe('threads and comments', () => {
   it('lists threads with status, file context and comments', async () => {
     const { get } = await start();
     const t = (await get(`${PRS}/2001/threads`)).json<any>();
-    expect(t.count).toBe(4);
-    expect(t.value.map((x: any) => [x.id, x.status])).toEqual([[501, 'active'], [502, 'fixed'], [503, 'active'], [504, 'closed']]);
+    expect(t.count).toBe(5);
+    expect(t.value.map((x: any) => [x.id, x.status])).toEqual([[501, 'active'], [502, 'fixed'], [503, 'active'], [504, 'closed'], [505, 'closed']]);
     expect(t.value[0].threadContext).toMatchObject({ filePath: '/src/Billing/InvoiceCalculator.cs', rightFileStart: { line: 43, offset: 1 }, rightFileEnd: { line: 43 } });
     expect(t.value[2].threadContext).toBeNull();
     expect(t.value[0].comments).toHaveLength(2);
@@ -288,6 +288,53 @@ describe('policies', () => {
     expect(none).toEqual({ count: 0, value: [] });
     expect((await get(`${P}/policy/evaluations`, { version: '7.1-preview.1' })).status).toBe(400);
     expect((await get(`${P}/policy/evaluations?artifactId=vstfs:///CodeReview/CodeReviewId/x/9999`, { version: '7.1-preview.1' })).status).toBe(404);
+  });
+});
+
+describe('thread properties, work items, team membership and time ranges', () => {
+  it('keeps the properties of a vote\'s system thread, as the service does', async () => {
+    const { get } = await start();
+    const t = (await get(`${PRS}/2001/threads`)).json<any>().value.find((x: any) => x.id === 504);
+    expect(t.properties).toEqual({ CodeReviewThreadType: { $type: 'System.String', $value: 'VoteUpdate' }, CodeReviewVoteResult: { $type: 'System.String', $value: '-5' } });
+    expect((await get(`${PRS}/2001/threads`)).json<any>().value[0].properties).toEqual({});
+  });
+
+  it('reads work items by id with the fields asked for, tags as one string', async () => {
+    const { get } = await start();
+    const w = (await get(`${P}/wit/workitems?ids=4101,4102&fields=System.Title,System.State,System.Tags,Microsoft.VSTS.Common.Priority`)).json<any>();
+    expect(w.count).toBe(2);
+    expect(w.value[0]).toMatchObject({ id: 4101, fields: { 'System.Title': 'Invoice totals differ from printed copy', 'System.State': 'Active', 'System.Tags': 'billing; rounding', 'Microsoft.VSTS.Common.Priority': 2 } });
+    expect(w.value[0].fields['System.WorkItemType']).toBeUndefined();
+    expect(w.value[1].fields['System.Tags']).toBeUndefined();
+  });
+
+  it('answers 404 for a work item that is not there, or null in its place when asked to omit errors', async () => {
+    const { get } = await start();
+    expect((await get(`${P}/wit/workitems?ids=4101,9`)).status).toBe(404);
+    expect((await get(`${P}/wit/workitems?ids=4101,9&errorPolicy=omit`)).json<any>().value.map((x: any) => x?.id ?? null)).toEqual([4101, null]);
+    expect((await get(`${P}/wit/workitems`)).status).toBe(400);
+  });
+
+  it('lists only the teams the caller belongs to with $mine', async () => {
+    const { get } = await start();
+    expect((await get(`${ORG}/projects/Billing%20Platform/teams?$mine=true`)).json<any>().value.map((t: any) => t.name)).toEqual(['Billing Platform Team']);
+    expect((await get(`${ORG}/projects/Billing%20Platform/teams`)).json<any>().count).toBe(2);
+  });
+
+  it('filters pull requests by creation or closing time', async () => {
+    const { get } = await start();
+    const ids = async (q: string): Promise<number[]> => (await get(`${REPO}/pullRequests?searchCriteria.status=all&${q}`)).json<any>().value.map((x: any) => x.pullRequestId).sort();
+    expect(await ids('searchCriteria.minTime=2026-03-01T00:00:00Z')).toEqual([2002, 2003]);
+    expect(await ids('searchCriteria.maxTime=2026-02-15T00:00:00Z')).toEqual([2004]);
+    expect(await ids('searchCriteria.minTime=2026-02-12T00:00:00Z&searchCriteria.queryTimeRangeType=closed')).toEqual([2004]);
+    expect(await ids('searchCriteria.minTime=2026-02-13T00:00:00Z&searchCriteria.queryTimeRangeType=closed')).toEqual([]);
+  });
+
+  it('gives a service identity a service descriptor', async () => {
+    const { get } = await start();
+    const by = (await get(`${PRS}/2003`)).json<any>().createdBy;
+    expect(by.descriptor).toMatch(/^svc\./);
+    expect((await get(`${PRS}/2001`)).json<any>().createdBy.descriptor).toMatch(/^aad\./);
   });
 });
 
