@@ -1,0 +1,21 @@
+import type { FactProvider } from '@prdash/contracts';
+import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
+import type { PrCache } from './sections/sync/index.js';
+
+/**
+ * The fact providers of the built-in sections, one line each (ADR-0013, ADR-0014). The criteria engine registers what this returns;
+ * a provider of a section not built yet is added here when it is. They need the PR cache and the connectors' reads, which exist only
+ * once a service or a worker is composed, so the composition root calls this with them instead of it being a constant.
+ */
+export interface FactProviderDeps {
+  prs: Pick<PrCache, 'get'>;
+  /** The reads of a source's connector, for the content check's blobs; nothing when the source has none now. */
+  blobReader: ManifestBlobsDeps['reader'];
+  /** Sync's rate-reserve rule with the `sync.rateReservePercent` setting read when asked. */
+  belowReserve: ManifestBlobsDeps['belowReserve'];
+}
+
+export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
+  const blobs = createManifestBlobs({ prs: deps.prs, reader: deps.blobReader, belowReserve: deps.belowReserve });
+  return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
+}
