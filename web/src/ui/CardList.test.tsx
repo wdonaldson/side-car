@@ -193,3 +193,30 @@ describe('CardList global keys', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+describe('CardList renderAside (D8: a listbox may hold only options)', () => {
+  it('puts a card\'s link beside its option, not inside it, so options stay plain text for a screen reader', () => {
+    list({ renderAside: (p) => <a href={`https://example.com/${p.id}`}>Open {p.id}</a> });
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(3);
+    for (const o of options) expect(o.querySelector('a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open a' })).toBeInTheDocument();
+    expect(screen.getByRole('listbox').querySelectorAll('li[role="presentation"]')).toHaveLength(3);
+  });
+
+  it('a click on the aside link does not open the card, and a click on the card does', async () => {
+    const user = userEvent.setup();
+    const onActivate = vi.fn();
+    list({ onActivate, renderAside: (p) => <a href={`#${p.id}`}>Open {p.id}</a> });
+    await user.click(screen.getByRole('link', { name: 'Open b' }));
+    expect(onActivate).not.toHaveBeenCalled();
+    await user.click(screen.getAllByRole('option')[1] as HTMLElement);
+    expect(onActivate).toHaveBeenCalledWith('b', prs[1]);
+  });
+
+  it('keeps one tab stop and the selection on options when asides are present', () => {
+    list({ selectedKey: 'b', renderAside: (p) => <a href={`#${p.id}`} tabIndex={-1}>Open {p.id}</a> });
+    expect(screen.getAllByRole('option').filter((o) => o.tabIndex === 0)).toHaveLength(1);
+    expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
+  });
+});

@@ -129,7 +129,7 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
-        <section className="app-screen">
+        <section className={registered.layout === 'panes' ? 'app-screen app-screen--panes' : 'app-screen'}>
           <ScreenHeader title={registered.label} titleRef={title} {...(HAS_BACK.includes(place.tab) ? { backTo, onBack: back } : {})} />
           <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} />
         </section>

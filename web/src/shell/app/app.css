@@ -110,6 +110,20 @@
   padding: var(--space-3);
 }
 
+/* A screen of side-by-side panes: the full width and the height that is left; each pane scrolls by itself. */
+.app-screen--panes {
+  grid-template-rows: auto minmax(0, 1fr);
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  gap: 0;
+  padding: 0;
+}
+
+.app-screen--panes > .app-screen__head {
+  padding: var(--space-2) var(--space-3);
+}
+
 .app-screen__head {
   display: flex;
   flex-wrap: wrap;
