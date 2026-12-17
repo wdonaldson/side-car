@@ -121,15 +121,81 @@ test.describe('Settings → Sources', () => {
     await expect(panel(page).getByRole('heading', { level: 3, name })).toHaveCount(0); // gone from the service, not just the screen
   });
 
+  test('[AC-F01-4.1] excludes a repo from the panel, keeps it excluded across a reload, and the next sync asks the platform nothing about it', async ({ page }, testInfo) => {
+    await openSources(page);
+    await connect(page, 'GitHub', githubUrl);
+    const name = new URL(githubUrl).host;
+    const gh = panel(page).getByRole('listitem', { name });
+    await expect(gh.getByRole('button', { name: 'Exclude web-app' })).toBeVisible();
+    const row = gh.locator('.sync-node', { has: page.getByText('web-app', { exact: true }) });
+
+    await gh.getByRole('button', { name: 'Exclude web-app' }).click();
+    await expect(gh.getByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(row.getByText('Excluded', { exact: true })).toBeVisible();
+    await expect(panel(page).getByRole('status').filter({ hasText: 'Excluded web-app' })).toBeAttached();
+    await expect(gh.getByRole('button', { name: 'Exclude billing-api' })).toBeVisible();
+    await noSidewaysScroll(page);
+    await touchTargets(page);
+    await shot(page, testInfo, 'sources-repo-excluded');
+
+    // Held by the service, not the screen.
+    await page.reload();
+    await expect(panel(page).getByRole('heading', { level: 2, name: 'Sources' })).toBeVisible();
+    await expect(gh.getByRole('button', { name: 'Include web-app' })).toBeVisible();
+
+    // Nothing is asked about it: the mock's own log of requests is the proof.
+    const listed = (await page.request.get('/api/v1/sources').then((r) => r.json())) as { sources: { id: string; baseUrl: string }[] };
+    const sourceId = listed.sources.find((x) => x.baseUrl.includes(githubUrl.replace('http://', '')))?.id as string;
+    const before = ((await page.request.get('/api/v1/sync/status').then((r) => r.json())) as { sources: { sourceId: string; lastGoodSyncAt: number | null }[] }).sources.find((x) => x.sourceId === sourceId)?.lastGoodSyncAt ?? 0;
+    github.requestLog.clear();
+    expect((await page.request.post('/api/v1/sync/now', { data: { sourceId } })).ok()).toBe(true);
+    await expect
+      .poll(async () => ((await page.request.get('/api/v1/sync/status').then((r) => r.json())) as { sources: { sourceId: string; lastGoodSyncAt: number | null }[] }).sources.find((x) => x.sourceId === sourceId)?.lastGoodSyncAt ?? 0, { message: 'a sync finished', timeout: 30_000 })
+      .toBeGreaterThan(before);
+    expect(github.requestLog.count()).toBeGreaterThan(0);
+    expect(github.requestLog.count({ mentions: 'web-app' })).toBe(0);
+
+    // And it can come back.
+    await gh.getByRole('button', { name: 'Include web-app' }).click();
+    await expect(gh.getByRole('button', { name: 'Exclude web-app' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(row.getByText('Excluded', { exact: true })).toHaveCount(0);
+  });
+
+  test('[AC-F01-4.1] an excluded organisation says so on every repo under it, in words, and one repo can be included again', async ({ page }, testInfo) => {
+    await openSources(page);
+    await connect(page, 'GitHub', githubUrl);
+    const name = new URL(githubUrl).host;
+    const gh = panel(page).getByRole('listitem', { name });
+    await expect(gh.getByRole('button', { name: 'Exclude contoso' })).toBeVisible();
+
+    await gh.getByRole('button', { name: 'Exclude contoso' }).click();
+    await expect(gh.getByRole('button', { name: 'Include contoso' })).toBeVisible();
+    await expect(gh.getByText('Excluded by contoso').first()).toBeVisible();
+    await expect(gh.getByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    await noSidewaysScroll(page);
+    await touchTargets(page);
+    await shot(page, testInfo, 'sources-org-excluded');
+
+    await gh.getByRole('button', { name: 'Include web-app' }).click();
+    await expect(gh.getByText('Included here')).toBeVisible();
+    await expect(gh.getByRole('button', { name: 'Exclude web-app' })).toBeVisible();
+    await expect(gh.getByRole('button', { name: 'Include billing-api' })).toBeVisible();
+    await shot(page, testInfo, 'sources-repo-included-again');
+
+    await gh.getByRole('button', { name: 'Include contoso' }).click();
+    await expect(gh.getByRole('button', { name: 'Exclude contoso' })).toBeVisible();
+    await expect(gh.getByText(/^Excluded/)).toHaveCount(0);
+  });
+
   test('shows what the credential may not read, in words, and a source that cannot be reached', async ({ page }, testInfo) => {
     const view = (over: object) => ({
       id: 'gh:ghe.contoso.test', platform: 'github', edition: 'ghes', baseUrl: 'https://ghe.contoso.test', displayName: 'ghe.contoso.test', addedAt: Date.now() - 60_000, lastDiscoveredAt: Date.now() - 60_000, access: 'ok',
       identity: { login: 'priya-raman', kind: 'person', groupsReadable: false },
       nodes: [
-        { key: 'gh:ghe.contoso.test/contoso', level: 'org', name: 'contoso', access: 'ok', archived: false },
-        { key: 'gh:ghe.contoso.test/contoso/web-app', level: 'repo', parent: 'gh:ghe.contoso.test/contoso', name: 'web-app', access: 'ok', archived: false },
-        { key: 'gh:ghe.contoso.test/acme', level: 'org', name: 'acme', access: 'sso-required', archived: false },
-        { key: 'gh:ghe.contoso.test/finance', level: 'org', name: 'finance', access: 'no-access', archived: false },
+        { key: 'gh:ghe.contoso.test/contoso', level: 'org', name: 'contoso', access: 'ok', archived: false, exclusion: { excluded: false, own: false } },
+        { key: 'gh:ghe.contoso.test/contoso/web-app', level: 'repo', parent: 'gh:ghe.contoso.test/contoso', name: 'web-app', access: 'ok', archived: false, exclusion: { excluded: false, own: false } },
+        { key: 'gh:ghe.contoso.test/acme', level: 'org', name: 'acme', access: 'sso-required', archived: false, exclusion: { excluded: false, own: false } },
+        { key: 'gh:ghe.contoso.test/finance', level: 'org', name: 'finance', access: 'no-access', archived: false, exclusion: { excluded: false, own: false } },
       ],
       ...over,
     });
