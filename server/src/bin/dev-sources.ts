@@ -83,7 +83,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const cycle = createCycle({
     stores, unitOfWork: registry.unitOfWork(), connectors, credentials,
     cache: createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
-    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), now, ulid,
+    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value, now, ulid,
   });
   const running = new Map<string, number>();
   const aborter = new AbortController();
