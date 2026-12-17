@@ -578,3 +578,71 @@ describe.each<Flavor>(['services', 'server'])('involvement, %s flavour', (flavor
     await expect(all(t.reads.involvement(t.src, [t.scope(BP)], new AbortController().signal))).rejects.toMatchObject({ code: 'unauthorized' });
   });
 });
+
+// F04 T005 (#49): the trailer lines of the PR's commits. Azure DevOps has no PR assignee, so `assignees` stays absent.
+describe.each<Flavor>(['services', 'server'])('commit trailers, %s flavour', (flavor) => {
+  const AGENT = 'Round each line item\n\nCo-Authored-By: Autofix Agent <agent@example.test>\nSigned-off-by: Tomas Berg';
+  const withCommits = (messages: string[]) => scenario((ado) => { prOf(ado, 2001).commitMessages = messages; });
+  const commitReads = (mock: MockAdo): number => mock.requestLog.list().filter((r: any) => /\/pullrequests\/2001\/commits/i.test(String(r.path))).length;
+
+  it('keeps the trailer lines of the commits, in commit order, and leaves assignees absent', async () => {
+    const { reads, key } = await start(flavor, withCommits(['Start', AGENT]));
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(d.commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Tomas Berg']);
+    expect(d).not.toHaveProperty('assignees');
+  });
+
+  it('says none, not unknown, for commits that were read and carry none', async () => {
+    const { reads, key } = await start(flavor);
+    expect((await reads.getPrDetail(key(BP, 'billing-api', 2001))).commitTrailers).toEqual([]);
+  });
+
+  it('leaves the trailers absent when the list cut a message, since the trailers are at its end', async () => {
+    const long = `${'Explain the rounding at length. '.repeat(20)}\n\nCo-Authored-By: Autofix Agent <agent@example.test>`;
+    const { reads, key } = await start(flavor, withCommits(['Start', long]));
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(d).not.toHaveProperty('commitTrailers');
+    expect(d.files.length).toBeGreaterThan(0);
+  });
+
+  it('keeps what an uncut commit carries even when another was cut', async () => {
+    const long = `${'Explain the rounding at length. '.repeat(20)}\n\nCo-Authored-By: Hidden`;
+    const { reads, key } = await start(flavor, withCommits([AGENT, long]));
+    expect((await reads.getPrDetail(key(BP, 'billing-api', 2001))).commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Tomas Berg']);
+  });
+
+  it('reads the commits again only when the head moved', async () => {
+    const { reads, key, mock } = await start(flavor, withCommits(['Start', AGENT]));
+    mock.requestLog.clear();
+    await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(commitReads(mock)).toBe(1);
+    const pr = (mock.world.allPrs() as any[]).find((x) => x.pr.id === 2001).pr;
+    pr.iterations.push({ id: pr.iterations.length + 1, createdDate: '2026-03-02T09:00:00Z', reason: 'push', description: '', sourceCommit: 'd'.repeat(40), targetCommit: pr.iterations[0].targetCommit, changes: [] });
+    await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(commitReads(mock)).toBe(2);
+  });
+
+  it('keeps what the first hundred commits carry when there are more, and says unknown when they carry nothing', async () => {
+    const early = await start(flavor, withCommits([AGENT, ...Array.from({ length: 150 }, (_, i) => `Part ${i}`)]));
+    expect((await early.reads.getPrDetail(early.key(BP, 'billing-api', 2001))).commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Tomas Berg']);
+    const none = await start(flavor, withCommits(Array.from({ length: 150 }, (_, i) => `Part ${i}`)));
+    expect(await none.reads.getPrDetail(none.key(BP, 'billing-api', 2001))).not.toHaveProperty('commitTrailers');
+  });
+
+  it('leaves them absent, and the PR read, when the token cannot read the commits', async () => {
+    const real = globalThis.fetch;
+    const refuse: typeof fetch = async (input, init) => (/\/pullrequests\/2001\/commits/i.test(String(input instanceof Request ? input.url : input)) ? new Response('{"message":"TF401019"}', { status: 403, headers: { 'content-type': 'application/json' } }) : real(input, init));
+    const { reads, key } = await start(flavor, withCommits(['Start', AGENT]), { fetch: refuse });
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(d).not.toHaveProperty('commitTrailers');
+    expect(d.reviewers.length).toBeGreaterThan(0);
+  });
+
+  it('reads only: the commits are a GET', async () => {
+    const { reads, key, mock } = await start(flavor, withCommits(['Start', AGENT]));
+    await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(mock.requestLog.list().filter((r: any) => /commits/i.test(String(r.path))).every((r: any) => r.method === 'GET')).toBe(true);
+    expect(mock.writeLog.list()).toEqual([]);
+  });
+});

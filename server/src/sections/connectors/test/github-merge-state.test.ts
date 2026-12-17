@@ -4,7 +4,7 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGithubConnector } from '../adapters/github/connector.js';
-import { withFlags, type MergeState, type Requirements } from '../adapters/github/pull-request.js';
+import { mergeRulesOf, withFlags, type MergeState, type Requirements } from '../adapters/github/pull-request.js';
 
 // F05 T004 (D5 adopted): which checks GitHub says are required for a PR comes from GitHub's own flag, readable without admin rights, and
 // the branch protection read only adds what no flag can say. Against the readiness scenario, which hides protection from the token on some repos.
@@ -81,7 +81,7 @@ describe('required checks from GitHub itself', () => {
 });
 
 describe('withFlags', () => {
-  const req = (...names: string[]): Requirements => ({ checks: new Set(names), approvals: 1, threadResolution: false, codeOwners: false });
+  const req = (...names: string[]): Requirements => ({ checks: new Set(names), approvals: 1, threadResolution: false, codeOwners: false, staleDismissed: false, upToDate: false, protection: 'read', rules: 'read' });
   const state = (required: [string, boolean][], headSha = 'h'): MergeState => ({ reviewDecision: null, mergeStateStatus: 'CLEAN', autoMerge: false, headSha, required: new Map(required), complete: true, noChecks: false });
 
   it('adds a flagged check and drops one GitHub says is not required, keeping what only the protection names', () => {
@@ -94,5 +94,79 @@ describe('withFlags', () => {
     const r = req('build');
     expect(withFlags(r, state([['lint', true]], 'older'), 'h')).toBe(r);
     expect(withFlags(r, undefined, 'h')).toBe(r);
+  });
+});
+
+describe('what was read of the rules', () => {
+  it('reads classic protection: the approvals as a number, code owners, stale approvals, up to date and threads', async () => {
+    const { reads, key } = await start();
+    const d = await reads.getPrDetail(key('rd-classic', 1));
+    expect(d.mergeRules).toEqual({ state: 'read', staleApprovalsDismissed: false, upToDateRequired: false, threadResolutionRequired: true });
+    expect(d.policies.find((p) => p.kind === 'min-reviewers')).toMatchObject({ approvalsRequired: 1, state: 'satisfied' });
+    const stale = await reads.getPrDetail(key('rd-stale', 1));
+    expect(stale.mergeRules).toEqual({ state: 'read', staleApprovalsDismissed: true, upToDateRequired: true, threadResolutionRequired: false });
+  });
+
+  it('reads a ruleset when the branch is not protected: the settings, and nothing hidden', async () => {
+    const { reads, key } = await start();
+    const d = await reads.getPrDetail(key('rd-rulesets', 1));
+    expect(d.mergeRules).toEqual({ state: 'read', staleApprovalsDismissed: true, upToDateRequired: false, threadResolutionRequired: false });
+    expect(d.policies.find((p) => p.kind === 'min-reviewers')?.approvalsRequired).toBe(1);
+  });
+
+  it('says partial, with the cause, when protection is hidden and a ruleset answers, and GitHub says the PR is blocked', async () => {
+    const { reads, key } = await start();
+    const d = await reads.getPrDetail(key('rd-hidden', 1));
+    expect(d.mergeRules).toEqual({ state: 'partial', cause: 'no-access' });
+    // the ruleset's own requirement is there; the hidden protection's second check and second approval are not
+    expect(d.policies.find((p) => p.kind === 'min-reviewers')?.approvalsRequired).toBe(1);
+  });
+
+  it('reads the rules as read when protection is hidden but GitHub itself says every requirement is met', async () => {
+    const { reads, key } = await start();
+    expect((await reads.getPrDetail(key('rd-hidden-bare', 1))).mergeRules).toEqual({ state: 'read' });
+  });
+
+  it('keeps a hidden protection partial when GitHub says the PR is blocked and the rules show nothing that blocks it', async () => {
+    const { reads, key } = await start();
+    const d = await reads.getPrDetail(key('rd-hidden-bare', 2));
+    expect(d.mergeRules).toEqual({ state: 'partial', cause: 'no-access' });
+    expect(flags(d)).toEqual({ 'ci/build': true });
+  });
+
+  it('does not take "branch not protected" for no rules when GitHub says the PR is blocked', async () => {
+    const { reads, key } = await start();
+    const blocked = await reads.getPrDetail(key('rd-rulesets', 2));
+    expect(blocked.mergeRules).toEqual({ state: 'partial', cause: 'not-found', staleApprovalsDismissed: true });
+    const clean = await reads.getPrDetail(key('rd-norules', 1));
+    expect(clean.mergeRules).toEqual({ state: 'read', staleApprovalsDismissed: false, upToDateRequired: false, threadResolutionRequired: false });
+  });
+
+  it('says unreadable, not "nothing required", when neither source answers', async () => {
+    const refuse: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (/\/rules\/branches\//.test(url)) return new Response(JSON.stringify({ message: 'Resource not accessible by personal access token' }), { status: 403, headers: { 'content-type': 'application/json' } });
+      return fetch(input, init);
+    };
+    const { reads, key } = await start({ fetch: refuse });
+    expect((await reads.getPrDetail(key('rd-hidden-bare', 2))).mergeRules).toEqual({ state: 'unreadable', cause: 'no-access' });
+  });
+});
+
+describe('mergeRulesOf', () => {
+  const req = (over: Partial<Requirements> = {}): Requirements => ({ checks: new Set(), approvals: 0, threadResolution: false, codeOwners: false, staleDismissed: false, upToDate: false, protection: 'read', rules: 'read', ...over });
+  const merge = (mergeStateStatus: string, headSha = 'h'): MergeState => ({ reviewDecision: null, mergeStateStatus, autoMerge: false, headSha, required: new Map(), complete: true, noChecks: false });
+
+  it('a branch with no rules, read from every source, is read with nothing on', () => {
+    expect(mergeRulesOf(req({ protection: 'none' }), merge('CLEAN'), 'h')).toEqual({ state: 'read', staleApprovalsDismissed: false, upToDateRequired: false, threadResolutionRequired: false });
+  });
+
+  it('ignores a merge state about another commit', () => {
+    expect(mergeRulesOf(req({ protection: 'denied', denied: 'no-access' }), merge('CLEAN', 'older'), 'h')).toEqual({ state: 'partial', cause: 'no-access' });
+    expect(mergeRulesOf(req({ protection: 'denied', denied: 'no-access' }), undefined, 'h')).toEqual({ state: 'partial', cause: 'no-access' });
+  });
+
+  it('a setting a source turned on is known even when another source could not be read', () => {
+    expect(mergeRulesOf(req({ rules: 'denied', denied: 'no-access', upToDate: true }), undefined, 'h')).toEqual({ state: 'partial', cause: 'no-access', upToDateRequired: true });
   });
 });

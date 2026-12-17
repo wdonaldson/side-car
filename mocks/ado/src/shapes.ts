@@ -206,6 +206,23 @@ export function iterationJson(c: Ctx, repo: WorldRepo, pr: WorldPr, it: WorldIte
   };
 }
 
+/** The comment of a commit in a list is cut at this many characters, and the commit says so, as Azure DevOps does. */
+export const COMMIT_COMMENT_LIMIT = 255;
+
+export function commitJson(c: Ctx, repo: WorldRepo, pr: WorldPr, message: string, i: number): Json {
+  const commitId = guid(`commit:${repo.id}:${pr.id}:${i}`).replaceAll('-', '').padEnd(40, '0');
+  const cut = message.length > COMMIT_COMMENT_LIMIT;
+  const who = { name: pr.createdBy, email: `${pr.createdBy}@example.test`, date: pr.creationDate };
+  return {
+    commitId,
+    author: who,
+    committer: who,
+    comment: cut ? message.slice(0, COMMIT_COMMENT_LIMIT) : message,
+    ...(cut ? { commentTruncated: true } : {}),
+    url: `${api(c, repo.project)}/git/repositories/${repo.id}/commits/${commitId}`,
+  };
+}
+
 export function changeJson(it: WorldIteration['changes'][number]): Json {
   return {
     changeTrackingId: it.changeId,
