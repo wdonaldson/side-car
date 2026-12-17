@@ -59,12 +59,13 @@ server/src/sections/credentials/                 tier 1
   domain/   kinds.ts (the kind registry and per-kind locator rules), locator.ts (token-shaped values refused),
             resolve.ts (the scope chain: repo, project or organisation, source), perms.ts, expiry.ts, posting.ts (holder rule)
   adapters/ file.ts, keychain.ts (security, secret-tool), cli-login.ts (gh, az), ssh.ts (key, agent), github-app.ts (JWT),
-            run-tool.ts (the one place a child process starts), git-access.ts (env and arguments), git-probe.ts, sqlite-repository.ts
+            run-tool.ts (the one place a child process starts), git-access.ts (env and arguments), git-probe.ts, memory-credential-store.ts
   app/      service.ts (tokenSource, gitAccess, status, test-record, postingIdentity), warnings.ts
   api/      routes: list, create, remove, status, posting identity
   test/     unit (domain), adapters over temp files and fake tools, no-secret scan
 server/src/sections/sync/app/sources.ts          the Test use case (identity + scopes through the connector, then the git probe)  [T016]
-server/src/sections/storage/migrations/          credentials schema                                              [T003]
+server/src/sections/storage/                     migration 12, sqlite-credential-store.ts, no-secret.ts (better-sqlite3 stays in storage)  [T003]
+packages/contracts/src/credential-store.ts       the store port, contract 1.0.0                                  [T003]
 server/test/                                     cross-section: credentials over both mocks, the canary scan (SC-F12-1)
 web/src/sections/credentials/                    CredentialsPanel, AddCredential, CredentialRow, Overrides, stories, tests
 e2e/credentials/                                 Playwright, tagged with AC ids, three viewports
