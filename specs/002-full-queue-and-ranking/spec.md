@@ -249,6 +249,7 @@ See [data-model.md](data-model.md): the score is computed on read and has no tab
 | Merge readiness | required checks and reviews from branch protection or rulesets, unresolved conversations, merge conflicts | policy evaluations (build, reviewers, work items, comments), merge conflicts |
 | Teams and groups seeded | organisation teams (nested), members | project and organisation groups, members (needs the Graph or identities scope) |
 | Final state of a closed PR | merged, closed | completed, abandoned |
+| Size | lines added and deleted per file | the changed files only, no line counts: the size is "not known, N files", adds no points and keeps the PR out of Over size budget and the fast path (#651; counting lines from the files is a later step) |
 | Work item | linked issue or a configured pattern | linked work item |
 | Draft | `draft` on the pull request; marked ready for review | `isDraft`; published | 
 

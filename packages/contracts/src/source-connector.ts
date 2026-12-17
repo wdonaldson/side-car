@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.1.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.2.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
@@ -149,8 +149,12 @@ export interface ChangedPath {
   path: string;
   oldPath?: string;
   status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
-  additions: number;
-  deletions: number;
+  /**
+   * Changed lines, when the platform says. Absent means unknown, never zero: Azure DevOps gives the changed files without line
+   * counts. Absent for a file makes the PR's size unknown; sums, size budgets and the fast path must not read it as 0.
+   */
+  additions?: number;
+  deletions?: number;
   revisionId: string;
 }
 
