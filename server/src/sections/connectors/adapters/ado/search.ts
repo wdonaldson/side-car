@@ -96,6 +96,11 @@ async function factsOf(d: SearchDeps, key: PrKey, pr: Pr, me: string, mention: R
   const head = pr.lastMergeSourceCommit?.commitId ?? '';
   const held = d.memory.prs.get(key);
   const t = d.now();
+  // A PR that is not open (a closed-since candidate) has no more thread to read: the change is its closing, which its own dates say.
+  // Reading its threads would be a request about a PR that left the queue (F02 T025: a closed PR is not polled).
+  if (pr.status !== 'active') {
+    return { fingerprint, head, readAt: t, iterationAt: 0, activityAt: lastActivity(pr, [], []), mentioned: false, wrote: false, owed: false, pendingAt: undefined };
+  }
   // A turn comes between a quarter and the whole of the window after the last read, so the worst wait is the window.
   if (held !== undefined && held.fingerprint === fingerprint && t - held.readAt < THREAD_MAX_AGE_MS * (0.25 + 0.75 * spread(key))) return held;
   const pushed = held === undefined || held.head !== head;

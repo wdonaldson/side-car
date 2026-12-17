@@ -398,7 +398,7 @@ export type RemoveCredentialResponse = Static<typeof RemoveCredentialResponse>;
 /** One named check of testing a credential (F12): what was found, and when it failed, what to do. Phrases are written by the server, never taken from a platform. */
 export const CredentialCheckView = Type.Object(
   {
-    id: Type.Union([Type.Literal('identity'), Type.Literal('scopes'), Type.Literal('expiry'), Type.Literal('git')]),
+    id: Type.Union([Type.Literal('identity'), Type.Literal('access'), Type.Literal('scopes'), Type.Literal('expiry'), Type.Literal('git')]),
     ok: Type.Boolean(),
     phrase: Type.String(),
     action: Type.Optional(Type.String()),
