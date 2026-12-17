@@ -64,7 +64,7 @@ async function connect(): Promise<Rig> {
 
   const asked: Rig['asked'] = [];
   const readers = new Map<string, ReturnType<typeof gh.create>['reads']>();
-  const ref = (s: typeof ghSource, edition: SourceRef['edition']): SourceRef => ({ sourceId: s.id, baseUrl: s.baseUrl, edition });
+  const ref = (s: typeof ghSource, edition: string): SourceRef => ({ sourceId: s.id, baseUrl: s.baseUrl, edition });
   const wrap = (platform: string, reads: ReturnType<typeof gh.create>['reads']) => ({
     rateBudget: () => reads.rateBudget(),
     getFileContent: (repo: string, r: string, path: string) => {
