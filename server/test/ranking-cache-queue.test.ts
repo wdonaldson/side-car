@@ -296,7 +296,7 @@ function portDeps() {
   };
 }
 
-describe('file kinds and the fast path from the cache (F17 T044, AC-F17-1.1)', () => {
+describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', () => {
   const file = (path: string, over: Record<string, unknown> = {}) => ({ path, status: 'modified' as const, additions: 5, deletions: 1, revisionId: sha('a'), ...over });
   const green = [{ name: 'ci', state: 'success' as const, required: true, revisionId: sha('a') }];
   const fastOf = async (): Promise<{ numbers: number[]; hint: string | undefined }> => {

@@ -189,7 +189,7 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               score: 0,
               factors: [],
               facts,
-              // What each changed file is, from its path: the fast path and the risk tiers read these (F17 T044).
+              // What each changed file is, from its path: the fast path and the risk tiers read these (F17 T045).
               files: files.map((f) => ({ path: f.path, kind: fileKind(f.path), status: f.status })),
               ...(comments === '' ? {} : { searchText: comments }),
             },

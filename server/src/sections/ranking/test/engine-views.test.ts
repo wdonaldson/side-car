@@ -50,7 +50,7 @@ describe('the queue views are the engine\'s verdicts', () => {
   });
 });
 
-describe('the risk tier the risk-tier criteria give (F17 T044)', () => {
+describe('the risk tier the risk-tier criteria give (F17 T045)', () => {
   const r = (tier: string, result: boolean | 'unknown') => ({ tier, result });
 
   it('is the highest tier that holds, and unknown while a higher tier could not be judged or none holds', () => {

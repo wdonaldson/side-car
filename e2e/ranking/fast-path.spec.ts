@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { shot } from '../support/shots.js';
 
-// @AC-F17-1.1 on real data (F17 T044): the Low-risk fast path of the real service over the mock's `fast-path` scenario (the same
+// @AC-F17-1.1 on real data (F17 T045): the Low-risk fast path of the real service over the mock's `fast-path` scenario (the same
 // scenario `PRDASH_MOCK_SCENARIO=fast-path npm run dev:mock` serves). The file kinds and the risk tier come from the changed paths the
 // worker synced and cached, so a docs or tests PR with green checks and no conflict is listed, and the others are judged and left off.
 // Everything is fictional; the token is the mock's own.
