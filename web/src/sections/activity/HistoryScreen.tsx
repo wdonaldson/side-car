@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, safeHref, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
-import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
+import { Button, CardList, EmptyState, ErrorState, LoadingRows, OpenInPlatform, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
 import { ago, formatDay, SOURCE_NAME, stateName } from './format.js';
 import { closedRange } from './history-range.js';
 import './history.css';
@@ -324,9 +324,7 @@ function HistoryDetailView({ api, prKey, mode, onClose }: { api: ApiClient; prKe
       </p>
       {href === undefined ? null : (
         <p>
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            Open on {SOURCE_NAME[entry.source] ?? entry.source} (opens in a new tab)
-          </a>
+          <OpenInPlatform platform={entry.source} href={href} />
         </p>
       )}
       <section aria-labelledby="h-did">
