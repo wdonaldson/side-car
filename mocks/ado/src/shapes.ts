@@ -1,5 +1,5 @@
 import { POLICY_TYPES, evaluate, guards, policySettings } from './policies.js';
-import type { World, WorldComment, WorldIteration, WorldPolicy, WorldPr, WorldProject, WorldRepo, WorldReviewer, WorldTeam, WorldThread } from './world.js';
+import type { World, WorldWorkItem, WorldComment, WorldIteration, WorldPolicy, WorldPr, WorldProject, WorldRepo, WorldReviewer, WorldTeam, WorldThread } from './world.js';
 import { guid } from './world.js';
 
 /** Azure DevOps-shaped JSON for the world's objects. `Ctx` carries the URL base of the request. */
@@ -13,7 +13,7 @@ export interface Ctx {
 type Json = Record<string, unknown>;
 
 const api = (c: Ctx, project?: WorldProject): string => `${c.base}/${c.world.org}${project ? `/${project.id}` : ''}/_apis`;
-const descriptor = (id: string): string => `aad.${Buffer.from(id).toString('base64url')}`;
+const descriptor = (id: string, service = false): string => `${service ? 'svc' : 'aad'}.${Buffer.from(id).toString('base64url')}`;
 
 export function identityRef(c: Ctx, key: string): Json {
   const i = c.world.identities.get(key);
@@ -25,7 +25,7 @@ export function identityRef(c: Ctx, key: string): Json {
     id,
     uniqueName: i?.uniqueName ?? key,
     imageUrl: `${c.base}/${c.world.org}/_api/_common/identityImage?id=${id}`,
-    descriptor: descriptor(id),
+    descriptor: descriptor(id, i?.service === true),
   };
 }
 
@@ -230,7 +230,7 @@ export function threadJson(c: Ctx, repo: WorldRepo, pr: WorldPr, t: WorldThread)
     comments: t.comments.map((x) => commentJson(c, repo, pr, t, x)),
     status: t.status,
     threadContext: t.filePath === null ? null : { filePath: t.filePath, rightFileStart: at, rightFileEnd: at, leftFileStart: null, leftFileEnd: null },
-    properties: {},
+    properties: Object.fromEntries(Object.entries(t.properties).map(([k, v]) => [k, { $type: 'System.String', $value: v }])),
     identities: null,
     isDeleted: false,
     _links: { self: { href: `${api(c, repo.project)}/git/repositories/${repo.id}/pullRequests/${pr.id}/threads/${t.id}` } },
@@ -274,3 +274,17 @@ export function evaluationJson(c: Ctx, repo: WorldRepo, pr: WorldPr, pol: WorldP
 }
 
 export const applicablePolicies = (p: WorldProject, repo: WorldRepo, pr: WorldPr): WorldPolicy[] => p.policies.filter((x) => guards(x, repo, pr));
+
+/** A work item as the batch read returns it: the fields asked for, tags as one `; `-separated string. */
+export function workItemJson(c: Ctx, w: WorldWorkItem, fields: readonly string[] | undefined): Json {
+  const all: Record<string, unknown> = {
+    'System.Id': w.id,
+    'System.Title': w.title,
+    'System.State': w.state,
+    'System.WorkItemType': w.type,
+    ...(w.priority === null ? {} : { 'Microsoft.VSTS.Common.Priority': w.priority }),
+    ...(w.tags.length === 0 ? {} : { 'System.Tags': w.tags.join('; ') }),
+  };
+  const picked = fields === undefined ? all : Object.fromEntries(Object.entries(all).filter(([k]) => fields.includes(k)));
+  return { id: w.id, rev: 1, fields: picked, url: `${c.base}/${c.world.org}/_apis/wit/workItems/${w.id}` };
+}
