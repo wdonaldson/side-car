@@ -48,7 +48,7 @@ A reviewer points the app at a PAT file, a keychain item, a `gh` or `az` login, 
 
 **Acceptance Scenarios**:
 
-- **AC-F12-1.1** **Given** each method (gh CLI login, PAT file, PAT in keychain, GitHub App; ADO PAT file, keychain, `az login`; SSH key file, ssh-agent, HTTPS with the API PAT), **when** configured, **then** it works against fixture or recorded responses.
+- **AC-F12-1.1** **Given** each method (gh CLI login, PAT file, PAT in keychain, GitHub App; ADO PAT file, keychain, `az login`; SSH key file, ssh-agent, HTTPS with the API PAT), **when** configured, **then** it works against fixture or recorded responses. **The GitHub App method is deferred (owner decision, 2026-12-17, recorded on #13): it is not in v0.1, and GitHub is covered by the `gh` login, a PAT file and the keychain until a later release. The proof for this AC runs over the other methods.**
 - **AC-F12-1.2** **Given** the credential form, **when** rendered, **then** there is no field that accepts a pasted secret; keychain entries are created by the OS prompt.
 - **AC-F12-1.3** **Given** any credential, **when** the database, logs, exports and API responses are scanned, **then** no secret appears (`check:secrets` and a test).
 
@@ -159,12 +159,14 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 | #75 | Credential overrides per project and repo | M4 | AC-F12-3.1 (its criteria also name the global overview of sources and overrides, built in M1 as T017 and extended with overrides in T027, and Test per scope, T028) |
 | #133 | Renew PAT lands on the right credential with a Renew action | M1 | UX-02 (no AC id of its own; it extends AC-F12-4.2) |
 
-Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the posting identity and the refusal), the GitHub App method of AC-F12-1.1, and the proofs and docs tasks. [tasks.md](tasks.md) proposes them. #29 blocks F01's T036 (#306) and T042 (#380) and the connectors' integration (#36, #37, #38, #234).
+Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the posting identity and the refusal), the proofs and docs tasks (the GitHub App method of AC-F12-1.1 is deferred out of v0.1, T011). [tasks.md](tasks.md) proposes them. #29 blocks F01's T036 (#306) and T042 (#380) and the connectors' integration (#36, #37, #38, #234).
 
 ## Out of scope
 
 - A field that takes a pasted secret, in any form. The epic forbids it (AC-F12-1.2); the OS creates keychain entries.
 - Azure DevOps Server (the on-premises half of #145): after v0.1.
+- The GitHub App as a way to sign in (the `github-app` method of AC-F12-1.1, T011): deferred by the owner on 2026-12-17, to a later release. Its kind stays in the registry and the schema's list of kinds so a later release adds it without a migration, but v0.1 builds no adapter and the add flow does not offer it.
+- Environment variables as a kind (`env`): out by the owner's decision of 2026-12-17. There is no `env` kind in the registry or the schema.
 - A Windows keychain adapter and Windows-specific file permission checks: later adapters behind the same ports.
 - Engine and licence credentials (F09, F10): they use this section's reference model and the same `Secret` handling, and build their own settings.
 - Rotating a token for the user, or creating a PAT: the app links to the platform's page and records the new reference or expiry.
@@ -180,11 +182,11 @@ Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the post
 
 ## Open questions *(carried from the epic, and new)*
 
-Questions 1, 3, 5 and 6 are decided. Questions 2 and 4 change scope and wait for the owner's confirmation; neither blocks the plan, and each has the answer the plan assumes.
+All six questions are decided.
 
 1. **Pasted keys, ADR-0005 versus AC-F12-1.2.** ADR-0005 says a key pasted in the UI is written straight to the keychain; the epic's AC says no field accepts a pasted secret and the OS creates the entry. **Decided by the owner (2026-12-17):** no field accepts a pasted secret; AC-F12-1.2 stands and ADR-0005 is amended to match (done in the first build PR, T001).
-2. **The GitHub App.** AC-F12-1.1 lists it; the platform note says "later". The plan builds it last in Phase 3 (the reference kind, the installation-token exchange against the mock) and it can be cut from v0.1 if the owner prefers; the AC would then be proved without it and the epic edited.
+2. **The GitHub App.** **Decided by the owner (2026-12-17, recorded on #13): deferred, not in v0.1.** AC-F12-1.1 lists it and the platform note says "later"; T011 is deferred and its issue (#519) moves to a later milestone. The AC is proved over the other methods.
 3. **Browse for files.** **Decided at the gate review (2026-12-17):** v0.1 has a path field with live checks (exists, readable, mode); a picker comes later. #30's "Browse for files" criterion is met by the live checks until then.
-4. **Environment variables as a kind.** ADR-0005 and the data model list `env`; the epic's Behaviour does not. The plan leaves it out of v0.1 (no AC asks for it) and keeps the kind in the schema.
+4. **Environment variables as a kind.** **Decided by the owner (2026-12-17, recorded on #13): out of v0.1.** There is no `env` kind in the registry or the schema; it stays in the out-of-scope list.
 5. **Where Test lives.** **Confirmed at the gate review (2026-12-17):** Test is a use case in `sync`'s sources service (credentials is tier 1 and cannot call connectors); `credentials` supplies the git probe and the status store.
 6. **A holder the user can change.** **Decided at the gate review (2026-12-17):** the user sets the holder, with `platform_account.kind` as a hint only, and a one-time confirmation ("this account posts as you") is enough.

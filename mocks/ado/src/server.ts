@@ -245,8 +245,10 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const basic = /^Basic (\S+)$/i.exec(authorization);
     const decoded = basic?.[1] === undefined ? '' : Buffer.from(basic[1], 'base64').toString('utf8');
     const pat = decoded.includes(':') ? decoded.slice(decoded.indexOf(':') + 1) : undefined;
-    const token = pat === undefined ? undefined : cur.world.tokens.get(pat);
-    if (!token) return unauthorized(reply);
+    const bearer = /^Bearer (\S+)$/i.exec(authorization)?.[1];
+    const token = cur.world.tokens.get(pat ?? bearer ?? '');
+    // A PAT goes as Basic and a command-line login's token as Bearer; each scheme is refused for the other kind.
+    if (!token || (bearer !== undefined && !token.bearerOnly) || (pat !== undefined && token.bearerOnly)) return unauthorized(reply);
     if (token.expiresAt !== null && clock.now() >= token.expiresAt) return unauthorized(reply, ' The personal access token has expired.');
     s.login = token.identity;
 

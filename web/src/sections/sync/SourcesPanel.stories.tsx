@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ApiError, type ApiClient } from '@prdash/shared';
 import { SourcesPanel } from './SourcesPanel.js';
-import { ADO_SOURCE, GITHUB_SOURCE, NOW, UNREACHABLE_SOURCE, fakeSourcesApi } from './sources-fixtures.js';
+import { ADO_SOURCE, GITHUB_SOURCE, NOW, UNREACHABLE_SOURCE, fakeSourcesApi, withExclusion } from './sources-fixtures.js';
+
+const ORG = 'gh:github.com/contoso';
+const REPO = 'gh:github.com/contoso/web-app';
 
 const meta = {
   title: 'Sync/Sources panel',
@@ -97,5 +100,56 @@ export const RediscoverFailed: Story = {
     const c = within(canvasElement);
     await userEvent.click(await c.findByRole('button', { name: 'Rediscover github.com' }));
     await expect(await c.findByRole('alert')).toHaveTextContent('could not be reached');
+  },
+};
+
+export const ExcludedRepo: Story = {
+  args: { api: fakeSourcesApi({ sources: [withExclusion(GITHUB_SOURCE, REPO, true), ADO_SOURCE] }) },
+  play: async ({ canvasElement }) => {
+    const c = within(await within(canvasElement).findByRole('listitem', { name: 'github.com' }));
+    await expect(await c.findByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(c.getByText('Excluded')).toBeInTheDocument();
+    await expect(c.getByRole('button', { name: 'Exclude billing-api' })).toBeInTheDocument();
+  },
+};
+
+export const ExcludedByOrganisation: Story = {
+  args: { api: fakeSourcesApi({ sources: [withExclusion(GITHUB_SOURCE, ORG, true), ADO_SOURCE] }) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect((await c.findAllByText('Excluded by contoso')).length).toBe(3);
+    await expect(c.getByRole('button', { name: 'Include contoso' })).toBeInTheDocument();
+  },
+};
+
+export const IncludedAgainHere: Story = {
+  args: {
+    api: fakeSourcesApi({
+      sources: [{ ...withExclusion(GITHUB_SOURCE, ORG, true), nodes: withExclusion(GITHUB_SOURCE, ORG, true).nodes.map((n) => (n.key === REPO ? { ...n, exclusion: { excluded: false, own: true } } : n)) }, ADO_SOURCE],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText('Included here')).toBeInTheDocument();
+    await expect(c.getByRole('button', { name: 'Exclude web-app' })).toHaveAttribute('aria-pressed', 'false');
+  },
+};
+
+export const ToggleExclusion: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole('button', { name: 'Exclude web-app' }));
+    await expect(await c.findByRole('button', { name: 'Include web-app' })).toBeInTheDocument();
+    await userEvent.click(c.getByRole('button', { name: 'Include web-app' }));
+    await expect(await c.findByRole('button', { name: 'Exclude web-app' })).toBeInTheDocument();
+  },
+};
+
+export const ExcludeRefused: Story = {
+  args: { api: fakeSourcesApi({ failExclude: new ApiError(502, 'unreachable', 'The service could not save that. Nothing was changed.') }) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole('button', { name: 'Exclude web-app' }));
+    await expect(await c.findByRole('alert')).toHaveTextContent('could not save that');
   },
 };
