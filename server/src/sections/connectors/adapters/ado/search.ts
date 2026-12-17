@@ -11,7 +11,107 @@ import { PrList, RepoList, TeamList, parseResponse } from './schema.js';
  * PRs of the scopes they are given and no others, and take what they need from each PR's own threads.
  */
 
-export interface SearchDeps { client: AdoClient; prefix: string; me: () => Promise<string>; log: Log & { info(msg: string, f?: Record<string, unknown>): void } }
+export interface SearchDeps {
+  client: AdoClient;
+  prefix: string;
+  me: () => Promise<string>;
+  log: Log & { info(msg: string, f?: Record<string, unknown>): void };
+  now: () => number;
+  /** What earlier polls of this source learned (F01 T053). Lives as long as the connector; losing it only costs one full read. */
+  memory: PollMemory;
+}
+
+/**
+ * The longest a PR that did not move (by the PR list's own fields) goes without its threads being read. Azure DevOps has no "updated
+ * since" filter on a PR or its threads, and the published PR fields change on a push (`lastMergeSourceCommit`, `mergeStatus`), a vote
+ * (`reviewers`), a label, a title, a description, a draft flag or a status, but never on a comment. So a comment on a PR that did not
+ * otherwise move can wait this long, plus the poll interval, before it is seen. Each PR's own turn is spread over the window so
+ * the reads do not arrive together.
+ */
+export const THREAD_MAX_AGE_MS = 15 * 60_000;
+
+/** What one read of a PR's threads (and, on a push, its iterations) said, kept until the PR moves or its turn comes. */
+interface PrFacts {
+  /** The PR list's own fields that change when the PR moves. */
+  fingerprint: string;
+  /** The head commit the iterations were read at. */
+  head: string;
+  readAt: number;
+  /** When it was last active, by its threads and iterations. */
+  activityAt: number;
+  iterationAt: number;
+  mentioned: boolean;
+  wrote: boolean;
+}
+
+export interface PollMemory {
+  /** Who the facts are about: a different user starts again. */
+  me: string | undefined;
+  prs: Map<PrKey, PrFacts>;
+  /** The open-PR list of a scope, shared by the two reads of one cycle for a minute. */
+  lists: Map<string, { at: number; prs: Pr[] }>;
+}
+
+export const createPollMemory = (): PollMemory => ({ me: undefined, prs: new Map(), lists: new Map() });
+
+const LIST_SHARED_MS = 60_000;
+
+/** The fields of a PR list entry that move when the PR does (a comment is not one of them). */
+function fingerprintOf(pr: Pr): string {
+  const reviewers = [...(pr.reviewers ?? [])].map((r) => `${r.id}:${r.vote}:${r.hasDeclined === true ? 1 : 0}:${r.isRequired === true ? 1 : 0}`).sort().join(',');
+  const labels = [...(pr.labels ?? [])].map((l) => `${l.name}:${l.active === false ? 0 : 1}`).sort().join(',');
+  return [pr.status, pr.closedDate ?? '', pr.isDraft === true ? 'draft' : '', pr.mergeStatus ?? '', pr.lastMergeSourceCommit?.commitId ?? '', pr.title, pr.description ?? '', reviewers, labels].join('|');
+}
+
+/** 0 up to 1, the same for the same key: where in the window this PR's turn falls. */
+function spread(key: string): number {
+  let h = 0;
+  for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return (h % 1000) / 1000;
+}
+
+interface Facts { activityAt: number; mentioned: boolean; wrote: boolean }
+
+/**
+ * What the threads of a PR say, read when the PR moved or its turn has come and otherwise remembered. One read serves the change
+ * hints and the involvement of the same cycle. A push (a new head commit) also reads the iterations, whose times the hint carries.
+ */
+async function factsOf(d: SearchDeps, key: PrKey, pr: Pr, me: string, mention: RegExp, signal: AbortSignal): Promise<Facts> {
+  const fingerprint = fingerprintOf(pr);
+  const head = pr.lastMergeSourceCommit?.commitId ?? '';
+  const held = d.memory.prs.get(key);
+  const t = d.now();
+  // A turn comes between a quarter and the whole of the window after the last read, so the worst wait is the window.
+  if (held !== undefined && held.fingerprint === fingerprint && t - held.readAt < THREAD_MAX_AGE_MS * (0.25 + 0.75 * spread(key))) return held;
+  const pushed = held === undefined || held.head !== head;
+  const [iterations, threads] = await Promise.all([
+    pushed ? readIterations(d.client, ref(pr), label(pr), signal) : Promise.resolve([]),
+    readThreads(d.client, ref(pr), label(pr), signal),
+  ]);
+  const comments = threads.filter((x) => x.isDeleted !== true).flatMap((x) => x.comments ?? []).filter((c) => c.isDeleted !== true && String(c.commentType ?? '').toLowerCase() !== 'system' && c.commentType !== 3);
+  const iterationAt = pushed ? Math.max(0, ...iterations.flatMap((i) => [Date.parse(i.createdDate), i.updatedDate === undefined ? 0 : Date.parse(i.updatedDate)]).filter((x) => !Number.isNaN(x))) : held.iterationAt;
+  const facts: PrFacts = {
+    fingerprint, head, readAt: t, iterationAt,
+    activityAt: Math.max(lastActivity(pr, [], threads), iterationAt),
+    mentioned: comments.some((c) => mention.test(c.content ?? '')),
+    wrote: comments.some((c) => c.author?.id.toLowerCase() === me.toLowerCase()),
+  };
+  if (signal.aborted) return facts;
+  d.memory.prs.set(key, facts);
+  return facts;
+}
+
+/** A different user (a new credential) starts the memory again: what one user mentioned or wrote says nothing of another. */
+function rememberMe(d: SearchDeps, me: string): void {
+  if (d.memory.me === me) return;
+  d.memory.prs.clear();
+  d.memory.me = me;
+}
+
+/** Forgets the PRs a poll no longer lists (closed, or out of scope), so the memory is as big as the open PRs and no more. */
+function keepOnly(d: SearchDeps, listed: ReadonlySet<PrKey>): void {
+  for (const k of d.memory.prs.keys()) if (!listed.has(k)) d.memory.prs.delete(k);
+}
 
 /** A scope to read: a whole project, or one repository in it. */
 export interface Target { project: string; repo?: string }
@@ -73,6 +173,17 @@ export async function targetsExcluding(d: SearchDeps, scopes: readonly string[],
 const SKIPPED = new Set(['not-found', 'no-access']);
 const enc = encodeURIComponent;
 
+/** The open PRs of a target, read once for the two reads of one cycle: the second reader, within a minute, takes the first one's list. */
+async function openPrs(d: SearchDeps, t: Target, signal: AbortSignal): Promise<Pr[]> {
+  const k = `${t.project}/${t.repo ?? ''}`;
+  const held = d.memory.lists.get(k);
+  if (held !== undefined && d.now() - held.at < LIST_SHARED_MS) return held.prs;
+  const prs: Pr[] = [];
+  for await (const pr of listPrs(d, t, { 'searchCriteria.status': 'active' }, signal, 'the open pull requests')) prs.push(pr);
+  if (!signal.aborted) d.memory.lists.set(k, { at: d.now(), prs });
+  return prs;
+}
+
 async function* listPrs(d: SearchDeps, t: Target, criteria: Record<string, string>, signal: AbortSignal, what: string): AsyncIterable<Pr> {
   const path = t.repo === undefined ? '/git/pullrequests' : `/git/repositories/${enc(t.repo)}/pullrequests`;
   try {
@@ -131,18 +242,22 @@ export async function* involvement(d: SearchDeps, scopes: readonly string[], sig
   if (targets.length === 0 || signal.aborted) return;
   const me = await d.me();
   const mention = new RegExp(`@<${escape(me)}>`, 'i');
+  rememberMe(d, me);
 
   const open = new Map<PrKey, Pr>();
   const hits = new Map<PrKey, Set<InvolvementReason>>();
   const reason = (key: PrKey, r: InvolvementReason): void => void (hits.get(key) ?? hits.set(key, new Set()).get(key))?.add(r);
 
+  const teamsOf = new Map<string, Promise<string[]>>();
   for (const t of targets) {
     if (signal.aborted) return;
-    for await (const pr of listPrs(d, t, { 'searchCriteria.status': 'active' }, signal, 'the open pull requests')) open.set(prKeyOf(d.prefix, pr), pr);
+    for (const pr of await openPrs(d, t, signal)) open.set(prKeyOf(d.prefix, pr), pr);
+    // A project's teams are asked once, not once for each of its repositories.
+    const teams = await (teamsOf.get(t.project) ?? teamsOf.set(t.project, myTeams(d, t.project, signal)).get(t.project) as Promise<string[]>);
     const searches: [InvolvementReason, Record<string, string>][] = [
       ['review-requested', { 'searchCriteria.reviewerId': me }],
       ['author', { 'searchCriteria.creatorId': me }],
-      ...(await myTeams(d, t.project, signal)).map((id): [InvolvementReason, Record<string, string>] => ['team-review-requested', { 'searchCriteria.reviewerId': id }]),
+      ...teams.map((id): [InvolvementReason, Record<string, string>] => ['team-review-requested', { 'searchCriteria.reviewerId': id }]),
     ];
     for (const [r, criteria] of searches) {
       for await (const pr of listPrs(d, t, { 'searchCriteria.status': 'active', ...criteria }, signal, `the ${r} search`)) {
@@ -154,17 +269,7 @@ export async function* involvement(d: SearchDeps, scopes: readonly string[], sig
   }
 
   const keys = [...open.keys()];
-  const scanned = await mapLimit(keys, signal, async (key) => {
-    const pr = open.get(key) as Pr;
-    const threads = await readThreads(d.client, ref(pr), label(pr), signal);
-    const comments = threads.filter((t) => t.isDeleted !== true).flatMap((t) => t.comments ?? []).filter((c) => c.isDeleted !== true && String(c.commentType ?? '').toLowerCase() !== 'system' && c.commentType !== 3);
-    return {
-      // Pushes are not read here (the hint carries the exact time): the thread each push leaves is.
-      updatedAt: lastActivity(pr, [], threads),
-      mentioned: comments.some((c) => mention.test(c.content ?? '')),
-      wrote: comments.some((c) => c.author?.id.toLowerCase() === me.toLowerCase()),
-    };
-  });
+  const scanned = await mapLimit(keys, signal, (key) => factsOf(d, key, open.get(key) as Pr, me, mention, signal));
   if (signal.aborted) return;
   keys.forEach((key, i) => {
     const s = scanned[i];
@@ -175,7 +280,7 @@ export async function* involvement(d: SearchDeps, scopes: readonly string[], sig
     const reasons = hits.get(key);
     if (reasons === undefined || reasons.size === 0) continue;
     const pr = open.get(key) as Pr;
-    yield { prKey: key, reasons: [...reasons], updatedAt: scanned[i]?.updatedAt ?? lastActivity(pr, [], []) };
+    yield { prKey: key, reasons: [...reasons], updatedAt: scanned[i]?.activityAt ?? lastActivity(pr, [], []) };
   }
 }
 
@@ -194,7 +299,7 @@ export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly s
       const candidates = new Map<PrKey, Pr>();
       for (const t of targets) {
         if (signal.aborted) return;
-        for await (const pr of listPrs(d, t, { 'searchCriteria.status': 'active' }, signal, 'the open pull requests')) candidates.set(prKeyOf(d.prefix, pr), pr);
+        for (const pr of await openPrs(d, t, signal)) candidates.set(prKeyOf(d.prefix, pr), pr);
         if (since === undefined) continue;
         // The closing filter takes whole seconds: round down, so a PR closed within the cursor's second is not missed (sync dedupes by key).
         const minTime = iso(Math.floor(since / 1000) * 1000);
@@ -204,11 +309,11 @@ export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly s
         }
       }
       const keys = [...candidates.keys()];
-      const found = await mapLimit(keys, signal, async (key) => {
-        const pr = candidates.get(key) as Pr;
-        const [iterations, threads] = await Promise.all([readIterations(d.client, ref(pr), label(pr), signal), readThreads(d.client, ref(pr), label(pr), signal)]);
-        return { prKey: key, updatedAt: lastActivity(pr, iterations, threads) };
-      });
+      const me = await d.me();
+      const mention = new RegExp(`@<${escape(me)}>`, 'i');
+      rememberMe(d, me);
+      const found = await mapLimit(keys, signal, async (key) => ({ prKey: key, updatedAt: (await factsOf(d, key, candidates.get(key) as Pr, me, mention, signal)).activityAt }));
+      if (!signal.aborted) keepOnly(d, new Set(keys));
       if (signal.aborted) return;
       const changed = found.filter((f): f is { prKey: PrKey; updatedAt: number } => f !== undefined && (since === undefined || f.updatedAt >= since));
       changed.sort((a, b) => a.updatedAt - b.updatedAt || (a.prKey < b.prKey ? -1 : 1));
