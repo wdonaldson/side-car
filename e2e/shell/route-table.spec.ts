@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HAS_BACK, MAIN_TABS, TABS, TAB_LABEL } from '../../web/src/shell/app/routes.js';
-import { expectNoAxeViolations } from '../support/a11y.js';
+import { expectNoAxeViolations, keyboardProblems, labelProblems } from '../support/a11y.js';
 import { noSidewaysScroll, token } from './helpers.js';
 
 // A shell-level run over the route table (F18 T012): every place the shell knows (`TABS`, read from the route table
@@ -69,5 +69,20 @@ test.describe('route table @AC-F18-3.1 @AC-F18-3.2', () => {
         }
       });
     }
+  }
+
+  // Every action a mouse can take is reachable by Tab, in reading order, none traps focus, and every control has a name
+  // (semantic controls only: a clickable span is reported). One theme: the markup does not change with it.
+  for (const tab of TABS) {
+    test(`${tab}: Tab reaches every control and every control has a name, at phone, tablet and desktop widths @AC-F18-2.3`, async ({ page }) => {
+      await arrive(page, tab, 'light');
+      for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(page.locator('.app-frame')).toHaveAttribute('data-mode', width >= 1280 ? 'wide' : width >= 768 ? 'medium' : 'narrow');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        expect(await labelProblems(page), `${tab}, ${String(width)} px: accessible names`).toEqual([]);
+        expect(await keyboardProblems(page), `${tab}, ${String(width)} px: keyboard`).toEqual([]);
+      }
+    });
   }
 });
