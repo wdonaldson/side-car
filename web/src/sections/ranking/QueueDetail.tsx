@@ -12,6 +12,10 @@ export interface QueueDetailProps {
   missing: boolean;
   mode: LayoutMode;
   onClose: () => void;
+  /** The way back from a PR that is not in this view: drops the selection, and the keyboard returns to the list. */
+  onBackToList: () => void;
+  /** Shown beside it when the view is not "All open", where the PR may still be. */
+  onShowAll?: (() => void) | undefined;
 }
 
 /**
@@ -19,7 +23,7 @@ export interface QueueDetailProps {
  * "Ranking and provenance" listing every factor with its points and the total. M1 shows no actions; they arrive with
  * the review screen.
  */
-export function QueueDetail({ item, missing, mode, onClose }: QueueDetailProps) {
+export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShowAll }: QueueDetailProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const shown = item?.prKey;
   useEffect(() => {
@@ -42,7 +46,10 @@ export function QueueDetail({ item, missing, mode, onClose }: QueueDetailProps) 
         <EmptyState
           title={missing ? 'That PR is not in this view' : 'Select a pull request'}
           hint={missing ? 'It may have been reviewed, merged or moved to another view.' : 'You will see why it is ranked here, its readiness and what the AI found.'}
-        />
+        >
+          {missing && mode !== 'narrow' ? <Button onClick={onBackToList}>Back to the list</Button> : null}
+          {missing && onShowAll !== undefined ? <Button onClick={onShowAll}>Show all open</Button> : null}
+        </EmptyState>
       </div>
     );
   }

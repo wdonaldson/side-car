@@ -32,7 +32,7 @@ function fakeLog(events: ChangeEvent[]): SearchEventLog & { cursors: Map<string,
   };
 }
 
-describe('[AC-F02-4.1] the change-event consumer', () => {
+describe('@AC-F02-4.1 the change-event consumer', () => {
   it('refreshes each PR the events touch, once, and does nothing on a replay', async () => {
     const { index, refreshed } = fakeIndex();
     const consumer = createSearchIndexConsumer(index);
@@ -47,7 +47,7 @@ describe('[AC-F02-4.1] the change-event consumer', () => {
   });
 });
 
-describe('[AC-F02-4.1] catching up', () => {
+describe('@AC-F02-4.1 catching up', () => {
   it('on its first run builds the index from the cache and starts at the end of the log; after that it follows the log', async () => {
     const log = fakeLog([ev(1, 'pr.updated', key(1))]);
     const { index, refreshed, calls } = fakeIndex();

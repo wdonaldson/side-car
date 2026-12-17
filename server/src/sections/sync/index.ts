@@ -22,3 +22,7 @@ export { syncHandlers, syncNowKey } from './api/sync-handlers.js';
 export type { SyncHandlerDeps } from './api/sync-handlers.js';
 export { STALE_AFTER_INTERVALS, RUNNING_STALE_MS, syncSourceStatus } from './domain/status.js';
 export { liveKeysFor } from './domain/live-keys.js';
+export { createIdentityCapture, GROUPS_REFRESH_MS } from './app/identity-capture.js';
+export type { CaptureResult, IdentityCapture, IdentityCaptureDeps } from './app/identity-capture.js';
+export { createIdentityReader } from './app/identity-read.js';
+export type { IdentityReader, SourceIdentityView } from './app/identity-read.js';

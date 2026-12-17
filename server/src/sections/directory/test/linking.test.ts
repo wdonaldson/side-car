@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LinkRefusalRow, PersonAccountRow, PlatformAccountRow } from '../domain/directory.js';
-import { canLink, emailKey, suggestLinks } from '../domain/linking.js';
+import { candidateLinks, canLink, emailKey, looseEmailKey, suggestLinks } from '../domain/linking.js';
 
 // The link rules of AC-F01-6.2, written before the code: one verified email is one person; a person's say-so links
 // anything that is a person; an unlink is remembered; a display name never links.
@@ -58,6 +58,38 @@ describe('suggestLinks', () => {
     const pairs = suggestLinks([gh, ado, third], [], []).map((s) => `${s.a.sourceId}+${s.b.sourceId}`);
     expect(pairs).toEqual(['ado+gh', 'ado+gh2', 'gh+gh2']);
     expect(suggestLinks([third, ado, gh], [], []).map((s) => `${s.a.sourceId}+${s.b.sourceId}`)).toEqual(pairs);
+  });
+});
+
+describe('candidateLinks (the user is asked)', () => {
+  const unverified = { ...ado, emailVerified: false };
+  it('asks about two accounts with one email when the platform vouches for at most one', () => {
+    expect(candidateLinks([gh, unverified], [], [])).toEqual([{ a: { sourceId: 'ado', platformUserId: 'a1' }, b: { sourceId: 'gh', platformUserId: 'g1' }, email: 'riley@contoso.example' }]);
+    expect(candidateLinks([{ ...gh, emailVerified: null }, unverified], [], [])).toHaveLength(1);
+  });
+  it('leaves out what suggestLinks already links: both verified', () => {
+    expect(candidateLinks([gh, ado], [], [])).toEqual([]);
+  });
+  it('leaves out different emails, a display name alone, other kinds, one source, linked pairs and refused pairs', () => {
+    expect(candidateLinks([gh, { ...unverified, email: 'other@contoso.example' }], [], [])).toEqual([]);
+    expect(candidateLinks([{ ...gh, email: null }, { ...unverified, email: null }], [], [])).toEqual([]);
+    expect(candidateLinks([gh, { ...unverified, kind: 'service' }], [], [])).toEqual([]);
+    expect(candidateLinks([gh, { ...unverified, sourceId: 'gh' , platformUserId: 'g9' }], [], [])).toEqual([]);
+    const links: PersonAccountRow[] = [
+      { ownerId: 'me', personId: 'p1', sourceId: 'gh', platformUserId: 'g1', linkKind: 'user', confirmedAt: 2 },
+      { ownerId: 'me', personId: 'p1', sourceId: 'ado', platformUserId: 'a1', linkKind: 'user', confirmedAt: 2 },
+    ];
+    expect(candidateLinks([gh, unverified], links, [])).toEqual([]);
+    expect(candidateLinks([gh, unverified], [], [{ ownerId: 'me', a: { sourceId: 'gh', platformUserId: 'g1' }, b: { sourceId: 'ado', platformUserId: 'a1' }, refusedAt: 3 }])).toEqual([]);
+  });
+});
+
+describe('looseEmailKey', () => {
+  it('is the email of a person whether or not it is verified', () => {
+    const unverifiedAdo = { ...ado, emailVerified: false };
+    expect(looseEmailKey(unverifiedAdo)).toBe('riley@contoso.example');
+    expect(looseEmailKey({ ...gh, kind: 'bot' })).toBeNull();
+    expect(looseEmailKey({ ...gh, email: null })).toBeNull();
   });
 });
 

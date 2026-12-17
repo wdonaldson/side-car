@@ -90,7 +90,7 @@ describe('the running service, with a worker on the same data directory', () => 
     const sourceId = (await sources.add({ platform: 'github', edition: 'ghes', url })).source.id;
     const svc = await service(dir, clock);
     const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) { await worker.poll(); await worker.idle(); } };
-    return { ...svc, worker, mock, clock, sourceId, settle, owner };
+    return { ...svc, worker, mock, clock, sourceId, settle, owner, dir };
   }
 
   it('answers the status, runs Sync now through the worker, and says synced afterwards @AC-F01-2.2', async () => {
@@ -113,6 +113,22 @@ describe('the running service, with a worker on the same data directory', () => 
     await r.settle();
     await expect.poll(() => messages.some((m) => m.type === 'invalidate' && m.keys.includes('sync.status')), { timeout: 2000 }).toBe(true);
     socket.close();
+  });
+
+  it('starts with the network down without asking the platform anything, and answers from what is cached @AC-F01-3.2', async () => {
+    const r = await rig();
+    await r.api.syncNow({ sourceId: r.sourceId });
+    await r.settle();
+    await r.handle.stop();
+
+    r.mock.faults.add({ kind: 'offline', mode: 'reset' });
+    const asked = r.mock.requestLog.list().length;
+    const began = Date.now();
+    const again = await service(r.dir, r.clock);
+    const status = await again.api.syncStatus();
+    expect(Date.now() - began).toBeLessThan(5000);
+    expect(status.sources[0]).toMatchObject({ sourceId: r.sourceId, state: 'synced', lastGoodSyncAt: r.clock.now });
+    expect(r.mock.requestLog.list().length).toBe(asked);
   });
 
   it('refuses both routes without the launch token', async () => {
