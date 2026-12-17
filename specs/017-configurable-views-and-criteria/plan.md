@@ -169,7 +169,7 @@ Smallest useful release inside F17 (the M1 spine): T001 to T014, T015 to T018, T
 
 | Risk | Mitigation |
 |---|---|
-| 50 ms on a 2020-era laptop cannot be measured on CI | the benchmark runs 500 PRs by every built-in criterion, takes the median of 20 runs and fails above a ceiling set at a fraction of 50 ms (to be fixed in T007 from a measured baseline with at least 3 times headroom); the closure compile and the fact to criteria index are where the time goes, and the benchmark prints both |
+| 50 ms on a 2020-era laptop cannot be measured on CI | the benchmark runs 500 PRs by every built-in criterion, takes the median of 20 runs and fails above a ceiling of 12 ms (T007: the measured median is about 3 ms on a 2024 laptop after the glob fast shapes, so the ceiling has four times headroom and is a quarter of the 50 ms budget; a regression such as a recompile per PR moves the median by an order of magnitude); it runs in `npm run perf`; the closure compile and the fact to criteria index are where the time goes, and the benchmark prints both |
 | The bridge provider in `ranking` outlives its welcome | it is declared scaffolding in D6 with an owner; each real provider that lands removes the bridge's fact and the parity test keeps membership fixed; the converge task (T038) lists what is left |
 | The fast-path rule changes membership under users (question 1) | the parity test states the expected lists in the test, and the pack version bump is the one place the rule moves; the owner decides before T016 |
 | A hand-written or imported criterion reads a fact removed later | facts are deprecated, never removed; a criterion that no longer validates is disabled and shown with reasons, never a crash |

@@ -18,7 +18,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 | Queue re-render, 500 PRs | < 100 ms (median of 20 selection changes, to next paint) | `perf:queue-render` | `npm run perf` | active |
 | Queue screen re-render, 500 PRs, 4x CPU throttle | < 100 ms (median of 10 reads after new data, to next paint) | `perf:queue-screen` | `npm run perf` | active |
 | Open a 2,000-file diff | < 2 s | `perf:diff-open` | `npm run perf` | coming: F06 in-app review (the diff viewer) |
-| Evaluate every criterion over 500 PRs | < 50 ms in the worker | `bench:criteria` | `npm run perf` | coming: F17 criteria engine |
+| Evaluate every criterion over 500 PRs | < 50 ms in the worker | `bench:criteria` | `npm run perf` | active |
 | Read API p95 on 500 PRs | < 50 ms | `bench:api` | `npm run perf` | coming: F02 queue read API |
 | Change event to UI invalidation | < 1 s (250 ms tail) | `server/test/sync-now.test.ts (the live channel, inside a second)` | every `npm run ci` | active |
 | Sync within the platform rate budget | one poll cycle over 500 PRs in 50 repos <= 100 requests; at the default interval <= 25% of the hourly limit | `server/test/sync-rate-budget.test.ts` | every `npm run ci` | active |
