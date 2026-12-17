@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible, expectNoAxeViolations } from '../support/a11y.js';
 import { expect, test } from '@playwright/test';
 import { modeOf, noSidewaysScroll, open, shot, width } from './helpers.js';
 
@@ -261,24 +261,21 @@ test.describe('accessibility (axe) @AC-F00-8.6', () => {
   for (const theme of ['light', 'dark']) {
     test(`queue, ${theme}`, async ({ page }) => {
       await open(page, `&theme=${theme}`);
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+      await expectAccessible(page, `queue, ${theme}`);
     });
 
     test(`sheet open, ${theme}`, async ({ page }) => {
       await open(page, `&theme=${theme}`);
       await page.getByRole('button', { name: 'More', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+      await expectNoAxeViolations(page, `sheet open, ${theme}`);
     });
   }
 
   test('empty, loading and long-text states', async ({ page }) => {
     for (const cards of ['empty', 'loading', 'long', 'many']) {
       await open(page, `&cards=${cards}`);
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(results.violations.map((v) => `${cards} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+      await expectNoAxeViolations(page, `cards ${cards}`);
     }
   });
 
@@ -286,7 +283,6 @@ test.describe('accessibility (axe) @AC-F00-8.6', () => {
     test.skip(modeOf(page) !== 'medium', 'tablet layout');
     await open(page);
     await page.getByRole('button', { name: 'Actions' }).click();
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    await expectNoAxeViolations(page, 'tablet drawer open');
   });
 });

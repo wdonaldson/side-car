@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 
 // AC-F00-6.1 (T049): after an upgrade the user can see the running version, where the database schema stands against this
@@ -8,7 +8,6 @@ import { expect, test, type Page } from '@playwright/test';
 // back) is proven in server/src/sections/service/test/upgrade.test.ts and the storage tests.
 test.use({ reducedMotion: 'reduce' });
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
 const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/111';
 
@@ -94,6 +93,7 @@ test.describe('the running version and the database @AC-F00-6.1', () => {
   });
 
   test('every state fits this width and passes the accessibility checks in both themes @AC-F00-6.1', async ({ page }) => {
+    test.slow(); // 4 states x 2 themes x 2 tabs, each with the full accessibility baseline (axe, names, a Tab walk)
     const states: (Schema | null)[] = [
       null,
       { version: 3, known: 3, state: 'current', lastOpenedBy: '1.0.0', migrations: migrations(3, '1.0.0') },
@@ -109,8 +109,7 @@ test.describe('the running version and the database @AC-F00-6.1', () => {
           await openAt(page, tab);
           await expect(page.getByRole('heading', { name: 'Latest database migrations' })).toBeVisible();
           await noSideways(page);
-          const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-          expect(results.violations, `${scheme} ${tab} ${state?.state ?? 'none'}`).toEqual([]);
+          await expectAccessible(page, `${scheme} ${tab} ${state?.state ?? 'none'}`);
         }
       }
     }
