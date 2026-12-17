@@ -132,6 +132,12 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
+.app-screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .app-card {
   display: grid;
   gap: var(--space-2);
@@ -193,6 +199,27 @@
   align-items: center;
   min-height: var(--target);
   color: var(--accent);
+}
+
+.app-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  border-block-start: var(--border-width) solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.app-foot kbd,
+.app-keys kbd {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
 }
 
 .app-keys {

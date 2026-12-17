@@ -1,7 +1,7 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
 import {
   LoopbackListener, SCENARIO_DIR, ScenarioError, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  type GitStore, type ListenOptions,
+  sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
 } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
@@ -37,6 +37,12 @@ export interface MockAdoOptions {
    * at `/{org}/{project}/_git/{repo}`, with PR commits taken from them and completions merged in them. Default off.
    */
   git?: boolean;
+  /**
+   * Also serve those repos over SSH (needs `git: true` and an OpenSSH `sshd` on the machine), under the paths Azure
+   * DevOps uses: `v3/{org}/{project}/{repo}` (Services) and `/{org}/{project}/_git/{repo}` (Server). Read-only.
+   * Throws `SshUnavailableError` where there is no `sshd`. Default off.
+   */
+  ssh?: boolean;
   /** Where `/__mock/scenario` finds named scenarios. Default: `mocks/scenarios`. */
   scenarioDir?: string;
 }
@@ -54,6 +60,8 @@ export interface MockAdo {
   requestLog: RequestLog;
   /** The git repos, when started with `git: true`. */
   readonly git: GitStore | undefined;
+  /** The SSH server for those repos, when started with `ssh: true`. Its routes follow the scenario when it is switched. */
+  readonly ssh: SshGit | undefined;
   /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
   loadScenario(scenario: unknown): void;
   /** Stops listening so a connect is refused, until `restore()` (or `forMs` passes). */
@@ -98,6 +106,15 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     return { world: buildWorld(parsed, git), git, faults };
   };
   let cur = load(options.scenario);
+  if (options.ssh === true && cur.git === undefined) throw new Error('ssh: true needs git: true: the SSH server serves the git repos.');
+  // A repo is `project/name` in the store; a client asks for it by org too: Services' `v3/org/project/repo`, Server's `/org/project/_git/repo`.
+  const sshAliases = (world: () => World) => (id: string): string[] => {
+    const [project = '', ...rest] = id.split('/');
+    const repo = rest.join('/');
+    const org = world().org;
+    return [`v3/${org}/${project}/${repo}`, `/v3/${org}/${project}/${repo}`, `${org}/${project}/_git/${repo}`, `/${org}/${project}/_git/${repo}`];
+  };
+  const ssh = options.ssh === true && cur.git !== undefined ? await startSshGit({ routes: sshRoutes(cur.git, sshAliases(() => cur.world)) }) : undefined;
   const flavor = options.flavor ?? 'services';
   const versions = flavor === 'services' ? SERVICES_VERSIONS : SERVER_VERSIONS;
   const latest = versions.at(-1) ?? '7.0';
@@ -612,6 +629,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   const apply = (next: Loaded): void => {
     const old = cur;
     cur = next;
+    if (ssh !== undefined && next.git !== undefined) ssh.setRoutes(sshRoutes(next.git, sshAliases(() => cur.world)));
     old.git?.dispose();
     faults.clear();
     for (const f of next.faults) faults.add(f);
@@ -648,6 +666,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     app,
     get world() { return cur.world; },
     get git() { return cur.git; },
+    ssh,
     faults,
     clock,
     flavor,
@@ -664,6 +683,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     async close() {
       listener.dispose();
       await app.close();
+      await ssh?.close();
       cur.git?.dispose();
     },
   };

@@ -17,3 +17,5 @@ export { WriteLog, isWrite } from './writes.js';
 export type { WriteEntry } from './writes.js';
 export { RequestLog, authKindOf, graphqlOf } from './requests.js';
 export type { AuthKind, RequestEntry, RequestFilter, RequestInput } from './requests.js';
+export { SshUnavailableError, createSshKey, findSshd, sshAvailability, sshRoutes, startSshGit } from './ssh-git.js';
+export type { SshGit, SshGitOptions } from './ssh-git.js';

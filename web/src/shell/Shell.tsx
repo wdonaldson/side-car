@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
 import { useLayoutMode } from './layout-mode.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { HistoryScreen } from './app/HistoryScreen.js';
+import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
-import { Shortcuts } from './app/Shortcuts.js';
+import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
+import { useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
 import { useRoute } from './app/useRoute.js';
@@ -16,13 +18,15 @@ import './app/app.css';
 export interface ShellProps {
   /** The typed client of the service's API. Tests pass one that talks to a fake. */
   api?: ApiClient;
+  /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
+  settingsPanels?: (api: ApiClient) => ReactNode;
 }
 
 /**
  * The app frame (F18): the top navigation, the places and their addresses, the keyboard basics, and the screens
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
-export function Shell({ api }: ShellProps) {
+export function Shell({ api, settingsPanels }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const main = useRef<HTMLElement>(null);
@@ -31,6 +35,8 @@ export function Shell({ api }: ShellProps) {
   const { place, backTo, moves, go, back } = useRoute(main);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
+  const [said, setSaid] = useState('');
+  const keys = useShortcutRows(place.tab);
   const [theme, setTheme] = useState<ThemeChoice>(() => readTheme(browserStore()));
 
   // The system choice is the page's own default, so it is only written when the user changes it (or has chosen light/dark).
@@ -61,10 +67,24 @@ export function Shell({ api }: ShellProps) {
   const canGoBack = HAS_BACK.includes(place.tab);
   const onKey = useCallback(
     (e: KeyboardEvent) => {
-      const action = keyAction(e, { target: describeTarget(e.target), layerOpen: keysOpen, canGoBack, searchHasText: (search.current?.value ?? '') !== '' });
+      const action = keyAction(e, {
+        target: describeTarget(e.target),
+        layerOpen: keysOpen,
+        canGoBack,
+        searchHasText: (search.current?.value ?? '') !== '',
+        composerOpen: topEscLayer() !== undefined,
+        selection: currentSelection(),
+      });
       if (action === null) return;
       e.preventDefault();
-      if (action === 'focus-search') search.current?.focus();
+      if (action === 'layer') topEscLayer()?.onEscape();
+      else if (action === 'warn-selection') {
+        warnSelection();
+        setSaid(`${currentSelection().count} selected. Press Esc again to clear the selection.`);
+      } else if (action === 'clear-selection') {
+        clearSelection();
+        setSaid('Selection cleared.');
+      } else if (action === 'focus-search') search.current?.focus();
       else if (action === 'shortcuts') setKeysOpen(true);
       else if (action === 'clear-search') setSearchText('');
       else if (action === 'blur') (document.activeElement as HTMLElement | null)?.blur();
@@ -84,12 +104,12 @@ export function Shell({ api }: ShellProps) {
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} />}
-      {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : {})}
+      {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
       ) : place.tab === 'settings' ? (
-        <SettingsScreen api={client} {...screen} />
+        <SettingsScreen api={client} panels={settingsPanels} {...screen} />
       ) : place.tab === 'health' ? (
         <HealthScreen {...screen} />
       ) : place.tab === 'history' ? (
@@ -99,7 +119,10 @@ export function Shell({ api }: ShellProps) {
       ) : (
         <FocusScreen {...screen} />
       )}
-      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} tab={place.tab} />
+      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} rows={keys.rows} />
+      <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
+        {said}
+      </p>
     </AppFrame>
   );
 }

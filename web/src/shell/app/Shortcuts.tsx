@@ -1,34 +1,34 @@
 import { Sheet } from '../Sheet.js';
-import type { Tab } from './routes.js';
+import type { ShortcutRow } from './shortcut-table.js';
 
-interface Row {
-  keys: string;
-  does: string;
-}
-
-const EVERYWHERE: readonly Row[] = [
-  { keys: '/', does: 'Search the queue' },
-  { keys: '?', does: 'Show this list' },
-  { keys: 'Tab and Shift+Tab', does: 'Move to the next and previous control' },
-  { keys: 'Enter', does: 'Activate the focused button or link' },
-  { keys: 'Esc', does: 'Close the innermost thing: a menu, this list, the search text; then go back' },
-];
-
-/** The keys for the current screen (`?`, AC-F18 keyboard model). Screens add their own rows as they arrive. */
-export function Shortcuts({ open, onClose, tab }: { open: boolean; onClose: () => void; tab: Tab }) {
-  const here = tab === 'health' || tab === 'settings' || tab === 'about' ? [{ keys: 'Esc', does: 'Go back to where you were' }] : [];
+/** The keys that work on this screen (`?`), from the one shortcut table. */
+export function Shortcuts({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: readonly ShortcutRow[] }) {
   return (
     <Sheet open={open} onClose={onClose} title="Keyboard shortcuts">
       <dl className="app-keys">
-        {[...EVERYWHERE, ...here].map((r, i) => (
-          <div key={`${r.keys}-${i}`} className="app-keys__row">
+        {rows.map((r, i) => (
+          <div key={`${r.screen}-${r.keys}-${i}`} className="app-keys__row">
             <dt>
               <kbd>{r.keys}</kbd>
             </dt>
-            <dd>{r.does}</dd>
+            <dd>{r.label}</dd>
           </div>
         ))}
       </dl>
     </Sheet>
+  );
+}
+
+/** The few keys worth a glance, in a line under the screen, from the same table. Not shown where there is no keyboard. */
+export function ShortcutHints({ hints }: { hints: readonly ShortcutRow[] }) {
+  if (hints.length === 0) return null;
+  return (
+    <footer className="app-foot" aria-label="Keyboard hints">
+      {hints.map((h, i) => (
+        <span className="app-foot__hint" key={`${h.screen}-${h.keys}-${i}`}>
+          <kbd>{h.keys}</kbd> {h.label}
+        </span>
+      ))}
+    </footer>
   );
 }
