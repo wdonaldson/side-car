@@ -4,6 +4,7 @@ import type {
 } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
 import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index.js';
+import { UNREACHABLE_REASON } from '../domain/status.js';
 import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
 import type { PrCache } from './pr-cache.js';
 import type { SourceCredentials } from './sources.js';
@@ -257,7 +258,7 @@ export function createCycle(deps: CycleDeps): Cycle {
     switch (codeOf(e)) {
       case 'rate-limited': return { state: 'partial', reason: 'rate-limited', resumeAt: retryAtOf(e) ?? now() + 60_000 };
       case 'unauthorized': return { state: 'failed', reason: 'credential rejected', waitFor: 'credential' };
-      case 'unreachable': return { state: 'failed', reason: 'platform unreachable' };
+      case 'unreachable': return { state: 'failed', reason: UNREACHABLE_REASON };
       case 'no-access': case 'sso-required': return { state: 'failed', reason: `no access (${what})` };
       default: return { state: 'failed', reason: `${what}: ${messageOf(e)}` };
     }

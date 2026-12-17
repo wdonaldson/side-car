@@ -110,6 +110,28 @@ describe('Sync now', () => {
   });
 });
 
+describe('the network is down', () => {
+  it('[AC-F01-3.2] stops waiting when the poll could not reach the platform, and says the data is stale and why', async () => {
+    const offline = status('stale', { reason: 'platform unreachable' });
+    const fake = fakeSync([status('synced')], { onNow: (set) => set([offline]) });
+    show(fake);
+    await says('Synced 4 minutes ago');
+    await userEvent.click(chip());
+    await waitFor(() => expect(chip()).toHaveAttribute('data-state', 'stale'));
+    expect(chip()).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('list', { hidden: true })).toHaveTextContent('stale, last synced 40 minutes ago (platform unreachable)');
+  });
+
+  it('still waits when the source is stale with no word of a failed poll: the click has not been answered yet', async () => {
+    const fake = fakeSync([status('stale')], { onNow: () => undefined });
+    show(fake);
+    await says('Stale');
+    await userEvent.click(chip());
+    await new Promise((r) => setTimeout(r, 80));
+    expect(chip()).toHaveAttribute('data-state', 'syncing');
+  });
+});
+
 describe('the live channel', () => {
   it('reads the status again when the service says it changed, and ignores other keys', async () => {
     const fake = fakeSync([status('synced')]);
