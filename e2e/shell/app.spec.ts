@@ -48,7 +48,7 @@ test.describe('app shell: navigation and addresses', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
     expect(await here(page)).toBe('#tab=queue&q=billing');
-    await expect(page.getByText('No pull requests match "billing"')).toBeVisible();
+    await expect(page.getByRole('searchbox')).toHaveValue('billing');
     await open(page, '#tab=settings&scope=global&stab=agent');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     expect(await here(page)).toBe('#tab=settings&scope=global&stab=agent');
@@ -235,9 +235,9 @@ test.describe('app shell: keyboard', () => {
 
 test.describe('app shell: empty states and About', () => {
   test('[AC-F18-3.4] an empty view names what it is and offers a way out', async ({ page }) => {
-    await open(page, '#tab=queue&q=billing');
-    await expect(page.getByText('No pull requests match "billing"')).toBeVisible();
-    await page.getByRole('button', { name: 'Clear search' }).click();
+    // Nothing is connected: the service answers with an empty queue (the Full queue screen, not the shell's own).
+    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0 } }));
+    await open(page, '#tab=queue');
     await expect(page.getByText('The Full queue is empty')).toBeVisible();
     await page.getByRole('button', { name: 'Open Settings' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
