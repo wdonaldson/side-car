@@ -102,7 +102,6 @@ describe('a cached PR closes and is reopened, seen by sync @AC-F02-7.3', () => {
     const fetchedAt = rows[0].fetchedAt;
     ado.requestLog.clear();
     for (let i = 0; i < 4; i += 1) await next();
-    if (askedAbout(ado, 2003) > 0) console.log('ASK', ado.requestLog.list().filter((r: any) => /2003/.test(String(r.path))).map((r: any) => r.path));
     expect(askedAbout(ado, 2003)).toBe(0);
     expect(await closedRows()).toEqual([expect.objectContaining({ prKey: adoKey(2003), fetchedAt })]);
   });
