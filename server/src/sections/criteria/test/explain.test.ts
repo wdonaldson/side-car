@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Criterion, Trace } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { compile, evaluate, explain } from '../index.js';
+import { compile, evaluate, explain } from './internal.js';
 import { GLOBAL, criterion, snap } from './helpers.js';
 
 // F17 T004 (AC-F17-2.1): the explanation of one criterion for one PR: each condition, the PR's value, pass, fail or unknown, and why.

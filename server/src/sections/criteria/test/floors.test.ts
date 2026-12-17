@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUARDED_KINDS, applyFloor, bulkEligibility, checkFloor, floorTier, floors, withFloor } from '../index.js';
+import { GUARDED_KINDS, applyFloor, bulkEligibility, checkFloor, floorTier, floors, withFloor } from './internal.js';
 import { snap } from './helpers.js';
 
 // F17 T005 (AC-F17-4.1, 4.2, 4.3): the floors are code applied after every criterion; a criterion can only narrow.
