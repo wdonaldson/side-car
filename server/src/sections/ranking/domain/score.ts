@@ -1,4 +1,4 @@
-import type { QueueAi, QueueAuthor, QueueFactor } from '@prdash/shared';
+import type { QueueAi, QueueAuthor, QueueFactor, QueueItem } from '@prdash/shared';
 import type { RankingWeights } from './weights.js';
 
 /**
@@ -95,3 +95,35 @@ export function score(inputs: ScoreInputs, weights: RankingWeights): Scored {
 
 /** The factors as a client sees them: the label and its points. */
 export const toQueueFactors = (factors: readonly ScoreFactor[]): QueueFactor[] => factors.map(({ label, points }) => ({ label, points }));
+
+/** What the scorer needs that a `QueueItem` does not carry: it comes from the facts and the directory, not from the PR row. */
+export interface ScoreExtras {
+  requiredReviewer: boolean;
+}
+
+/** The scorer's inputs for a queue item. The stack decides how many PRs wait behind this one. */
+export function inputsOf(item: QueueItem, extras: ScoreExtras): ScoreInputs {
+  return {
+    waitHours: item.waitHours,
+    p75Hours: item.p75Hours,
+    p75From: item.p75From,
+    stackedBehind: item.stack === undefined ? 0 : Math.max(0, item.stack.of - item.stack.position),
+    requiredReviewer: extras.requiredReviewer,
+    repliesWaiting: item.repliesWaiting,
+    checks: item.checks,
+    size: { added: item.size.added, deleted: item.size.deleted, budget: item.size.budget },
+    author: item.author,
+    ai: item.ai,
+    newCommits: item.newCommits,
+  };
+}
+
+/**
+ * The item with its score and factors worked out from the weights. Only `score` and `factors` change: the risk tier and
+ * what decided it (`risk`, `riskFrom`) are the facts section's, and an AI state can raise the score but never touches them
+ * (AC-F02-2.3, principle II).
+ */
+export function rescore(item: QueueItem, extras: ScoreExtras, weights: RankingWeights): QueueItem {
+  const scored = score(inputsOf(item, extras), weights);
+  return { ...item, score: scored.score, factors: toQueueFactors(scored.factors) };
+}
