@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { routes, type AboutItem, type SchemaInfo } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
+import { credentialHandlers, type CredentialHandlerDeps } from './sections/credentials/index.js';
 import { directoryHandlers, type DirectoryHandlerDeps } from './sections/directory/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
 import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
@@ -26,6 +27,8 @@ export interface AppOptions {
   readonly queue?: QueueHandlerDeps;
   /** The sources routes (Settings → Sources). Without it the service has none. Composed by the caller, which holds the credentials. */
   readonly sources?: SourceHandlerDeps;
+  /** The credentials routes (Settings → Credentials): references only, never a secret. Without it the service has none. Composed by the caller, which holds the database. */
+  readonly credentials?: CredentialHandlerDeps;
   /** Sync status and Sync now. Without it the service has neither route. Composed by the caller, which holds the database and the job queue. */
   readonly sync?: SyncHandlerDeps;
   /** Who I am on each source and who is one person, with link and unlink. Without it the service has no directory routes. Composed by the caller, which holds the database. */
@@ -65,6 +68,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
     ...(opts.queue === undefined ? [] : queueHandlers(opts.queue)),
     ...(opts.sources === undefined ? [] : sourceHandlers(opts.sources)),
+    ...(opts.credentials === undefined ? [] : credentialHandlers(opts.credentials)),
     ...(opts.sync === undefined ? [] : syncHandlers(opts.sync)),
     ...(opts.directory === undefined ? [] : directoryHandlers(opts.directory)),
   ]);
