@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 import { modeOf, noSidewaysScroll, token } from './helpers.js';
 
@@ -8,7 +8,6 @@ import { modeOf, noSidewaysScroll, token } from './helpers.js';
 // a tag with no spec behind it). Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/192';
 const SHOWN = 10; // the fixture: ten closed PRs with an interaction inside retention
 
@@ -209,13 +208,11 @@ test.describe('History: every screen, every device', () => {
       await open(page);
       await expect(cards(page)).toHaveCount(SHOWN);
       await fits(page);
-      let results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      expect(results.violations, `${scheme} list`).toEqual([]);
+      await expectAccessible(page, `${scheme} list`);
       await cards(page).first().click();
       await expect(page.getByRole('article')).toBeVisible();
       await fits(page);
-      results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      expect(results.violations, `${scheme} detail`).toEqual([]);
+      await expectAccessible(page, `${scheme} detail`);
       if (scheme === 'dark') await shot(page, testInfo, 'history-detail-dark');
     }
   });
