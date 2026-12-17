@@ -1,4 +1,4 @@
-import type { AccountKey, AccountKind, DirectoryStore, LinkKind, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, RepoAccessRow, TeamRow } from '@prdash/contracts';
+import type { AccountKey, AccountKind, DirectoryStore, LinkKind, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, TeamRow } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
 import { promisified, type Sync } from './as-promise.js';
 
@@ -74,20 +74,12 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
   const insertMember = db.prepare('INSERT INTO membership (team_id, source_id, platform_user_id) VALUES (?, ?, ?)');
   const listMembers = db.prepare('SELECT source_id, platform_user_id FROM membership WHERE team_id = ? ORDER BY source_id, platform_user_id');
   const teamsOf = db.prepare('SELECT t.* FROM team t JOIN membership m ON m.team_id = t.id WHERE m.source_id = ? AND m.platform_user_id = ? ORDER BY t.name, t.id');
-  const clearAccess = db.prepare('DELETE FROM repo_access WHERE source_id = ? AND platform_user_id = ?');
-  const insertAccess = db.prepare('INSERT INTO repo_access (source_id, platform_user_id, repo_key, seen_at) VALUES (?, ?, ?, ?)');
-  const listAccess = db.prepare('SELECT source_id, platform_user_id, repo_key, seen_at FROM repo_access WHERE source_id = ? AND platform_user_id = ? ORDER BY repo_key');
-  const seeing = db.prepare('SELECT platform_user_id FROM repo_access WHERE source_id = ? AND repo_key = ? ORDER BY platform_user_id');
 
   const inTx = <A extends unknown[], R>(fn: (...a: A) => R) => db.transaction(fn);
   const setMembers = inTx((teamId: string, members: readonly AccountKey[]): void => {
     if (getTeam.get(teamId) === undefined) throw new Error(`No team ${teamId}.`);
     clearMembers.run(teamId);
     for (const m of members) insertMember.run(teamId, m.sourceId, m.platformUserId);
-  });
-  const setAccess = inTx((sourceId: string, platformUserId: string, repoKeys: readonly string[], seenAt: number): void => {
-    clearAccess.run(sourceId, platformUserId);
-    for (const repoKey of new Set(repoKeys)) insertAccess.run(sourceId, platformUserId, repoKey, seenAt);
   });
   const setMe = inTx((ownerId: string, sourceId: string, platformUserId: string | null): void => {
     clearMe.run(sourceId);
@@ -157,12 +149,5 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
     members: (teamId) =>
       (listMembers.all(teamId) as { source_id: string; platform_user_id: string }[]).map((r): AccountKey => ({ sourceId: r.source_id, platformUserId: r.platform_user_id })),
     teamsOf: (sourceId, platformUserId) => (teamsOf.all(sourceId, platformUserId) as RawTeam[]).map(toTeam),
-
-    setRepoAccess: (sourceId, platformUserId, repoKeys, seenAt) => setAccess(sourceId, platformUserId, repoKeys, seenAt),
-    repoAccess: (sourceId, platformUserId) =>
-      (listAccess.all(sourceId, platformUserId) as { source_id: string; platform_user_id: string; repo_key: string; seen_at: number }[]).map(
-        (r): RepoAccessRow => ({ sourceId: r.source_id, platformUserId: r.platform_user_id, repoKey: r.repo_key, seenAt: r.seen_at }),
-      ),
-    accountsSeeing: (sourceId, repoKey) => (seeing.all(sourceId, repoKey) as { platform_user_id: string }[]).map((r): AccountKey => ({ sourceId, platformUserId: r.platform_user_id })),
   };
 }

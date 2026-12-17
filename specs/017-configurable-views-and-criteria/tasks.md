@@ -1,0 +1,164 @@
+---
+description: "Tasks for F17 Configurable views and criteria"
+---
+
+# Tasks: F17 Configurable views and criteria
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md)
+
+**Epic**: [#118](https://github.com/wdonaldson/side-car/issues/118). **Synced 2026-12-17** (`/speckit-github-sync`): every task is a sub-issue of the epic and ends with its issue `(#N)`. The epic's earlier slice issues stay as the slices the tasks deliver: #119 (engine), #120 (built-in views as data), #121 (editor), #122 (rule packs) and #153 (content check); each task issue names its slice. The slice issues close when the owner decides their slice is done.
+
+**Tests**: required. Pure logic is written test-first by section (a table per operator, property tests for the floors and for `not(not c)`), and every AC gets a tagged proof `@AC-F17-x.y` (Playwright against the mocks by default; `unit`, `integration` or `check` as declared in `ac-proof.json`, added by T035). Do not tag a test with an AC until the spec is merged (it is, with this PR).
+
+**Prerequisites outside this feature** (built unless noted): the settings registry, resolver and `merge-by-id` collections (F00), the scope tree, the change-event log and live channel (F01), the Activity recorder and its `criteria` entry (F13), the F00 criterion schema, validator and pack validator, `packs/builtin.json`, the mock platforms and their request log, and the fixture queue (F02). F11's Settings screen and scope picker are needed for the scope-tree override count (T022). F03, F08, F10 and F15 are the consumers and are not blocked on this feature's UI.
+
+## Format: `[ID] [P?] [Story] Description (ACs, issue)`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: US1 rules in Settings, US2 why it matched, US3 new views, US4 floors, US5 packs and scope; the content check (#153) and the foundation have none
+
+---
+
+## Phase 2: Foundational: the engine (blocks every story)
+
+- [ ] T001 [P] The fact catalogue in `server/src/sections/criteria/domain/catalogue.ts`: one `FactDefinition` for every fact the built-in pack reads (43) and the documented families (id, type, enum values, label, description, example, origin, stratum, owner section, viewer-relative, platforms), `FACT_CATALOG_VERSION`, an additive optional `deprecated` on `FactDefinition` (contract 1.1.0 in `packages/contracts/src/criteria.ts`), and `npm run gen:facts` writing `docs/criteria-facts.md` from it with a test that the file is current. Test first: every fact `packs/builtin.json` reads is defined, ids are unique, `enumValues` exist exactly for enums ([data-model.md](data-model.md) `Fact definition.enumValues` and `Fact definition.id`), a fact's stratum is above every fact a criteria-origin fact depends on. (AC-F17-2.1) (#462)
+- [ ] T002 [P] The operators in `server/src/sections/criteria/domain/operators.ts`: `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `between`, `containsAny`, `containsAll`, `isEmpty`, `count`, `glob` (picomatch, compiled once; added to `server/package.json`, MIT) and the file quantifiers, each a `CriteriaOperator` with `appliesTo` and an explanation template. Test first with a table per operator over every fact type it accepts, including `unknown` in and a type mismatch refused by the validator. `containsAny` takes literal strings only. (AC-F17-4.1) (#463)
+- [ ] T003 The compiler and evaluator in `server/src/sections/criteria/domain/compile.ts`, `evaluate.ts` and `strata.ts`: `compile(criterion, scope)` to a closure cached by (id, version, scope) with `{param}`, `{setting}` and `{duration}` values resolved, three-valued `all`, `any` and `not`, file quantifiers over `file-list` facts, the fact to criteria index (`factsUsed`), evaluation stratum by stratum, and a cycle between criteria-defined facts rejected with the cycle named. Property tests: `not(not c)` equals `c`, adding a condition to `all` never widens, `unknown` never matches, the cache returns the same closure for the same key. (AC-F17-5.3) (#464)
+- [ ] T004 [P] The explainer in `server/src/sections/criteria/domain/explain.ts`: `explain(criterion, snapshot)` returns the `Trace`: the minimal satisfying subtree (every child of `all`, the first true child of `any`, the false child of `not`), each leaf's text from the fact label and the operator template with the fact's value, an `unknown` leaf that names the fact and why, the criterion `id`, `version` and the scope the value came from, and a floor node when a code floor decided. Test first with JSON fixtures per kind; the same function feeds the card popover and the editor preview. (AC-F17-2.1) (#465)
+- [ ] T005 [P] The floors in `server/src/sections/criteria/domain/floors.ts`: `fast-path` (no `ai.*` input; an open AI finding only removes eligibility), `bulk-prefilter` (human-authored, low risk, every file viewed, required checks green, no open AI findings, content-check minimum, agent PRs never), `risk-tier` (AI never lowers a tier), `auto-review` (only queues a run, backfill off), `urgency` (static list), applied as `result = user AND floor` and reported as trace nodes ("Left out: agent-authored, approve one at a time"); `floors()` lists each floor with its text for the editor. The five-per-batch limit stays in F08's action code. Property tests: no input set makes a guarded kind true that its floor refuses, for every combination of the floor's facts. (AC-F17-4.1, AC-F17-4.2, AC-F17-4.3) (#466)
+- [ ] T006 The engine facade in `server/src/sections/criteria/domain/engine.ts` and `index.ts`: `createCriteriaEngine({catalogue, operators, providers})` implementing the `CriteriaEngine` contract (`validate` with the catalogue and the strata, `compile`, `evaluate(kind, snapshot)`, `explain`), the `FactProvider` registry (a provider may fill only ids it declares and the catalogue defines; a fact with no provider, or one the PR's platform lacks, is `unknown`) and `buildSnapshot`; the provider contract kit in `packages/contracts/src/criteria.kit.ts` is run over each provider. The public surface in `index.ts` exports the engine, the catalogue, the floors and `registerCriteriaSettings`; nothing else. (AC-F17-2.1) (#467)
+- [ ] T007 The benchmark `npm run bench:criteria` in `server/src/sections/criteria/bench/` and `scripts/`: 500 synthetic PRs across both platforms against every criterion of `packs/builtin.json` (compiled, snapshots preloaded), the median of 20 runs printed as JSON and the build failed above a ceiling set well under 50 ms (the plan's risk table gives the number and the reasoning); declared a `check` proof in `ac-proof.json` by T035. Test first as a plain test that the benchmark's own harness measures a known loop. (AC-F17-5.3) (#468)
+- [ ] T008 [P] Register the setting in `server/src/sections/criteria/app/settings.ts` (`registerCriteriaSettings`): key `criteria`, `merge-by-id`, default the built-in pack validated at start (an invalid built-in fails the start with its reasons), `minScope` repo, tab `Views and criteria`; `resolveCriteria(scope, who)` (item shape and `id` pattern as [data-model.md](data-model.md) `Criterion.id`) returns the merged set for a repo scope through the resolver only (never a raw read) and marks each item's `from`; a stored criterion that no longer validates is returned disabled with its issues. Integration test over the in-memory settings store and a scope tree: a repo override of the fast-path paths applies to that repo's PRs and to no other; below Global only `enabled` and `params` may differ from the item overridden. (AC-F17-1.2) (#469)
+- [ ] T009 [P] The history store: `packages/contracts/src/criteria-history-store.ts` (new contract 1.0.0: `append`, `list(criterionId, scopeKey)`, `latest`, `seen`, `markSeen`), the migration for `criterion_version` and `criterion_seen` in `server/src/sections/storage/migrations` owned by `criteria`, the SQLite adapter in `server/src/sections/storage/adapters/sqlite-criteria-history-store.ts`, an in-memory adapter and one store suite over both in `server/src/sections/criteria/test`, with the schema text kept equal by a test as `directory` does. A version number is unique per (owner, scope, criterion) and append-only ([data-model.md](data-model.md) `criterion_version.version`, `criterion_version.action`, `criterion_version.restored_from`; `criterion_seen.last_matched_at` may be NULL). (#470)
+- [ ] T010 The criteria service in `server/src/sections/criteria/app/service.ts`: `save` (validate with the catalogue, the strata and the floors; refuse a locked item and a save that names a stale `fromVersion`; bump `version` (the service owns it: [data-model.md](data-model.md) `Criterion.version`); write the setting and the history row in one unit of work), `restore` (a new row with the next version and `restoredFrom`), `copy`, `disable`, `delete` (history kept), `reset` (remove an override), and for each a `criteria` Activity entry through a recorder passed in by the composition root and one `criteria.changed` event; `packages/contracts/src/change-events.ts` gains the kind (a major version of that contract, `contracts:update`). Test first with the in-memory adapters: the version sequence, restore as a new latest, delete keeps history, a stale save refused, an Activity entry per change naming the scope. (AC-F17-1.1, AC-F17-1.3, AC-F17-3.2) (#471)
+- [ ] T011 The API: `packages/shared/src/api.ts` (routes and TypeBox schemas for list, get, save, copy, disable, delete, versions, restore, facts, floors and views; `LIVE_KEY_CRITERIA`), the handlers in `server/src/sections/criteria/api/handlers.ts` mounted in `server/src/app.ts`, composed by `serviceCompose` in `server/src/service-handlers.ts` (which maps `criteria.changed` to the live key) and by `server/src/bin/dev-sources.ts` for the dev and e2e server, the client methods in `packages/shared/src/client.ts`, and `server/test/criteria-api.test.ts`. A save with a rejected criterion answers the issues, each naming its floor. No route returns a credential. (AC-F17-1.1, AC-F17-4.1) (#472)
+
+## Phase 3: The content check (#153, M1; stands beside the stories)
+
+- [ ] T012 [P] The `facts` section scaffold in `server/src/sections/facts/` (the section is in `sections.json` and unbuilt): `domain/file-kind.ts` classifies a path into `source`, `test`, `docs`, `generated`, `lockfile`, `manifest`, `ci-config`, `install-script`, `binary`, `migration` from path rules with a table test of both platforms' real layouts, and the `file.kind` and `file.path` facts as a provider over sync's `changed_file` through sync's `index.ts`. The generic `facts` snapshot builder is F04's; this task adds only what #153 needs. (AC-F17-2.1) (#473)
+- [ ] T013 Manifest blobs: `server/src/sections/facts/adapters/manifest-blobs.ts` fetches only manifest, lockfile and CI-config blobs, by blob id, once per head commit, through the connector's `getFileContent`, inside the sync budget and cached; a failure or a budget stop leaves the `content.*` facts `unknown`, never `false`. `mocks/github` and `mocks/ado` gain the file-content routes the scenarios need and a scenario for each flag kind below. (AC-F17-4.1) (#474)
+- [ ] T014 The flags and the `content` fact family in `server/src/sections/facts/domain/content-check.ts` and `app/content-provider.ts`: install or postinstall scripts added or changed, lockfile change without a manifest change, new binaries, generated or vendored code, CI workflow or permission changes and secrets-like strings, each a flag `{code, reason, file}`; the facts `content.newInstallScripts`, `content.newDependencies`, `content.ciConfigChanged` and the flag list are catalogued (T001) and provided; the provider registers in `server/src/registrations.ts`. Test first per flag kind over fixtures from both mocks, a clean PR giving no flag, and no AI input anywhere in the section (a test asserts it imports nothing from `agent-runner`). (AC-F17-2.1, AC-F17-4.1) (#475)
+
+## Phase 4: US1 Rules in Settings (P1)
+
+**Goal**: the built-in views are data, a change applies without a restart, and the rules are editable in Settings.
+
+**Independent test**: on the fixture set, change the fast path's limit in the editor, save, see the queue's view and count change with no reload, restore the earlier version, override one repo.
+
+- [ ] T015 [US1] Views as data in `server/src/sections/ranking`: `adapters/queue-facts.ts` is the bridge `FactProvider` for the fixture queue (a `QueueRecord` to the facts the 14 built-in views read; retired fact by fact as the owning sections ship), `domain/views.ts` evaluates the enabled `view` criteria through the engine and the count is the length of the rows the same evaluation selects, `QueueViewId` opens from the 14 literals to a string with the 14 as aliases of the criterion ids (`fast` is `view.low-risk-fast-path`, a custom view is `view.custom.<slug>`) so every existing deep link works, and `packages/shared/src/api.ts` carries the queue's views list from the `views` route. Test first: every view's rows and count equal the engine's, for each of the 14. (AC-F17-1.1) (#476)
+- [ ] T016 [US1] Pack version 2 and parity in `packs/builtin.json` and `server/src/sections/ranking/test/views.test.ts`: the four platform views get `locked`, the fast-path rule is settled by the owner's answer to question 1 (the pack's rule with the line cap and the no-conflict test added by default), the fixture records carry file kinds, and a parity test over the 50-PR fixture asserts that each default criterion reproduces the agreed membership (the expected lists are written in the test, not derived from the code under test). `check:docs` and the pack validator stay green. (AC-F17-1.1) (#477)
+- [ ] T017 [US1] Urgency and auto-review as data, proven at the seam: `server/src/sections/criteria/test/builtin-kinds.test.ts` evaluates the nine built-in `urgency` criteria and the five `auto-review` rules over fixture events and snapshots through `evaluate(kind, snapshot)` and the kit checks (`criterionProblems`): `event.backfill` is false unless opted in, `then` can only queue a run, a floor is applied after the match. Routing F03's Critical list and F10's trigger through the engine are those features' tasks and are recorded as such in their plans. (AC-F17-1.1) (#478)
+- [ ] T018 [US1] The queue follows the live channel: `web/src/sections/ranking` refetches its views, counts and rows on `LIVE_KEY_CRITERIA`, the view header shows the criterion's label, **version** and a link to its criteria (`#tab=settings&scope=global&stab=criteria&crit=<id>`), built from `ui` primitives with stories for each state; `e2e/ranking/views-criteria.spec.ts` changes a criterion through the API and sees the view and its count change with no reload at three widths. (AC-F17-1.1) (#479)
+- [ ] T019 [US1] The panel: `web/src/sections/criteria/` (CriteriaPanel listing by group, a row per criterion with its state, version and scope, locked built-ins read-only, the floors listed locked, an empty and an error state, a "matches nothing for 30 days" note from `criterion_seen`), registered through the shell's `settingsPanels` in `web/src/main.tsx`; `criteria` gains `ui` in `dependsOn` in `sections.json` and `docs/architecture.md` with `npm run gen:depcruise`; Storybook stories for every state. (AC-F17-1.1) (#480)
+- [ ] T020 [US1] The editor in `web/src/sections/criteria/Editor.tsx`: fact picker from the catalogue (label, type, owner, "not available yet", deprecated), typed operator and value pickers, `all`, `any` and `not` groups within the depth limit, params, on and off, Save as next version, the issues of a refused save shown inline with the floor named, and the two-windows refusal showing the newer version; the condition rows reflow at 390 px. Component tests with Testing Library, stories for each state. (AC-F17-1.1) (#481)
+- [ ] T021 [US1] History and restore in `web/src/sections/criteria/History.tsx`: versions with who, when and the action, a version opened read-only against the current, "Restore" making a new latest version; a screen-reader name for each row. (AC-F17-1.3) (#482)
+- [ ] T022 [US1] Scope overrides: the panel shows, per criterion, which scopes override it and the count, offers an `enabled` and `params` override at the scope in the address (`scope=`) and Reset; the override count is returned by the list route for F11's Settings tree to show beside the scope (the tree itself is F11's #33). (AC-F17-1.2) (#483)
+- [ ] T023 [US1] `e2e/criteria/rules.spec.ts` at 390, 768 and 1440: change a condition and save (the view's members and count change, an Activity entry appears), restore an earlier version (it is the new latest), override one repo's fast-path paths (only that repo's PRs move). Tagged `@AC-F17-1.1`, `@AC-F17-1.2`, `@AC-F17-1.3`; screenshots of the editor. (AC-F17-1.1, AC-F17-1.2, AC-F17-1.3) (#484)
+
+## Phase 5: US2 Why it matched (P1)
+
+**Goal**: any PR in a rule-driven view can say why, in one click, and the editor shows the effect before saving.
+
+**Independent test**: open a PR in the fast-path view and read each condition with its value; change a condition in the editor and read who would join and leave.
+
+- [ ] T024 [US2] The explain and preview routes: `GET /api/v1/criteria/:id/explain?pr=` returns the `Trace` with the version and scope, and `POST /api/v1/criteria/preview` takes a draft criterion and returns the PRs that would join and leave with each one's per-condition trace, over the queue port's current PRs, never writing anything; typed in `packages/shared/src/api.ts`, with `server/test/criteria-explain.test.ts` over the fixture and the content-check mocks. (AC-F17-2.1, AC-F17-2.2) (#485)
+- [ ] T025 [US2] The reason on the card: `web/src/sections/ranking` opens the card's reason popover and the header's criteria link on the same explanation (each condition, the PR's value, pass, fail or unknown with the reason), as text never markup, from `ui` primitives; stories for pass, fail, unknown and a floor node. (AC-F17-2.1) (#486)
+- [ ] T026 [US2] The live preview in the editor: `web/src/sections/criteria/Preview.tsx` calls the preview route as a condition changes (debounced, the last answer kept on screen while the next loads), lists who would join and leave and each PR's per-condition pass or fail. (AC-F17-2.2) (#487)
+- [ ] T027 [US2] `e2e/criteria/why.spec.ts` at three widths: the fast-path card's reason lists each condition with its value on a GitHub and an Azure DevOps PR, a PR with a new install script (T014) is absent and says why, an unknown fact (no team p75) says so, and the editor's preview shows join and leave before saving. Tagged `@AC-F17-2.1`, `@AC-F17-2.2`. (AC-F17-2.1, AC-F17-2.2) (#488)
+
+## Phase 6: US3 New views (P1)
+
+**Goal**: a lead copies a view, changes it and finds it in the queue under Custom.
+
+**Independent test**: copy "Past p75 wait", change a condition, name it; see it under Custom with a count; turn it off.
+
+- [ ] T028 [US3] "New view from this one": `web/src/sections/criteria/NewView.tsx` (name, group Custom, the copy opens in the editor), the Custom group and its counts in the Full queue sidebar (`web/src/sections/ranking`), the enabled views listed by `GET /api/v1/criteria/views` for Focus to use as filters, and Turn off and Delete (history kept, the view gone from the queue and the list) with a confirm. A name that makes an id already in use is refused with the next free one offered. (AC-F17-3.1, AC-F17-3.2) (#489)
+- [ ] T029 [US3] `e2e/criteria/custom.spec.ts` at three widths: copy, rename, change a condition, save; the view is in the queue under Custom with a count equal to its rows; turn it off and it leaves the queue; its history is still readable. Tagged `@AC-F17-3.1`, `@AC-F17-3.2`; screenshot of a custom view. (AC-F17-3.1, AC-F17-3.2) (#490)
+
+## Phase 7: US4 Floors (P1)
+
+**Goal**: no rule, written or imported, can weaken a floor, and the floors are visible.
+
+**Independent test**: try to save and import criteria that read `ai.*` in a fast path or a bulk pre-filter or carry a write key; check a medium-risk and an agent-authored PR stay out of bulk.
+
+- [ ] T030 [US4] The rejection paths end to end: a hostile corpus in `server/src/sections/criteria/test/hostile.test.ts` (an `ai.*` fact in `fast-path`, `bulk-prefilter`, `risk-tier` and `agent-detector`; every write key in every kind's `then`; a regex-looking or script-looking value; depth 9; 65 nodes; 201 criteria; an unknown fact and operator; a cycle) each rejected by `validate` and by the save route with the floor named, and the editor shows the refusal with the floor's name. (AC-F17-4.1) (#491)
+- [ ] T031 [US4] The no-write proof: `server/test/criteria-no-write.test.ts` and `e2e/criteria/floors.spec.ts` run a save, a restore, an evaluation of every kind and a preview against the mock platforms and assert their request logs hold no non-read request and the Activity log no `post`; the editor lists each floor, locked, with no control to change it. Tagged `@AC-F17-4.2`. (AC-F17-4.2) (#492)
+- [ ] T032 [US4] The bulk floor proof: `server/test/criteria-bulk-floor.test.ts` over the API with a pre-filter that matches everything: a medium-risk PR and an agent-authored PR are still refused, each with its reason from the floor's trace, and a PR with a new install script is refused for the content-check minimum; the floor is exported as `bulkEligibility(snapshot)` for F08's action code, which keeps the five-per-batch limit. Tagged `@AC-F17-4.3`. (AC-F17-4.3) (#493)
+
+## Phase 8: US5 Packs and scope (P2, M4)
+
+**Goal**: move a client's rules between machines safely.
+
+**Independent test**: export, import on a clean data directory and compare; import a pack with an unknown fact, an unknown operator and a floor violation.
+
+- [ ] T033 [US5] Export and import in `server/src/sections/criteria/app/pack.ts` and the routes: export writes `{packVersion, schemaVersion, facts, criteria}` with each criterion's version; import runs `validatePack` with the catalogue, then the floors and the strata, rejects each failing criterion with its reasons and a duplicate id, adds the rest (one history row each, action `import`, one Activity entry for the import), and refuses an oversized or deeper pack whole. Test first with a good, a partial and a hostile pack, and a round trip to the same views. (AC-F17-5.1, AC-F17-5.2) (#494)
+- [ ] T034 [US5] The pack UI and its proof: `web/src/sections/criteria/PackDialog.tsx` (Export, Import with a file chooser, the rejected list with reasons), `e2e/criteria/pack.spec.ts` at three widths (export, import on a clean data directory gives the same views; an import with rejections lists them and adds the rest). Tagged `@AC-F17-5.1`, `@AC-F17-5.2`; screenshot of an import with rejections. (AC-F17-5.1, AC-F17-5.2) (#495)
+
+## Phase 9: Polish and cross-cutting
+
+- [ ] T035 `ac-proof.json` for this feature (declaring AC-F17-5.3 `check` with `bench:criteria`, AC-F17-4.1 to 4.3 and AC-F17-1.2 `integration` where the proof is not Playwright, and AC-F17-1.1 and AC-F17-3.1 proven on the queue with Focus and notifications left to F03 and F15 per question 4), and `npm run check:ac` green for every AC. (all ACs) (#496)
+- [ ] T036 Retake `docs/visuals/F17-criteria/` with `scripts/shoot-visuals.sh docs/visuals/F17-criteria` against the built screens (the three shots in `shots.tsv`, plus the history, the preview and the import with rejections if the owner wants them in the epic); view each image before committing. (SC-F17-2) (#497)
+- [ ] T037 Docs: `docs/architecture.md` (the `criteria` row: `ui` in the dependencies, the tables `criterion_version` and `criterion_seen`, and the `criteria_result` decision of question 3), `skills/prdash-specs/SKILL.md` or the storage skill where they name criteria, the generated `docs/criteria-facts.md` linked from the contributing docs ("how to add a fact"), and `npm run check:docs` green. (SC-F17-1) (#498)
+- [ ] T038 `/speckit-converge` after the first stories land: append the convergence phase to this file, with the F03, F08, F10 and F15 consumer ACs that now have an engine to call. (all) (#499)
+
+---
+
+## Dependencies and order
+
+```text
+Phase 2  T001 T002 (parallel) -> T003 -> T004 T005 (parallel) -> T006 -> T007 ; T008 T009 (parallel, after T006) -> T010 -> T011
+Phase 3  T012 -> T013 -> T014                      (parallel to Phase 4 from T015; the fast-path e2e T027 needs it)
+Phase 4  T015 -> T016 -> T018 ; T017 ; T019 -> T020 -> T021 -> T022 -> T023           (T015 needs T006 T008 T011; T019 needs T011)
+Phase 5  T024 -> T025 T026 -> T027                 (needs T006 T011; T027 needs T014)
+Phase 6  T028 -> T029                              (needs T020)
+Phase 7  T030 T031 T032                            (need T010 T011; T031 needs the mocks' request log)
+Phase 8  T033 -> T034                              (M4; needs T010 T030)
+Phase 9  T035 -> T036 ; T037 ; T038                (after the stories)
+```
+
+**Smallest useful release inside F17 (the M1 spine)**: T001 to T011 (engine, setting, versions, API), T012 to T014 (content check), T015 to T018 (built-in views as data, parity, the queue following the live channel and the header's criteria link) and T024 and T025 (explain, the reason on the card). That is #119, #120 and #153: the views the queue shows are data and every PR explains itself, with no editor yet. M2 adds T019 to T023, T026 to T029 and T030 to T032 (#121); M4 adds T033 and T034 (#122).
+
+## Task to issue
+
+| Issue | Task | Slice |
+|---|---|---|
+| #462 | T001 | #119 |
+| #463 | T002 | #119 |
+| #464 | T003 | #119 |
+| #465 | T004 | #119 |
+| #466 | T005 | #119 |
+| #467 | T006 | #119 |
+| #468 | T007 | #119 |
+| #469 | T008 | #120 |
+| #470 | T009 | new |
+| #471 | T010 | new |
+| #472 | T011 | new |
+| #473 | T012 | #153 |
+| #474 | T013 | #153 |
+| #475 | T014 | #153 |
+| #476 | T015 | #120 |
+| #477 | T016 | #120 |
+| #478 | T017 | #120 |
+| #479 | T018 | #120 |
+| #480 | T019 | #121 |
+| #481 | T020 | #121 |
+| #482 | T021 | #121 |
+| #483 | T022 | #121 |
+| #484 | T023 | #121 |
+| #485 | T024 | #119 |
+| #486 | T025 | #119 |
+| #487 | T026 | #121 |
+| #488 | T027 | #153 |
+| #489 | T028 | #121 |
+| #490 | T029 | #121 |
+| #491 | T030 | #119 |
+| #492 | T031 | #119 |
+| #493 | T032 | #119 |
+| #494 | T033 | #122 |
+| #495 | T034 | #122 |
+| #496 | T035 | #119 |
+| #497 | T036 | #121 |
+| #498 | T037 | #119 |
+| #499 | T038 | #118 |
+
+**Format check**: every task line above ends with its issue reference. None carries scope that is not in the epic's ACs or in a prerequisite it names.

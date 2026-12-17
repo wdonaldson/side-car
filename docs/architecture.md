@@ -81,17 +81,17 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
 | 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
 | 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
-| 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in) | `activity_entry`, `closed_pr` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage, ui | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
+| 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in, from the interaction record, kept for a retention period) | `activity_entry`, `closed_pr`, `pr_interaction` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage, ui | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
 | 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
-| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F01 (US6), F02 (US6), F03, F04, F14 (owner decision 6) | sync, settings, storage, ui | identity linking | `e2e/directory` | `prdash:directory` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team` | F01 (US6), F02 (US6), F03, F04, F14 (owner decision 6) | sync, settings, storage, ui | identity linking | `e2e/directory` | `prdash:directory` |
 | 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02, F03 (ownership matching) | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
 | 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage, ui | whose-turn | `e2e/conversations` | `prdash:conversations` |
 | 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` | `prdash:metrics` |
 | 5 | `agent-runner` | Engines, sandbox, canary, queue admission, cost ledger, findings, auto-review triggers | `review_run`, `finding`, `cost_ledger`, `prompt_preset` | F09, F10 | workspace, facts, criteria, settings, credentials, activity, storage | estimates, caps, reservations, parsing, trigger matching | `e2e/agent-runner` | `prdash:agent-runner` |
 | 5 | `review` | Diff assembly, viewed marks, since my last review, drafts, approval policy | `viewed_mark`, `review_mark`, `draft` | F06, F05 | workspace, connectors (read), facts, agent-runner, settings, storage, ui | approve unlock, viewed reset | `e2e/review` | `prdash:review` |
-| 6 | `ranking` | Signals, score and "why", views and groups, search | derived scores, search index | F02, F08 | facts, conversations, agent-runner, metrics, directory, criteria, settings, ui | signals, AI raise-only clamp | `e2e/ranking` | `prdash:ranking` |
+| 6 | `ranking` | Signals, score and "why", views and groups, search; the Full queue screen | derived scores (computed on read, no table), `search_doc` (derived FTS5 index) | F02, F08 | facts, conversations, agent-runner, metrics, directory, criteria, settings, ui | signals, AI raise-only clamp | `e2e/ranking` | `prdash:ranking` |
 | 6 | `focus` | Focus reasons, Critical, snooze, hide, Not me, away | `snooze`, `hide`, `follow_up`, `away_state` | F03 | ranking, review, conversations, facts, credentials, criteria, settings, ui | reasons, urgency order, snooze wake | `e2e/focus` | `prdash:focus` |
 | 6 | `actions` | **The only write path**: action ids, confirmations, PR actions, bulk | `action`, `action_batch`, `action_result` | F05, F08, posts for F03, F04, F07, F15 | connectors (write), review, facts, directory, settings, activity, storage | eligibility, cap of 5, stale head | `e2e/actions` | `prdash:actions` |
 | 7 | `notifications` | Digest, opt-in alerts, quiet hours, nudge eligibility | `notification_log`, `nudge_log` | F15 | focus, actions, settings, storage, activity | once per event, nudge eligibility | `e2e/notifications` | `prdash:notifications` |
@@ -101,6 +101,17 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | web | `shell` | Frame, navigation stack, keyboard model, system states | none | F18 | ui, theming, shared | navigation stack, key routing | `e2e/shell` | `prdash:shell` |
 
 Namespace examples: `prdash:sync:scheduler`, `prdash:agent-runner:cost`, `prdash:workspace:worktree`, `prdash:storage:migrate`, `prdash:service:http`, `prdash:web:focus`.
+
+### Ranking's ports and the search index
+
+`ranking` reads and searches through ports, so the queue runs on fixture data in development and tests and on the cache in the product with no screen change (F02 FR-011).
+
+| Port | Defined in | Implemented by | Note |
+|---|---|---|---|
+| `QueueReadPort` | `ranking` (`server/src/sections/ranking/domain/queue.ts`) | the dev fixture now; the cache adapter (F02 T020) later | `list(who)` hands over every open PR of the user as a `QueueRecord`: the row, the facts the views read, extra search text. `createQueue({ port, settings })` then selects a view, filters, scores with the weights and default p75 in force (through the settings resolver, on every read), orders (score, longer wait, lower number), counts and pages. Read-only. |
+| `SearchIndex` | `packages/contracts` (`search-index.ts`, versioned) | `storage` (`sqlite-search-index.ts`) | The query port for `search_doc`. `search` takes plain words, never search syntax; `refresh` re-reads touched PRs from the cache; `rebuild` drops and rebuilds from the cache. |
+
+The index is one derived FTS5 table, `search_doc` (title, repo, number, author, work item, comment text), one row per open PR keyed by `pr_key`. `storage` owns the migration and the adapter, `ranking` owns the query port and the consumer, so the dependency rule holds: `ranking` never imports `storage`. The `search-index` change-event consumer (`ranking`) re-reads each PR an event touches; the worker runs `catchUpSearchIndex` on a recurring job, which builds the whole index from the cache on its first run and then follows the event log, moving its cursor only after a batch is done. A search covers all open PRs, not only the current view. A PR's text is hostile input: it is indexed as text, never executed, and never logged (`prdash:ranking:search-index` logs counts only). Weights and the default p75 are Global settings (`ranking.weight*`, `ranking.defaultP75Hours`), read only through the resolver.
 
 ### Component view
 
@@ -170,6 +181,20 @@ flowchart TB
 ```
 
 The tiers are drawn as groups because each section depends on a different subset of the tiers below it; the table lists them one by one. [ADR-0007](adr/0007-sections-and-dependency-rule.md).
+
+### The shell's keys, confirmations, toasts and drafts
+
+Four small pieces carry the behaviour every screen shares (F18). A section uses them and never builds its own.
+
+| Piece | Where | What it does and why it is one thing |
+|---|---|---|
+| Shortcut table | `web/src/shell/app/shortcut-table.ts` | Every key the app answers to, as `{ screen, keys, label, available }`. The `?` list and the footer hints read it, so what the app does and what it says it does cannot drift. The shell owns the rows that work everywhere; a screen adds its own while it is mounted (`registerShortcuts`) and a row that does nothing yet is listed with its reason. |
+| Key routing and the Esc ladder | `web/src/shell/app/keys.ts`, `esc-layers.ts` | A single-key shortcut acts only when focus is not on something with keys of its own; Enter is never a shortcut. Esc closes the innermost thing first (a menu or dialog, which close themselves, then a composer, the search text, a multi-selection) and goes Back last. A composer registers as a layer with `useEscLayer`. |
+| `ConfirmDialog` | `web/src/ui/ConfirmDialog.tsx` | The one confirmation: a `Sheet` with the action-named button focused first, Cancel beside it, focus trapped and returned to the opener. Approve, merge and delete confirm through it; it never confirms by itself. |
+| `Toast` | `web/src/ui/Toast.tsx` | The one undo toast for a reversible action that has already happened (`useToast().show`, one at a time, six seconds). An irreversible action asks first with `ConfirmDialog` instead. |
+| `useDraft` | `web/src/shell/useDraft.ts` | A comment being typed, kept in memory under its place and anchor so leaving a review and coming Back returns it. It is never written to browser storage and never sent anywhere (ADR-0004), and Esc on a composer with text asks "Discard?" through `ConfirmDialog`. |
+
+`ConfirmDialog` and `Toast` are in `ui` (tier web, imports no section); the table, the key routing and `useDraft` are in `shell`, which sections reach through the screen seam and the shell's exports, not by importing its files.
 
 ## The dependency rule
 

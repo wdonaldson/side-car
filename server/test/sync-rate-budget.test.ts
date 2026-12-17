@@ -2,7 +2,7 @@ import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockAdo } from '@prdash/mock-ado';
 import { createMockGithub, type MockGithub, type Scenario } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
 import {
   createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories,
@@ -79,20 +79,21 @@ const POLLS_PER_HOUR = 60 / DEFAULT_INTERVAL_MINUTES;
 const HOURLY_ALLOWANCE = 5000;
 const SEARCH_PER_MINUTE = 30;
 
-let mock: MockGithub | undefined;
-let db: Db | undefined;
-afterEach(async () => {
-  await mock?.close();
-  db?.close();
-  mock = undefined;
-  db = undefined;
+/** Pollers still open, closed after the file: a poller over 500 PRs is costly to seed, so a describe builds one and shares it. */
+const closers: (() => Promise<void>)[] = [];
+afterAll(async () => {
+  while (closers.length > 0) await closers.pop()?.();
 });
 
 /** The real poller over `scenario`: one source, one cycle per call. `now` is the app's clock, the mock keeps its own. */
 async function poller(scenario: Scenario) {
-  mock = await started(scenario);
+  const mock = await started(scenario);
   const url = await mock.listen(0);
-  db = openMemoryStorage();
+  const db: Db = openMemoryStorage();
+  closers.push(async () => {
+    await mock.close();
+    db.close();
+  });
   const state = { now: Date.parse('2026-03-02T10:00:00Z'), n: 0 };
   const ulid = (): never => `ULID${String(++state.n).padStart(8, '0')}` as never;
   const registry = createUnitOfWork(db);
@@ -113,46 +114,63 @@ async function poller(scenario: Scenario) {
   async function syncFully(): Promise<number> {
     for (let cycles = 1; cycles <= 4; cycles += 1) {
       const result = await run();
-      if (result.state === 'ok') return cycles;
+      if (result.state === 'ok') {
+        // Steady state is measured in a fresh window: right after a big first sync the reserve may still be held.
+        (mock.clock as unknown as { advance(ms: number): void }).advance(3_600_000 + 1000);
+        state.now = Math.max(state.now + INTERVAL_MS, (mock.clock as unknown as { now(): number }).now() + 1000);
+        return cycles;
+      }
       expect(result).toMatchObject({ state: 'partial', reason: 'rate reserve reached' });
       const resumeAt = (result as { resumeAt: number }).resumeAt;
-      (mock?.clock as unknown as { advance(ms: number): void }).advance(3_600_000 + 1000);
+      (mock.clock as unknown as { advance(ms: number): void }).advance(3_600_000 + 1000);
       state.now = Math.max(state.now + INTERVAL_MS, resumeAt + 1000);
     }
     throw new Error('a full sync did not finish in four windows');
   }
   const steadyPoll = async (): Promise<ReturnType<typeof cost>> => {
     state.now += INTERVAL_MS;
-    const from = mock?.requestLog.list().length ?? 0;
+    const from = mock.requestLog.list().length ?? 0;
     expect(await run()).toMatchObject({ state: 'ok' });
-    return cost(mock as MockGithub, from);
+    return cost(mock, from);
   };
-  return { run, syncFully, steadyPoll };
+  return { run, syncFully, steadyPoll, mock };
 }
 
 describe('sync rate budget, GitHub, the real poller @AC-F00-6.2', () => {
-  it('a steady poll over 500 PRs in 50 repos costs at most 100 requests', async () => {
-    const p = await poller(userScale());
-    // About nine requests a PR: 500 PRs spend most of an hour's allowance, so the first sync may stop at the reserve and finish after the reset.
-    expect(await p.syncFully()).toBeLessThanOrEqual(2);
-    const poll = await p.steadyPoll();
-    expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
-  });
+  describe('at user scale, 500 PRs in 50 repos', () => {
+    // One poller for the three: seeding 500 PRs and syncing them is the cost, and a steady poll changes nothing the next one reads.
+    let p: Awaited<ReturnType<typeof poller>>;
+    let firstSyncCycles = 0;
+    beforeAll(async () => {
+      p = await poller(userScale());
+      firstSyncCycles = await p.syncFully();
+    }, 120_000);
 
-  it('at the default interval the hourly spend stays within a quarter of the limit', async () => {
-    const p = await poller(userScale());
-    await p.syncFully();
-    const poll = await p.steadyPoll();
-    expect(poll.total * POLLS_PER_HOUR).toBeLessThanOrEqual(HOURLY_ALLOWANCE * MAX_SHARE_OF_HOURLY_LIMIT);
-  });
+    it('a steady poll costs at most 100 requests', async () => {
+      // About nine requests a PR: 500 PRs spend most of an hour's allowance, so the first sync may stop at the reserve and finish after the reset.
+      expect(firstSyncCycles).toBeLessThanOrEqual(2);
+      const poll = await p.steadyPoll();
+      expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
+    });
 
-  it('a page cap (partial pages) still fits the budget', async () => {
-    const p = await poller(userScale());
-    await p.syncFully();
-    mock?.faults.add({ kind: 'partial-pages', perPage: 5 });
-    const poll = await p.steadyPoll();
-    expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
-    expect(poll.total * POLLS_PER_HOUR).toBeLessThanOrEqual(HOURLY_ALLOWANCE * MAX_SHARE_OF_HOURLY_LIMIT);
+    it('at the default interval the hourly spend stays within a quarter of the limit', async () => {
+      const poll = await p.steadyPoll();
+      expect(poll.total * POLLS_PER_HOUR).toBeLessThanOrEqual(HOURLY_ALLOWANCE * MAX_SHARE_OF_HOURLY_LIMIT);
+    });
+
+    it('a steady poll makes at most 30 search requests, GitHub\'s allowance for a minute @AC-F01-3.1', async () => {
+      const poll = await p.steadyPoll();
+      expect(poll.search).toBeLessThanOrEqual(SEARCH_PER_MINUTE);
+      expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
+    });
+
+    // Last: it leaves the fault on the mock.
+    it('a page cap (partial pages) still fits the budget', async () => {
+      p.mock.faults.add({ kind: 'partial-pages', perPage: 5 });
+      const poll = await p.steadyPoll();
+      expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
+      expect(poll.total * POLLS_PER_HOUR).toBeLessThanOrEqual(HOURLY_ALLOWANCE * MAX_SHARE_OF_HOURLY_LIMIT);
+    });
   });
 
   it('a full sync of the fixture set, 50 PRs in 5 orgs, takes under 30 seconds and one cycle @SC-F01-1', async () => {
@@ -172,8 +190,6 @@ describe('sync rate budget, GitHub, the real poller @AC-F00-6.2', () => {
       expect(poll.search).toBeLessThanOrEqual(SEARCH_PER_MINUTE);
     }
   });
-
-  it.todo('a steady poll over 500 PRs in 50 repos makes at most 30 search requests, GitHub\'s allowance for a minute (T047, #418: it makes 78 today)');
 
   it('a rate-limited answer carries what a poller needs to wait: the reset time on the mock clock', async () => {
     const limited = await started(loadScenario('rate-limited'));

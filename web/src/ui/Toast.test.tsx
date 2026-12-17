@@ -26,7 +26,7 @@ const mount = (props: Parameters<typeof Harness>[0] = {}) =>
 const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const press = (name: string) => act(() => void fireEvent.click(screen.getByRole('button', { name })));
 
-describe('Toast (AC-F18-3.6)', () => {
+describe('Toast @AC-F18-3.6', () => {
   it('offers Undo in a polite live region, and stays for 6 seconds', () => {
     mount();
     press('Snooze');
