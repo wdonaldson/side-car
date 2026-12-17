@@ -1,7 +1,12 @@
 // How one `git` call gets its credentials, for each way the user can give them (F12 T009, plan D7). Each builder returns the
 // environment and the extra git arguments for that call: the caller (the probe, and a worktree's fetch in F09) starts git
-// through `run-tool` with them. None of them reads the user's git or ssh configuration files, writes a file with a secret in it,
-// or puts a token in a URL or an argument, so `ps` and the logs cannot show one.
+// through `run-tool` with them. None of them reads the user's git or ssh configuration files (git is told to ignore the global and
+// system files, ssh is given an empty config), writes a file with a secret in it, or puts a token in a URL or an argument, so `ps`
+// and the logs cannot show one. What is kept: the proxy variables (`HTTPS_PROXY` and the rest, which `run-tool` passes through) and
+// the agent socket. What is not: `http.proxy`, `url.*.insteadOf`, `http.extraHeader` and `credential.*` in the user's git config,
+// and `Host`, `ProxyCommand`, `IdentityAgent` and `Include` in `~/.ssh/config` and `/etc/ssh`. That is on purpose (#607): a user
+// config can redirect an authenticated request to another host or add a header to it. A host that needs a jump host is out of reach
+// until a setting names it.
 
 import type { Secret } from '@prdash/core';
 import { open } from 'node:fs/promises';
@@ -15,8 +20,18 @@ export interface GitAccess {
 
 const quote = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`;
 
-/** Never prompt on a terminal: a call that needs an answer it was not given fails. */
-const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' } as const;
+/** Where an empty file lives on this platform: git and ssh read it instead of the user's configuration. */
+const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
+
+/**
+ * Never prompt on a terminal: a call that needs an answer it was not given fails. And read no user or system git configuration
+ * (`GIT_CONFIG_GLOBAL` needs git 2.32 or later; an older git ignores it and still reads the user's file, which the probe's tool
+ * check does not detect).
+ */
+const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1' } as const;
+
+/** `-F` with an empty file: ssh then reads neither `~/.ssh/config` nor the system file. */
+const SSH_NO_CONFIG = `-F ${NULL_DEVICE}`;
 
 /** Reset the helper list, so the user's own credential helpers cannot answer in place of the credential chosen here. */
 const NO_HELPERS = ['-c', 'credential.helper='] as const;
@@ -27,7 +42,7 @@ const NO_HELPERS = ['-c', 'credential.helper='] as const;
  */
 export function sshKeyAccess(keyPath: string): GitAccess {
   return {
-    env: { GIT_SSH_COMMAND: `ssh -i ${quote(keyPath)} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new`, ...NO_PROMPT },
+    env: { GIT_SSH_COMMAND: `ssh ${SSH_NO_CONFIG} -i ${quote(keyPath)} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new`, ...NO_PROMPT },
     args: [],
   };
 }
@@ -35,7 +50,7 @@ export function sshKeyAccess(keyPath: string): GitAccess {
 /** The user's ssh-agent: `SSH_AUTH_SOCK` comes from the app's own environment (it is on `run-tool`'s list), and any key the agent holds may be offered. */
 export function sshAgentAccess(): GitAccess {
   return {
-    env: { GIT_SSH_COMMAND: 'ssh -o IdentitiesOnly=no -o BatchMode=yes -o StrictHostKeyChecking=accept-new', ...NO_PROMPT },
+    env: { GIT_SSH_COMMAND: `ssh ${SSH_NO_CONFIG} -o IdentitiesOnly=no -o BatchMode=yes -o StrictHostKeyChecking=accept-new`, ...NO_PROMPT },
     args: [],
   };
 }
@@ -95,6 +110,8 @@ export async function keyNeedsPassphrase(path: string): Promise<boolean> {
   if (body === undefined) return false;
   const raw = Buffer.from(body.replace(/\s+/g, '').slice(0, 96), 'base64');
   if (raw.toString('latin1', 0, SSH_MAGIC.length) !== SSH_MAGIC) return false;
+  // A truncated key has the magic and fewer than four bytes after it: not a key we can read, so "no" (#607).
+  if (raw.length < SSH_MAGIC.length + 4) return false;
   const length = raw.readUInt32BE(SSH_MAGIC.length);
   const cipher = raw.toString('latin1', SSH_MAGIC.length + 4, SSH_MAGIC.length + 4 + length);
   return cipher !== 'none';

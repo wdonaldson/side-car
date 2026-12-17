@@ -21,3 +21,5 @@ test-results/
 reports/
 eval-results/
 baseline-results/
+
+__pycache__/

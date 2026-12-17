@@ -169,6 +169,8 @@ Added by this spec (none changes an AC):
 - **The app was closed when the wake event happened**: wake is evaluated from the event log when the app starts, in order, so the PR is back at the next open.
 - **Away mode while a credential is expiring**: the system item stays in Critical; away holds new review requests only.
 - **Route to backup for a person with no account on that platform**: the button is disabled with the reason; nothing is posted.
+- **A fact the cache does not hold yet** (risk, replies waiting, approvals needed, the AI state: F02 plan D5a): the card says "not known", the reason that needs it does not match, and the PR may be absent from a reason for that cause alone; Focus counts those PRs and says so (FR-021).
+- **A draft PR with the setting off**: it does not exist for Focus, including the user's own drafts (FR-022).
 - **Stale or partial sync**: Focus shows the cached list with the shell's sync notice above it (what is missing and what to do); a criterion that needs a fact the cache lacks is `unknown`, not false.
 - **A criterion stored by the user no longer validates**: F17 disables it and flags it in the editor; Focus drops it, keeps working, and the Why popover does not list it.
 - **Hostile text** in a title, mention, comment or finding is shown as plain text, truncated (excerpts at 280 characters), never interpreted.
@@ -196,6 +198,8 @@ Added by this spec (none changes an AC):
 - **FR-017**: Snooze, hide, away, follow-up and routed-request state MUST be local, owner-scoped, and recorded in Activity with the click that caused it; no PR text, comment text or credential is logged or written to the Activity log.
 - **FR-018**: At 390 px the reason blocks MUST be a scrollable chip row, Critical rows and card actions MUST wrap, and every target MUST be at least 44 px.
 - **FR-019**: AI state MUST be shown on every card as exactly one of findings (with counts), no findings, not run, queued, reviewing, or skipped with its reason, never "clean"; a raised-by-auto-review card MUST label the top finding "AI suggestion, may be wrong".
+- **FR-021** (amended 2026-12-17, F02 plan D5a): Focus MUST NOT guess a fact the cache does not hold. Where the queue's adapter marks a fact `unknown` (the risk tier, replies waiting, commits since the user last reviewed, approvals needed, mergeability, the AI state), a card shows "not known" with the queue's own cause words, never zero, never a good state and never a count that includes it; a reason or urgency criterion that needs an unknown fact does not match that PR (a criterion matches only on true), and the tile's hint and the Why popover say how many PRs were left out and why.
+- **FR-022** (amended 2026-12-17, epic #3 AC-F02-1.5): Focus MUST leave out what the Full queue hides. While "Show draft PRs" is off (the default), no draft PR is a Focus candidate, whoever opened it: it is in no Critical row, reason block, tile count, Your PRs list, filter or the Focus count, and Focus says how many drafts are hidden. When the setting is on, a draft is listed with a "Draft" tag and never counts as ready to merge. The setting is the queue's; Focus reads it and has no copy.
 - **FR-020**: Building Focus from 500 candidate PRs MUST add less than 20 ms to the criteria engine's own evaluation time (a benchmark that fails the build, as F17's does).
 
 ### Key Entities

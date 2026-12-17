@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "web/src/shell/Toast.tsx",
+   "line": 98,
+   "severity": "high",
+   "title": "The toast has no styles at all, so it is not placed as a toast",
+   "why": "No stylesheet in the repository defines `.ui-toast-region`, `.ui-toast` or `.ui-toast__message`, and nothing uses the new `--z-toast` token. The region is just a plain div that comes after the children of the provider. It is not fixed to the viewport and has no stacking order. Under `Shell` it ends up after `AppFrame`, at the bottom of the document, and may be off-screen or behind the bottom bar or a sheet. tasks.md also says the slide-in only runs when motion is allowed, but there is no slide-in or reduced-motion rule. The e2e test only checks that the toast is visible and not wider than the viewport, so it misses this.",
+   "evidence": "A search of web/src for `ui-toast` finds only Toast.tsx and Toast.test.tsx. ui.css has no toast rules, and its `prefers-reduced-motion` block (lines 487-497) covers only the skeleton, spinner and toggle. `--z-toast: 45` is added in tokens.css:64 and never used. The diff touches no CSS for the toast, yet tasks.md T017 claims 'Reduced motion (AC-F18-3.7): the slide-in only runs when motion is allowed.'"
+  },
+  {
+   "file": "web/src/shell/Toast.tsx",
+   "line": 85,
+   "severity": "medium",
+   "title": "While a toast is showing, the toast's Esc runs before the shell's Esc order (composer, search, selection)",
+   "why": "The toast listens for keydown on `document`, and the Shell listens on `window`. The document listener runs first and calls `preventDefault`. The Shell's `keyAction` returns null when `defaultPrevented` is set. So for the 6 seconds a toast is up, Esc no longer closes an open composer, which FR-002 says must come before anything outside it. Esc also no longer clears or leaves the search box, and no longer warns about or clears a multi-selection. The toast only steps aside for `[aria-modal=\"true\"]`, and composers registered with `useEscLayer` do not have that attribute.",
+   "evidence": "Toast.tsx:85-87 checks `e.defaultPrevented || document.querySelector('[aria-modal=\"true\"]')`, then calls `e.preventDefault(); dismiss();`. Shell.tsx:115-118 notes 'On the window, after the document'. keys.ts:57 has `if (e.defaultPrevented ...) return null`. esc-layers.ts:4 and :48 say 'a menu, then a modal, then a composer, then Back' and 'Esc reaches onEscape before anything outside the layer'."
+  },
+  {
+   "file": "web/src/shell/Toast.tsx",
+   "line": 460,
+   "severity": "low",
+   "title": "Focus is lost when the toast closes while focus is inside it",
+   "why": "Pressing Undo or Dismiss, or pressing Esc while focus is on the toast, unmounts the focused button. Focus is not moved anywhere, so it falls to `<body>`. A keyboard or screen-reader user loses their place in the page.",
+   "evidence": "In Toast.tsx, the onClick handlers for Undo and Dismiss call `dismiss()`, which sets `showing` to null. No code saves or restores the previously focused element."
+  }
+ ],
+ "summary": "The toast logic works, but the toast ships with no CSS (no position, no layering, no slide-in or reduced-motion rule, even though tasks.md claims one), and its document-level Esc handler runs before the shell's Esc order for composers, search and selection."
+}
