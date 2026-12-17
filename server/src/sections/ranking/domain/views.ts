@@ -32,7 +32,9 @@ export type ViewRecord = QueueItem & { facts: ReviewFacts };
 /** A PR counts as small enough for the low-risk fast path below this many changed lines (the content check). */
 export const FAST_PATH_MAX_LINES = 300;
 
-const lines = (r: QueueItem): number => r.size.added + r.size.deleted;
+/** Changed lines; `undefined` when the platform gives none (Azure DevOps), which is not 0. */
+const lines = (r: QueueItem): number | undefined => (r.size.added === 'unknown' || r.size.deleted === 'unknown' ? undefined : r.size.added + r.size.deleted);
+const sizeUnknown = (r: QueueItem): boolean => lines(r) === undefined;
 
 /**
  * "Waiting on me" (the owner's decision 2): I, or a team I am in, am a requested reviewer (a re-request counts, after
@@ -75,12 +77,12 @@ export const VIEWS: Readonly<Record<QueueViewId, ViewDef>> = {
     label: 'Low-risk fast path',
     group: 'My queue',
     hint: 'Docs, tests and dev-dependency PRs with green checks, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
-    matches: (r) => r.draft !== true && r.risk === 'low' && r.checks === 'pass' && r.conflict === false && lines(r) < FAST_PATH_MAX_LINES,
-    unjudged: { why: 'their risk is not assessed yet or the platform has not said whether they merge', test: (r) => r.draft !== true && (r.risk === 'unknown' || r.conflict === 'unknown') },
+    matches: (r) => r.draft !== true && r.risk === 'low' && r.checks === 'pass' && r.conflict === false && (lines(r) ?? Infinity) < FAST_PATH_MAX_LINES,
+    unjudged: { why: 'their risk is not assessed yet, the platform has not said whether they merge, or it gives no line counts to size them by', test: (r) => r.draft !== true && (r.risk === 'unknown' || r.conflict === 'unknown' || sizeUnknown(r)) },
   },
   stale: { label: 'Past p75 wait', group: 'Attention', hint: "Waiting longer than the team's p75 pickup time.", matches: (r) => r.waitHours > r.p75Hours },
   unowned: { label: 'Unowned agent PRs', group: 'Attention', hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', matches: unownedAgent, unjudged: { why: 'who directs an agent is not known yet', test: (r) => r.author.kind === 'agent' && r.author.ownerUnknown === true } },
-  big: { label: 'Over size budget', group: 'Attention', hint: 'More changed lines than the size budget. Ask for a split before review.', matches: (r) => lines(r) > r.size.budget },
+  big: { label: 'Over size budget', group: 'Attention', hint: 'More changed lines than the size budget. Ask for a split before review.', matches: (r) => (lines(r) ?? 0) > r.size.budget, unjudged: { why: 'their size is not known: the platform gives no line counts', test: sizeUnknown } },
   ready: {
     label: 'Ready to merge',
     group: 'Attention',
