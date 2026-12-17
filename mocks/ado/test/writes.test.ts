@@ -134,6 +134,48 @@ describe('reviewers and votes', () => {
   });
 });
 
+describe('what the service leaves on a PR when a reviewer is added or votes', () => {
+  const systemThreads = async (get: (url: string) => Promise<{ json<T = any>(): T }>, id: number) =>
+    (await get(`${pr(id)}/threads`)).json<any>().value.filter((t: any) => t.comments[0].commentType === 'system') as any[];
+
+  it('leaves a closed system thread for a vote, with the thread type and the vote, so a client sees when it was cast', async () => {
+    const { mock, get } = await start();
+    const me = idOf(mock, 'priya-raman');
+    await send(mock, 'PUT', `${pr(2002)}/reviewers/${me}`, { vote: 10 }, PRIYA);
+    const [thread, ...rest] = await systemThreads(get, 2002);
+    expect(rest).toEqual([]);
+    expect(thread).toMatchObject({
+      status: 'closed',
+      properties: { CodeReviewThreadType: { $value: 'VoteUpdate' }, CodeReviewVoteResult: { $value: '10' } },
+      comments: [{ commentType: 'system', author: { id: me }, publishedDate: expect.any(String) }],
+    });
+    // The same vote again changes nothing, so it says nothing; a new vote says it.
+    await send(mock, 'PUT', `${pr(2002)}/reviewers/${me}`, { vote: 10 }, PRIYA);
+    expect(await systemThreads(get, 2002)).toHaveLength(1);
+    await send(mock, 'PUT', `${pr(2002)}/reviewers/${me}`, { vote: -5 }, PRIYA);
+    expect((await systemThreads(get, 2002)).map((t) => t.properties.CodeReviewVoteResult.$value)).toEqual(['10', '-5']);
+  });
+
+  it('leaves one for a reviewer added, by either route, and none for one already there', async () => {
+    const { mock, get } = await start();
+    const jun = idOf(mock, 'jun-takeda');
+    const mina = idOf(mock, 'mina-okafor');
+    await send(mock, 'PUT', `${pr(2002)}/reviewers/${jun}`, { isRequired: true });
+    await send(mock, 'POST', `${pr(2002)}/reviewers`, [{ id: mina }]);
+    await send(mock, 'POST', `${pr(2002)}/reviewers`, [{ id: mina, isRequired: true }]);
+    const threads = await systemThreads(get, 2002);
+    expect(threads.map((t) => t.properties.CodeReviewThreadType.$value)).toEqual(['ReviewersUpdate', 'ReviewersUpdate']);
+    expect(threads.every((t) => t.status === 'closed')).toBe(true);
+  });
+
+  it('is a write the thread list shows to the next read of when the PR last changed', async () => {
+    const { mock, get } = await start();
+    const before = (await get(`${pr(2002)}/threads`)).json<any>().count as number;
+    await send(mock, 'PUT', `${pr(2002)}/reviewers/${idOf(mock, 'priya-raman')}`, { vote: 5 }, PRIYA);
+    expect((await get(`${pr(2002)}/threads`)).json<any>().count).toBe(before + 1);
+  });
+});
+
 describe('completing, abandoning and reactivating', () => {
   const head = async (get: (url: string) => Promise<any>, url: string) => (await get(url)).json().lastMergeSourceCommit.commitId as string;
 

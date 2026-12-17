@@ -50,6 +50,24 @@ export function writeHandlers(d: WriteDeps) {
   const bad = (reply: FastifyReply, message: string, key = 'ArgumentException'): FastifyReply => d.fail(reply, 400, message, key);
   const notFound = (reply: FastifyReply, what: string): FastifyReply => d.fail(reply, 404, `${what} was not found.`, 'ResourceNotFoundException');
 
+  /**
+   * What Azure DevOps itself leaves on a PR when a reviewer is added or votes: a closed thread with one system comment and the
+   * thread's `properties`. Clients read when the PR last changed (and when a vote was cast) from it, so a mock without it would
+   * hide a client that relies on it (ADR-0022). The wording is an approximation; the property names follow the fixture's vote thread.
+   */
+  const leaveSystemThread = (c: WriteCall, content: string, properties: Record<string, string>): void => {
+    c.pr.threads.push({
+      id: Math.max(0, ...c.pr.threads.map((t) => t.id)) + 1,
+      status: 'closed',
+      filePath: null,
+      line: null,
+      iteration: null,
+      properties,
+      comments: [{ id: 1, parentCommentId: 0, author: d.login(c.req), content, publishedDate: d.now(), commentType: 'system' }],
+    });
+  };
+  const nameOf = (id: string, fallback: string): string => d.world().identityById(id)?.displayName ?? fallback;
+
   const threadIn = (c: WriteCall): WorldThread | undefined => c.pr.threads.find((t) => String(t.id) === c.params['threadId']);
 
   return {
@@ -138,6 +156,12 @@ export function writeHandlers(d: WriteDeps) {
       if (!r) {
         r = { identity: person?.key ?? team?.name ?? '', id, isContainer: person === undefined, vote: 0, isRequired: false, hasDeclined: false, isFlagged: false };
         c.pr.reviewers.push(r);
+        // Voting on a PR you are not on makes you its reviewer and says only that you voted.
+        if (b['vote'] === undefined) leaveSystemThread(c, `${nameOf(me?.id ?? '', d.login(c.req))} added ${person?.displayName ?? team?.name ?? id} as a reviewer`, { CodeReviewThreadType: 'ReviewersUpdate', CodeReviewReviewersUpdatedNumAdded: '1' });
+      }
+      if (b['vote'] !== undefined && b['vote'] !== r.vote) {
+        const word = b['vote'] === 0 ? 'reset their vote' : `voted ${String(b['vote'])}`;
+        leaveSystemThread(c, `${person?.displayName ?? id} ${word}`, { CodeReviewThreadType: 'VoteUpdate', CodeReviewVoteResult: String(b['vote']) });
       }
       if (b['vote'] !== undefined) r.vote = b['vote'] as Vote;
       if (typeof b['isRequired'] === 'boolean') r.isRequired = b['isRequired'];
@@ -161,6 +185,7 @@ export function writeHandlers(d: WriteDeps) {
         if (!r) {
           r = { identity: person?.key ?? team?.name ?? '', id, isContainer: person === undefined, vote: 0, isRequired: false, hasDeclined: false, isFlagged: false };
           c.pr.reviewers.push(r);
+          leaveSystemThread(c, `${nameOf(w.identities.get(d.login(c.req))?.id ?? '', d.login(c.req))} added ${person?.displayName ?? team?.name ?? id} as a reviewer`, { CodeReviewThreadType: 'ReviewersUpdate', CodeReviewReviewersUpdatedNumAdded: '1' });
         }
         if (typeof item['isRequired'] === 'boolean') r.isRequired = item['isRequired'];
         added.push(r);

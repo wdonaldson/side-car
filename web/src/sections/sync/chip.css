@@ -1,0 +1,90 @@
+/* The Synced chip in the top bar. Tokens only. The bar is dark in every theme, so the chip uses the bar's own colours and says its
+   state in words and in the shape of its mark, never in colour alone. */
+.sync-chip-wrap {
+  position: relative;
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+.sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target);
+  max-inline-size: 100%;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--bar-fg);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--bar-fg);
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  text-align: start;
+  cursor: pointer;
+}
+
+.sync-chip:hover {
+  background: var(--bar-hover);
+}
+
+.sync-chip:focus-visible {
+  outline: var(--focus-width) solid var(--bar-fg);
+  outline-offset: var(--focus-width);
+}
+
+.sync-chip[aria-busy='true'] {
+  cursor: progress;
+}
+
+.sync-chip__text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.sync-chip__action {
+  flex: none;
+  opacity: 0.8;
+  text-decoration: underline;
+}
+
+.sync-chip__action:empty {
+  display: none;
+}
+
+/* The mark: filled when fine, ring while syncing, square when it needs a look, dashed when it is old or not yet done. */
+.sync-chip__mark {
+  flex: none;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--bar-fg);
+}
+
+.sync-chip[data-state='syncing'] .sync-chip__mark {
+  background: transparent;
+  border: var(--focus-width) solid var(--bar-fg);
+  animation: sync-chip-pulse 1s ease-in-out infinite;
+}
+
+.sync-chip[data-state='partial'] .sync-chip__mark,
+.sync-chip[data-state='failed'] .sync-chip__mark {
+  border-radius: 0;
+}
+
+.sync-chip[data-state='stale'] .sync-chip__mark,
+.sync-chip[data-state='never'] .sync-chip__mark {
+  background: transparent;
+  border: var(--focus-width) dashed var(--bar-fg);
+}
+
+@keyframes sync-chip-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-chip[data-state='syncing'] .sync-chip__mark {
+    animation: none;
+  }
+}
