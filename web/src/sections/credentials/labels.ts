@@ -45,6 +45,9 @@ export const RESULT_ACTION: Readonly<Partial<Record<Result, string>>> = {
 
 export const DAY = 86_400_000;
 
+/** The last part of a path, which is all a fix names (`chmod 600 github-token`): never the folder it is in. */
+export const fileNameOf = (locator: string): string => locator.replace(/\/+$/, '').split('/').pop() ?? locator;
+
 /** "just now", "5 minutes ago", "1 hour ago", "2 days ago" for a time in the past. */
 export function ago(at: number, now: number): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
