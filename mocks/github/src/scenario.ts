@@ -64,6 +64,8 @@ const Review = Type.Object(
     state: Type.Union([Type.Literal('APPROVED'), Type.Literal('CHANGES_REQUESTED'), Type.Literal('COMMENTED'), Type.Literal('DISMISSED')]),
     body: Type.Optional(Type.String()),
     submittedAt: Time,
+    /** The commit the review was made on; defaults to the PR's head. A different sha makes the vote stale. */
+    commitSha: Type.Optional(Sha),
   },
   strict,
 );
@@ -102,6 +104,31 @@ const Check = Type.Object(
   strict,
 );
 
+const CommitStatus = Type.Object(
+  {
+    context: Type.String({ minLength: 1 }),
+    state: Type.Union([Type.Literal('pending'), Type.Literal('success'), Type.Literal('failure'), Type.Literal('error')]),
+    targetUrl: Type.Optional(Type.String()),
+    createdAt: Time,
+  },
+  strict,
+);
+
+/** An issue a PR closes (its `closingIssuesReferences`). */
+const LinkedIssue = Type.Object(
+  {
+    number: Id,
+    title: Type.String(),
+    state: Type.Optional(Type.Union([Type.Literal('open'), Type.Literal('closed')])),
+    labels: Type.Optional(Type.Array(Type.String())),
+    /** `owner/name` of the issue's repo; defaults to the PR's. */
+    repo: Type.Optional(Type.String()),
+  },
+  strict,
+);
+
+const ForcePush = Type.Object({ sha: Sha, at: Time }, strict);
+
 const Pr = Type.Object(
   {
     number: Id,
@@ -131,9 +158,28 @@ const Pr = Type.Object(
     reviewComments: Type.Optional(Type.Array(ReviewComment)),
     issueComments: Type.Optional(Type.Array(IssueComment)),
     checks: Type.Optional(Type.Array(Check)),
+    /** Commit statuses (the older API) on the head commit. */
+    statuses: Type.Optional(Type.Array(CommitStatus)),
+    linkedIssues: Type.Optional(Type.Array(LinkedIssue)),
+    /** Force pushes of the head branch, oldest first: the timeline's `HeadRefForcePushedEvent`s. */
+    forcePushes: Type.Optional(Type.Array(ForcePush)),
   },
   strict,
 );
+
+/** What a branch (or ruleset) requires before a PR can merge. */
+const Requirements = Type.Object(
+  {
+    /** Checks that must pass, by name (`context`). */
+    requiredChecks: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+    requiredApprovals: Type.Optional(Count),
+    /** Every review thread must be resolved. */
+    threadResolution: Type.Optional(Type.Boolean()),
+  },
+  strict,
+);
+const BranchProtection = Type.Composite([Type.Object({ branch: Type.Optional(Type.String()) }, strict), Requirements], strict);
+const Ruleset = Type.Composite([Type.Object({ name: Type.String({ minLength: 1 }), branch: Type.Optional(Type.String()) }, strict), Requirements], strict);
 
 const Repo = Type.Object(
   {
@@ -149,6 +195,12 @@ const Repo = Type.Object(
     prs: Type.Optional(Type.Array(Pr)),
     /** Users who can read and write this repo without being in its owner's organisation (a user-owned repo's collaborators). */
     collaborators: Type.Optional(Type.Array(Login)),
+    /** Classic branch protection on a branch (default: the default branch). */
+    branchProtection: Type.Optional(BranchProtection),
+    /** Rulesets that apply to a branch (default: the default branch). */
+    rulesets: Type.Optional(Type.Array(Ruleset)),
+    /** The protection endpoint answers 403 (the token is not an admin of the repo); rulesets stay readable. */
+    protectionHidden: Type.Optional(Type.Boolean()),
   },
   strict,
 );

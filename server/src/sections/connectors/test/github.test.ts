@@ -267,13 +267,10 @@ describe('credentials and failures', () => {
   });
 });
 
-describe('the parts that come with later tasks, and posting', () => {
-  it('says unsupported for PR detail, change hints, involvement and ownership until T010 and T012, without a request', async () => {
-    const { reads, mock, src } = await start('ghes');
-    await expect(reads.getPrDetail('gh:x/a/b#1' as never)).rejects.toMatchObject({ code: 'unsupported' });
+describe('the parts that come later: ownership and posting', () => {
+  it('says unsupported for ownership rules until their task lands, without a request', async () => {
+    const { reads, mock } = await start('ghes');
     await expect(reads.getOwnershipRules('a/b', 'main')).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(reads.involvement(src, ['gh:x/a/b'], new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(reads.changeSource(src, ['gh:x/a/b']).poll(new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
     expect(mock.requestLog.list()).toEqual([]);
   });
 
