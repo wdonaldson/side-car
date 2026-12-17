@@ -1,0 +1,10 @@
+// Public surface of `credentials` (tier 1, ADR-0005). Other sections import only from here. The section holds references to
+// secrets and never a secret: a path, an item name, a tool, an app id. It reads the secret at the moment of use, into a
+// `Secret`, and never stores, logs or returns it. F12 T002 starts it with the kinds, the locator rules and the scope chain.
+export const CREDENTIALS_NAMESPACE = 'prdash:credentials';
+export { CREDENTIAL_KINDS, CREDENTIAL_PURPOSES, HOLDERS, KINDS, isHolder, isKind, isPurpose, kindsFor } from './domain/kinds.js';
+export type { CredentialKind, CredentialKindId, CredentialPlatform, CredentialPurpose, Holder } from './domain/kinds.js';
+export { LOOKS_LIKE_SECRET, MAX_LOCATOR_LENGTH, looksLikeSecret, parseLocator } from './domain/locator.js';
+export type { LocatorOptions, LocatorProblem, LocatorProblemCode, ParsedLocator } from './domain/locator.js';
+export { resolve, scopeChain } from './domain/resolve.js';
+export type { Resolved, Scoped } from './domain/resolve.js';
