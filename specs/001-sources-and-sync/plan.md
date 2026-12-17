@@ -20,7 +20,7 @@ Everything F01 needs from F00 exists: the contract and its kit (`packages/contra
 
 **Language/Version**: TypeScript 5.x strict on Node.js 22; the existing npm workspace.
 
-**Primary Dependencies**: no new runtime dependency for Azure DevOps (plain `fetch`). GitHub uses `@octokit/graphql` and `@octokit/rest` as chosen in the F00 plan (MIT; `check:licences` gates them). Proxy and custom CA support (#145) needs an HTTP dispatcher on top of `fetch`: `undici`'s `ProxyAgent` (MIT) is the candidate, decided in T032. Each new dependency is its own justified line in its PR.
+**Primary Dependencies**: no new runtime dependency for Azure DevOps (plain `fetch`). GitHub uses `@octokit/graphql` and `@octokit/rest` as chosen in the F00 plan (MIT; `check:licences` gates them). Proxy and custom CA support (#145) needs an HTTP dispatcher on top of `fetch`: `undici`'s `EnvHttpProxyAgent` (MIT) is the one dispatcher, decided in T032: a direct dependency of the server at the version already in the tree. Each new dependency is its own justified line in its PR.
 
 **Storage**: SQLite through the storage ports; new tables in numbered migrations, owner section per table ([data-model.md](data-model.md)). Better-sqlite3 stays inside `storage` ([ADR-0007](../../docs/adr/0007-sections-and-dependency-rule.md)): `sync` and `directory` write through repository ports registered in a `UnitOfWork`, like `activity` and `settings` do today.
 
