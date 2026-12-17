@@ -17,7 +17,8 @@ import { ConnectorFailure } from '../../domain/errors.js';
 import { createGithubClient, type GithubClient } from './client.js';
 import { isRepo } from './names.js';
 import { readOwnershipRules } from './ownership.js';
-import { readPullRequest, type TrailerMemory } from './pull-request.js';
+import type { TrailerMemory } from '../../domain/trailers.js';
+import { readPullRequest } from './pull-request.js';
 import { changeSource, involvement, type SearchDeps } from './search.js';
 import { EmailList, MemberList, OrgList, RepoList, TeamList, UserResponse, parseResponse } from './schema.js';
 
@@ -77,6 +78,8 @@ function tokenExpiry(header: string | null): number | undefined {
 export function createGithubConnector(options: GithubConnectorOptions = {}): SourceConnector {
   const now = options.now ?? Date.now;
   const log = options.logs?.log('prdash:connectors:github') ?? silent;
+  // What the reads of a source learned about the commits of its PRs: one per source, since sync makes a client for each cycle.
+  const trailerMemories = new Map<string, TrailerMemory>();
 
   return {
     id: 'github',
@@ -90,7 +93,7 @@ export function createGithubConnector(options: GithubConnectorOptions = {}): Sou
       const graphql = options.endpoints?.(src.baseUrl).graphql ?? edition.graphql(src.baseUrl);
       const host = edition.host(src.baseUrl);
       const client = createGithubClient({ rest, graphql, tokens, fetch: options.fetch ?? fetch, log, now });
-      const trailers: TrailerMemory = new Map();
+      const trailers = trailerMemories.get(src.sourceId) ?? trailerMemories.set(src.sourceId, new Map()).get(src.sourceId) as TrailerMemory;
       return { reads: reads(client, host, log, trailers), writes: writes() };
     },
   };

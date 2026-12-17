@@ -636,3 +636,27 @@ describe.each<Layout>(['github.com', 'ghes'])('assignees and commit trailers, %s
     expect(mock.writeLog.list()).toEqual([]);
   });
 });
+
+describe('the commits memory outlives a client', () => {
+  it('is kept per source, so a second client of the same source does not ask for the commits of a PR whose head did not move', async () => {
+    const s = scenario((x) => {
+      const pr = x.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101);
+      pr.commitMessages = ['Start', 'Add\n\nCo-Authored-By: Autofix Agent <agent@example.test>'];
+    });
+    const mock = await createMockGithub({ scenario: s, logDestination: memoryDestination() });
+    open.push(mock);
+    const url = await mock.listen(0);
+    const src: SourceRef = { sourceId: 'gh-same', baseUrl: url, edition: 'ghes' };
+    const connector = createGithubConnector({ logs: createLoggerFactory({ destination: memoryDestination(), level: 'debug' }) });
+    const host = new URL(url).host;
+    const key = `gh:${host}/contoso/web-app#101` as PrKey;
+    const reads = (): number => mock.requestLog.list().filter((r) => /\/pulls\/101\/commits/.test(r.path)).length;
+    mock.requestLog.clear();
+    await connector.create(src, tokens()).reads.getPrDetail(key);
+    const second = await connector.create(src, tokens()).reads.getPrDetail(key);
+    expect(reads()).toBe(1);
+    expect(second.commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>']);
+    await connector.create({ ...src, sourceId: 'gh-other' }, tokens()).reads.getPrDetail(key);
+    expect(reads()).toBe(2);
+  });
+});

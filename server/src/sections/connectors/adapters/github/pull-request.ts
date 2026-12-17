@@ -1,7 +1,7 @@
 import type { AccountRef, ChangedPath, Check, CheckState, Iteration, PolicyRequirement, PrKey, PullRequestDetail, Reviewer, Thread, Vote, VoteValue, WorkItemLink } from '@prdash/contracts';
 import type { Static, TArray, TSchema } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
-import { extractTrailers } from '../../domain/trailers.js';
+import { TRAILER_MEMORY_MAX, extractTrailers, type TrailerMemory } from '../../domain/trailers.js';
 import type { GithubClient } from './client.js';
 import { isName } from './names.js';
 import {
@@ -197,9 +197,6 @@ export async function readRequirements(client: GithubClient, owner: string, repo
   return req;
 }
 
-/** What a read of the commits found, kept by the head it was read at: a PR whose head did not move has the same commits. */
-export type TrailerMemory = Map<string, { sha: string; lines: string[] | undefined }>;
-const TRAILER_MEMORY_MAX = 2000;
 /** The commits are not read below this share of the allowance: the PR read goes on without them. */
 const COMMITS_RESERVE = 0.1;
 
