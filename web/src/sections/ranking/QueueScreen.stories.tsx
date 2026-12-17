@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ApiError, type ScreenPlace } from '@prdash/shared';
 import { QueueScreen } from './QueueScreen.js';
-import { fakeQueueApi, ITEMS, UNKNOWN_ITEM } from './queue-fixtures.js';
+import { fakeQueueApi, ITEMS, NO_LINE_COUNTS_ITEM, UNKNOWN_ITEM } from './queue-fixtures.js';
 
 /** The screen with its address held in state, as the shell holds it. */
 function Held({ api, start }: { api: ReturnType<typeof fakeQueueApi>; start: ScreenPlace }) {
@@ -108,5 +108,18 @@ export const DraftShown: Story = {
     const list = await c.findByRole('listbox', { name: 'Pull requests' });
     await expect(within(list).getByText('Draft')).toBeInTheDocument();
     await expect(c.queryByTestId('queue-hidden-drafts')).not.toBeInTheDocument();
+  },
+};
+
+/** Azure DevOps gives no line counts: the row says the size is not known and how many files, never +0 -0 (#651). */
+export const SizeNotKnown: Story = {
+  args: { api: fakeQueueApi({ items: [NO_LINE_COUNTS_ITEM] }), start: { tab: 'queue', params: { sel: NO_LINE_COUNTS_ITEM.prKey } } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const list = await c.findByRole('listbox', { name: 'Pull requests' });
+    await expect(within(list).getByText('size not known, 3 files')).toBeInTheDocument();
+    await expect(within(list).queryByText(/\+0/)).not.toBeInTheDocument();
+    await expect(within(list).queryByText('Over size budget')).not.toBeInTheDocument();
+    await expect(await c.findByRole('article')).toHaveTextContent('size not known, 3 files');
   },
 };

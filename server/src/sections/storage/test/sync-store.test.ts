@@ -181,6 +181,24 @@ describe('the pull request cache', () => {
     expect((await prs().get(key(2)))?.detail).toEqual(bare);
   });
 
+  it('keeps a changed file whose platform gave no line counts unknown: absent in, absent out, and never 0', async () => {
+    const bare: PullRequestDetail = {
+      prKey: key(3), platformId: 'PR_3', repo: 'acme/api', number: 3, state: 'open', draft: false, title: 't', body: '', author: { platformUserId: 'U_x', login: 'x', kind: 'person' },
+      baseRef: 'main', headRef: 'h', headSha: 'c'.repeat(40), createdAt: 1, updatedAt: 2, labels: [], reviewers: [], threads: [], votes: [], checks: [], policies: [], revisions: [],
+      files: [
+        { path: 'a.cs', status: 'modified', revisionId: '2' },
+        { path: 'b.cs', status: 'added', additions: 0, deletions: 0, revisionId: '2' },
+        { path: 'c.cs', status: 'modified', additions: 4, revisionId: '2' },
+      ],
+      workItems: [],
+    };
+    await put(bare);
+    const files = (await prs().get(key(3)))?.detail.files ?? [];
+    expect(files).toEqual(bare.files);
+    expect('additions' in (files[0] ?? {})).toBe(false);
+    expect(files[1]).toMatchObject({ additions: 0, deletions: 0 });
+  });
+
   it('replaces the children on a second write and says it was not created', async () => {
     await put(detail(1));
     const smaller = detail(1, { threads: [], votes: [], checks: [], title: 'Retitled' });

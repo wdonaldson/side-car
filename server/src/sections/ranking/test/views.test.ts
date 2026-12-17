@@ -22,6 +22,25 @@ function record(over: Partial<QueueRecord> & { prKey: string }): QueueRecord {
 
 const ids = (rows: readonly QueueRecord[], view: QueueViewId): string[] => selectQueue(rows, { view, limit: '500' }).items.map((i) => i.prKey).sort();
 
+describe('a size that is not known (no line counts on the platform, F02 plan D5a)', () => {
+  const noCounts = { size: { added: 'unknown', deleted: 'unknown', files: 3, budget: 10 } } as const;
+
+  it('@AC-F02-3.1 is never over the size budget and never in the fast path, whatever the budget', () => {
+    const r = record({ prKey: 'ado', ...noCounts, risk: 'low', checks: 'pass', conflict: false });
+    expect(VIEWS.big.matches(r)).toBe(false);
+    expect(VIEWS.fast.matches(r)).toBe(false);
+    // The same PR with known counts is judged as before.
+    expect(VIEWS.fast.matches(record({ prKey: 'gh', size: { added: 5, deleted: 5, files: 3, budget: 10 }, risk: 'low', checks: 'pass', conflict: false }))).toBe(true);
+  });
+
+  it('@AC-F02-3.1 says how many it left out of Over size budget and of the fast path, and why', () => {
+    const rows = [record({ prKey: 'ado', ...noCounts, risk: 'low', checks: 'pass', conflict: false })];
+    const views = selectQueue(rows, { view: 'big' }).views;
+    expect(views.find((v) => v.id === 'big')?.hint).toContain('1 open PR is not judged: their size is not known: the platform gives no line counts');
+    expect(views.find((v) => v.id === 'fast')?.hint).toContain('no line counts to size them by');
+  });
+});
+
 describe('Waiting on me (the owner\'s decision 2)', () => {
   it('@AC-F02-3.1 is a requested reviewer, or a team I am in, who has not responded since the last push', () => {
     expect(waitingOnMe(facts({ requestedMe: true }))).toBe(true);

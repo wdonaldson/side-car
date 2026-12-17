@@ -69,6 +69,19 @@ export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: 
   } as unknown as ApiClient & { asked: QueueQuery[] };
 }
 
+/** An Azure DevOps PR: the service gives the changed files without line counts, so the size is not known, only the files. */
+export const NO_LINE_COUNTS_ITEM: QueueItem = {
+  ...ITEMS[0] as QueueItem,
+  prKey: 'ado:dev.azure.com/contoso/billing/billing-api#2001',
+  source: 'ado',
+  org: 'billing',
+  repo: 'billing/billing-api',
+  number: 2001,
+  title: 'Round invoice totals to the currency minor unit',
+  url: 'https://dev.azure.com/contoso/billing/_git/billing-api/pullrequest/2001',
+  size: { added: 'unknown', deleted: 'unknown', files: 3, budget: 400 },
+};
+
 /** A PR read from a real source: what the app does not know yet is "unknown", never a number or a good state. */
 export const UNKNOWN_ITEM: QueueItem = {
   ...base,

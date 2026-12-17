@@ -2,11 +2,10 @@ import { memo } from 'react';
 import type { QueueItem } from '@prdash/shared';
 import { count, openInPlatform } from '@prdash/shared';
 import { Icon, Tag } from '../../ui/index.js';
-import { aiLine, authorLabel, hours, platformName, safeHref } from './queue-model.js';
+import { aiLine, authorLabel, changedLines, hours, platformName, safeHref, sizeText } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
 const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
-const lines = (n: number): string => n.toLocaleString('en-US');
 
 /**
  * The link to the PR on its platform for a row. It sits beside the row's option, not inside it (a listbox holds only
@@ -32,7 +31,8 @@ function QueueCardView({ item }: { item: QueueItem }) {
   const who = authorLabel(item.author);
   const late = item.waitHours > item.p75Hours;
   const pct = Math.min(100, (item.waitHours / (item.p75Hours * 2)) * 100);
-  const over = item.size.added + item.size.deleted > item.size.budget;
+  const known = changedLines(item);
+  const over = known !== undefined && known > item.size.budget;
   return (
     <div className="queue-card">
       <span className="queue-card__score">
@@ -77,7 +77,7 @@ function QueueCardView({ item }: { item: QueueItem }) {
           {item.repliesWaiting === 'unknown' ? <Tag>Replies unknown</Tag> : null}
         </span>
         <span className="queue-card__size">
-          +{lines(item.size.added)} −{lines(item.size.deleted)} in {count(item.size.files, 'file')}
+          {sizeText(item)}
         </span>
         <span className="queue-card__ai">
           <Icon name="ai" /> {aiLine(item.ai)}

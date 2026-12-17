@@ -33,15 +33,29 @@ export interface RealStack {
   replaceCredential(token: string): Promise<void>;
   /** The service's address with the launch token, as `prdash open` would open it. */
   url: string;
+  /** With `limitedSource`: the second source's id, and the fault that makes its platform answer a rate limit. */
+  limited?: { sourceId: string; startLimit(): void };
   stop(): Promise<void>;
 }
 
-export async function startRealStack(opts: { launchToken: string; now?: number; scenario?: string }): Promise<RealStack> {
-  const now = opts.now ?? Date.parse('2026-03-07T15:00:00Z');
+export interface RealStackOptions {
+  launchToken: string;
+  now?: number;
+  scenario?: string;
+  /** A second source on a second mock GitHub that can be made to answer a rate limit (`limited.startLimit()`), for a proof of a partial sync. */
+  limitedSource?: boolean;
+  /** The worker polls on its own timer, so a Sync now clicked in a browser is run. Default: only the passes the stack runs itself. */
+  livePolling?: boolean;
+}
+
+export async function startRealStack(opts: RealStackOptions): Promise<RealStack> {
+  // The clock the service and the worker share. It stands still, except that `limited.startLimit()` moves it a minute on, so a poll after it is a later one.
+  let clock = opts.now ?? Date.parse('2026-03-07T15:00:00Z');
+  const now = (): number => clock;
   const dir = mkdtempSync(join(tmpdir(), 'prdash-real-stack-'));
   const closers: (() => Promise<unknown>)[] = [];
   try {
-    const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => now });
+    const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now });
     migrated.db.close();
     const mock = await createMockGithub({ scenario: JSON.parse(JSON.stringify(loadScenario(opts.scenario ?? 'default'))), logDestination: memoryDestination() });
     closers.push(() => mock.close());
@@ -54,14 +68,14 @@ export async function startRealStack(opts: { launchToken: string; now?: number; 
     const connectors = { list: () => [createGithubConnector({ logs })] };
     const processes = { alive: (pid: number) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined };
     const worker = await startWorker({
-      dataDir: dir, appVersion: '0.0.1', now: () => now, logs, schedule: () => () => undefined, processes,
-      compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, now: () => now }),
+      dataDir: dir, appVersion: '0.0.1', now, logs, schedule: opts.livePolling === true ? (fn, ms) => { const t = setInterval(fn, ms); return () => clearInterval(t); } : () => () => undefined, processes,
+      compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, now }),
     });
     closers.push(() => worker.stop({ graceMs: 0 }));
     let engine: Engine | undefined;
-    const compose = serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => now });
+    const compose = serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now });
     const service = await startService({
-      dataDir: dir, token: opts.launchToken, port: 0, webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)), now: () => now, appVersion: '0.0.1', logs,
+      dataDir: dir, token: opts.launchToken, port: 0, webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)), now, appVersion: '0.0.1', logs,
       compose: (ctx) => {
         const parts = compose(ctx);
         engine = parts.engine;
@@ -77,7 +91,17 @@ export async function startRealStack(opts: { launchToken: string; now?: number; 
     if ((await post('/credentials', { name: 'Contoso token file', scopeRef: sourceId, purpose: 'api', kind: 'file', locator: tokenFile })).status !== 200) throw new Error('the credential was refused');
     if ((await post('/sources', { platform: 'github', edition: 'ghes', url: mockUrl })).status !== 200) throw new Error('the source was refused');
     const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie } })) as typeof fetch });
-    await api.syncNow({ sourceId });
+    let limited: RealStack['limited'];
+    if (opts.limitedSource === true) {
+      const second = await createMockGithub({ scenario: JSON.parse(JSON.stringify(loadScenario(opts.scenario ?? 'default'))), logDestination: memoryDestination() });
+      closers.push(() => second.close());
+      const secondUrl = await second.listen(0);
+      const secondId = githubPlatform.sourceId('ghes', githubPlatform.normaliseUrl('ghes', secondUrl));
+      if ((await post('/credentials', { name: 'Fabrikam token file', scopeRef: secondId, purpose: 'api', kind: 'file', locator: tokenFile })).status !== 200) throw new Error('the second credential was refused');
+      if ((await post('/sources', { platform: 'github', edition: 'ghes', url: secondUrl })).status !== 200) throw new Error('the second source was refused');
+      limited = { sourceId: secondId, startLimit: () => { clock += 60_000; second.faults.add({ kind: 'primary-rate-limit' }); } };
+    }
+    await api.syncNow({});
     for (let i = 0; i < 5; i += 1) {
       await worker.poll();
       await worker.idle();
@@ -97,6 +121,7 @@ export async function startRealStack(opts: { launchToken: string; now?: number; 
       api,
       replaceCredential,
       url: service.url,
+      ...(limited === undefined ? {} : { limited }),
       async stop() {
         while (closers.length > 0) await closers.pop()?.();
         rmSync(dir, { recursive: true, force: true });
@@ -110,8 +135,10 @@ export async function startRealStack(opts: { launchToken: string; now?: number; 
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const stack = await startRealStack({ launchToken: process.env['PRDASH_TOKEN'] ?? 'e2e-real-queue-launch-token' });
-  process.stdout.write(`${JSON.stringify({ url: stack.url })}\n`);
+  const stack = await startRealStack({ launchToken: process.env['PRDASH_TOKEN'] ?? 'e2e-real-queue-launch-token', limitedSource: process.env['PRDASH_REAL_STACK_LIMITED'] === '1', livePolling: process.env['PRDASH_REAL_STACK_LIMITED'] === '1' });
+  // A parent that asked for a limited source says when to start the limit by sending the line `limit` on stdin.
+  if (stack.limited !== undefined) process.stdin.on('data', (d: Buffer) => { if (d.toString().includes('limit')) stack.limited?.startLimit(); });
+  process.stdout.write(`${JSON.stringify({ url: stack.url, ...(stack.limited === undefined ? {} : { limitedSourceId: stack.limited.sourceId }) })}\n`);
   const stop = () => void stack.stop().then(() => process.exit(0));
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

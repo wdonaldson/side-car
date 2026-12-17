@@ -553,6 +553,8 @@ export type LiveMessage = Static<typeof LiveMessage>;
 export const LIVE_KEY_SYNC_STATUS = 'sync.status';
 /** What `invalidate` says about the directory: read `GET /directory` again (an account appeared or changed, two were linked). */
 export const LIVE_KEY_DIRECTORY = 'directory';
+/** What `invalidate` says about credentials: a status changed (a result, a warning, an expiry); read `GET /credentials` again. */
+export const LIVE_KEY_CREDENTIALS = 'credentials';
 /** What `invalidate` says about the cached pull requests: read the queue again. */
 export const LIVE_KEY_PULL_REQUESTS = 'pull-requests';
 
@@ -647,7 +649,8 @@ export const QueueItem = Type.Object(
     p75From: Type.Union([Type.Literal('team'), Type.Literal('default')]),
     team: Type.Optional(Type.String()),
     size: Type.Object(
-      { added: Type.Integer({ minimum: 0 }), deleted: Type.Integer({ minimum: 0 }), files: Type.Integer({ minimum: 0 }), budget: Type.Integer({ minimum: 1 }) },
+      // Changed lines are unknown when the platform gives none (Azure DevOps): the files are then all the size there is.
+      { added: OrUnknown(Type.Integer({ minimum: 0 })), deleted: OrUnknown(Type.Integer({ minimum: 0 })), files: Type.Integer({ minimum: 0 }), budget: Type.Integer({ minimum: 1 }) },
       { additionalProperties: false },
     ),
     risk: OrUnknown(Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r)))),
