@@ -44,7 +44,7 @@ const THEN: Partial<Record<CriterionKind, Record<string, ThenRule>>> = {
     backfill: (v) => (v === false ? null : 'must be false: an auto-review rule only queues a run, and backfill is off unless the user opts in'),
   },
   'risk-tier': { tier: oneOf(RISK_TIERS), rule: str },
-  'agent-detector': { agent: str, confidence: (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a number above 0 and at most 1') },
+  'agent-detector': { agent: str, type: oneOf(['agent', 'bot']), confidence: (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a number above 0 and at most 1') },
   'ranking-flag': { points: (v) => (typeof v === 'number' && Number.isFinite(v) ? null : 'must be a finite number') },
 };
 /** Kinds whose `then` must name these keys: a view without a section is nowhere, a tier without a tier is nothing. */
