@@ -27,7 +27,7 @@ The lowest-numbered open PR for an issue wins. If yours lost, close it with a li
 ## Build
 
 - Read the issue, the spec section it links, the ADRs it names, and the area skill.
-- Build from a task: the PR body names the task id (`T012`) from `specs/<NNN>-*/tasks.md` and its issue. If the feature has no `specs/` folder yet, pull it first with `/speckit-github-pull`. Run `npm run check:speckit` before you push (the CI check is off until #290; review still rejects a PR without one); a bug fix says `Bug: AC-Fnn-x.y` instead.
+- Build from a task: the PR body names the task id (`T012`) from `specs/<NNN>-*/tasks.md` and its issue. If the feature has no `specs/` folder yet, pull it first with `/speckit-github-pull`. `pr-checks.yml` fails a PR that changes section code without one (`scripts/check-speckit.ts`); only the task you deliver is judged, another task's id in the text is a mention; a bug fix says `Bug: AC-Fnn-x.y` instead.
 - Commit after each step that builds; run `npm run ci` before every commit.
 - Update the spec (status table and any behaviour you changed) in the same PR.
 - Keep to the issue. Open a new issue for anything else you find, with the `needs-triage` label.

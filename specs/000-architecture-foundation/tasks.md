@@ -46,8 +46,8 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T012 [P] Test first, then scripts/check-sections.ts: sections.json matches the sections table in docs/architecture.md; test in scripts/test/check-sections.test.ts (#157)
 - [X] T013 [P] Test first, then the `Secret` type and redaction paths in packages/core/src/secret.ts; test in packages/core/test/secret.test.ts (#158)
 - [X] T014 Test first, then the logger factory in packages/core/src/logger.ts: pino, `prdash:<section>:<component>`, correlation id through AsyncLocalStorage, redaction with a canary secret; test in packages/core/test/logger.test.ts (#158)
-- [ ] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
-- [ ] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
+- [X] T015 [P] Mock GitHub server (REST and GraphQL, GitHub.com and Enterprise Server shapes, scenarios, fixed clock, fault injection, git over HTTP and SSH) in mocks/github/ (#144)
+- [X] T016 [P] Mock Azure DevOps server (Services and Server API versions, PAT auth, iterations, policies, votes) in mocks/ado/ (#144)
 - [X] T017 Build mock repos and PR scenarios with scripts/build-mock-repos.ts into mocks/scenarios/ (#144). The sample repo has no branches yet, so the history is built deterministically from each scenario; importing its branches is a follow-up
 - [X] T018 `npm run dev:mock` starts both mock servers, the mock engine and the app in package.json and server/src/bin/dev.ts (#144)
 - [X] T019 Mock review engine (scripted findings, usage, timeouts, refusals, usage-limit events) in mocks/engine/ (#146)
@@ -147,7 +147,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T049 [US6] `prdash` upgrade path (drain, back up, migrate, resume) and the running version in Settings; proof e2e/storage/upgrade.spec.ts `@AC-F00-6.1` (#111)
 - [X] T050 [P] [US6] Budget checks `perf:queue-render`, `perf:diff-open`, `bench:criteria`, `bench:api`, `perf:cold-start`, `perf:memory` in scripts/perf/ with the targets in plan.md; proof `@AC-F00-6.2` (#109). Registry docs/architecture/budgets.json, held by `check:budgets` in ci; the timing checks are in e2e/perf/ (`npm run perf`, not ci). Live now: cold start, memory, sync rate, gate; `perf:queue-render` waits for the `?cards=500` harness sample; the diff, criteria and API checks are named and wait for their sections
-- [ ] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts (#227)
+- [X] T051 [P] [US6] Accessibility baseline (keyboard, contrast, labels) with axe in each UI section's Playwright suite, in e2e/support/a11y.ts, used by the e2e/shell and e2e/storage suites and proved by e2e/shell/a11y-helper.spec.ts (#227)
 - [X] T052 [US6] Standalone proof: no hosted or shared component, and network destinations limited to the configured platforms, engines and proxies, in e2e/service/standalone.spec.ts `@AC-F00-6.3` (#228)
 
 ---
@@ -188,8 +188,8 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T066 [P] Baseline generator per section 4 of docs/research/review-benchmarks.md: `npm run baseline`, the metrics section (`server/src/sections/metrics`, a facts port, a mock-scenario source), business hours from the time settings keys (#147). Team health showing it beside the bands is F14's.
 - [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [X] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in mocks/eval/ (`npm run eval:agent`, labelled cases in mocks/eval/cases, regression gate `--check` in `npm run ci`) (#146)
-- [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
-- [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)
+- [X] T069 Run quickstart.md against the scaffold and record the result in specs/000-architecture-foundation/quickstart.md (#149)
+- [X] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149). Round 1 is recorded; the final Converged result is added there when converge reports it.
 
 ---
 

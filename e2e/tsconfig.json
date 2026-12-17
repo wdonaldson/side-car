@@ -1,6 +1,34 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "..", "outDir": "dist/types", "tsBuildInfoFile": "dist/.tsbuildinfo", "types": ["node"], "lib": ["ES2023", "DOM"] },
-  "include": ["./**/*.ts", "../playwright.config.ts", "../playwright.perf.config.ts"],
-  "references": [{ "path": "../scripts" }]
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "dist/types",
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ]
+  },
+  "include": [
+    "./**/*.ts",
+    "../playwright.config.ts",
+    "../playwright.perf.config.ts"
+  ],
+  "references": [
+    {
+      "path": "../scripts"
+    },
+    {
+      "path": "../mocks/shared"
+    },
+    {
+      "path": "../mocks/github"
+    },
+    {
+      "path": "../mocks/ado"
+    }
+  ]
 }

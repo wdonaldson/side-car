@@ -1,0 +1,157 @@
+---
+description: "Tasks for F02 Full queue and ranking"
+---
+
+# Tasks: F02 Full queue and ranking
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md)
+
+**Epic**: [#3](https://github.com/wdonaldson/side-car/issues/3). **Synced 2026-12-16** (sync after PR #223 merged): ten sub-issues were created and attached (#317 to #326; four of them are children of #40), the existing #39, #40, #41, #155 and #192 were reused, and every task now ends with `(#N)`. This file is the plan's task breakdown, with the PO's answers (PR #223) applied; the owner accepted the proposed defaults for questions 1 to 4 and 10, so no question is open. A task is done when the PR that says `Closes #N` merges.
+
+**State legend** (honest about what already exists; some of F02 was built before it was planned):
+
+- `[x]` **done**: merged to `main`.
+- `[ ]` with **Partial**: some of it is built and the rest is named. Where the built part is "draft", it is on the branch `f02-queue-screen` (no PR, not merged, built before this spec): it is a starting point to bring up to this task list and review, not delivered work.
+- `[ ]` with nothing: not started.
+
+**Tests**: required. Pure logic is written test-first by section; every AC gets a tagged proof `@AC-F02-x.y` (Playwright against the mocks by default; `unit`, `integration` or `check` as declared in `ac-proof.json`, added by T033). Existing and draft tests title their AC as `[AC-F02-x.y]` because the spec was not merged; T015 and T027 retag them.
+
+**Prerequisites outside this feature** (tracked elsewhere): F01 (#35 to #38, #154: the cache, change events, identity), F04 facts, F07 conversations, F14 metrics (p75), F11 (settings UI for weights and retention), F18 (shell and primitives, built), the perf-500 harness (#203, built), the mock platforms (#144, built).
+
+## Format: `[ID] [P?] [Story] Description (issue)`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: US1 ranked queue, US2 why, US3 views, US4 search and keys, US5 performance, US6 teams, US7 History
+
+---
+
+## Phase 1: Contract and port (blocks the queue stories)
+
+- [ ] T001 [US1] The queue API contract in `packages/shared`: `QueueItem` (platform, repo, number, title, author with human or agent and directing human, wait and p75, size and budget, risk and where it came from, AI state as findings, none, not run or skipped with a reason and never "clean", checks, approvals, threads, conflict, new commits, replies waiting, stack, work item, score and factors), `QueueQuery` (view, q, source, risk, author, limit, offset), `QueueResponse` (items, total, every view with its count, all), `GET /api/v1/queue`, the client method, TypeBox validation. **Partial**: drafted (`packages/shared/src/api.ts` on the parked branch); re-check against the owner's answers to questions 2 to 4, then land it. Per data-model.md "The queue API shape": `QueueItem.ai`, `QueueItem.p75From`, `QueueResponse.views`. (#317)
+- [ ] T002 [US1] The queue read model in `ranking`: `QueueReadPort`, view selection, filters (source, risk, author, text), ordering by score then wait then number, paging with a cap, counts per view that ignore the filters, read-only (non-GET is 404). Test-first. **Partial**: drafted with 19 unit and API tests (`server/src/sections/ranking` on the parked branch); ties and the default-p75 flag now have ids AC-F02-1.4 and 2.4 (decision 5, in the epic). (#317)
+- [ ] T003 [P] [US1] The fixture adapter, development and e2e only, never wired in the product: 50 fictional PRs across 3 GitHub organisations and 2 Azure DevOps projects, carrying their own order and factors, every AI state, agent PRs with and without an owner, PRs over their size budget, PRs past p75 and a PR in a team with no p75. **Partial**: drafted (`adapters/fixture-queue.ts` on the parked branch); its factors move to the real scorer once T006 lands. (#317)
+
+## Already delivered: History, read side (US7)
+
+- [x] T004 [US7] History typed API: `GET /api/v1/history` and `/history/entry`, shared schemas, the `history-store` contract 1.0.0 (`ClosedPrStore`, `PrSnapshot`), the in-memory store, a dev fixture and the read model in `activity` (newest first, filters by outcome, source, repo and date, title search, read-only detail with the user's comments, votes and AI findings as they were). Merged in #210. Proves AC-F02-7.2 on fixture data. (#192)
+- [x] T005 [US7] The History screen: list, filters in the address, search, read-only detail, empty, loading and error states, three layouts, stories, `e2e/shell/history.spec.ts` at 390, 768 and 1440 with both platforms' fixture PRs. Merged in #210. Proves AC-F02-7.4 on fixture data. (#192)
+
+**Checkpoint**: the queue has a contract, a read model and a fixture; History's read side is merged.
+
+---
+
+## Phase 2: User Story 2 - Why it is ranked here (P1)
+
+**Goal**: a pure scorer whose breakdown sums to the score, with weights from settings.
+
+- [ ] T006 [US2] The scorer: `score(inputs, weights)` in `ranking/domain`, a registry of the nine signals (age relative to p75, blocking, required reviewer or code owner, replies waiting, checks, size penalty above budget, agent with no owner, AI risk or raised, new commits since my review), `score` defined as the sum of its `factors`. Test-first with snapshot tests on fixture PRs and a property test that the points sum to the score. Proof `@AC-F02-2.1`. **Not started** (the draft's factors are fixture data, not a function). (#39)
+- [ ] T007 [US2] Weights as settings: `ranking.weight.*` and `ranking.defaultP75Hours` registered through the settings registry (Global only in v0.1, decision 6; weight defaults from the prototype's numbers, the owner's decision 1: the prototype's numbers on an unbounded scale; `ranking.defaultP75Hours` is 24 working hours, decision 5), read only through the resolver; changing one re-ranks and re-explains; the change goes to the Activity log. Needs F11's settings UI for the screen half. Proof `@AC-F02-2.2`. **Not started**. Per data-model.md "Settings keys": `ranking.weight.age` and the eight other `ranking.weight.*` keys, `ranking.defaultP75Hours`. (#318)
+- [ ] T008 [P] [US2] AI raises, never lowers: the AI signal takes the AI state and returns points only; a test shows that for each AI state (findings with counts, none, not run, skipped) the risk tier is unchanged and findings add points. Proof `@AC-F02-2.3`. **Not started**. (#39)
+- [ ] T009 [P] [US2] The two rules that had no AC id: ties sort by wait, then number (AC-F02-1.4); a team with no p75, or a PR in no team, is held to the Global default of 24 working hours and the breakdown says so (AC-F02-2.4). Test-first. Proofs `@AC-F02-1.4`, `@AC-F02-2.4`. "Working hours" are the active-hours window (AC-F00-9.5) unless F14 overrides. **Partial**: ordering is in the draft read model (T002); the default-p75 note is shown by the draft details pane from a flag; neither has a rule behind it. (#39)
+
+**Checkpoint**: US2 works on fixture PRs from both platforms.
+
+---
+
+## Phase 3: User Stories 1 and 3 - The queue screen and its views (P1, P2)
+
+**Goal**: the three-column Full queue on the typed API, with every view, every row cell and the keyboard flow.
+
+- [ ] T010 [US3] Views as data in `ranking/domain/views.ts` (My queue: waiting on me, raised by auto-review, replies waiting on me, my teams, my PRs needing action, low-risk fast path; Attention: past p75 wait, unowned agent PRs, over size budget, ready to merge; Sources: GitHub, Azure DevOps, agent-authored, all open); each count is the length of the same predicate that selects the rows. Proofs `@AC-F02-3.1`, `@AC-F02-3.2`. The predicates are the spec's table "The views"; "waiting on me" is the owner's decision 2: I, or a team I am in, is a requested reviewer, including a re-request after a push, and I have not responded since the last push; mentions and unanswered replies are in "Replies waiting on me". **Partial**: the draft has all fourteen views; re-check each predicate against that table. (#320)
+- [ ] T011 [US1] The Full queue screen: three columns (views left, ranked cards middle, details right), resizable on a desktop (AC-F18-3.5), a drawer for the details on a tablet, one pane at a time on a phone with "Views" and "Back to the queue", filters (source, risk, author) in the address, loading, error with retry, an empty queue ("connect a source"), an empty view ("show all open") and no match, `renderAside` on `CardList` so a row's link is not inside its option (D8), stories for every state. **Partial**: drafted and green on Chrome at three viewports with fixture data (`web/src/shell/app/QueueScreen.tsx`, `CardList.tsx` on the parked branch); built in `web/src/sections/ranking` and registered by the shell (decision 13; needs T039); the draft moves there when it is brought up to this task list. (#321)
+- [ ] T012 [US1] Each row shows score, title, platform, repo and number, ↗ open in source, the author with the directing human or "no owner", risk, size (and over budget), merge readiness (checks, approvals, threads, conflict), AI state in words, and the wait with a bar against p75. Links shown only when `https:`. When the middle column narrows the lowest-priority cells hide first (labels, then size, then age; title, status and AI state never hide) and on a phone the rows are cards (AC-F18-3.5, F18 decision 3 and T015). Proof `@AC-F02-1.3`, and `@AC-F18-3.5` for the cell hiding. **Partial**: drafted. (#321)
+- [ ] T013 [US1] The details column: merge readiness, AI review (the four states, "no findings" worded as no approval and no sign of safety), waiting against p75 with the Global-default note, "Ranking and provenance" listing every factor with its points and the total, written by, directed by, work item, risk tier from, stack. Reads the scorer's factors once T006 lands. Proofs `@AC-F02-2.1`, `@AC-F02-1.1`. **Partial**: drafted on fixture factors. (#321)
+- [ ] T014 [US1] `n` selects the top PR of Waiting on me from any view and shows it; `j` and `k` move; the selection and the address agree. Proof `@AC-F02-1.2`. **Partial**: drafted. (#322)
+- [ ] T015 [US1] Proofs for US1 and US3 at 390, 768 and 1440 with axe in both themes, no sideways scroll, 44 px targets, tagged `@AC-F02-1.1`, `1.2`, `1.3`, `3.1`, `3.2`, with evidence screenshots; no Chromium-only assumptions (the WebKit job runs them). **Partial**: 75 tests drafted in `e2e/ranking/queue.spec.ts`, titled `[AC-F02-x.y]`; retag and re-run once the spec is merged. (#321)
+
+**Checkpoint**: the M1 screen works end to end on fixture data.
+
+---
+
+## Phase 4: User Stories 4 and 5 - Search, keys and speed (P3, P1)
+
+- [ ] T016 [US4] The search index: a derived FTS5 table `search_doc` (title, repo, number, author, work item, comment text), kept by a change-event consumer, rebuildable from the cache, escaped all-words queries. Test-first. Proof `@AC-F02-4.1`. **Partial**: title, repo, number, author and work item match as an in-memory filter in the draft read model (T002); the index and comment text are not built. Per data-model.md "Search index": `search_doc.title`, `search_doc.comments`. (#41)
+- [ ] T017 [US4] `/` focuses the top-bar search (there is no queue-local one), typing lists the matches across all open PRs, not only the current view, and matches the author too (decision 7), Esc clears, "no match" is not an empty queue. Proof `@AC-F02-4.1`. **Partial**: the shell already focuses the search on `/` (F18, merged) and the draft searches all open PRs; the comment-text proof is not built. (#41)
+- [ ] T018 [P] [US4] The key table: `j k enter n a r s x g / f h` as one table feeding the footer hints, the Shortcuts sheet and the handler; `a` ignored while Approve is blocked; keys that need later features shown in the footer, disabled, with the reason ("arrives with reviewing"; the owner's decision 4). Proof `@AC-F02-4.2`. **Partial**: `n j k` and `/` exist; the table and the rest are not built. (#322)
+- [ ] T019 [P] [US5] Performance: 500 rows re-render after new data in under 100 ms on the perf-500 harness with a CPU throttle for the 2020-era laptop, and keyboard focus survives the re-render. Memoised rows first, windowing only if measured. Proof `@AC-F02-5.1`. **Not started**. (#323)
+
+---
+
+## Phase 5: Real data (needs F01, F04, F07, F14)
+
+- [ ] T020 [US1] The cache adapter for `QueueReadPort`: rows from the PR cache and change events (F01), facts (F04), whose turn (F07) and p75 (F14) through their `index.ts`, for the signed-in person; the contract tests that run on the fixture adapter run on it too. Blocked by those sections. (#324)
+- [ ] T021 [US2] The p75 per team from `metrics` with the Global default when there is none, flagged `p75From` in the item. Blocked by F14. (#324)
+- [ ] T022 [US1] "Waiting on me" and the other view predicates over real facts, as the spec's table "The views" defines them (owner decision 2), on both platforms' concepts (requested reviewer, required reviewer, team and group requests). Proof `@AC-F02-1.1` with the 50-PR fixture through the mocks and the real sync. Blocked by F01, F04, F07. (#324)
+
+**Checkpoint**: the queue is real.
+
+---
+
+## Phase 6: User Story 7 - History, the rest (P1)
+
+- [ ] T023 [US7] The interaction record: `pr_interaction` rows from the Activity log and local review state (viewed or reviewed a file, commented, replied, approved, voted, requested changes, merged, closed, abandoned, ran an AI review, snoozed, pinned, assigned), through a recording port that each later feature calls. A closed PR the user never interacted with never appears. Proof `@AC-F02-7.1`. **Not started** (the owner's decision 10: v0.1 ships with what M1 records, which is viewed files, pins and assignments; the later interactions add themselves as they land). Per data-model.md "History": `pr_interaction.kind`, `pr_interaction.at`. (#192)
+- [ ] T024 [P] [US7] The SQLite `ClosedPrStore` adapter and its migration, passing the store's contract suite the in-memory adapter already passes. **Partial**: the contract and the in-memory adapter are merged (#210). Per data-model.md "History": `closed_pr.snapshot`, `closed_pr.fetched_at`. (#192)
+- [ ] T025 [US7] Close and reopen: when sync sees a tracked PR close, write `closed_pr` once with the final state fetched once and remove it from the queue; when it is reopened, remove the row and return it to the queue. No polling of closed PRs (checked against the mock request log). Proof `@AC-F02-7.3`. Blocked by F01. **Not started**. (#192)
+- [ ] T026 [P] [US7] Retention: `history.retentionDays` (Global setting, default 180, decision 11) registered through the registry, a recurring prune job, and pruning goes to the Activity log (one entry per run). Proof `@AC-F02-7.3`. **Not started**. Per data-model.md "Settings keys": `history.retentionDays`. (#192)
+- [ ] T027 [US7] Retag `e2e/shell/history.spec.ts` `@AC-F02-7.2` and `@AC-F02-7.4` (moving it to `e2e/activity/` is T038). **Partial**: delivered under `[AC-F02-7.x]` titles in #210. (#192)
+
+---
+
+## Phase 7: User Story 6 - Teams (P1; needs F01's directory)
+
+- [ ] T028 [US6] Seed app teams from platform teams and groups with members and owned repos (CODEOWNERS, branch policies) on first sync, from both mocks. Proof `@AC-F02-6.1`. **Not started**. Per data-model.md "directory": `team.origin`, `team_member.source_account_id`, `team_repo.evidence`. (#155)
+- [ ] T029 [US6] The user adds or removes a member or a repo from either platform (no lead role, decision 9); the change goes to the Activity log. Proof `@AC-F02-6.2`. **Not started**. Per data-model.md "directory": `team_member.removed`, `team_repo.removed`. (#155)
+- [ ] T030 [US6] Sync merge: seeded rows update, manual rows and removals stay, disagreements become conflicts shown to the lead. Test-first (`team-merge.ts`). Proof `@AC-F02-6.3`. **Not started**. Per data-model.md "directory": `team_conflict.kind`, `team_conflict.resolved_at`. (#155)
+- [ ] T031 [US6] The teams editor in the web, in Settings under Teams (decision 9: anyone using the single-user local app can edit, no lead role; the p75 belongs to the app team), in the shared layout, at three viewports, stories for each state. Needs F11's Settings screen. **Not started**. (#325)
+- [ ] T032 [US6] Teams feed My teams, the team's p75 and ownership facts (F17) and Team health. Proof `@AC-F02-6.2`. **Not started**. (#155)
+
+---
+
+## Phase 8: Polish
+
+- [ ] T033 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#326)
+- [ ] T034 Retake the walkthrough visuals in `docs/visuals/F02-full-queue-and-ranking/` with `scripts/shoot-visuals.sh`, and the History shots; the epic's Visuals table lists the History shots too (decision 12; the PO edits the epic). (#326)
+- [ ] T035 Update `docs/architecture.md` for `ranking`'s ports and the FTS index, and the section table for `activity` and `directory`. (#326)
+- [ ] T036 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#326)
+
+---
+
+## Dependencies and order
+
+- T001 to T003 block T006 to T015 (the screen needs the contract); T004 and T005 are done.
+- T006 blocks T013's real breakdown; T007 needs F11's settings UI; T008 and T009 follow T006.
+- T016 and T017 follow T002; T018 and T019 follow T011.
+- T020 to T022 are blocked by F01, F04, F07 and F14.
+- T023 follows F05 and F06 for most interaction kinds; T025 follows F01.
+- US6 (T028 to T032) needs F01's directory (and F11's Settings screen for T031); it can run beside everything after Phase 1.
+- T039 (the shell's registration seam) comes before T011 and T038.
+
+## Mapping to the existing sub-issues
+
+| Issue | Tasks | Note |
+|---|---|---|
+| #39 | T006, T008, T009 | with AC-F02-1.4 and 2.4 |
+| #40 | T010 to T015, T018, T019 | L, kept as the parent slice; split into four child sub-issues (decision 14): views and counts (T010); screen, rows and details (T011 to T013, T015); Next PR and key table (T014, T018); 500-PR performance (T019) |
+| #41 | T016, T017 | |
+| #155 | T028 to T030, T032 | body corrected to 6.x by the PO (decision 8; the re-pull shows it) |
+| #192 | T004, T005 (done), T023 to T027, T037, T038 | still open: partly delivered by #210 |
+| #317 | T001 to T003 | Queue API: typed contract, read port and fixture adapter (sub-issue of #3) |
+| #318 | T007 | Ranking weights as Global settings |
+| #319 | T039 | Shell registers sections' screens |
+| #320 | T010 | child of #40: views and counts |
+| #321 | T011 to T013, T015 | child of #40: screen, rows and details |
+| #322 | T014, T018 | child of #40: Next PR and key table |
+| #323 | T019 | child of #40: 500-PR performance |
+| #324 | T020 to T022 | Queue read adapter over the cache |
+| #325 | T031 | Teams editor |
+| #326 | T033 to T036 | F02 proofs declared, visuals retaken, docs updated |
+
+---
+
+## Phase 9: Convergence
+
+`/speckit-converge` on 2026-12-16, run against `main` (the parked queue draft is not on `main`). Every existing task was checked, including the two marked done (T004, T005: the merged History code, its unit and e2e tests, and the constitution's read-only, hostile-text and AI-state rules all hold). Gaps found (T038 and T039 were added with the PO's answers): the Full queue is an empty-state placeholder on `main` (covered by T001 to T003, T010 to T015), no queue route exists (T001, T002), the History retention `prune` has no caller and no setting (T026), the History tests title their AC without a tag (T027), and `docs/features/README.md` still said "once pulled" (fixed in this PR). Those are tracked by the tasks named. One finding was not tracked (T037) and two tasks follow from the PO's answers (T038, T039):
+
+- [ ] T037 [US7] History's date filter offers presets (any time, 7, 30 or 90 days) where AC-F02-7.2 says "filters by ... date": the PO decided (decision 15) it offers the presets plus a custom from and to range. Add the range (in the address, like the other filters, validated so from is not after to), keep the presets, test-first on the filter, and prove it at three viewports, per AC-F02-7.2 (partial). (#192)
+- [ ] T038 [US7] Move the History screen into its section: `HistoryScreen`, its fixtures, stories and tests from `web/src/shell/app/` to `web/src/sections/activity/`, registered by the shell through T039, and `e2e/shell/history.spec.ts` to `e2e/activity/history.spec.ts`, with no behaviour change (the same tests pass). Per decision 13 and FR-016; `check:sections` stays green. Follows T039. (#192)
+- [ ] T039 [US1] The shell's registration seam for sections' screens: a table of `{ tab, label, component, keys }` that each section exports from `web/src/sections/<section>` and the shell route table reads, in place of `Screens.tsx` naming screens; any `sections.json` dependency change needed for it, with `check:sections` green. Decision 13 and FR-016. Proof: the shell's route-table run (F18 T012) finds the registered screens. (#319)

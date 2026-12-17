@@ -9,6 +9,8 @@ export interface AppFrameProps {
   topBar: ReactNode;
   /** The screen. A SplitView placed directly inside fills the area. */
   children: ReactNode;
+  /** A line below the screen (keyboard hints). Not for the phone's navigation: use `bottomBar`. */
+  footer?: ReactNode;
   /** A bar below the screen (phone navigation). It stays in view while the screen scrolls. */
   bottomBar?: ReactNode;
   /** The `<main>` element, for a caller that needs its scroll position (navigation keeps it per history entry). */
@@ -18,7 +20,7 @@ export interface AppFrameProps {
 }
 
 /** The frame every screen sits in: a top bar slot and the main area, with a skip link and the layout mode. */
-export function AppFrame({ topBar, children, bottomBar, mainRef, mode }: AppFrameProps) {
+export function AppFrame({ topBar, children, footer, bottomBar, mainRef, mode }: AppFrameProps) {
   const windowMode = useWindowLayoutMode();
   const outer = useContext(LayoutModeContext);
   const current = mode ?? outer ?? windowMode;
@@ -41,6 +43,7 @@ export function AppFrame({ topBar, children, bottomBar, mainRef, mode }: AppFram
         <main className="app-main" id="app-main" tabIndex={-1} ref={main}>
           {children}
         </main>
+        {footer === undefined ? null : <div className="app-foot-slot">{footer}</div>}
         {bottomBar === undefined ? null : <div className="app-bottom">{bottomBar}</div>}
       </div>
     </LayoutModeContext.Provider>
