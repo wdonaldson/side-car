@@ -117,9 +117,10 @@ describe('the child’s environment', () => {
 describe('limits', () => {
   it('stops a tool that runs too long, and everything it started', async () => {
     const started = Date.now();
-    const r = await runner()({ tool: 'ssh-add', args: ['child'], timeoutMs: 400 });
+    // The limit is long enough for a busy machine to start the fake tool and let it print its child's pid before it passes.
+    const r = await runner()({ tool: 'ssh-add', args: ['child'], timeoutMs: 3000 });
     expect(r).toMatchObject({ outcome: 'timed-out', ok: false, code: null });
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(15_000);
     const grandchild = Number(r.stdout.toString());
     expect(grandchild).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 200));

@@ -2,13 +2,14 @@
 // a sentence; neither needs the value, and nothing here ever holds one. The message names the credential by the name the user
 // gave it and the reason in fixed words, never a path under the user's home or any text a file or a tool produced.
 
-export const UNAVAILABLE_REASONS = ['missing', 'unreadable', 'empty', 'keychain-denied', 'cli-not-logged-in', 'tool-missing', 'timed-out'] as const;
+export const UNAVAILABLE_REASONS = ['missing', 'unreadable', 'empty', 'item-missing', 'keychain-denied', 'cli-not-logged-in', 'tool-missing', 'timed-out'] as const;
 export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
 
 const WORDS: Record<UnavailableReason, string> = {
   missing: 'the file is missing',
   unreadable: 'the file cannot be read',
   empty: 'the file is empty',
+  'item-missing': 'the keychain has no item by that name',
   'keychain-denied': 'the keychain did not give it up',
   'cli-not-logged-in': 'the command-line tool is not signed in',
   'tool-missing': 'the command-line tool is not installed',
