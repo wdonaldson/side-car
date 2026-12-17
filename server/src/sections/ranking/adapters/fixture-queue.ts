@@ -1,10 +1,12 @@
 // A fictional queue for `dev:mock`, the e2e run and the stories of the web: 50 open PRs across three GitHub organisations
 // and two Azure DevOps projects (Contoso, Acme; fictional people). It carries its own score and signals, because ranking
-// is not built yet (F01 and F02 proper). `factorsFor` and `viewsFor` below only keep this fixture consistent (the points
-// sum to the score; a view holds what its name says): they are not the ranking and nothing else uses them.
+// is not built yet (F01 and F02 proper). `factorsFor` below only keeps this fixture consistent (the points sum to the
+// score): it is not the ranking and nothing else uses it. Which views a PR is in is not decided here: the fixture gives
+// the facts (requests, responses, pushes) and `domain/views.ts` decides, as it does for any adapter.
 
 import type { Principal, Ulid } from '@prdash/contracts';
-import type { QueueAi, QueueAuthor, QueueFactor, QueueViewId } from '@prdash/shared';
+import type { QueueAi, QueueAuthor, QueueFactor } from '@prdash/shared';
+import type { ReviewFacts } from '../domain/views.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
 
 export const DEV_QUEUE_PRINCIPAL: Principal = { id: 'dev-local-user' as Ulid, kind: 'local' };
@@ -37,10 +39,15 @@ interface Spec {
   stack?: [number, number, string];
   workItem?: string;
   summary?: string;
-  /** Flags the fixture cannot derive: whether it is the user's own PR, a request to their team. */
+  /** What the fixture cannot derive: asked of this reviewer, asked of their team, their own PR, and when they last answered. */
   mine?: boolean;
   mineTeam?: boolean;
   authored?: boolean;
+  /** Hours after the last push that this reviewer responded (they are no longer waited on), or before it when negative. */
+  answered?: number;
+  /** Hours after the last push that they were asked again. */
+  reAsked?: number;
+  mention?: boolean;
   /** Extra points for signals the fixture does not model one by one. */
   extra?: [string, number][];
 }
@@ -175,6 +182,9 @@ function generated(): Spec[] {
       mine: i % 3 !== 0,
       mineTeam: i % 4 === 1,
       authored: i % 9 === 4,
+      ...(i % 3 !== 0 && i % 11 === 5 ? { answered: 1 } : {}),
+      ...(i % 3 !== 0 && i % 11 === 8 ? { answered: 1, reAsked: 2 } : {}),
+      mention: i % 13 === 6,
     };
   });
 }
@@ -197,20 +207,19 @@ function factorsFor(s: Spec): QueueFactor[] {
   return out;
 }
 
-function viewsFor(s: Spec, ready: boolean): QueueViewId[] {
-  const out: QueueViewId[] = ['all', s.source === 'github' ? 'gh' : 'ado'];
-  if (s.mine === true) out.push('mine');
-  if (s.mineTeam === true) out.push('team');
-  if (s.authored === true) out.push('authored');
-  if (s.wait > s.p75) out.push('stale');
-  if (s.add + s.del > BUDGET) out.push('big');
-  if (ready) out.push('ready');
-  if (s.author.kind === 'agent') out.push('agent');
-  if (s.author.kind === 'agent' && s.author.directedBy === undefined) out.push('unowned');
-  if (s.ai.state === 'findings-at' && s.ai.raised) out.push('raised');
-  if ((s.replies ?? 0) > 0) out.push('convo');
-  if (s.risk === 'low' && s.checks === 'pass' && !s.conflict && s.add + s.del < 300) out.push('fast');
-  return out;
+/** This reviewer's relation to the PR. The last push was two hours ago; a PR with new commits was last reviewed before it. */
+function factsFor(s: Spec, now: number): ReviewFacts {
+  const lastPushAt = now - 2 * HOUR;
+  const answeredAt = s.answered !== undefined ? lastPushAt + s.answered * HOUR / 4 : (s.newCommits ?? 0) > 0 ? lastPushAt - 6 * HOUR : undefined;
+  return {
+    requestedMe: s.mine === true,
+    requestedTeam: s.mineTeam === true,
+    lastPushAt,
+    ...(s.reAsked === undefined ? {} : { reRequestedAt: lastPushAt + s.reAsked * HOUR / 4 }),
+    ...(answeredAt === undefined ? {} : { myLastResponseAt: answeredAt }),
+    mentionsMe: s.mention === true,
+    authoredByMe: s.authored === true,
+  };
 }
 
 function build(spec: Spec, now: number): QueueRecord {
@@ -221,7 +230,6 @@ function build(spec: Spec, now: number): QueueRecord {
         ? { state: 'none', model: spec.ai.model, ranAt: now - spec.ai.hoursAgo * HOUR }
         : spec.ai;
   const factors = factorsFor(spec);
-  const ready = spec.checks === 'pass' && spec.appr[0] >= spec.appr[1] && (spec.threads ?? 0) === 0 && spec.conflict !== true;
   const [prefix, url] =
     spec.source === 'github'
       ? [`gh:github.com/${spec.repo}#${spec.number}`, `https://github.com/${spec.repo}/pull/${spec.number}`]
@@ -254,7 +262,7 @@ function build(spec: Spec, now: number): QueueRecord {
     ...(spec.summary === undefined ? {} : { summary: spec.summary }),
     score: factors.reduce((sum, f) => sum + f.points, 0),
     factors,
-    views: viewsFor(spec, ready),
+    facts: factsFor(spec, now),
   };
 }
 
