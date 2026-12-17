@@ -42,8 +42,16 @@ describe('the list', () => {
   it('warns about a key file others can read, and says a git failure in the probe\'s words', async () => {
     show({ credentials: [GIT_KEY] });
     const key = within(await screen.findByRole('listitem', { name: 'Contoso ssh key' }));
-    expect(key.getByRole('note')).toHaveTextContent('Others in your group can read this file. Make it readable by you only (mode 600).');
+    expect(key.getByRole('note')).toHaveTextContent('Others in your group can read this file (mode 0640). Make it readable by you only: chmod 600 id_ed25519.');
+    expect(key.getByRole('note')).not.toHaveTextContent('/home/priya');
     expect(key.getByText(/Git cannot read contoso\/web-app: the key was refused/)).toBeInTheDocument();
+  });
+
+  it('says anyone can read a world-readable file, with the mode and the fix, and says nothing when the file is fine (AC-F12-4.1)', async () => {
+    const loose = { ...GITHUB_FILE, status: { ...GITHUB_FILE.status, permsWarning: 'world-readable' as const, permsMode: '0644' } };
+    show({ credentials: [loose, { ...GITHUB_FILE, id: 'FINE', name: 'Fine file' }] });
+    expect(within(await screen.findByRole('listitem', { name: 'Contoso token file' })).getByRole('note')).toHaveTextContent(/^Anyone on this computer can read this file \(mode 0644\)\. Make it readable by you only: chmod 600 github-token\.$/);
+    expect(within(await screen.findByRole('listitem', { name: 'Fine file' })).queryByRole('note')).toBeNull();
   });
 
   it('says a credential has not been tested, and for a source that is not added, says to add it first', async () => {

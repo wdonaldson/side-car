@@ -46,7 +46,7 @@ export const ExpiryAndPermissions: Story = {
     const c = within(canvasElement);
     await expect(await c.findByText('Expires in 6 days (2026-12-23)')).toBeInTheDocument();
     await expect(c.getByText('Expired on 2026-12-14')).toBeInTheDocument();
-    await expect(c.getByRole('note')).toHaveTextContent('Others in your group can read this file.');
+    await expect(c.getByRole('note')).toHaveTextContent('Others in your group can read this file (mode 0640).');
   },
 };
 

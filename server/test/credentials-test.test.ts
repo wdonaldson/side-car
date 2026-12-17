@@ -39,7 +39,7 @@ let counter = 0;
 
 const write = (name: string, token: string): string => {
   const path = join(dir, name);
-  writeFileSync(path, `${token}\n`);
+  writeFileSync(path, `${token}\n`, { mode: 0o600 });
   return path;
 };
 
