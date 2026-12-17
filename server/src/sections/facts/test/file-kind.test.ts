@@ -73,6 +73,16 @@ describe('fileKind, the rules that keep a risky change from looking harmless', (
     expect(fileKind('something/with.unknown.extension')).toBe('source');
   });
 
+  it('does not call source code docs or tests for a name that only ends in the same letters (#603)', () => {
+    for (const p of ['src/security.ts', 'lib/history.go', 'license.go', 'changes.py', 'src/notice.js', 'app/authors.rb', 'src/auth/Security.cs']) expect(fileKind(p), p).toBe('source');
+    for (const p of ['src/Latest.cs', 'Contest.java', '/src/Interest.cs', 'lib/inspec.rb', 'src/Greatest.swift', 'Attest.kt', 'src/Manifest.scala', 'lib/respec.rb']) expect(fileKind(p), p).toBe('source');
+  });
+
+  it('still calls the conventional names docs and tests, with or without a text extension', () => {
+    for (const p of ['SECURITY', 'SECURITY.md', 'LICENSE.txt', 'CHANGES.rst', 'History.markdown', 'NOTICE.text']) expect(fileKind(p), p).toBe('docs');
+    for (const p of ['src/OrdersTests.cs', 'src/OrderTest.java', 'Test.kt', 'src/UserSpec.scala', 'spec/user_spec.rb', 'ui/Cell-Test.swift']) expect(fileKind(p), p).toBe('test');
+  });
+
   it('always answers one of the kinds the catalogue lists', () => {
     const catalogued = FACT_CATALOGUE.find((f) => f.id === 'file.kind')?.enumValues ?? [];
     expect([...FILE_KINDS].sort()).toEqual([...catalogued].sort());

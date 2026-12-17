@@ -72,7 +72,8 @@ const FLOOR_LIST: readonly Floor[] = [
     id: 'auto-review',
     kind: 'auto-review',
     text: 'An auto-review rule only queues a run. A backfill event starts none unless backfill is on, and cost caps apply after the match.',
-    check: (s, o) => [{ text: 'not a backfill event (or backfill is on)', ok: o.backfillOptIn === true || !is(s, 'event.backfill', true), facts: { 'event.backfill': s.get('event.backfill') } }],
+    // Only a known "not a backfill" lets a run start: a missing or unknown `event.backfill` refuses, like every other floor (#604).
+    check: (s, o) => [{ text: 'not a backfill event (or backfill is on)', ok: o.backfillOptIn === true || is(s, 'event.backfill', false), facts: { 'event.backfill': known(s.get('event.backfill')) ? s.get('event.backfill') : 'unknown' } }],
   },
   { id: 'urgency', kind: 'urgency', text: 'Criteria choose who is on the Critical list, never how it is shown. The list stays short on purpose.' },
   { id: 'approve-gate', text: 'Approve is not a criterion. It unlocks only after every changed file is viewed.' },
@@ -142,5 +143,13 @@ export function bulkEligibility(s: Facts): { eligible: boolean; reasons: string[
   return { eligible: f.holds, reasons: f.reasons };
 }
 
-/** The AI never sets a tier: whatever the AI suggests, the tier is the one the path and content rules gave. */
-export const floorTier = <T extends string>(ruleTier: T, ...aiSuggested: readonly string[]): T => (aiSuggested.length >= 0 ? ruleTier : ruleTier);
+/**
+ * PLACEHOLDER for the risk-tier floor (#604). The AI never sets a tier: this returns the tier the path and content rules gave and does
+ * not read what the AI suggested. Nothing composes a tier from AI output yet, so there is no per-PR check to run (the `risk-tier` floor
+ * has none, and `checkFloor` says so by holding). When a tier is first composed (F02 or F08), that code must call this, and a test over
+ * that call site, not this function's own test, is the proof that an AI suggestion cannot change the result.
+ */
+export const floorTier = <T extends string>(ruleTier: T, ...aiSuggested: readonly string[]): T => {
+  void aiSuggested;
+  return ruleTier;
+};
