@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "docs/development-model.md",
+   "line": 130,
+   "severity": "medium",
+   "title": "Converge round 4 is not recorded in the converge rounds table",
+   "why": "The commit says it records round 4 of /speckit-converge, but the only file it changes is tasks.md. The process page's 'Converge rounds' table still stops at round 3, which says 'Round 4 runs when T079 and T080 are built'. Its sync line still reads 76 of 80 tasks done. T070 requires every converge result to be recorded on this page, so the round 4 result (no new gaps; T034 and T073 still open) is now missing from the place that is meant to track it, and the counts there are out of date.",
+   "evidence": "files.txt lists only specs/000-architecture-foundation/tasks.md. docs/development-model.md lines 126-132 hold rows 1-3 only, plus 'At the third sync, 76 of 80 tasks were done'. tasks.md line 192 (T070) says the converge result is recorded in docs/development-model.md."
+  },
+  {
+   "file": "specs/000-architecture-foundation/tasks.md",
+   "line": 242,
+   "severity": "low",
+   "title": "T081 is marked done but still says '(partial)'",
+   "why": "The checkbox changes to [X] but the line keeps its '(partial)' tag. Other tasks only use '(partial)' to describe how much of an AC a task covers. Here it reads as if the task itself is unfinished, so the line contradicts itself, and anyone counting partial or unbuilt items will get it wrong.",
+   "evidence": "diff.patch +line: '- [X] T081 ... per the PO decision of 2026-12-17 (option 1) (partial) (#360)'"
+  },
+  {
+   "file": "web/src/shell/CardList.stories.tsx",
+   "line": 8,
+   "severity": "low",
+   "title": "Some primitive stories were not moved to the ui section",
+   "why": "T081 says the primitives move to the `ui` section 'with their stories', and this change marks it as built. The CardList and SplitView stories are still in web/src/shell, titled 'Shell/CardList'. The components themselves are now in web/src/ui, so their stories sit outside the ui section, and that part of the task is not done even though it is ticked.",
+   "evidence": "Glob shows web/src/ui/CardList.tsx and web/src/ui/SplitView.tsx without .stories files, while web/src/shell/CardList.stories.tsx and web/src/shell/SplitView.stories.tsx still exist and import from '../ui/index.js'."
+  }
+ ],
+ "summary": "Ticking T081 is mostly backed by the code (the ui section, ADR-0023, the server-never-imports-web rule and the sections.json entries all exist), but the round 4 result is not recorded in docs/development-model.md, the ticked line still says '(partial)', and two primitive stories were left in web/src/shell."
+}

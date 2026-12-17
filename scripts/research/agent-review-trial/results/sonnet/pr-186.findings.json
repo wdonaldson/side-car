@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "web/vite.config.ts",
+   "line": 13,
+   "severity": "medium",
+   "title": "Test-only dev harness is built into the production bundle",
+   "why": "The production build now takes `__dev/primitives/index.html` as a second Rollup input. The fixture-driven primitives page therefore ships in `web/dist` and is served at `/__dev/primitives/` by the real app. That gives the shipped app an extra unused route that exists only for Playwright. Nothing excludes it from release builds, and nothing says the server should serve it.",
+   "evidence": "vite.config.ts line 13: `rollupOptions: { input: { main: ..., primitives: page('__dev/primitives/index.html') } }`. The e2e spec's `open()` loads `/__dev/primitives/?token=...` from the built web."
+  },
+  {
+   "file": "package-lock.json",
+   "line": 7418,
+   "severity": "low",
+   "title": "New dev dependencies need a newer Node than the declared engine",
+   "why": "The root `package.json` declares `engines.node >= 22`. The newly added jsdom 31.3.0 requires `^22.22.2 || ^24.15.0 || >=26`. Its dependencies `whatwg-url`, `data-urls` and `html-encoding-sniffer` require `^22.14.0`, `^22.13.0` or later. `@axe-core/playwright` requires `>=22.12.0`. On Node 22.0 to 22.21 the jsdom-based tests would fail or `npm ci` would warn, even though the declared engine allows that range.",
+   "evidence": "The lockfile entry `node_modules/jsdom` has `\"engines\": {\"node\": \"^22.22.2 || ^24.15.0 || >=26.0.0\"}`. Root `package.json` line 9 has `\"node\": \">=22\"`."
+  }
+ ],
+ "summary": "I read most of the primitives (SplitView, Sheet, CardList, the split-math helpers and the focus and layout-mode modules) and the build config, and the logic looks sound. I found two issues: the dev harness is shipped in the production build, and the new jsdom dependency needs a newer Node than the declared engine range allows. I did not read the diff past the Storybook config, the stories, the tests or the CSS other than SplitView.css."
+}
