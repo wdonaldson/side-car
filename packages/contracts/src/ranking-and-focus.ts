@@ -4,7 +4,7 @@ import type { Extension, Explanation } from './extension.js';
 import type { FactSnapshot } from './criteria.js';
 
 export const RANKING_SIGNAL_CONTRACT_VERSION = '1.0.0';
-export const FOCUS_REASON_CONTRACT_VERSION = '2.0.0';
+export const FOCUS_REASON_CONTRACT_VERSION = '1.0.0';
 
 /**
  * AI input is a raise-only view: ai.raised and severities. The host clamps any

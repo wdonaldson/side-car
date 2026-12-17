@@ -91,6 +91,18 @@ export function focusStateStoreSuite(label: string, make: () => FocusStateStore)
         expect((await store.hide(hide({ id: 'H3', createdAt: 1_400, untilAt: 1_400 + HOUR }))).created).toBe(true);
       });
 
+      it('starts a new hide when the subject is hidden again after its hour has passed, and keeps the old one as cleared', async () => {
+        const store = make();
+        await store.hide(hide());
+        const later = 1_000 + HOUR + 5;
+        // Nothing has run expireHides: the old hide is still marked active, but it is not holding.
+        const again = await store.hide(hide({ id: 'H2', createdAt: later, untilAt: later + HOUR }));
+        expect(again).toMatchObject({ created: true, row: { id: 'H2' } });
+        expect((await store.activeHides('me', later)).map((h) => h.id)).toEqual(['H2']);
+        expect(await store.expireHides('me', later)).toBe(0);
+        expect(await store.hide(hide({ id: 'H3', createdAt: later + 1, untilAt: later + 1 + HOUR }))).toMatchObject({ created: false, row: { id: 'H2' } });
+      });
+
       it('refuses a subject that is neither a PR nor an alert, and a hide that ends before it starts', async () => {
         const store = make();
         await expect(store.hide(hide({ subject: 'whatever' }))).rejects.toThrow();
