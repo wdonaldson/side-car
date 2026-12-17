@@ -21,6 +21,7 @@ export type { RepositoryFactory, StorageRepositoryDeps, UnitOfWorkRegistry } fro
 export type { Sync } from './adapters/as-promise.js';
 export { createSqliteSettingsStore, createSqliteSettingsTx } from './adapters/sqlite-settings-store.js';
 export { createMemoryJobStore } from './adapters/memory-job-store.js';
+export { createSqliteOpenPrCount } from './adapters/sqlite-open-pr-count.js';
 export { createMemoryEventLog } from './adapters/memory-event-log.js';
 export { createSqliteEventLog, createSqliteEventLogTx } from './adapters/sqlite-event-log.js';
 export { DEFAULT_EVENT_RETENTION_DAYS, MAX_PAYLOAD_STRING, assertPayload, pruneEvents } from './domain/event-log.js';
