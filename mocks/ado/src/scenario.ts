@@ -26,6 +26,8 @@ const Token = Type.Object(
     identity: Key,
     /** After this time on the mock's clock the PAT is rejected. */
     expiresAt: Type.Optional(Time),
+    /** A PAT without the identity (Graph) read scope: the Graph API answers it 403, the rest works. */
+    noGraph: Type.Optional(Type.Boolean()),
   },
   strict,
 );
@@ -174,6 +176,8 @@ const Project = Type.Object(
     name: Type.String(),
     description: Type.Optional(Type.String()),
     teams: Type.Array(Team),
+    /** Security groups that are not teams (`Contributors`, `Readers`), seen through the Graph API and the identities. */
+    groups: Type.Optional(Type.Array(Team)),
     policies: Type.Array(Policy),
     repos: Type.Array(Repo),
     /** The work items PRs link to; one a PR links to but the project does not list is `not found`, as a deleted one is. */
@@ -224,6 +228,7 @@ export function parseAdoScenario(json: unknown): AdoScenario {
   dupes(ado.identities.map((i) => i.key), 'identity');
   dupes(ado.tokens.map((t) => t.value), 'token');
   dupes(ado.projects.map((p) => p.name), 'project');
+  for (const p of ado.projects) dupes([...p.teams, ...(p.groups ?? [])].map((t) => t.name), `team or group in ${p.name}`);
   ado.tokens.forEach((t, i) => needKey(t.identity, `tokens[${i}].identity`));
   dupes(ado.projects.flatMap((p) => p.policies.map((x) => x.id)), 'policy id');
   dupes(ado.projects.flatMap((p) => p.repos.flatMap((r) => (r.prs ?? []).map((x) => x.id))), 'PR id');

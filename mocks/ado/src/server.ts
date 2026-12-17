@@ -11,7 +11,7 @@ import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
   applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
-  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
+  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, graphGroupJson, groupDescriptor, idOfDescriptor, identityRef, projectDescriptor, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
 } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
 import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
@@ -333,14 +333,46 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   }, { noVersion: true, orgOnly: true });
 
   route('/identities', ({ ctx, q, reply }) => {
-    const ids = q['identityIds']?.split(',').filter((x) => x !== '');
+    const ids = (q['identityIds']?.split(',') ?? (q['descriptors'] === undefined ? undefined : q['descriptors'].split(',').map(idOfDescriptor)))?.filter((x) => x !== '');
     const text = q['filterValue']?.toLowerCase();
     if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds or searchFilter and filterValue.', 'ArgumentException');
     const people = [...cur.world.identities.values()]
       .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
       .map((i) => identityJson(ctx, i.key));
-    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => p.teams.filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
+    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => [...p.teams, ...p.groups].filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
     return list([...people, ...groups]);
+  }, { preview: true, orgOnly: true });
+
+  // --- the Graph API (hosted service only; a PAT without the identity scope is refused)
+  const graphRefused = (req: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
+    if (flavor !== 'services') return notFound(reply, 'The Graph API');
+    const me = st(req).login;
+    return [...cur.world.tokens.values()].some((t) => t.identity === me && t.noGraph)
+      ? fail(reply, 403, 'VS403283: The personal access token does not have the Graph (Identity) read scope needed for this request.', 'UnauthorizedRequestException')
+      : undefined;
+  };
+  route('/graph/descriptors/:storageKey', ({ params, req, reply }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    const key = params['storageKey'] ?? '';
+    const known = cur.world.projects.some((p) => p.id === key || [...p.teams, ...p.groups].some((g) => g.id === key));
+    return known ? { value: projectDescriptor(key) } : notFound(reply, `The storage key "${key}"`);
+  }, { preview: true, orgOnly: true });
+  route('/graph/groups', ({ q, req, reply, ctx }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    const scope = q['scopeDescriptor'];
+    const inScope = cur.world.projects.filter((p) => scope === undefined || projectDescriptor(p.id) === scope);
+    return list(inScope.flatMap((p) => [...p.teams, ...p.groups].map((g) => graphGroupJson(ctx, p, g))));
+  }, { preview: true, orgOnly: true });
+  route('/graph/memberships/:descriptor', ({ params, q, req, reply }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    if (q['direction'] !== 'down') return fail(reply, 400, 'The mock answers direction=down only.', 'ArgumentException');
+    const id = idOfDescriptor(params['descriptor'] ?? '');
+    const g = cur.world.projects.flatMap((p) => [...p.teams, ...p.groups]).find((x) => x.id === id);
+    if (!g) return notFound(reply, `The group "${params['descriptor']}"`);
+    return list(g.members.map((m) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: identityRef(ctxOf(req), m)['descriptor'] })));
   }, { preview: true, orgOnly: true });
 
   // --- projects and teams
