@@ -203,8 +203,17 @@ export function createCycle(deps: CycleDeps): Cycle {
     const since = row?.cursorAt == null ? undefined : Math.max(0, row.cursorAt - overlap);
 
     // The PRs that could not be stored in an earlier cycle: asked for again at this poll (a few times), whatever the cursor says.
-    const failures = parseStoreFailures((await stores.state.getCursor(sourceId, WHOLE_SOURCE, STORE_FAILURES))?.cursorToken);
+    const failuresRow = await stores.state.getCursor(sourceId, WHOLE_SOURCE, STORE_FAILURES);
+    const failures = parseStoreFailures(failuresRow?.cursorToken);
     let failuresChanged = false;
+    /** One more try for a PR that could not be read or stored, up to STORE_TRIES; a new change on one that used them earns one more. */
+    const miss = (prKey: PrKey, at: number): number => {
+      const held = failures.get(prKey);
+      const tries = held === undefined ? 1 : held.tries >= STORE_TRIES ? STORE_TRIES : held.tries + 1;
+      failures.set(prKey, { tries, at: Math.max(held?.at ?? 0, at) });
+      failuresChanged = true;
+      return tries;
+    };
     let fullCycle = false;
     let queue: Fetch[] = [];
     let nextFull: FullRefreshState | undefined;
@@ -221,7 +230,9 @@ export function createCycle(deps: CycleDeps): Cycle {
         // included again is read in full at once, since what changed while it was left out is behind the cursor.
         const held = parseFullRefresh((await stores.state.getCursor(sourceId, WHOLE_SOURCE, FULL_REFRESH))?.cursorToken);
         const every = Math.max(1, (await deps.fullRefreshEvery?.()) ?? SYNC_DEFAULTS.fullRefreshEvery);
-        const due = since === undefined || held.sinceFull + 1 >= every;
+        // A source this version has not kept the record for yet (an older version skipped PRs it could not read and moved the cursor past
+        // them, and left no trace) is read in full once, so those PRs come back without the user asking.
+        const due = since === undefined || held.sinceFull + 1 >= every || failuresRow === undefined;
         const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
         fullCycle = due;
         queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => due || v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
@@ -260,9 +271,15 @@ export function createCycle(deps: CycleDeps): Cycle {
             stoppedAt = i;
             break;
           }
-          // A PR that is gone, or that this credential may not read, does not stop the others.
-          clog.warn('cycle.pr-skipped', { prKey: f.prKey, code: code ?? 'unknown' });
-          if (failures.delete(f.prKey)) failuresChanged = true;
+          if (code === 'not-found' || code === 'no-access' || code === 'sso-required') {
+            // A PR that is gone, or that this credential may not read, does not stop the others and is not asked for again.
+            clog.warn('cycle.pr-skipped', { prKey: f.prKey, code });
+            if (failures.delete(f.prKey)) failuresChanged = true;
+            continue;
+          }
+          // Anything else (the platform's answer was not understood, or the error is not known): the PR is not up to date. The cursor goes on,
+          // the others are read, this one is asked for again at the next polls, and the status says so.
+          clog.warn('cycle.pr-unread', { prKey: f.prKey, code: code ?? 'unknown', tries: miss(f.prKey, f.at) });
           continue;
         }
         try {
@@ -272,12 +289,7 @@ export function createCycle(deps: CycleDeps): Cycle {
           if (failures.delete(f.prKey)) failuresChanged = true;
         } catch (e) {
           // Not stored: the cursor goes on (the others are not held back), and this PR is asked for again at the next polls.
-          const held = failures.get(f.prKey);
-          // A new change on a PR that had used its tries earns one more try, no more.
-          const tries = held === undefined ? 1 : held.tries >= STORE_TRIES ? STORE_TRIES : held.tries + 1;
-          failures.set(f.prKey, { tries, at: Math.max(held?.at ?? 0, f.at) });
-          failuresChanged = true;
-          clog.error('cycle.ingest-failed', { prKey: f.prKey, tries, error: messageOf(e) });
+          clog.error('cycle.ingest-failed', { prKey: f.prKey, tries: miss(f.prKey, f.at), error: messageOf(e) });
         }
       }
       done += stoppedAt;
@@ -305,9 +317,9 @@ export function createCycle(deps: CycleDeps): Cycle {
 
     const finishedAt = now();
     const snapshot = reads.rateBudget();
-    // A PR that could not be stored is said so for as long as it is not, whatever else the cycle did.
+    // A PR that could not be read or stored is said so for as long as it is not, whatever else the cycle did.
     const unstored = failures.size;
-    const reason = stop?.reason ?? (unstored > 0 ? `${unstored} pull request${unstored === 1 ? '' : 's'} could not be stored` : undefined);
+    const reason = stop?.reason ?? (unstored > 0 ? `${unstored} pull request${unstored === 1 ? '' : 's'} could not be updated` : undefined);
     const state: 'ok' | 'partial' | 'failed' = stop?.state ?? (unstored > 0 ? 'partial' : 'ok');
     const apiCalls = Math.max(details, snapshot.used ?? 0);
     const cycleEvent: DerivedEvent = {
@@ -321,10 +333,12 @@ export function createCycle(deps: CycleDeps): Cycle {
       } else if (budget?.resumeAt != null && stop === undefined) {
         s.putBudget({ ...budget, resumeAt: null, observedAt: finishedAt });
       }
-      if (nextFull !== undefined) {
+      // Counted only when the cycle read everything it was to: one that stopped early leaves the full refresh (and the repos it was to read
+      // again after an exclusion was lifted) due.
+      if (nextFull !== undefined && stop === undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: FULL_REFRESH, cursorAt: null, cursorToken: JSON.stringify(nextFull), lastFullAt: null, overlapMs: overlap });
       }
-      if (failuresChanged) {
+      if (failuresChanged || (failuresRow === undefined && stop === undefined)) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: STORE_FAILURES, cursorAt: null, cursorToken: JSON.stringify(Object.fromEntries(failures)), lastFullAt: null, overlapMs: overlap });
       }
       if (cursorAt !== undefined) {

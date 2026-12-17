@@ -32,6 +32,9 @@ let failing: Map<number, number>;
 let attempts: Map<number, number>;
 let leftOut: Set<string>;
 let fullEvery: number;
+let unreachable: boolean;
+/** PRs whose detail the platform answers in a form the app does not understand. */
+let refused: Set<number>;
 
 const key = (id: number): any => `ado:${host}/contoso/Billing Platform/billing-api!${id}`;
 const idOf = (prKey: string): number => Number(prKey.split('!')[1]);
@@ -42,6 +45,8 @@ beforeEach(async () => {
   attempts = new Map();
   leftOut = new Set();
   fullEvery = FULL_EVERY;
+  unreachable = false;
+  refused = new Set();
   const scenario = JSON.parse(JSON.stringify(loadScenario('default'))) as any;
   ado = await createMockAdo({ scenario, flavor: 'services', logDestination: memoryDestination() });
   const url = await ado.listen(0);
@@ -53,7 +58,20 @@ beforeEach(async () => {
   registerStorageRepositories(registry, { now: () => now, ulid, localDay: () => '2026-03-02' });
   const logs = createLoggerFactory({ destination: memoryDestination(), level: 'debug' });
   const real = createAdoConnector({ logs, now: () => now });
-  const connectors = { list: () => [real] };
+  // The platform goes away between the list and the fetches when asked to: the cycle stops early.
+  const connector = {
+    ...real,
+    create: (src: any, tokens: any) => {
+      const made = real.create(src, tokens);
+      const getPrDetail = (...a: Parameters<typeof made.reads.getPrDetail>) => {
+        if (unreachable) return Promise.reject(Object.assign(new Error('the platform is unreachable'), { code: 'unreachable' }));
+        if (refused.has(idOf(a[0]))) return Promise.reject(Object.assign(new Error('the answer is not understood'), { code: 'unsupported' }));
+        return made.reads.getPrDetail(...a);
+      };
+      return { ...made, reads: { ...made.reads, getPrDetail } };
+    },
+  };
+  const connectors = { list: () => [connector] };
   const credentials = { tokenSource: () => ({ getToken: () => Promise.resolve(new Secret('mock-ado-pat-tomas')) }) };
   const sources = createSqliteSourceStore({ db });
   const identities = createSqliteSourceIdentityStore({ db });
@@ -94,8 +112,8 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     failing.set(BAD, 1);
     const first = await poll();
     expect(first.state).toBe('partial');
-    expect(first.reason).toBe('1 pull request could not be stored');
-    expect(await status()).toMatchObject({ state: 'partial', reason: '1 pull request could not be stored' });
+    expect(first.reason).toBe('1 pull request could not be updated');
+    expect(await status()).toMatchObject({ state: 'partial', reason: '1 pull request could not be updated' });
     expect(await stored(BAD)).toBe(false);
     for (const id of OTHERS) expect(await stored(id)).toBe(true);
 
@@ -112,7 +130,7 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     // Three tries (the first poll and two more), and then no more until the full refresh: the cycles in between do not ask for it.
     expect(attempts.get(BAD)).toBeLessThanOrEqual(3 + 1);
     expect(attempts.get(BAD)).toBeGreaterThanOrEqual(3);
-    expect(await status()).toMatchObject({ state: 'partial', reason: '1 pull request could not be stored' });
+    expect(await status()).toMatchObject({ state: 'partial', reason: '1 pull request could not be updated' });
     for (const id of OTHERS) expect(await stored(id)).toBe(true);
 
     // The others go on being read and stored: a label added to one reaches the cache while the bad one still fails.
@@ -179,5 +197,63 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     await next();
     await next();
     expect(attempts.get(BAD)).toBe(used + 1);
+  });
+
+  // #606: the counter of the full refresh (and what it saw excluded) moves only when the cycle read everything it was to.
+  it('does not count a full refresh whose cycle stopped before it read everything', async () => {
+    fullEvery = 2;
+    const sinceFull = async (): Promise<number | undefined> => {
+      const token = (await stateStore.getCursor(sourceId, '', 'full-refresh'))?.cursorToken;
+      return token == null ? undefined : (JSON.parse(token) as { sinceFull: number }).sinceFull;
+    };
+    await poll(); // the first sync is a full read
+    expect(await sinceFull()).toBe(0);
+    await next(); // not due: counts one
+    expect(await sinceFull()).toBe(1);
+    unreachable = true;
+    const stopped = await next(); // due, and stops at the first fetch
+    expect(stopped.state).toBe('failed');
+    expect(await sinceFull()).toBe(1);
+    unreachable = false;
+    await next(); // still due: the full read is made, and now it counts
+    expect(await sinceFull()).toBe(0);
+  });
+
+  // #615: a PR whose read is refused is not a PR that is up to date.
+  it('says so, and tries again, when the platform answers a PR in a form the app does not understand', async () => {
+    refused = new Set([BAD]);
+    const first = await poll();
+    expect(first.state).toBe('partial');
+    expect(first.reason).toBe('1 pull request could not be updated');
+    expect(await status()).toMatchObject({ state: 'partial', reason: '1 pull request could not be updated' });
+    for (const id of OTHERS) expect(await stored(id)).toBe(true);
+    expect(await stored(BAD)).toBe(false);
+    refused = new Set();
+    await next();
+    expect(await stored(BAD)).toBe(true);
+    expect(await status()).toMatchObject({ state: 'synced' });
+  });
+
+  // PRs skipped by an older version moved the cursor past them and left no record (the PR stays cached, stale): they come back without the user asking.
+  it('reads the PRs again, at the next poll and without being asked, for a source an older version left no record for', async () => {
+    fullEvery = 1_000;
+    await poll();
+    const all = [BAD, ...OTHERS];
+    for (const id of all) expect(await stored(id)).toBe(true);
+    await next(); // the record exists now
+    const asked = (id: number): number => ado.requestLog.list().filter((r: any) => new RegExp(`/pullrequests/${id}(\\?|$)`, 'i').test(String(r.path))).length;
+    const before = OTHERS.map(asked);
+    await next();
+    expect(OTHERS.map(asked)).toEqual(before); // nothing changed: these are not read again
+    // What the older version left: the cursor past everything, and no record of PRs it did not read.
+    db.prepare("DELETE FROM sync_cursor WHERE kind = 'store-failures'").run();
+    db.prepare("UPDATE sync_cursor SET cursor_at = ? WHERE kind = 'changes'").run(now + 60_000);
+    await next();
+    for (const [i, id] of OTHERS.entries()) expect(asked(id), `PR ${id}`).toBeGreaterThan(before[i] as number);
+    expect(await status()).toMatchObject({ state: 'synced' });
+    // Once: the record is there again, and the next poll reads nothing more.
+    const after = OTHERS.map(asked);
+    await next();
+    expect(OTHERS.map(asked)).toEqual(after);
   });
 });
