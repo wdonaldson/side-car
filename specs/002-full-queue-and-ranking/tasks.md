@@ -111,7 +111,7 @@ description: "Tasks for F02 Full queue and ranking"
 
 - [ ] T033 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#326)
 - [ ] T034 Retake the walkthrough visuals in `docs/visuals/F02-full-queue-and-ranking/` with `scripts/shoot-visuals.sh`, and the History shots; the epic's Visuals table lists the History shots too (decision 12; the PO edits the epic). (#326)
-- [ ] T035 Update `docs/architecture.md` for `ranking`'s ports and the FTS index, and the section table for `activity` and `directory`. (#326)
+- [x] T035 Update `docs/architecture.md` for `ranking`'s ports and the FTS index, and the section table for `activity` and `directory`. Done: a "Ranking's ports and the search index" subsection (`QueueReadPort`, `SearchIndex`, `search_doc`, the consumer and catch-up) and the `ranking`, `activity` and `directory` rows. (#326)
 - [ ] T036 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#326)
 
 ---
