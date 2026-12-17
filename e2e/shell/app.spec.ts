@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { shot as takeShot } from '../support/shots.js';
 import { expectAccessible, expectNoAxeViolations } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 import { modeOf, noSidewaysScroll, token } from './helpers.js';
@@ -8,7 +8,6 @@ import { modeOf, noSidewaysScroll, token } from './helpers.js';
 // they become tags when the spec lands. Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
-const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/123';
 const SCREENS = ['focus', 'queue', 'history', 'health', 'settings', 'about'] as const;
 const HEADING: Record<(typeof SCREENS)[number], string> = { focus: 'Focus', queue: 'Full queue', history: 'History', health: 'Team health', settings: 'Settings', about: 'About PR Review Dash' };
 
@@ -22,13 +21,11 @@ const menuItem = (page: Page, menu: string, name: string) =>
   modeOf(page) === 'narrow' ? page.getByRole('dialog', { name: menu }).getByRole('button', { name, exact: true }) : page.getByRole('menuitem', { name, exact: true });
 const here = (page: Page) => page.evaluate(() => window.location.hash);
 
-const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE_DIR === undefined) return;
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-  // The data folder is this machine's own path; the picture shows the default instead.
+// The data folder is this machine's own path; the picture shows the default instead.
+const hidePath = async (page: Page) => {
   await page.evaluate(() => document.querySelectorAll('.app-path').forEach((el) => (el.textContent = '~/.review-queue')));
-  await page.screenshot({ path: `${EVIDENCE_DIR}/${name}-${testInfo.project.name.replace('shell-', '')}.jpg`, type: 'jpeg', quality: 55 });
 };
+const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name, { prepare: hidePath });
 
 test.describe('app shell: navigation and addresses', () => {
   test('[AC-F18-4.1] the top navigation, search, theme, About and Settings are there and reachable at this width', async ({ page }, testInfo) => {

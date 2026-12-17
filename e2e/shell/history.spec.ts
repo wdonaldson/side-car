@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { shot as takeShot } from '../support/shots.js';
 import { expectAccessible } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 import { modeOf, noSidewaysScroll, token } from './helpers.js';
@@ -8,7 +8,6 @@ import { modeOf, noSidewaysScroll, token } from './helpers.js';
 // a tag with no spec behind it). Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
-const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/192';
 const SHOWN = 10; // the fixture: ten closed PRs with an interaction inside retention
 
 const open = async (page: Page, hash = '#tab=history') => {
@@ -33,11 +32,7 @@ const closeDetail = async (page: Page) => {
 // A drawer slides in and out; the check waits for it to settle.
 const fits = (page: Page) => expect(() => noSidewaysScroll(page)).toPass({ timeout: 3000 });
 
-const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE_DIR === undefined) return;
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-  await page.screenshot({ path: `${EVIDENCE_DIR}/${name}-${testInfo.project.name.replace('shell-', '')}.jpg`, type: 'jpeg', quality: 55 });
-};
+const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name);
 
 test.describe('History: the list, filters and search', () => {
   test('[AC-F02-7.2] closed PRs I took part in, newest first, on both platforms, with what I did', async ({ page }, testInfo) => {

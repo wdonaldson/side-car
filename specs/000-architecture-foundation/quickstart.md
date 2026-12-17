@@ -128,7 +128,7 @@ Expected: starting a newer build on a fixture DB from the previous release drain
 
 1. Write the test first, titled or tagged with the AC ID; see it fail on an assertion.
 2. Implement until green; run `npm run ci` and `npm run e2e:affected`.
-3. Set `PRDASH_EVIDENCE` so `shot()` writes the screenshots, and paste them under the AC in the PR's Evidence block (`npm run evidence`, which would build that block, is not built yet; see the result below).
+3. Take the shots with `shot(page, testInfo, 'AC-Fnn-x.y', 'name')` from `e2e/support/shots.ts`, run the tests with `PRDASH_EVIDENCE=1`, then `npm run evidence` writes the PR's Evidence block (grouped by AC, a column per viewport) to `reports/evidence/EVIDENCE.md`. Attach the pictures to the PR; do not commit them. `npm run shots:spec -- F02` re-takes the committed spec visuals in `docs/visuals/F02-*`.
 4. If the AC has nothing to drive in a browser, declare its proof type in `specs/<feature>/ac-proof.json` (pending owner decision 3).
 
 See [ADR-0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md) for the rules and [contracts/](contracts/) for the interfaces each suite exercises.

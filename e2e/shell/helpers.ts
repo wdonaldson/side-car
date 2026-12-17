@@ -1,8 +1,7 @@
-import { mkdirSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { shot as takeShot } from '../support/shots.js';
 
 export const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
-export const EVIDENCE = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/148';
 
 export const open = async (page: Page, query = '') => {
   await page.goto(`/__dev/primitives/?token=${token}${query}`);
@@ -35,10 +34,6 @@ export const noSidewaysScroll = async (page: Page) => {
 
 export const width = async (page: Page, name: string) => (await page.getByRole('region', { name }).or(page.getByRole('complementary', { name })).first().boundingBox())?.width ?? 0;
 
-export const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE === undefined) return;
-  mkdirSync(EVIDENCE, { recursive: true });
-  const viewport = testInfo.project.name.replace('shell-', '');
-  await page.screenshot({ path: `${EVIDENCE}/${name}-${viewport}.jpg`, type: 'jpeg', quality: 55 });
-};
+/** A shot not tied to an AC; a test that proves one calls `shot(page, testInfo, ac, name)` from ../support/shots.js instead. */
+export const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name);
 
