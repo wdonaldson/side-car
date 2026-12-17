@@ -18,3 +18,6 @@ export type { HistoryHandlerDeps } from './history/handlers.js';
 export { DEV_PRINCIPAL, createDevHistory } from './history/dev-fixture.js';
 export { HISTORY_RETENTION_KEY, pruneHistory, registerHistorySettings } from './history/domain/retention.js';
 export type { PruneHistoryDeps } from './history/domain/retention.js';
+export { PR_INTERACTION_COLUMNS, PR_INTERACTION_SCHEMA, createInteractionRecorder, localInteractionsFrom } from './history/domain/interactions.js';
+export type { InteractionRecorder } from './history/domain/interactions.js';
+export { createMemoryInteractionStore } from './history/adapters/memory-interaction-store.js';
