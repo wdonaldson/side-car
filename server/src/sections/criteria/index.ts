@@ -1,0 +1,6 @@
+// Public surface of `criteria` (ADR-0006). F00 ships the schema and the validator for packs; the fact catalogue, the compiler
+// and the evaluator arrive with F17 and extend this.
+export { AI_QUARANTINED, CRITERION_KINDS, LIMITS, RISK_TIERS, SORTS, URGENCIES, WRITE_KEYS, factsUsed, validateCriterion } from './domain/schema.js';
+export type { Catalogue } from './domain/schema.js';
+export { validatePack } from './domain/pack.js';
+export type { Pack, PackReport } from './domain/pack.js';
