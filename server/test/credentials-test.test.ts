@@ -168,6 +168,39 @@ describe('Test on a credential that does not', () => {
     expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, phrase: 'The platform could not be reached.' });
   });
 
+  it('a token that single sign-on has not authorised says so at sign-in, with what to do, and the result is recorded @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', pathPrefix: '/user' });
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'sso-required' });
+    expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, phrase: expect.stringMatching(/requires single sign-on for this token\.$/), action: expect.stringMatching(/^Authorise the token for .+ in your account settings, then Test again\.$/) });
+    expect(r.text).not.toContain('mock-token-priya');
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'sso-required' });
+  });
+
+  it('an organisation that needs single sign-on is named, with what to do, once discovery has seen it @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', org: 'contoso', pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'sso-required' });
+    const access = r.json['checks'].find((c: { id: string }) => c.id === 'access');
+    expect(access).toEqual({ id: 'access', ok: false, phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' });
+    expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: true });
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'sso-required', lastResultDetail: 'The organisation contoso requires single sign-on for this token.' });
+  });
+
+  it('a repository the token cannot read is named, with what to do @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'server-error', status: 403 as never, pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'no-access' });
+    const access = r.json['checks'].find((c: { id: string }) => c.id === 'access');
+    expect(access).toEqual({ id: 'access', ok: false, phrase: 'This credential cannot read contoso.', action: 'Ask for access to it, or exclude it from this source, then Test again.' });
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'no-access', lastResultDetail: 'This credential cannot read contoso.' });
+  });
+
   it('a rate limit is said to be a rate limit, with when to try again, and nothing is recorded against the credential', async () => {
     const { sourceId, apiId } = await addGithubSource();
     github.faults.add({ kind: 'primary-rate-limit' });

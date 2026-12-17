@@ -202,6 +202,22 @@ describe('Test (AC-F12-2.1)', () => {
     expect(checks.getByRole('listitem')).toHaveTextContent('Failed:');
   });
 
+  it('names the organisation that needs single sign-on, or the place it cannot read, with what to do (AC-F12-2.1)', async () => {
+    const user = userEvent.setup();
+    show({
+      credentials: [GITHUB_FILE],
+      test: { ...TEST_OK, result: 'sso-required', checks: [TEST_OK.checks[0]!, { id: 'access', ok: false, phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' }] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Test Contoso token file' }));
+    const checks = within(await screen.findByRole('list', { name: 'Test of Contoso token file' }));
+    expect(checks.getAllByRole('listitem')[1]).toHaveTextContent('Failed: The organisation contoso requires single sign-on for this token. Authorise the token for contoso in your account settings, then Test again.');
+  });
+
+  it('says what to do about the last failed test when its checks are no longer on the page (AC-F12-2.1)', async () => {
+    show({ credentials: [{ ...GITHUB_FILE, status: { ...GITHUB_FILE.status!, lastTestAt: NOW - 2 * 86_400_000, lastResult: 'rejected', lastResultDetail: 'The platform rejected this credential.' } }] });
+    expect(await screen.findByText(/Last tested 2 days ago: The platform rejected this credential\. Renew the token, update where it is kept, then Test again\./)).toBeInTheDocument();
+  });
+
   it('shows a rate limit\'s retry time in the person\'s own time, not UTC', async () => {
     const user = userEvent.setup();
     show({ credentials: [GITHUB_FILE], test: TEST_RATE_LIMITED });

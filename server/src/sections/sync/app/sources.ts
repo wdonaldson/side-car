@@ -4,7 +4,7 @@ import { isCredentialUnavailable, type CredentialsService } from '../../credenti
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
 import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
-import { expiryCheck, gitFailed, gitOk, gitSkipped, identityFailed, identityInconclusive, identityOk, identityRateLimited, resultOf, scopesCheck, type CredentialCheck, type TestResultName } from '../domain/credential-checks.js';
+import { accessCheck, expiryCheck, gitFailed, gitOk, gitSkipped, identityFailed, identityInconclusive, identityOk, identityRateLimited, resultOf, scopesCheck, ssoOrgOf, type CredentialCheck, type TestResultName } from '../domain/credential-checks.js';
 import { identityRow } from '../domain/source-identity.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
@@ -286,13 +286,20 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
             checks.push(identityInconclusive());
           } else {
             failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
-            checks.push(identityFailed(failure));
+            checks.push(identityFailed(failure, undefined, undefined, failure === 'sso-required' ? ssoOrgOf(known.message) : undefined));
           }
         }
       }
       let expiresAt = api.expiresAt ?? undefined;
       if (identity !== undefined) {
-        checks.push(identityOk(identity.login), scopesCheck(row.platform, identity.scopes));
+        checks.push(identityOk(identity.login));
+        // What discovery last found unreadable, named: the organisations that need single sign-on, the repositories it cannot read.
+        const unreadable = accessCheck((await stores.sources.nodes(id)).filter((n) => !n.archived).map((n) => ({ name: n.level === 'repo' ? n.naturalKey.slice(id.length + 1) : n.name, access: n.access })));
+        if (unreadable !== undefined) {
+          failure = unreadable.result;
+          checks.push(unreadable.check);
+        }
+        checks.push(scopesCheck(row.platform, identity.scopes));
         expiresAt = identity.tokenExpiresAt ?? expiresAt;
         checks.push(expiryCheck(expiresAt, now()));
       }
