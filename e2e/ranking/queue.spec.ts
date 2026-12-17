@@ -224,12 +224,46 @@ test.describe('Full queue: views, search and filters', () => {
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('billing-api');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(cards(page).first()).toBeVisible();
-    for (const card of await cards(page).all()) await expect(card).toContainText('billing-api');
+    await expect(cards(page).filter({ hasNotText: 'billing-api' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
     expect(await here(page)).toContain('q=billing-api');
     await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('zzznothing');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
+  });
+
+  test('@AC-F02-4.1 / focuses the search, typing lists the matches across every view, the author matches, Esc clears', async ({ page }) => {
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    const box = page.getByRole('searchbox', { name: 'Search pull requests' });
+    const all = await cards(page).count();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('/');
+    await expect(box).toBeFocused();
+    // No Enter: the list follows the typing.
+    await page.keyboard.type('billing-api');
+    await expect.poll(() => here(page)).toContain('q=billing-api');
+    await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
+    await expect(cards(page).filter({ hasNotText: 'billing-api' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
+    const matched = await cards(page).count();
+    expect(matched).toBeGreaterThan(0);
+    // The person who wrote it matches too (decision 7).
+    await box.fill('Sofia');
+    await expect.poll(() => here(page)).toContain('q=Sofia');
+    await expect(cards(page).first()).toBeVisible();
+    await expect(cards(page).filter({ hasNotText: 'Sofia' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
+    // No match is said, not an empty queue.
+    await box.fill('zzznothing');
+    await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
+    // Esc clears the search and the list comes back.
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveValue('');
+    await expect.poll(() => here(page)).not.toContain('q=');
+    await expect(cards(page).first()).toBeVisible();
+    expect(await cards(page).count()).toBeGreaterThanOrEqual(Math.min(all, matched));
   });
 
   test('filters by source, risk and author kind; they combine, clear, and survive a reload', async ({ page }) => {
