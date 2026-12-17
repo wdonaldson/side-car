@@ -4,14 +4,21 @@
 
 import type { Principal } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS, type QueueItem, type QueueQuery, type QueueResponse, type QueueViewId, type QueueViewInfo } from '@prdash/shared';
+import { rescore } from './score.js';
 import { VIEWS, type ReviewFacts } from './views.js';
+import type { RankingSettings } from './weights.js';
 
 /**
  * A PR in the queue with what this reviewer's relation to it is (the adapter supplies it: requests, teams and responses
  * are not this file's; the views in `views.ts` read it) and any extra text a search should match, such as its cached
  * comments (AC-F02-4.1). Neither reaches a client.
  */
-export type QueueRecord = QueueItem & { facts: ReviewFacts; searchText?: string };
+export type QueueRecord = QueueItem & {
+  facts: ReviewFacts;
+  searchText?: string;
+  /** I am a required reviewer or code owner of it: a scorer input that is not a column of the row (AC-F02-2.2 re-scores with it). */
+  requiredReviewer?: boolean;
+};
 
 /** What the queue reads from. The adapter in development and e2e is a fixture. */
 export interface QueueReadPort {
@@ -49,9 +56,10 @@ export function matchesText(item: QueueItem & { searchText?: string }, q: string
 
 /** The QueueItem a client sees: the record without its internal view list. */
 export function toItem(record: QueueRecord): QueueItem {
-  const { facts, searchText, ...item } = record;
+  const { facts, searchText, requiredReviewer, ...item } = record;
   void facts;
   void searchText;
+  void requiredReviewer;
   return item;
 }
 
@@ -76,6 +84,24 @@ export interface Queue {
   select(who: Principal, q: QueueQuery): Promise<QueueResponse>;
 }
 
-export function createQueue(deps: { port: QueueReadPort }): Queue {
-  return { select: async (who, q) => selectQueue(await deps.port.list(who), q) };
+/**
+ * With `settings`, every read scores the PRs with the weights and the default p75 in force (AC-F02-2.2): changing one in
+ * Settings re-ranks the next read and its breakdown says what it now is, with no rebuild (the score has no table, plan D2).
+ * A PR whose team has no p75 is held to the default as it stands now (AC-F02-2.4). Without it the port's own scores stand
+ * (the dev fixture).
+ */
+export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings> }): Queue {
+  return {
+    select: async (who, q) => {
+      const records = await deps.port.list(who);
+      if (deps.settings === undefined) return selectQueue(records, q);
+      const { weights, defaultP75Hours } = await deps.settings(who);
+      const scored = records.map<QueueRecord>((r) => {
+        const held = r.p75From === 'default' ? { ...r, p75Hours: defaultP75Hours } : r;
+        const { score, factors } = rescore(toItem(held), { requiredReviewer: r.requiredReviewer ?? false }, weights);
+        return { ...held, score, factors };
+      });
+      return selectQueue(scored, q);
+    },
+  };
 }

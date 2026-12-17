@@ -437,8 +437,7 @@ export const RANKING_V9 = `CREATE VIRTUAL TABLE search_doc USING fts5(
 
 /**
  * The directory (F01 US6): accounts per source, people and their links, remembered unlinks, teams, memberships and the
- * repos an account sees. The text is the directory section's DIRECTORY_SCHEMA, copied here because storage (tier 1) cannot
- * import another section; a test in the directory section keeps the two equal.
+ * repos an account sees. This is migration 10 as shipped; migration 11 drops `repo_access` again (nothing wrote or read it).
  */
 export const DIRECTORY_V10 = `CREATE TABLE platform_account (
   source_id        TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
@@ -510,6 +509,14 @@ CREATE TABLE repo_access (
 );
 CREATE INDEX repo_access_by_repo ON repo_access(source_id, repo_key);`;
 
+/**
+ * Drops `repo_access` (F01 #445): no code wrote or read it, so the table only claimed a capability that did not exist.
+ * Migration 10 stays as shipped (a merged migration is never edited); the directory section's DIRECTORY_SCHEMA is what 10 and 11
+ * leave, and a test keeps them equal.
+ */
+export const DIRECTORY_V11 = `DROP INDEX repo_access_by_repo;
+DROP TABLE repo_access;`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
@@ -521,4 +528,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 8, section: 'activity', up: ACTIVITY_V8 },
   { version: 9, section: 'ranking', up: RANKING_V9 },
   { version: 10, section: 'directory', up: DIRECTORY_V10 },
+  { version: 11, section: 'directory', up: DIRECTORY_V11 },
 ];

@@ -1,4 +1,4 @@
-import type { AccountKey, DirectoryStore, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, RepoAccessRow, TeamRow } from '../domain/directory.js';
+import type { AccountKey, DirectoryStore, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, TeamRow } from '../domain/directory.js';
 
 const key = (a: AccountKey): string => `${a.sourceId}\u0000${a.platformUserId}`;
 const pairKey = (a: AccountKey, b: AccountKey): string => [key(a), key(b)].sort().join('\u0001');
@@ -12,7 +12,6 @@ export function createMemoryDirectoryStore(): DirectoryStore {
   const refusals = new Map<string, LinkRefusalRow>();
   const teams = new Map<string, TeamRow>();
   const members = new Map<string, Map<string, AccountKey>>();
-  const access = new Map<string, Map<string, RepoAccessRow>>();
   const need = (a: AccountKey): void => {
     if (!accounts.has(key(a))) throw new Error(`No account ${a.platformUserId} on source ${a.sourceId}.`);
   };
@@ -99,19 +98,6 @@ export function createMemoryDirectoryStore(): DirectoryStore {
     teamsOf(sourceId, platformUserId) {
       const k = key({ sourceId, platformUserId });
       return Promise.resolve([...teams.values()].filter((t) => members.get(t.id)?.has(k) === true).sort((x, y) => (x.name < y.name ? -1 : 1)).map(copy));
-    },
-
-    setRepoAccess(sourceId, platformUserId, repoKeys, seenAt) {
-      need({ sourceId, platformUserId });
-      access.set(key({ sourceId, platformUserId }), new Map(repoKeys.map((repoKey) => [repoKey, { sourceId, platformUserId, repoKey, seenAt }])));
-      return Promise.resolve();
-    },
-    repoAccess: (sourceId, platformUserId) =>
-      Promise.resolve([...(access.get(key({ sourceId, platformUserId }))?.values() ?? [])].sort((x, y) => (x.repoKey < y.repoKey ? -1 : 1)).map(copy)),
-    accountsSeeing(sourceId, repoKey) {
-      const out: AccountKey[] = [];
-      for (const rows of access.values()) for (const r of rows.values()) if (r.sourceId === sourceId && r.repoKey === repoKey) out.push({ sourceId: r.sourceId, platformUserId: r.platformUserId });
-      return Promise.resolve(out.sort((x, y) => (x.platformUserId < y.platformUserId ? -1 : 1)));
     },
   };
   // A rule broken is a rejected promise, as the SQLite store gives, never a throw out of the call.
