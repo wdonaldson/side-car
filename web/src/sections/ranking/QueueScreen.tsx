@@ -38,7 +38,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
  * order, the score and its signals are the service's; this screen only shows them. The shell draws the header, the
  * Back link and the address; `j` and `k` move through the cards, `n` goes to the top of Waiting on me.
  */
-export function QueueScreen({ api, place, go, replace }: ScreenProps) {
+export function QueueScreen({ api, place, go, replace, backTo }: ScreenProps) {
   const mode = useLayoutMode();
   const f = readParams(place);
   const query = toQuery(f);
@@ -77,7 +77,9 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
   };
   const closeDetail = () => {
     setDrawer(false);
-    if (mode === 'narrow' && pushed.current) {
+    // The entry before this one is the list when this screen pushed the details, and also after a round trip to Settings (the screen is
+    // new then, but the entry still says it came from the queue): going back restores the list as it was, including its scroll.
+    if (mode === 'narrow' && (pushed.current || backTo === 'Full queue')) {
       pushed.current = false;
       window.history.back();
     } else replace(withParams({ sel: '' }));

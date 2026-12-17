@@ -6,7 +6,19 @@ interface NavState {
   readonly prdash: 1;
   readonly from?: { readonly label: string };
   readonly scroll?: number;
+  /** The scroll of the panes inside the screen (the queue's list, its details), by their `data-scroll-key`. */
+  readonly panes?: Readonly<Record<string, number>>;
 }
+
+/** The scroll position of every pane in the screen that names itself with `data-scroll-key` (a screen of side-by-side panes scrolls each one). */
+const readPanes = (root: HTMLElement | null): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const el of root?.querySelectorAll<HTMLElement>('[data-scroll-key]') ?? []) {
+    const key = el.dataset['scrollKey'];
+    if (key !== undefined && el.scrollTop > 0) out[key] = el.scrollTop;
+  }
+  return out;
+};
 
 const readState = (): NavState | null => {
   const s: unknown = window.history.state;
@@ -38,7 +50,7 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
   const [moves, setMoves] = useState(0);
   const restore = useRef(false);
   // A scroll position being given back: kept until the screen has grown tall enough to hold it (About loads its details).
-  const pending = useRef<{ top: number; until: number } | null>(null);
+  const pending = useRef<{ top: number; panes: Readonly<Record<string, number>>; until: number } | null>(null);
 
   // The first address is made canonical (an empty one becomes `#tab=focus`) without adding an entry.
   useEffect(() => {
@@ -63,9 +75,10 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
     const el = scroller.current;
     if (el === null) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const save = () => window.history.replaceState({ ...(readState() ?? { prdash: 1 }), scroll: el.scrollTop }, '');
+    const save = () => window.history.replaceState({ ...(readState() ?? { prdash: 1 }), scroll: el.scrollTop, panes: readPanes(el) }, '');
     const onScroll = () => {
-      if (pending.current !== null) return; // our own restore, not the user's scroll
+      if (pending.current !== null && Date.now() <= pending.current.until) return; // our own restore, not the user's scroll
+      pending.current = null;
       clearTimeout(timer);
       timer = setTimeout(save, SAVE_SCROLL_MS);
     };
@@ -83,16 +96,24 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
       }
       requestAnimationFrame(() => {
         el.scrollTop = want.top;
-        if (Math.abs(el.scrollTop - want.top) < 2) pending.current = null;
+        let done = Math.abs(el.scrollTop - want.top) < 2;
+        // The panes fill in after the screen shows (the queue's rows arrive from the service): each is set once it is tall enough.
+        for (const pane of el.querySelectorAll<HTMLElement>('[data-scroll-key]')) {
+          const wanted = want.panes[pane.dataset['scrollKey'] ?? ''];
+          if (wanted === undefined) continue;
+          pane.scrollTop = wanted;
+          if (Math.abs(pane.scrollTop - wanted) >= 2) done = false;
+        }
+        if (done) pending.current = null;
       });
     });
     observer.observe(el, { childList: true, subtree: true });
-    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('scroll', onScroll, { passive: true, capture: true });
     for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) el.addEventListener(type, release, { passive: true });
     return () => {
       clearTimeout(timer);
       observer.disconnect();
-      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('scroll', onScroll, { capture: true });
       for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) el.removeEventListener(type, release);
     };
   }, [scroller]);
@@ -100,9 +121,13 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el === null || moves === 0) return;
-    const top = restore.current ? (readState()?.scroll ?? 0) : 0;
-    pending.current = top > 0 ? { top, until: Date.now() + 2000 } : null;
+    const saved = restore.current ? readState() : null;
+    const top = saved?.scroll ?? 0;
+    const panes = saved?.panes ?? {};
+    pending.current = top > 0 || Object.keys(panes).length > 0 ? { top, panes, until: Date.now() + 2000 } : null;
     el.scrollTop = top;
+    // A new screen's panes start at the top by themselves; only a restore gives positions back.
+    if (saved !== null) for (const pane of el.querySelectorAll<HTMLElement>('[data-scroll-key]')) pane.scrollTop = panes[pane.dataset['scrollKey'] ?? ''] ?? 0;
     restore.current = false;
   }, [moves, scroller]);
 
@@ -110,7 +135,7 @@ export function useRoute(scroller: RefObject<HTMLElement | null>): Route {
     (next: Place, options: { replace?: boolean } = {}) => {
       if (samePlace(next, place)) return;
       const el = scroller.current;
-      const here = { ...(readState() ?? { prdash: 1 }), scroll: el?.scrollTop ?? 0 } as NavState;
+      const here = { ...(readState() ?? { prdash: 1 }), scroll: el?.scrollTop ?? 0, panes: readPanes(el) } as NavState;
       window.history.replaceState(here, '');
       const state: NavState = options.replace === true ? { prdash: 1, ...(here.from === undefined ? {} : { from: here.from }) } : { prdash: 1, from: { label: placeLabel(place) } };
       if (options.replace === true) window.history.replaceState(state, '', formatPlace(next));
