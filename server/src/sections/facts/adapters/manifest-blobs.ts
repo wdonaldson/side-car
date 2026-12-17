@@ -1,12 +1,13 @@
 import type { BudgetSnapshot, ChangedPath, ConnectorReads, PrKey } from '@prdash/contracts';
 import type { PrCache } from '../../sync/index.js';
-import { MAX_BLOB_BYTES, planBlobs, type BlobKind, type PlannedFile } from '../domain/blob-plan.js';
+import type { Blob, BlobFile, BlobUnknown, PrBlobs } from '../domain/blob-types.js';
+import { MAX_BLOB_BYTES, planBlobs, type PlannedFile } from '../domain/blob-plan.js';
 import { currentFiles } from '../domain/current-files.js';
 
 // The blobs the content check reads (F17 T013, AC-F17-4.1): the manifests, lockfiles and CI configuration a PR changes, at its head
 // commit and (manifests and CI config) at its base, through the connector's `getFileContent`. Nothing else is fetched.
 //
-//   once per head commit  the answer for a PR at a head is kept; a new push is a new head. An answer that stopped early (the
+//   once per head commit  the answer for a PR at a head and a base branch is kept; a new push is a new head, a retarget a new base. An answer that stopped early (the
 //                         budget, a rate limit, a failure) is not kept, so the next read tries the rest.
 //   inside the budget     before each request the source's rate budget is asked (deps.belowReserve), and the read stops, leaving what is not read
 //                         `unknown`, when what is left is under the share the user kept for their own tools. A rate-limited reply stops it too.
@@ -16,30 +17,7 @@ import { currentFiles } from '../domain/current-files.js';
 // The content is text held in memory for the check; it is not stored, logged or sent anywhere. The base is read at the PR's base
 // branch as it is now, not at the merge base: the contract has no base commit, and the check only asks what the head adds.
 
-export type BlobUnknown = 'budget' | 'rate-limited' | 'failed' | 'too-large' | 'too-many' | 'binary';
-export type Blob =
-  | { state: 'text'; text: string }
-  | { state: 'absent' }
-  | { state: 'skipped' }
-  | { state: 'unknown'; reason: BlobUnknown };
-
-export interface BlobFile {
-  path: string;
-  kind: BlobKind;
-  status: ChangedPath['status'];
-  head: Blob;
-  base: Blob;
-}
-
-export interface PrBlobs {
-  prKey: PrKey;
-  headSha: string;
-  /** Every blob that was wanted was read (or is known absent). False when any is `unknown`. */
-  complete: boolean;
-  /** Why the read stopped early, when it did. */
-  stopped?: 'budget' | 'rate-limited' | 'failed';
-  files: BlobFile[];
-}
+export type { Blob, BlobFile, BlobUnknown, PrBlobs } from '../domain/blob-types.js';
 
 export interface BlobReader {
   getFileContent: ConnectorReads['getFileContent'];
@@ -121,7 +99,8 @@ export function createManifestBlobs(deps: ManifestBlobsDeps): ManifestBlobs {
       const cached = await deps.prs.get(prKey);
       if (cached === undefined) return undefined;
       const { detail, sourceId } = cached;
-      const key = `${detail.prKey}@${detail.headSha}`;
+      // The base is part of the key: a PR retargeted to another branch has a different base to compare with at the same head.
+      const key = `${detail.prKey}@${detail.headSha}@${detail.baseRef}`;
       const known = answers.get(key);
       if (known !== undefined) return known;
       const pending = load(detail.prKey, sourceId, detail.repo, detail.headSha, detail.baseRef, currentFiles(detail));
