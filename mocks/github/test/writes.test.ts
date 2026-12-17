@@ -83,6 +83,30 @@ describe('resolving threads (GraphQL)', () => {
   });
 });
 
+describe('draft pull requests (GraphQL)', () => {
+  const READY = 'mutation M($pullRequestId: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $pullRequestId}) { pullRequest { id isDraft } } }';
+  const DRAFT = 'mutation D($pullRequestId: ID!) { convertPullRequestToDraft(input: {pullRequestId: $pullRequestId}) { pullRequest { id isDraft } } }';
+
+  it('marks a draft ready for review and back, and moves updated_at so a sync sees it', async () => {
+    const { mock, get } = await start();
+    const before = (await get(`${WEB}/pulls/102`)).json<any>();
+    expect(before.draft).toBe(true);
+    const ready = await send(mock, 'POST', '/graphql', { query: READY, variables: { pullRequestId: before.node_id } });
+    expect(ready.json().data.markPullRequestReadyForReview.pullRequest).toEqual({ id: before.node_id, isDraft: false });
+    const after = (await get(`${WEB}/pulls/102`)).json<any>();
+    expect(after.draft).toBe(false);
+    expect(after.updated_at >= before.updated_at).toBe(true);
+    const back = await send(mock, 'POST', '/graphql', { query: DRAFT, variables: { pullRequestId: before.node_id } });
+    expect(back.json().data.convertPullRequestToDraft.pullRequest.isDraft).toBe(true);
+  });
+
+  it('answers NOT_FOUND for a pull request that is not there', async () => {
+    const { mock } = await start();
+    const missing = await send(mock, 'POST', '/graphql', { query: READY, variables: { pullRequestId: 'PR_1' } });
+    expect(missing.json().errors[0]).toMatchObject({ type: 'NOT_FOUND' });
+  });
+});
+
 describe('reviews and votes', () => {
   it('approves, requests changes and comments, in order, and clears the request for a review', async () => {
     const { mock, get } = await start();

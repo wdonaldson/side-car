@@ -100,6 +100,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     platforms: [githubPlatform, adoPlatform],
     credentials,
     credentialTesting: credentialsService,
+    excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
     ownerId: 'dev-owner',
     now,
   });

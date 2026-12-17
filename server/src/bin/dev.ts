@@ -33,7 +33,10 @@ const database = () => ({
 // Fictional History for development and the e2e run; the real stores come with the SQLite adapters.
 // Sources run for real against the mock platforms (in memory, fake tokens): add a GitHub or Azure DevOps source at the addresses printed below.
 const sources = await createDevSources(process.env, port);
-const app = await buildApp({ token, webRoot, queue: { queue: createQueue({ port: createFixtureQueuePort() }), principal: DEV_QUEUE_PRINCIPAL }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+// "Show draft PRs" is held in memory here (off at every start); the real service keeps it as the ranking.showDrafts setting.
+let showDrafts = false;
+const drafts = { get: () => Promise.resolve(showDrafts), set: (_who: unknown, show: boolean) => { showDrafts = show; return Promise.resolve(); } };
+const app = await buildApp({ token, webRoot, queue: { queue: createQueue({ port: createFixtureQueuePort(), showDrafts: drafts.get }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;

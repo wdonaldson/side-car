@@ -4,7 +4,7 @@ import './theme/tokens.css';
 import { CredentialsPanel, createChanges } from './sections/credentials/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
-import { queueScreen } from './sections/ranking/index.js';
+import { QueuePanel, queueScreen } from './sections/ranking/index.js';
 import { SourcesPanel, SyncBanner, SyncChip, browserLive } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
 
@@ -22,6 +22,7 @@ createRoot(root).render(
       <>
         <CredentialsPanel api={api} changes={changes} />
         <SourcesPanel api={api} changes={changes} />
+        <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />
