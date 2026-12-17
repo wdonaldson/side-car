@@ -52,7 +52,6 @@ async function run(fx: Fixture, over: { files?: ChangedPath[]; reader?: Partial<
   if (out === undefined) throw new Error('not cached');
   return checkContent(currentFiles(detail), out);
 }
-const codes = (c: ContentCheck): string[] => c.flags.map((f) => f.code);
 
 // GitHub number, Azure DevOps id.
 const BOTH = [['GitHub', github, 0], ['Azure DevOps', ado, 2700]] as const;
@@ -62,8 +61,7 @@ describe.each(BOTH)('the content check on %s', (_name, load, offset) => {
 
   it('flags an install script added to a manifest, and the new dependency with it @AC-F17-4.1', async () => {
     const c = await run(fx(301));
-    expect(c.flags).toEqual(expect.arrayContaining([{ code: 'install-script', reason: 'The "postinstall" script is added.', file: 'package.json' }]));
-    expect(c.flags.filter((f) => f.code === 'install-script').map((f) => f.file).sort()).toEqual(['package.json', 'scripts/setup.js'].filter((f) => f === 'package.json' || fx(301).files.some((x) => x.path === f && false)));
+    expect(c.flags).toEqual([{ code: 'install-script', reason: 'The "postinstall" script is added.', file: 'package.json' }]);
     expect(c).toMatchObject({ newInstallScripts: true, newDependencies: 1, ciConfigChanged: false, complete: true });
   });
 

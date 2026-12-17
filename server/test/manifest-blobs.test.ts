@@ -6,7 +6,9 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
-import { createManifestBlobs, type PrBlobs } from '../src/sections/facts/index.js';
+import type { PrKey, Principal, ScopeRef, Ulid } from '@prdash/contracts';
+import { createCriteriaEngine } from '../src/sections/criteria/index.js';
+import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type PrBlobs } from '../src/sections/facts/index.js';
 import {
   createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
 } from '../src/sections/storage/index.js';
@@ -143,5 +145,41 @@ describe.each(['github', 'ado'] as const)('the content check blobs on %s', (plat
     const before = rig.asked.length;
     await blobsOf(rig, platform, number);
     expect(rig.asked.length).toBe(before);
+  });
+});
+
+// F17 T014 (AC-F17-2.1, AC-F17-4.1): the same PRs through the fact providers and the criteria engine, as the queue will read them.
+const GLOBAL: ScopeRef = { level: 'global', key: 'global' };
+const PRINCIPAL: Principal = { id: '01KITKITKITKITKITKITKITKIT' as Ulid, kind: 'local' };
+
+describe.each(['github', 'ado'] as const)('the content facts through the engine on %s', (platform) => {
+  async function facts(number: number) {
+    const rig = await connect();
+    const engine = createCriteriaEngine({ providers: [createFileFactProvider({ prs: rig.cache }), createContentFactProvider({ prs: rig.cache, blobs: rig.blobs })] });
+    const key = rig.keys.get(`${platform}#${number}`);
+    if (key === undefined) throw new Error('no such PR');
+    const s = await engine.buildSnapshot(key as PrKey, PRINCIPAL, GLOBAL, T0);
+    return (id: string): unknown => s.get(id);
+  }
+  const n = (gh: number): number => (platform === 'github' ? gh : gh + 2700);
+
+  it.each([
+    ['an install script', 301, { 'content.newInstallScripts': true, 'content.newDependencies': 1, 'content.ciConfigChanged': false, 'content.flags': ['install-script'] }],
+    ['a lockfile without a manifest', 302, { 'content.newInstallScripts': false, 'content.newDependencies': 0, 'content.flags': ['lockfile-without-manifest'] }],
+    ['a new binary', 303, { 'content.flags': ['binary'] }],
+    ['vendored and generated code', 304, { 'content.flags': ['generated'] }],
+    ['a CI permission change', 305, { 'content.ciConfigChanged': true, 'content.flags': ['ci-config'] }],
+    ['a secret-like value', 306, { 'content.flags': ['ci-config', 'secret-like'] }],
+    ['a clean PR', 307, { 'content.newInstallScripts': false, 'content.newDependencies': 0, 'content.ciConfigChanged': false, 'content.flags': [] }],
+  ] as const)('%s: the facts the engine reads', async (_what, gh, want) => {
+    const get = await facts(n(gh));
+    for (const [id, value] of Object.entries(want)) expect(get(id), id).toEqual(value);
+  });
+
+  it('answers a PR that is not in the cache with unknown, not with "no flags"', async () => {
+    const rig = await connect();
+    const engine = createCriteriaEngine({ providers: [createFileFactProvider({ prs: rig.cache }), createContentFactProvider({ prs: rig.cache, blobs: rig.blobs })] });
+    const s = await engine.buildSnapshot('gh:nowhere.example/acme/none#1' as PrKey, PRINCIPAL, GLOBAL, T0);
+    for (const id of ['files', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged']) expect(s.get(id), id).toBe('unknown');
   });
 });
