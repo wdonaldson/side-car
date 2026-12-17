@@ -21,7 +21,7 @@ let tokenFile = '';
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'prdash-cred-service-'));
   tokenFile = join(dir, 'contoso.token');
-  writeFileSync(tokenFile, 'fake-file-token\n');
+  writeFileSync(tokenFile, 'fake-file-token\n', { mode: 0o600 });
   const gh = join(dir, 'gh');
   writeFileSync(gh, `#!/usr/bin/env node\nprocess.stdout.write('fake-gh-token\\n');\n`);
   chmodSync(gh, 0o755);

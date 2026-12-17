@@ -13,6 +13,7 @@ export { createSqliteCredentialStore, createSqliteCredentialTx } from './adapter
 export { SecretInRowError, assertNoSecret } from './adapters/no-secret.js';
 export { createSqliteCriteriaHistoryStore, createSqliteCriteriaHistoryTx } from './adapters/sqlite-criteria-history-store.js';
 export { createSqliteDirectoryStore, createSqliteDirectoryTx } from './adapters/sqlite-directory-store.js';
+export { createSqliteFocusStateStore, createSqliteFocusStateTx } from './adapters/sqlite-focus-state-store.js';
 export { createSqliteSearchIndex, createSqliteSearchIndexTx, toMatchQuery } from './adapters/sqlite-search-index.js';
 export { createSqliteInteractionStore, createSqliteInteractionTx } from './adapters/sqlite-interaction-store.js';
 export { REPOSITORIES, createUnitOfWork, registerStorageRepositories } from './adapters/sqlite-unit-of-work.js';
@@ -20,6 +21,7 @@ export type { RepositoryFactory, StorageRepositoryDeps, UnitOfWorkRegistry } fro
 export type { Sync } from './adapters/as-promise.js';
 export { createSqliteSettingsStore, createSqliteSettingsTx } from './adapters/sqlite-settings-store.js';
 export { createMemoryJobStore } from './adapters/memory-job-store.js';
+export { createSqliteOpenPrCount } from './adapters/sqlite-open-pr-count.js';
 export { createMemoryEventLog } from './adapters/memory-event-log.js';
 export { createSqliteEventLog, createSqliteEventLogTx } from './adapters/sqlite-event-log.js';
 export { DEFAULT_EVENT_RETENTION_DAYS, MAX_PAYLOAD_STRING, assertPayload, pruneEvents } from './domain/event-log.js';
@@ -32,4 +34,4 @@ export { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, def
 export type { ChildProcessRecord, DispatchOptions, JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
 export type { JobPatch, JobRow, JobStore, JobTx } from './domain/job-store.js';
 export { createUlids } from './domain/ulid.js';
-export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, CRITERIA_V13, DIRECTORY_V10, DIRECTORY_V11, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';
+export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, CRITERIA_V13, DIRECTORY_V10, DIRECTORY_V11, FOCUS_V14, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';

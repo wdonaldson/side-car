@@ -14,6 +14,7 @@ export * from './extension.js';
 export * from './credential-store.js';
 export * from './criteria-history-store.js';
 export * from './directory-store.js';
+export * from './focus-state-store.js';
 export * from './history-store.js';
 export * from './search-index.js';
 export * from './job-queue.js';
