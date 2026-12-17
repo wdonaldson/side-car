@@ -10,3 +10,5 @@ export type { QueueHandlerDeps } from './handlers.js';
 export { SIGNALS, inputsOf, rescore, score, toQueueFactors } from './domain/score.js';
 export type { ScoreExtras, ScoreFactor, ScoreInputs, Scored } from './domain/score.js';
 export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
+export { heldTo, withHeldTo } from './domain/p75.js';
+export type { HeldTo } from './domain/p75.js';
