@@ -2,6 +2,8 @@
 
 import { createRegistry, redactString, type Registrable } from '@prdash/core';
 import { expect } from 'vitest';
+import type { FactSnapshot } from './criteria.js';
+import type { PrKey, Ulid } from './storage.js';
 
 /** An extension must register cleanly at the host's contract version: right contract, id and version. */
 export function expectRegistersAtHostVersion(ext: Registrable, contract: string, hostVersion: string): void {
@@ -40,4 +42,20 @@ export function canaryReportProblems(r: { passed?: unknown; checks?: unknown }):
     problems.push('`passed` must equal "every check passed"');
   }
   return problems;
+}
+
+/** A snapshot of facts for a kit to hand a signal, a reason or an operator: the PR and viewer are fixed, the facts are yours. */
+export function snapshotOf(facts: Record<string, unknown> = {}, now = 1_700_000_000_000): FactSnapshot {
+  return {
+    prKey: 'kit:example.test/acme/api#1' as PrKey,
+    principal: { id: '01KITKITKITKITKITKITKITKIT' as Ulid, kind: 'local' },
+    scope: { level: 'global', key: 'global' },
+    now,
+    get: (fact) => (fact in facts ? facts[fact] : 'unknown'),
+  };
+}
+
+/** `expect(problems).toEqual([])`, with the problems listed in the failure. */
+export function expectNoProblems(problems: readonly string[]): void {
+  expect(problems.join('\n') || 'none').toBe('none');
 }
