@@ -79,11 +79,11 @@ description: "Tasks for F01 Sources and sync"
 
 ## Phase 7: User Story 6 - Identity (P1)
 
-- [ ] T026 [US6] `directory` section scaffold and migration (`platform_account`, `person`, `person_account`, `team`, `membership`, `repo_access`), repositories, `prdash:directory` logger. Test first for the link rules. (#154)
-- [ ] T027 [US6] Identity capture: sync records `source_identity` and `source_group` each cycle (T017 extension); `directory` builds `platform_account` and `is_me_for` from them through `sync`'s `index.ts` and reads the authenticated identity F12 records per source (AC-F12-6.1; `directory` does not own it). `sections.json` lists `directory` as depending on `sync`, `settings` and `storage` only: if it reads F12's record directly, add `credentials` to its `dependsOn` and `docs/architecture.md` in their own PR first; the user's own account is recorded separately from a service credential ([plan D6](plan.md#d6-identity-flow)). Proof `@AC-F01-6.1`. (#154)
-- [ ] T028 [US6] Linking: match by verified email, user-confirmed link, unlink that is remembered, no matching by display name; API routes. Proof `@AC-F01-6.2`. (#154)
-- [ ] T029 [P] [US6] Degradation: when a credential cannot read group membership, name the features that degrade and how (`directory/degrade.ts`) and surface it on the source. Test first. Proof `@AC-F01-6.3`. (#154)
-- [ ] T030 [US6] Identity panel in `web/src/sections/directory`: my accounts per source, suggested links, link and unlink, the degradation notes; stories; Playwright at three viewports. (#154)
+- [x] T026 [US6] `directory` section scaffold and migration (`platform_account`, `person`, `person_account`, `team`, `membership`, `repo_access`, and `link_refusal` for the remembered unlink), repositories, `prdash:directory` logger. Test first for the link rules. Built: migration 10 (`DIRECTORY_V10`, equal to the section's `DIRECTORY_SCHEMA` by a test), the `DirectoryStore` port in `@prdash/contracts` (`directory-store`, 1.0.0), the SQLite store in `server/src/sections/storage` (registered in the unit of work as `directory`) and an in-memory store in `server/src/sections/directory`, one behaviour suite over both, and the pure rules `emailKey`, `suggestLinks` and `canLink` in `domain/linking.ts`. T028 builds the service and routes on them. (#402)
+- [ ] T027 [US6] Identity capture: sync records `source_identity` and `source_group` each cycle (T017 extension); `directory` builds `platform_account` and `is_me_for` from them through `sync`'s `index.ts` and reads the authenticated identity F12 records per source (AC-F12-6.1; `directory` does not own it). `sections.json` lists `directory` as depending on `sync`, `settings` and `storage` only: if it reads F12's record directly, add `credentials` to its `dependsOn` and `docs/architecture.md` in their own PR first; the user's own account is recorded separately from a service credential ([plan D6](plan.md#d6-identity-flow)). Proof `@AC-F01-6.1`. (#403)
+- [ ] T028 [US6] Linking: match by verified email, user-confirmed link, unlink that is remembered, no matching by display name; API routes. Proof `@AC-F01-6.2`. (#404)
+- [ ] T029 [P] [US6] Degradation: when a credential cannot read group membership, name the features that degrade and how (`directory/degrade.ts`) and surface it on the source. Test first. Proof `@AC-F01-6.3`. (#405)
+- [ ] T030 [US6] Identity panel in `web/src/sections/directory`: my accounts per source, suggested links, link and unlink, the degradation notes; stories; Playwright at three viewports. (#406)
 
 ---
 
@@ -111,7 +111,7 @@ description: "Tasks for F01 Sources and sync"
 | #35 | contract and suite (reused) | T001 to T003, registration half of T031 |
 | #36, #37 | GitHub and Azure DevOps connectors (reused) | T008, T010, T012, T031 / T009, T011, T012, T031 |
 | #38 | the poll job only, after the split (reused) | T017 |
-| #154 | directory (reused) | T026 to T030 |
+| #154 | directory (reused) | T026 (#402), T027 (#403), T028 (#404), T029 (#405), T030 (#406) |
 | #145 | editions and networks (existing, parent #101) | T032 |
 | #230 | mock request log | T004 |
 | #231 | change-event log | T005 |

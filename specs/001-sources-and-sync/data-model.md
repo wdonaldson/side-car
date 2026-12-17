@@ -86,11 +86,13 @@ Keys come from platform facts, never poll time or a counter. The nine kinds in A
 
 | Table | Key | Fields |
 |---|---|---|
-| `platform_account` | (source_id, platform_user_id) | login, display_name, email, email_verified, kind, is_me_for (principal id or null), first_seen_at, last_seen_at |
+| `platform_account` | (source_id, platform_user_id) | **owner_id**, login, display_name, email, email_verified, kind, is_me_for (principal id or null), first_seen_at, last_seen_at |
 | `person` | id | **owner_id**, display_name; one row per human, however many accounts |
-| `person_account` | (person_id, source_id, platform_user_id) | link_kind (`email`, `user`), confirmed_at, **owner_id**; unlink deletes the row and remembers a `user`-kind refusal so the same email match is not re-linked silently |
-| `team`, `membership` | id; (team_id, person_id) | seeded from `source_group`; app teams across platforms are F02 US6 (#155) and extend these |
-| `repo_access` | (account_id, repo_key) | seen_at: which credential sees which repo (drives "no access" states) |
+| `person_account` | (person_id, source_id, platform_user_id); an account is in one person | link_kind (`email`, `user`), confirmed_at, **owner_id**; unlink deletes the row |
+| `link_refusal` | (owner_id, the two accounts, in one fixed order) | refused_at: a pair the user unlinked, so the same email match is not made again silently; linking the pair again forgets it |
+| `team` | id; unique (owner_id, source_id, group_ref) | **owner_id**, name, kind (`team`, `group`), parent; seeded from `source_group`; app teams across platforms are F02 US6 (#155) and extend this |
+| `membership` | (team_id, source_id, platform_user_id) | by account, not by person: an account that is not linked has no person yet; the person is found through `person_account` |
+| `repo_access` | (source_id, platform_user_id, repo_key) | seen_at: which credential sees which repo (drives "no access" states) |
 
 ## Relationships
 
