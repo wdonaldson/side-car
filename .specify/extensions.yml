@@ -1,36 +1,9 @@
 installed:
 - agent-context
-- github
+- github-loop
 settings:
   auto_execute_hooks: true
 hooks:
-  after_tasks:
-  - extension: github
-    command: speckit.github.sync
-    enabled: true
-    optional: false
-    priority: 10
-    prompt: Execute speckit.github.sync?
-    description: Every task becomes (or links to) a sub-issue of the feature's epic
-    condition: null
-  after_implement:
-  - extension: github
-    command: speckit.github.sync
-    enabled: true
-    optional: false
-    priority: 10
-    prompt: Execute speckit.github.sync?
-    description: Report finished tasks, file bugs, update the board and the epic
-    condition: null
-  after_converge:
-  - extension: github
-    command: speckit.github.sync
-    enabled: true
-    optional: false
-    priority: 10
-    prompt: Execute speckit.github.sync?
-    description: Remaining work found by converge becomes sub-issues
-    condition: null
   after_specify:
   - extension: agent-context
     command: speckit.agent-context.update
@@ -48,4 +21,31 @@ hooks:
     priority: 10
     prompt: Execute speckit.agent-context.update?
     description: Refresh agent context after planning
+    condition: null
+  after_tasks:
+  - extension: github-loop
+    command: speckit.github-loop.sync
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.github-loop.sync?
+    description: Every task becomes (or links to) a sub-issue of the feature's epic
+    condition: null
+  after_implement:
+  - extension: github-loop
+    command: speckit.github-loop.sync
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.github-loop.sync?
+    description: Report finished tasks, file bugs, update the board and the epic
+    condition: null
+  after_converge:
+  - extension: github-loop
+    command: speckit.github-loop.sync
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.github-loop.sync?
+    description: Remaining work found by converge becomes sub-issues
     condition: null

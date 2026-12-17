@@ -113,6 +113,8 @@ Execution block + board Status ◀──/speckit-github-sync──────�
 6. **Converge, then repeat.** `/speckit-converge` compares the code with the spec, plan and tasks and appends every unmet, partial or contradicting item to `tasks.md` as a new task (it never rewrites existing tasks or touches code); sync turns them into sub-issues, and defects become `type:bug` issues with the failed AC ID. Implement those, then converge again. The loop ends only when converge reports **Converged** with no findings; that is what makes the feature complete, not a closed task list. Run it at the end of every user story phase and at the end of the feature.
 7. **Close.** When every sub-issue is closed and converge reports Converged, the spec's status becomes Shipped and the owner closes the epic.
 
+`/speckit-github-pull` and `/speckit-github-sync` come from our own spec-kit extension, `extensions/github-loop` (installed as `github-loop`, with the old command names kept as aliases). Its id is not `github` because the spec-kit catalog has an unrelated extension of that name, and `specify extension update` would replace ours with it (#218). To change it, edit `extensions/github-loop` and reinstall: `specify extension remove github-loop --force && specify extension add --dev extensions/github-loop`, then copy any `.claude/skills/speckit-github-*/SKILL.md` that became a symlink into a real file (a Windows checkout cannot follow it; `scripts/test/speckit-extension.test.ts` checks).
+
 **Scope drift** (the spec needs something the epic doesn't say) is never fixed in the spec alone: sync comments on the epic and adds `needs-decision`; the owner updates the epic; the feature is re-pulled.
 
 ## Flow of one change
