@@ -23,7 +23,7 @@ export function describeSource(s: SyncSourceStatus, now: number): string {
     case 'never': return `${s.displayName}: not synced yet`;
     case 'syncing': return `${s.displayName}: syncing`;
     case 'synced': return `${s.displayName}: synced ${ago(s.lastGoodSyncAt ?? now, now)}`;
-    case 'stale': return `${s.displayName}: stale, last synced ${ago(s.lastGoodSyncAt ?? now, now)}`;
+    case 'stale': return `${s.displayName}: stale, last synced ${ago(s.lastGoodSyncAt ?? now, now)}${s.reason === undefined ? '' : ` (${s.reason})`}`;
     case 'partial': return `${s.displayName}: partial sync${s.reason === undefined ? '' : ` (${s.reason})`}${s.resumeAt === undefined ? '' : `, retrying at ${clock(s.resumeAt)}`}`;
     case 'failed': return `${s.displayName}: sync failed${s.reason === undefined ? '' : ` (${s.reason})`}`;
   }

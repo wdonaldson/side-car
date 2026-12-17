@@ -32,6 +32,7 @@ export const Synced: Story = { play: sees('synced', /Synced 4 minutes ago/) };
 export const Syncing: Story = { args: { api: fakeSync([status('syncing')]).api }, play: sees('syncing', /Syncing/) };
 export const Partial: Story = { args: { api: fakeSync([PARTIAL]).api }, play: sees('partial', /Partial sync, retrying at/) };
 export const Stale: Story = { args: { api: fakeSync([status('stale')]).api }, play: sees('stale', /Stale: synced 40 minutes ago/) };
+export const StaleOffline: Story = { args: { api: fakeSync([status('stale', { reason: 'platform unreachable' })]).api }, play: sees('stale', /Stale: synced 40 minutes ago/) };
 export const Failed: Story = { args: { api: fakeSync([FAILED]).api }, play: sees('failed', /Sync failed/) };
 export const NotYet: Story = { args: { api: fakeSync([status('never')]).api }, play: sees('never', /Not synced yet/) };
 
