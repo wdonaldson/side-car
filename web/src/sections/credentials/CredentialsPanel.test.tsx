@@ -42,8 +42,16 @@ describe('the list', () => {
   it('warns about a key file others can read, and says a git failure in the probe\'s words', async () => {
     show({ credentials: [GIT_KEY] });
     const key = within(await screen.findByRole('listitem', { name: 'Contoso ssh key' }));
-    expect(key.getByRole('note')).toHaveTextContent('Others in your group can read this file. Make it readable by you only (mode 600).');
+    expect(key.getByRole('note')).toHaveTextContent('Others in your group can read this file (mode 0640). Make it readable by you only: chmod 600 id_ed25519.');
+    expect(key.getByRole('note')).not.toHaveTextContent('/home/priya');
     expect(key.getByText(/Git cannot read contoso\/web-app: the key was refused/)).toBeInTheDocument();
+  });
+
+  it('says anyone can read a world-readable file, with the mode and the fix, and says nothing when the file is fine (AC-F12-4.1)', async () => {
+    const loose = { ...GITHUB_FILE, status: { ...GITHUB_FILE.status, permsWarning: 'world-readable' as const, permsMode: '0644' } };
+    show({ credentials: [loose, { ...GITHUB_FILE, id: 'FINE', name: 'Fine file' }] });
+    expect(within(await screen.findByRole('listitem', { name: 'Contoso token file' })).getByRole('note')).toHaveTextContent(/^Anyone on this computer can read this file \(mode 0644\)\. Make it readable by you only: chmod 600 github-token\.$/);
+    expect(within(await screen.findByRole('listitem', { name: 'Fine file' })).queryByRole('note')).toBeNull();
   });
 
   it('says a credential has not been tested, and for a source that is not added, says to add it first', async () => {
@@ -200,6 +208,22 @@ describe('Test (AC-F12-2.1)', () => {
     expect(checks.getByText('The platform rejected this credential.')).toBeInTheDocument();
     expect(checks.getByText(/Renew the token, update where it is kept, then Test again\./)).toBeInTheDocument();
     expect(checks.getByRole('listitem')).toHaveTextContent('Failed:');
+  });
+
+  it('names the organisation that needs single sign-on, or the place it cannot read, with what to do (AC-F12-2.1)', async () => {
+    const user = userEvent.setup();
+    show({
+      credentials: [GITHUB_FILE],
+      test: { ...TEST_OK, result: 'sso-required', checks: [{ id: 'identity', ok: true, phrase: 'Signed in as priya-raman.' }, { id: 'access', ok: false, phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' }] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Test Contoso token file' }));
+    const checks = within(await screen.findByRole('list', { name: 'Test of Contoso token file' }));
+    expect(checks.getAllByRole('listitem')[1]).toHaveTextContent('Failed: The organisation contoso requires single sign-on for this token. Authorise the token for contoso in your account settings, then Test again.');
+  });
+
+  it('says what to do about the last failed test when its checks are no longer on the page (AC-F12-2.1)', async () => {
+    show({ credentials: [{ ...GITHUB_FILE, status: { ...(GITHUB_FILE.status ?? {}), lastTestAt: NOW - 2 * 86_400_000, lastResult: 'rejected', lastResultDetail: 'The platform rejected this credential.' } }] });
+    expect(await screen.findByText(/Last tested 2 days ago: The platform rejected this credential\. Renew the token, update where it is kept, then Test again\./)).toBeInTheDocument();
   });
 
   it('shows a rate limit\'s retry time in the person\'s own time, not UTC', async () => {

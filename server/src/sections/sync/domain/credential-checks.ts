@@ -4,7 +4,7 @@
 
 import type { CredentialResultName } from '@prdash/contracts';
 
-export type CheckId = 'identity' | 'scopes' | 'expiry' | 'git';
+export type CheckId = 'identity' | 'access' | 'scopes' | 'expiry' | 'git';
 
 /**
  * What a Test says. The credential's own results, and two that say nothing about the credential: the platform is limiting
@@ -29,14 +29,51 @@ const failed = (id: CheckId, phrase: string, action: string): CredentialCheck =>
 export const identityOk = (login: string): CredentialCheck => ok('identity', `Signed in as ${login}.`);
 
 /** Why the credential could not sign in, by what the platform or the section said. `detail` is the credentials section's own fixed sentence. */
-export function identityFailed(result: Exclude<CredentialResultName, 'ok' | 'git-failed'>, detail?: string, hint?: string): CredentialCheck {
+export function identityFailed(result: Exclude<CredentialResultName, 'ok' | 'git-failed'>, detail?: string, hint?: string, org?: string): CredentialCheck {
   switch (result) {
     case 'rejected': return failed('identity', 'The platform rejected this credential.', 'Renew the token, update where it is kept, then Test again.');
-    case 'sso-required': return failed('identity', 'The organisation requires single sign-on for this token.', 'Authorise the token for the organisation in your account settings, then Test again.');
+    case 'sso-required': return org === undefined || safeName(org) === ''
+      ? failed('identity', 'The organisation requires single sign-on for this token.', 'Authorise the token for the organisation in your account settings, then Test again.')
+      : failed('identity', `The organisation ${safeName(org)} requires single sign-on for this token.`, `Authorise the token for ${safeName(org)} in your account settings, then Test again.`);
     case 'no-access': return failed('identity', 'This credential is not allowed to read here.', 'Check what the token is allowed to see, then Test again.');
     case 'unreachable': return failed('identity', 'The platform could not be reached.', 'Check the network and the address, then Test again.');
     case 'unavailable': return failed('identity', detail ?? 'The credential could not be read.', hint ?? 'Fix where it is kept, then Test again.');
   }
+}
+
+/** The organisation a platform's single sign-on address names (`/orgs/<org>/sso`), when it names one. */
+export function ssoOrgOf(message: string): string | undefined {
+  const org = /\/orgs\/([A-Za-z0-9][A-Za-z0-9_.-]{0,99})\/sso/.exec(message)?.[1];
+  return org;
+}
+
+/** A name from the platform (an organisation or repository), kept to plain characters and a sane length before it goes in a sentence. */
+export const safeName = (name: string): string => name.replace(/[^\p{L}\p{N}_./ -]/gu, '').trim().slice(0, 80);
+
+const MOST_NAMED = 3;
+const named = (names: readonly string[]): string => {
+  const shown = names.slice(0, MOST_NAMED).join(', ');
+  return names.length > MOST_NAMED ? `${shown} and ${names.length - MOST_NAMED} more` : shown;
+};
+
+/** What a stored scope node says about whether the credential could read it (set by discovery); `name` is the organisation or `owner/repo`. */
+export interface AccessNode { name: string; access: 'ok' | 'sso-required' | 'no-access' | 'unreachable' }
+
+/**
+ * Whether the places the source found were readable by the credential, as discovery last saw them: the organisations that need
+ * single sign-on and the organisations or repositories it cannot read, each named. A single sign-on need is said first.
+ */
+export function accessCheck(nodes: readonly AccessNode[]): { check: CredentialCheck; result: 'sso-required' | 'no-access' } | undefined {
+  const names = (kind: AccessNode['access']): string[] => nodes.filter((n) => n.access === kind).map((n) => safeName(n.name)).filter((n) => n !== '');
+  const sso = names('sso-required');
+  if (sso.length > 0) {
+    return { result: 'sso-required', check: failed('access', `${sso.length === 1 ? `The organisation ${sso[0]} requires` : `The organisations ${named(sso)} require`} single sign-on for this token.`, `Authorise the token for ${sso.length === 1 ? sso[0] : 'them'} in your account settings, then Test again.`) };
+  }
+  const none = names('no-access');
+  if (none.length > 0) {
+    return { result: 'no-access', check: failed('access', `This credential cannot read ${named(none)}.`, `Ask for access to ${none.length === 1 ? 'it' : 'them'}, or exclude ${none.length === 1 ? 'it' : 'them'} from this source, then Test again.`) };
+  }
+  return undefined;
 }
 
 const clock = (at: number): string => `${new Date(at).toISOString().slice(11, 16)} UTC`;

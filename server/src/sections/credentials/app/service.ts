@@ -4,7 +4,7 @@
 // refused without repeating it, so "no field takes a pasted secret" (AC-F12-1.2) holds for whatever route or caller reaches it.
 
 import type { Logger, Secret } from '@prdash/core';
-import type { TokenSource } from '@prdash/contracts';
+import type { EventLog, TokenSource } from '@prdash/contracts';
 import { readTokenFile } from '../adapters/file.js';
 import { apiTokenAccess, sshAgentAccess, sshKeyAccess, type GitAccess, type GitPlatform } from '../adapters/git-access.js';
 import { readCliToken } from '../adapters/cli-login.js';
@@ -12,6 +12,7 @@ import { probeGit, type GitProbeResult } from '../adapters/git-probe.js';
 import type { KeychainPort } from '../adapters/keychain.js';
 import type { RunTool } from '../adapters/run-tool.js';
 import { CredentialUnavailable } from '../domain/errors.js';
+import { createWarnings, type ExpiringCredential, type OpenPrCount, type WarningActivity } from './warnings.js';
 import { KINDS, isHolder, isKind, isPurpose, type CredentialKindId, type CredentialPurpose, type Holder } from '../domain/kinds.js';
 import { LOOKS_LIKE_SECRET, looksLikeSecret, parseLocator } from '../domain/locator.js';
 import type { CredentialRefRow, CredentialStatusRow, CredentialStore } from '../domain/store.js';
@@ -71,6 +72,13 @@ export interface CredentialsService {
    * probe's, in fixed words; a credential that cannot be read is a failed probe that says so.
    */
   probeGit(id: string, platform: GitPlatform, url: string): Promise<GitProbeResult>;
+  /**
+   * The credentials that end within 14 days or already have, each with the count of open pull requests that depend on it; the
+   * ones with a count are the Critical system item (AC-F12-4.2). The platform's date wins over the one the user recorded.
+   */
+  expiringCredentials(now?: number): Promise<ExpiringCredential[]>;
+  /** Looks again at every credential's warnings (permissions, expiry): when the service starts. Never throws. */
+  evaluateWarnings(): Promise<void>;
 }
 
 export interface CredentialsDeps {
@@ -86,6 +94,16 @@ export interface CredentialsDeps {
   now: () => number;
   ulid: () => string;
   log?: Logger;
+  /** The platform, for whether file modes mean anything. Default: this process's. */
+  platform?: NodeJS.Platform;
+  /** Where `credential.status.changed` goes when a status changes in a way a user can see. */
+  events?: Pick<EventLog, 'append'>;
+  /** Where the day's `expiring`, `failed` and `unavailable` entries go (Activity). */
+  activity?: WarningActivity;
+  /** How many open pull requests depend on a scope's credential, for the Critical item. Injected from sync's data where the API is composed. */
+  openPrs?: OpenPrCount;
+  /** The permission bits of a file; a test gives its own. */
+  fileMode?: (path: string) => Promise<number | undefined>;
 }
 
 const silent: Logger = {
@@ -98,6 +116,10 @@ const MAX_SCOPE = 300;
 const hasControl = (text: string): boolean => [...text].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
 const invalid = (message: string): CredentialError => new CredentialError('invalid', message);
 const notFound = (): CredentialError => new CredentialError('not-found', 'There is no such credential.');
+const blankStatus = (credentialRefId: string): CredentialStatusRow => ({
+  credentialRefId, identityLogin: null, identityId: null, scopes: null, expiresAt: null, permsWarning: null, permsMode: null,
+  lastTestAt: null, lastResult: null, lastResultDetail: null, gitResult: null, gitRepo: null,
+});
 const secretShaped = (): CredentialError => new CredentialError('looks-like-secret', LOOKS_LIKE_SECRET);
 
 /** Every text a caller can give is checked first, so a secret pasted into any of them is refused as a secret and named by no field. */
@@ -108,6 +130,28 @@ function refuseSecrets(...texts: readonly (string | undefined)[]): void {
 export function createCredentialsService(deps: CredentialsDeps): CredentialsService {
   const { store, ownerId, now } = deps;
   const log = deps.log ?? silent;
+  const warnings = createWarnings({
+    store, ownerId, now, platform: deps.platform ?? process.platform, log,
+    ...(deps.home === undefined ? {} : { home: deps.home }), ...(deps.events === undefined ? {} : { events: deps.events }),
+    ...(deps.activity === undefined ? {} : { activity: deps.activity }), ...(deps.openPrs === undefined ? {} : { openPrs: deps.openPrs }),
+    ...(deps.fileMode === undefined ? {} : { fileMode: deps.fileMode }),
+  });
+
+  /**
+   * A reference that cannot be read is a state the user sees, not an error on every poll: said once when it begins, cleared when it
+   * reads again. What the last Test found is otherwise kept as it was.
+   */
+  async function noteReadable(ref: CredentialRefRow, unavailable: CredentialUnavailable | undefined): Promise<void> {
+    const before = await store.status(ref.id);
+    if (unavailable === undefined) {
+      if (before?.lastResult !== 'unavailable') return;
+      await store.putStatus({ ...before, lastResult: null, lastResultDetail: null });
+    } else {
+      if (before?.lastResult === 'unavailable') return;
+      await store.putStatus({ ...(before ?? blankStatus(ref.id)), lastTestAt: now(), lastResult: 'unavailable', lastResultDetail: unavailable.message });
+    }
+    await warnings.evaluate(ref, before ?? null);
+  }
 
   async function row(id: string): Promise<CredentialRefRow> {
     refuseSecrets(id);
@@ -140,6 +184,8 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
   return {
     async list() {
       const refs = await store.list(ownerId);
+      // The overview is read: look again at the warnings first, so what it shows is today's.
+      for (const ref of refs) await warnings.evaluate(ref);
       const statuses = new Map((await store.statuses(ownerId)).map((s) => [s.credentialRefId, s]));
       return refs.map((credential) => ({ credential, status: statuses.get(credential.id) }));
     },
@@ -211,15 +257,28 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
         ...before, ...patch,
       };
       await store.putStatus(next);
-      return next;
+      // A Test or a use said something: the permission bits are read again, and a change a user can see is an event.
+      return (await warnings.evaluate(ref, before ?? null)) ?? next;
     },
+
+    expiringCredentials: (at) => warnings.expiringCredentials(at),
+    evaluateWarnings: () => warnings.evaluateAll(),
 
     async tokenSource(id) {
       const ref = await row(id);
       if (ref.purpose !== 'api') throw new CredentialError('wrong-purpose', 'That credential is for git, not for the platform API.');
       return {
         async getToken() {
-          const { secret, expiresAt } = await read(ref);
+          let found: { secret: Secret; expiresAt?: number };
+          try {
+            found = await read(ref);
+          } catch (e) {
+            if (e instanceof CredentialUnavailable) await noteReadable(ref, e).catch(() => undefined);
+            throw e;
+          }
+          await noteReadable(ref, undefined).catch(() => undefined);
+          await warnings.evaluate(ref);
+          const { secret, expiresAt } = found;
           return { reveal: () => secret.reveal(), ...(expiresAt === undefined ? {} : { expiresAt }) };
         },
       };
@@ -243,6 +302,7 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
       if (!parsed.ok) throw new CredentialUnavailable('unreadable', ref.name);
       switch (parsed.value.kind) {
         case 'ssh-key':
+          await warnings.evaluate(ref);
           return { access: sshKeyAccess(parsed.value.path), keyPath: parsed.value.path };
         case 'ssh-agent':
           return { access: sshAgentAccess() };

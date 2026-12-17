@@ -52,6 +52,9 @@ export const hoursAgo = (ms: number, now: number = Date.now()): string => {
 };
 
 /** "3 PRs", "1 PR", or "2 of 7 PRs" when filters hide some of the view's. */
+/** The one line the queue says when drafts are left out (AC-F02-1.5): how many, and where to show them. */
+export const hiddenDraftsLine = (n: number): string => `${count(n, 'draft PR')} hidden. Turn on Show draft PRs in Settings to list ${n === 1 ? 'it' : 'them'}.`;
+
 export const countLabel = (shown: number, inView: number): string => (shown === inView ? count(shown, 'PR') : `${String(shown)} of ${String(inView)} PRs`);
 
 /** A signed number for a factor: "+12", "−4" (a real minus), "0". */

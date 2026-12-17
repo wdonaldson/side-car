@@ -4,7 +4,9 @@ import type { World, WorldPr, WorldRepo } from './world.js';
 /**
  * The GraphQL the mock answers: one PR's `repository { pullRequest { ... } }` with whichever of these the query names,
  * `reviewThreads` (paged with `first` and `after`; a thread's `comments` come at most 100 at a time, as GitHub gives them),
- * `closingIssuesReferences`, `timelineItems` (force pushes of the head branch), plus `rateLimit`. One thread's further
+ * `closingIssuesReferences`, `timelineItems` (force pushes of the head branch), plus `rateLimit`, and the mutations
+ * `resolveReviewThread`, `unresolveReviewThread`, `markPullRequestReadyForReview` and `convertPullRequestToDraft` (the PR's node id,
+ * `PR_<id>`, as its REST `node_id`; the PR's `draft` flips and its `updated_at` moves, as on GitHub). One thread's further
  * comments are read with `node(id:)` on a `PullRequestReviewThread` and `comments(first:, after:)`. Any other operation is a loud 501 naming it, so a connector that needs more fails a test
  * instead of silently getting nothing.
  */
@@ -72,6 +74,23 @@ export const isMutation = (body: unknown): boolean => {
 };
 
 const MUTATION = /\b(resolveReviewThread|unresolveReviewThread)\b/;
+const DRAFT_MUTATION = /\b(markPullRequestReadyForReview|convertPullRequestToDraft)\b/;
+
+/** `markPullRequestReadyForReview` and `convertPullRequestToDraft`: the input's `pullRequestId` is the PR's node id. */
+function setDraft(world: World, query: string, v: Record<string, unknown>, draft: boolean, now: string): GraphqlResult {
+  const input = typeof v['input'] === 'object' && v['input'] !== null ? (v['input'] as Record<string, unknown>) : {};
+  const given = v['pullRequestId'] ?? input['pullRequestId'] ?? /pullRequestId:\s*"([^"]+)"/.exec(query)?.[1];
+  const id = /^PR_(\d+)$/.exec(String(given))?.[1];
+  const pr = id === undefined ? undefined : world.repos.flatMap((r) => r.prs).find((p) => p.id === Number(id));
+  const field = draft ? 'convertPullRequestToDraft' : 'markPullRequestReadyForReview';
+  if (!pr) return { status: 200, body: { data: null, errors: [{ type: 'NOT_FOUND', path: [field], message: `Could not resolve to a node with the global id of '${String(given)}'.` }] } };
+  if (pr.state !== 'open') return { status: 200, body: { data: null, errors: [{ type: 'UNPROCESSABLE', path: [field], message: 'Pull request is not open.' }] } };
+  if (pr.draft !== draft) {
+    pr.draft = draft;
+    pr.updatedAt = now;
+  }
+  return { status: 200, body: { data: { [field]: { pullRequest: { id: `PR_${pr.id}`, isDraft: pr.draft } } } } };
+}
 
 /** `resolveReviewThread` and `unresolveReviewThread`: the thread id is `PRRT_<id of its first comment>`. */
 function setResolved(world: World, query: string, v: Record<string, unknown>, login: string, resolved: boolean, now: string): GraphqlResult {
@@ -111,6 +130,9 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
   const problems = query === '' ? [] : checkQuery(query);
   if (problems.length > 0) return { status: 200, body: { errors: problems } };
 
+  const drafting = DRAFT_MUTATION.exec(query)?.[1];
+  if (isMutation(b) && drafting !== undefined) return setDraft(world, query, b.variables ?? {}, drafting === 'convertPullRequestToDraft', now);
+
   if (isMutation(b) && mutation !== undefined) return setResolved(world, query, b.variables ?? {}, login, mutation === 'resolveReviewThread', now);
 
   if (!isMutation(b) && /\bnode\s*\(/.test(query) && /\bcomments\b/.test(query)) return threadComments(world, b.variables ?? {}, query, now);
@@ -121,7 +143,7 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
       status: 501,
       body: {
         message: `Mock GitHub does not implement GraphQL operation "${name}"`,
-        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only a pull request's review threads, closing issues and timeline, and the resolveReviewThread and unresolveReviewThread mutations are served.` }],
+        errors: [{ type: 'NOT_IMPLEMENTED', message: `Mock GitHub does not implement GraphQL operation "${name}". Only a pull request's review threads, closing issues and timeline, and the resolveReviewThread, unresolveReviewThread, markPullRequestReadyForReview and convertPullRequestToDraft mutations are served.` }],
       },
     };
   }

@@ -146,6 +146,7 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
           newCommits: 'unknown',
           repliesWaiting: 'unknown',
           ...(workItem === undefined ? {} : { workItem }),
+          ...(detail.draft ? { draft: true } : {}),
           // Scored by the queue with the weights in force (`createQueue`), not here.
           score: 0,
           factors: [],

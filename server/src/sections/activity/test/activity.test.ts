@@ -86,6 +86,7 @@ describe('what an entry says @AC-F00-8.5', () => {
       { kind: 'settings', key: 'sync.interval', scope: 'global', from: 60, to: 30 },
       { kind: 'criteria', criterionId: 'c1', fromVersion: 1, toVersion: 2, scope: 'repo:a' },
       { kind: 'credentials', ref: 'file:~/.tokens/gh', event: 'expiring' },
+      { kind: 'focus', event: 'snoozed', prKey: 'github:contoso/app#7', detail: 'until-push' },
       { kind: 'notify', channel: 'desktop', what: '3 PRs need you', why: 'digest' },
       { kind: 'system', event: 'paused', detail: 'user paused sync' },
     ];
@@ -93,6 +94,7 @@ describe('what an entry says @AC-F00-8.5', () => {
       'Changed sync.interval at global',
       'Criterion c1 saved, version 1 to 2, at repo:a',
       'Credential file:~/.tokens/gh: expiring',
+      'Focus: snoozed, until-push',
       'Notified through desktop: 3 PRs need you',
       'paused: user paused sync',
     ]);

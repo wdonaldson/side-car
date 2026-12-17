@@ -15,7 +15,8 @@ import {
 import {
   createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
 } from '../src/sections/storage/index.js';
-import { adoPlatform, createSourcesService, githubPlatform, sourceHandlers, type SourcesService } from '../src/sections/sync/index.js';
+import { createKeyScopeTree, createMemorySettingsStore, createSettings, createSettingsRegistry } from '../src/sections/settings/index.js';
+import { SYNC_KEYS, adoPlatform, createExclusions, createSourcesService, githubPlatform, registerSyncSettings, sourceHandlers, type Exclusions, type SourcesService } from '../src/sections/sync/index.js';
 
 // F12 T016 (AC-F12-2.1): Test on a source's credential, over both mocks. It signs in, reads what the token may do and when it
 // expires, and (with a git credential) reads one repository with git; each is a named check with a phrase and what to do, and
@@ -31,13 +32,14 @@ let ado: MockAdo | undefined;
 let db: Db;
 let service: CredentialsService;
 let sources: SourcesService;
+let exclusions: Exclusions;
 let app: FastifyInstance;
 let ghUrl = '';
 let counter = 0;
 
 const write = (name: string, token: string): string => {
   const path = join(dir, name);
-  writeFileSync(path, `${token}\n`);
+  writeFileSync(path, `${token}\n`, { mode: 0o600 });
   return path;
 };
 
@@ -58,9 +60,17 @@ beforeEach(async () => {
     keychain: createFakeKeychain([]), askpassPath: () => installAskpass(join(dir, 'askpass')),
   });
   const connectors = { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] };
+  // The exclusions a person sets in Sources, through the settings cascade, as sync and the real service read them.
+  const keys = createSettingsRegistry();
+  registerSyncSettings(keys);
+  const principal = { id: 'owner-1' as never, kind: 'local' as const };
+  const settings = createSettings({ registry: keys, store: createMemorySettingsStore(), tree: createKeyScopeTree(), clock: { now: () => T0, localDay: () => '2026-03-02' }, ids: { ulid: () => `S${++counter}` as never } });
+  const sourceStore = createSqliteSourceStore({ db });
+  exclusions = createExclusions({ settings, principal, sources: sourceStore });
   sources = createSourcesService({
-    stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) }, unitOfWork: registry.forSection('sync'), connectors,
+    stores: { sources: sourceStore, identities: createSqliteSourceIdentityStore({ db }) }, unitOfWork: registry.forSection('sync'), connectors,
     platforms: [githubPlatform, adoPlatform], credentials: createSourceCredentials(service), credentialTesting: service, ownerId: 'owner-1', now: () => T0,
+    excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
   });
   app = Fastify({ logger: false });
   mountRoutes(app, [...credentialHandlers({ service }), ...sourceHandlers({ sources })]);
@@ -166,6 +176,85 @@ describe('Test on a credential that does not', () => {
     const r = await post('/sources/test', { id: sourceId });
     expect(r.json).toMatchObject({ result: 'unreachable' });
     expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, phrase: 'The platform could not be reached.' });
+  });
+
+  it('a token that single sign-on has not authorised says so at sign-in, with what to do, and the result is recorded @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', pathPrefix: '/user' });
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'sso-required' });
+    expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, phrase: expect.stringMatching(/requires single sign-on for this token\.$/), action: expect.stringMatching(/^Authorise the token for .+ in your account settings, then Test again\.$/) });
+    expect(r.text).not.toContain('mock-token-priya');
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'sso-required' });
+  });
+
+  it('an organisation that needs single sign-on is named, with what to do, once discovery has seen it @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', org: 'contoso', pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'sso-required' });
+    const access = r.json['checks'].find((c: { id: string }) => c.id === 'access');
+    expect(access).toEqual({ id: 'access', ok: false, phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' });
+    expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: true });
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'sso-required', lastResultDetail: 'The organisation contoso requires single sign-on for this token.' });
+  });
+
+  it('a repository the token cannot read is named, with what to do @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'server-error', status: 403 as never, pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json).toMatchObject({ result: 'no-access' });
+    const access = r.json['checks'].find((c: { id: string }) => c.id === 'access');
+    expect(access).toEqual({ id: 'access', ok: false, phrase: 'This credential cannot read contoso.', action: 'Ask for access to it, or exclude it from this source, then Test again.' });
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'no-access', lastResultDetail: 'This credential cannot read contoso.' });
+  });
+
+  it('authorising the token for the organisation clears the failure, without a rediscovery first @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', org: 'contoso', pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const failing = await post('/sources/test', { id: sourceId });
+    expect(failing.json).toMatchObject({ result: 'sso-required' });
+    expect(failing.json['checks'].find((c: { id: string }) => c.id === 'access').phrase).toContain('contoso');
+    // The person does what the message says: the platform now accepts the token for the organisation.
+    github.faults.clear();
+    const passing = await post('/sources/test', { id: sourceId });
+    expect(passing.json['result']).toBe('ok');
+    expect(passing.json['checks'].map((c: { id: string }) => c.id)).not.toContain('access');
+    expect(await service.status(apiId)).toMatchObject({ lastResult: 'ok' });
+    // What Test asked the platform is what is stored now, too.
+    expect((await sources.get(sourceId))?.nodes.filter((n) => n.access !== 'ok')).toEqual([]);
+  });
+
+  it('excluding the place the token cannot read clears the failure @AC-F12-2.1', async () => {
+    const { sourceId } = await addGithubSource();
+    github.faults.add({ kind: 'server-error', status: 403 as never, pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    const failing = await post('/sources/test', { id: sourceId });
+    expect(failing.json).toMatchObject({ result: 'no-access' });
+    // The person excludes it, as the message offers: the platform is still refusing it, and Test no longer counts it.
+    const place = (await sources.get(sourceId))?.nodes.find((n) => n.access === 'no-access');
+    expect(place?.name).toBe('contoso');
+    await exclusions.set(sourceId, place?.naturalKey as string, true);
+    const passing = await post('/sources/test', { id: sourceId });
+    expect(passing.json['result']).toBe('ok');
+    expect(passing.json['checks'].map((c: { id: string }) => c.id)).not.toContain('access');
+    // Including it again brings the failure back.
+    await exclusions.set(sourceId, place?.naturalKey as string, false);
+    expect((await post('/sources/test', { id: sourceId })).json['result']).toBe('no-access');
+  });
+
+  it('a limit met while asking again is said to be a limit, not an unreadable place @AC-F12-2.1', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'sso-required', org: 'contoso', pathPrefix: '/orgs/contoso/repos' });
+    expect((await post('/sources/rediscover', { id: sourceId })).status).toBe(200);
+    github.faults.clear();
+    github.faults.add({ kind: 'primary-rate-limit', pathPrefix: '/orgs/contoso/repos' });
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.json['result']).toBe('rate-limited');
+    expect((await service.status(apiId))?.lastResult ?? null).toBeNull(); // a limit says nothing about the credential: nothing is recorded
   });
 
   it('a rate limit is said to be a rate limit, with when to try again, and nothing is recorded against the credential', async () => {

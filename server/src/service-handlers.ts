@@ -10,7 +10,7 @@ import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, readRankingSettings, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createQueue, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -37,12 +37,19 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
   const { now } = wiring;
   return ({ db, ulid, principal, dataDir, logs }) => {
     const sources = createSqliteSourceStore({ db });
+    const clock = { now, localDay: (at: number = now()): string => localDay(at) };
+    const activity = createActivity({ store: createSqliteActivityStore(db), clock, ids: { ulid } });
+    const settingsLog = logs.log('prdash:settings:activity');
     const settings = createSettings({
       registry: wiring.settingKeys,
       store: createSqliteSettingsStore(db),
       tree: createScopeNodeTree({ sources, ownerId: principal.id }),
-      clock: { now, localDay: (at: number = now()): string => localDay(at) },
+      clock,
       ids: { ulid },
+      // A change in Settings is a user action: it goes to the Activity log (kind `settings`; a secret-named key's values are redacted there).
+      onChange: (c) => {
+        activity.recorder.record(c.who, { kind: 'settings', key: c.key, scope: c.scope.key, from: c.from, to: c.to }).catch(() => settingsLog.warn('settings.activity-failed', { key: c.key }));
+      },
     });
     const registry = createUnitOfWork(db);
     registerStorageRepositories(registry, { now, ulid, localDay });
@@ -86,6 +93,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       platforms: [githubPlatform, adoPlatform],
       credentials: sourceCredentials,
       credentialTesting: credentials,
+      excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
       ownerId: principal.id,
       now,
       log: logs.log('prdash:sync:sources'),
@@ -105,16 +113,23 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       settings: (who) => readRankingSettings(settings.resolver, who),
     });
     // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
-    const clock = { now, localDay: (at: number = now()): string => localDay(at) };
     const history = createHistory({
       closed: createVisibleClosedPrs({ closed: createSqliteClosedPrStore(db), excluded }),
-      activity: createActivity({ store: createSqliteActivityStore(db), clock, ids: { ulid } }).query,
+      activity: activity.query,
       local: localInteractionsFrom(createSqliteInteractionStore(db)),
       clock,
     });
     return {
       engine: criteria.engine,
-      queue: { queue, principal, logs },
+      queue: {
+        queue,
+        principal,
+        logs,
+        drafts: {
+          get: (who) => showDraftsOf(settings.resolver, who),
+          set: (who, show) => settings.set(RANKING_KEYS.showDrafts, GLOBAL, show, who),
+        },
+      },
       history: { history, principal },
       credentials: { service: credentials },
       sources: { sources: sourcesService, exclusions: createExclusions({ settings, principal, sources }) },

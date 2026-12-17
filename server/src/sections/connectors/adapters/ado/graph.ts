@@ -28,9 +28,9 @@ export async function graphReadable(client: AdoClient, userId: string): Promise<
 async function logins(client: AdoClient, descriptors: readonly string[], what: string): Promise<string[]> {
   const out: string[] = [];
   for (let i = 0; i < descriptors.length; i += BATCH) {
-    const res = await client.get('/identities', { ...asked, what, query: { descriptors: descriptors.slice(i, i + BATCH).join(',') } });
+    const res = await client.get('/identities', { ...asked, what, query: { subjectDescriptors: descriptors.slice(i, i + BATCH).join(',') } });
     for (const id of parseResponse(IdentityList, what, await res.json()).value) {
-      if (id.isContainer === true) continue; // a nested group is not a person
+      if (id === null || id.isContainer === true) continue; // not known to the service, or a nested group: not a person
       const login = id.properties?.Account?.$value ?? id.providerDisplayName;
       if (login !== undefined && login !== '') out.push(login);
     }
@@ -57,7 +57,10 @@ export async function readGroups(
         const memberships = parseResponse(GraphMembershipList, what, await (await client.get(`/graph/memberships/${encodeURIComponent(g.descriptor)}`, { ...asked, what, query: { direction: 'down' } })).json()).value;
         members = await logins(client, memberships.map((m) => m.memberDescriptor), `the members of ${g.name}`);
       } catch (e) {
-        if (!(e instanceof ConnectorFailure && DENIED.has(e.code))) throw e;
+        // One group whose members cannot be read (refused, or the service failed for it once) does not lose the other groups: it is
+        // listed without members, as a group the Graph would not show. A limit or a refused credential still stops the read.
+        if (!(e instanceof ConnectorFailure && (DENIED.has(e.code) || e.code === 'unreachable' || e.code === 'unsupported'))) throw e;
+        log.info('ado.group-members.unreadable', { project: project.name, code: e.code });
       }
       out.push({
         platformId: g.id ?? g.descriptor, name: `[${project.name}]\\${g.name}`, kind: 'group', parent: project.id, ...(members === undefined ? {} : { memberLogins: members }),
