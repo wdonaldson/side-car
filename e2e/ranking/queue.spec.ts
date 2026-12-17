@@ -224,12 +224,46 @@ test.describe('Full queue: views, search and filters', () => {
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('billing-api');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(cards(page).first()).toBeVisible();
-    for (const card of await cards(page).all()) await expect(card).toContainText('billing-api');
+    await expect(cards(page).filter({ hasNotText: 'billing-api' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
     expect(await here(page)).toContain('q=billing-api');
     await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('zzznothing');
     await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
     await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
+  });
+
+  test('@AC-F02-4.1 / focuses the search, typing lists the matches across every view, the author matches, Esc clears', async ({ page }) => {
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    const box = page.getByRole('searchbox', { name: 'Search pull requests' });
+    const all = await cards(page).count();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('/');
+    await expect(box).toBeFocused();
+    // No Enter: the list follows the typing.
+    await page.keyboard.type('billing-api');
+    await expect.poll(() => here(page)).toContain('q=billing-api');
+    await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
+    await expect(cards(page).filter({ hasNotText: 'billing-api' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
+    const matched = await cards(page).count();
+    expect(matched).toBeGreaterThan(0);
+    // The person who wrote it matches too (decision 7).
+    await box.fill('Sofia');
+    await expect.poll(() => here(page)).toContain('q=Sofia');
+    await expect(cards(page).first()).toBeVisible();
+    await expect(cards(page).filter({ hasNotText: 'Sofia' })).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
+    // No match is said, not an empty queue.
+    await box.fill('zzznothing');
+    await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
+    // Esc clears the search and the list comes back.
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveValue('');
+    await expect.poll(() => here(page)).not.toContain('q=');
+    await expect(cards(page).first()).toBeVisible();
+    expect(await cards(page).count()).toBeGreaterThanOrEqual(Math.min(all, matched));
   });
 
   test('filters by source, risk and author kind; they combine, clear, and survive a reload', async ({ page }) => {
@@ -465,5 +499,27 @@ test.describe('Full queue: the selected PR on every device', () => {
     expect(box?.width).toBeGreaterThanOrEqual(43.5);
     if (MODE(page) === 'narrow') await page.getByRole('button', { name: /^Views:/ }).click();
     expect((await viewButton(page, 'Waiting on me').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test.describe('Full queue: 500 rows', () => {
+  // AC-F02-5.1's timing is `npm run perf` (e2e/perf/queue-screen.perf.ts); this is the part that is not a wall-clock number: the
+  // screen draws 500 rows, the first one is selectable, and the list's count is right.
+  test('@AC-F02-5.1 500 PRs render as 500 options and the keyboard works on them', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.endsWith('-webkit'), 'a smoke check, run on the Chromium and Firefox projects');
+    await page.route('**/api/v1/queue?*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { items: Record<string, unknown>[]; views: { count: number }[] };
+      const base = body.items[0] as Record<string, unknown>;
+      const items = Array.from({ length: 500 }, (_, i) => ({ ...base, prKey: `smoke:${String(i)}`, number: 2000 + i, score: 500 - i }));
+      await route.fulfill({ response: res, json: { ...body, items, total: 500, all: 500, views: body.views.map((v) => ({ ...v, count: 500 })) } });
+    });
+    await page.goto(`/?token=${token}#tab=queue&view=all`);
+    const options = page.getByRole('listbox', { name: 'Pull requests' }).getByRole('option');
+    await expect(options).toHaveCount(500);
+    test.skip(MODE(page) === 'narrow', 'a phone has no selection beside the list');
+    await options.first().focus();
+    await page.keyboard.press('j');
+    await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
   });
 });
