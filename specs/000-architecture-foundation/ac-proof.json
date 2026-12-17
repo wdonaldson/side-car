@@ -59,6 +59,12 @@
         "ref": "server/test/registered-contracts.test.ts"
       }
     ],
+    "AC-F00-2.3": [
+      {
+        "kind": "integration",
+        "ref": "server/test/fake-engine.test.ts"
+      }
+    ],
     "AC-F00-2.4": [
       {
         "kind": "check",
