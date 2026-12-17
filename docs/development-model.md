@@ -143,7 +143,6 @@ At the third sync, 76 of 80 tasks were done. At the second sync, 72 of 78 tasks 
 - The extension's id `github` collided with an unrelated catalog extension, so `specify extension update` could replace ours. It is `github-loop` now, with the old command names kept as aliases.
 - The `spec-kit task` check (a PR that changes code names a task from a pulled `tasks.md` and that task's issue) rejected PRs that merely mentioned another task. It now judges only the task the PR delivers, and a failure says which task and issue it wants.
 - A YAML mistake in the workflow stopped the whole file from loading, so none of its required checks reported and the PR sat blocked for no visible reason. `check:workflows` now parses every workflow.
-- Tests that read the host's battery and network state passed in CI and failed on a laptop. The worker's host reading is off in every test (`PRDASH_HOST_ENVIRONMENT=none`), and a guard test keeps it that way.
 - Sub-issues attach by the issue's `id`, not its number (`gh api .../sub_issues -F sub_issue_id=<id>`); sync does this, and a hand fix must too.
 
 **Still open for the loop** (tracked by the tasks above and by round 2, not by this page): the checks in `quickstart.md`'s gaps list, and the owner's decision to require `spec-kit task` on `main`.
