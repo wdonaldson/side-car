@@ -1,3 +1,9 @@
+/**
+ * A mock queue, and only that: the fixture the layout primitives are proven on (SplitView, CardList, Sheet; AC-F00-8.6),
+ * served by the dev harness at /__dev/primitives/ and the primitives' stories. It is not the Full queue. F02's screen is
+ * built in `web/src/sections/ranking` on the typed queue API and replaces nothing here. Nothing in `sample/` reaches a
+ * release build: `web/test/build-output.test.ts` fails if the fixture's strings or styles appear in one (F18 T033).
+ */
 import { useState } from 'react';
 import { CardList } from '../CardList.js';
 import { EmptyState } from '../states.js';

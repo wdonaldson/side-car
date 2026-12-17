@@ -85,7 +85,7 @@ Expected once T073 lands: the fake platform's PRs appear in the queue and Focus.
 
 ## 5. Processes under PM2 (US9)
 
-The launcher is `server/src/bin/prdash.ts`; there is no `prdash` command on the PATH from a clone, so the examples use `prdash` for `node --import tsx server/src/bin/prdash.ts`. Give it a scratch data dir so it never touches yours: `PRDASH_HOME=$(mktemp -d) PM2_HOME=$PRDASH_HOME/pm2 PRDASH_PORT=0 PRDASH_NO_OPEN=1`.
+The launcher is `server/src/bin/prdash.ts`. From a clone, run it by name with `npx prdash` (the server workspace's `bin` entry, linked by `npm install`); the examples below write `prdash` for that. An installed release has `prdash` on the PATH. Give it a scratch data dir so it never touches yours: `PRDASH_HOME=$(mktemp -d) PM2_HOME=$PRDASH_HOME/pm2 PRDASH_PORT=0 PRDASH_NO_OPEN=1`.
 
 ```bash
 prdash start          # PM2 (pinned local copy) starts prdash-service and prdash-worker
@@ -111,10 +111,11 @@ Prove the ACs:
 ```bash
 npx vitest run --project activity      # AC-F00-8.5 (no Playwright project: the Activity screen is not built)
 npx vitest run --project core          # redaction and namespace tests (AC-F00-8.4)
-npm run check:ac                       # every AC of every pulled feature with its proof kind (AC-F00-8.3)
+npm run check:ac                       # every AC of every pulled feature with its proof kind (the static half)
+npm run report:ac -- --run             # runs Vitest, then writes reports/ac-traceability.{json,md} (AC-F00-8.3); add --e2e for Playwright
 ```
 
-Expected: every AC of every pulled feature appears with its proofs and a status (`proven`, `failing`, `flaky`, `skipped`, `unproven`, `orphan`). Today `check:ac` gives the static half only (a proof exists or not); the per-test status and `reports/ac-traceability.{json,md}` are not built (see the result below).
+Expected: every AC of every pulled feature appears with its proofs and a status (`proven`, `failing`, `flaky`, `skipped`, `unproven`, `orphan`). Without `--run` the report reads the last `reports/results/vitest.json` and `playwright.json`; a test proof with no result shows as `skipped`.
 
 ## 7. Upgrades (US6)
 
@@ -128,7 +129,7 @@ Expected: starting a newer build on a fixture DB from the previous release drain
 
 1. Write the test first, titled or tagged with the AC ID; see it fail on an assertion.
 2. Implement until green; run `npm run ci` and `npm run e2e:affected`.
-3. Set `PRDASH_EVIDENCE` so `shot()` writes the screenshots, and paste them under the AC in the PR's Evidence block (`npm run evidence`, which would build that block, is not built yet; see the result below).
+3. Take the shots with `shot(page, testInfo, 'AC-Fnn-x.y', 'name')` from `e2e/support/shots.ts`, run the tests with `PRDASH_EVIDENCE=1`, then `npm run evidence` writes the PR's Evidence block (grouped by AC, a column per viewport) to `reports/evidence/EVIDENCE.md`. Attach the pictures to the PR; do not commit them. `npm run shots:spec -- F02` re-takes the committed spec visuals in `docs/visuals/F02-*`.
 4. If the AC has nothing to drive in a browser, declare its proof type in `specs/<feature>/ac-proof.json` (pending owner decision 3).
 
 See [ADR-0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md) for the rules and [contracts/](contracts/) for the interfaces each suite exercises.
@@ -149,4 +150,4 @@ Run in a clean worktree, command by command, with the launcher on a scratch data
 | 7. Upgrades | Works: `npm run e2e -- --project "storage-*" --grep @AC-F00-6.1` passes at all three viewports. |
 | 8. Proving an AC in a PR | Steps 1, 2 and 4 work. `npm run evidence` and `npm run shots:spec` (ADR-0018) do not exist. |
 
-Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status and `reports/ac-traceability.{json,md}` (AC-F00-8.3, partial); `npm run evidence` and `shots:spec`; the launcher as a command on the PATH and `logs --ns`; `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).
+Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec` (built since, T076); `logs --ns` (the `prdash` command by name is built since: T077); `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).

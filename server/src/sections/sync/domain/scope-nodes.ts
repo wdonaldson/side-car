@@ -28,3 +28,20 @@ export function sourceAccessOf(topLevel: readonly Pick<ScopeNodeRow, 'access'>[]
   if (topLevel.length === 0 || topLevel.some((n) => n.access === 'ok')) return 'ok';
   return topLevel.every((n) => n.access === 'sso-required') ? 'sso-required' : 'no-access';
 }
+
+/**
+ * A node the platform now reports under a key that a different, stored node holds (two repositories swapped names, or one took
+ * the name another just left). The store refuses to move a node onto a held key; this finds the case first so the user gets a
+ * reason and the stored tree stays as it was. A node that is new under that key (a repository deleted and created again) is not a clash.
+ */
+export function findKeyClash(stored: readonly ScopeNodeRow[], found: readonly ScopeNodeRow[]): { was: ScopeNodeRow; moving: ScopeNodeRow; holder: ScopeNodeRow } | undefined {
+  const byId = new Map(stored.map((n) => [n.platformId, n]));
+  const byKey = new Map(stored.map((n) => [n.naturalKey, n]));
+  for (const n of found) {
+    const was = byId.get(n.platformId);
+    if (was === undefined || was.naturalKey === n.naturalKey) continue;
+    const holder = byKey.get(n.naturalKey);
+    if (holder !== undefined) return { was, moving: n, holder };
+  }
+  return undefined;
+}

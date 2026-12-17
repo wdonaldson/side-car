@@ -13,6 +13,10 @@ export interface Ctx {
 type Json = Record<string, unknown>;
 
 const api = (c: Ctx, project?: WorldProject): string => `${c.base}/${c.world.org}${project ? `/${project.id}` : ''}/_apis`;
+/** A group's descriptor (`vssgp.` and the id), a project's (`scp.`), a person's (`aad.`): each carries its id, so the mock can read it back. */
+export const groupDescriptor = (id: string): string => `vssgp.${Buffer.from(id).toString('base64url')}`;
+export const projectDescriptor = (id: string): string => `scp.${Buffer.from(id).toString('base64url')}`;
+export const idOfDescriptor = (d: string): string => Buffer.from(d.slice(d.indexOf('.') + 1), 'base64url').toString('utf8');
 const descriptor = (id: string, service = false): string => `${service ? 'svc' : 'aad'}.${Buffer.from(id).toString('base64url')}`;
 
 export function identityRef(c: Ctx, key: string): Json {
@@ -55,7 +59,7 @@ export function identityJson(c: Ctx, key: string): Json {
 export function teamIdentityJson(c: Ctx, project: WorldProject, team: WorldTeam): Json {
   return {
     id: team.id,
-    descriptor: descriptor(team.id),
+    descriptor: groupDescriptor(team.id),
     providerDisplayName: `[${project.name}]\\${team.name}`,
     isActive: true,
     isContainer: true,
@@ -65,6 +69,14 @@ export function teamIdentityJson(c: Ctx, project: WorldProject, team: WorldTeam)
     properties: { SchemaClassName: { $type: 'System.String', $value: 'Group' } },
     resourceVersion: 2,
     metaTypeId: 255,
+  };
+}
+
+/** A security group or team as the Graph API shows it. */
+export function graphGroupJson(c: Ctx, project: WorldProject, g: WorldTeam): Json {
+  return {
+    subjectKind: 'group', descriptor: groupDescriptor(g.id), displayName: g.name, principalName: `[${project.name}]\\${g.name}`, domain: `vstfs:///Classification/TeamProject/${project.id}`,
+    origin: 'vsts', originId: g.id, description: g.description ?? '', url: `${c.base}/${c.world.org}/_apis/graph/groups/${groupDescriptor(g.id)}`,
   };
 }
 
@@ -223,7 +235,7 @@ export function threadJson(c: Ctx, repo: WorldRepo, pr: WorldPr, t: WorldThread)
   const dates = t.comments.map((x) => x.publishedDate).sort();
   const at = t.line === null ? null : { line: t.line, offset: 1 };
   return {
-    pullRequestThreadContext: null,
+    pullRequestThreadContext: t.filePath === null ? null : { iterationContext: { firstComparingIteration: t.iteration ?? pr.iterations.at(-1)?.id ?? 1, secondComparingIteration: t.iteration ?? pr.iterations.at(-1)?.id ?? 1 }, changeTrackingId: 1, trackingCriteria: null },
     id: t.id,
     publishedDate: t.comments[0]?.publishedDate,
     lastUpdatedDate: dates.at(-1),

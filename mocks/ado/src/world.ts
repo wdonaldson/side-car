@@ -11,7 +11,7 @@ export const guid = (seed: string): string => {
 };
 
 export interface WorldIdentity { key: string; id: string; displayName: string; uniqueName: string; service: boolean }
-export interface WorldToken { value: string; identity: string; expiresAt: number | null }
+export interface WorldToken { value: string; identity: string; expiresAt: number | null; noGraph: boolean }
 export interface WorldTeam { id: string; name: string; description: string | null; members: string[] }
 export type Vote = 10 | 5 | 0 | -5 | -10;
 
@@ -27,7 +27,8 @@ export interface WorldReviewer {
 }
 
 export interface WorldComment { id: number; parentCommentId: number; author: string; content: string; publishedDate: string; commentType: string }
-export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; comments: WorldComment[]; properties: Record<string, string> }
+export interface WorldStatus { name: string; genre: string; state: string; createdDate: string }
+export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; iteration: number | null; comments: WorldComment[]; properties: Record<string, string> }
 export interface WorldWorkItem { id: number; title: string; state: string; type: string; priority: number | null; tags: string[] }
 export interface WorldChange { changeId: number; changeType: string; path: string; originalPath: string | null; objectId: string; originalObjectId: string | null }
 export interface WorldIteration {
@@ -52,6 +53,7 @@ export interface WorldPr {
   reviewers: WorldReviewer[];
   iterations: WorldIteration[];
   threads: WorldThread[];
+  statuses: WorldStatus[];
   workItems: number[];
   scriptedEvaluations: WorldEvaluation[];
   mergeId: string;
@@ -85,6 +87,7 @@ export interface WorldProject {
   name: string;
   description: string | null;
   teams: WorldTeam[];
+  groups: WorldTeam[];
   policies: WorldPolicy[];
   repos: WorldRepo[];
   workItems: WorldWorkItem[];
@@ -119,13 +122,14 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
     a.identities.map((i) => [i.key, { key: i.key, id: guid(`identity:${i.key}`), displayName: i.displayName, uniqueName: i.uniqueName, service: i.type === 'service' }]),
   );
   const tokens = new Map<string, WorldToken>(
-    a.tokens.map((t) => [t.value, { value: t.value, identity: t.identity, expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt) }]),
+    a.tokens.map((t) => [t.value, { value: t.value, identity: t.identity, expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt), noGraph: t.noGraph === true }]),
   );
 
   const projects: WorldProject[] = a.projects.map((p) => {
     const projectId = guid(`project:${p.name}`);
     const teams: WorldTeam[] = p.teams.map((t) => ({ id: guid(`team:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
-    const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, policies: [], repos: [],
+    const groups: WorldTeam[] = (p.groups ?? []).map((t) => ({ id: guid(`group:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
+    const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, groups, policies: [], repos: [],
       workItems: (p.workItems ?? []).map((w) => ({ id: w.id, title: w.title, state: w.state, type: w.type ?? 'Task', priority: w.priority ?? null, tags: w.tags ?? [] })) };
 
     project.policies = p.policies.map((x) => ({
@@ -195,12 +199,14 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
             status: t.status ?? 'active',
             filePath: t.filePath ?? null,
             line: t.line ?? null,
+            iteration: t.iteration ?? null,
             properties: { ...(t.properties ?? {}) },
             comments: t.comments.map((c) => ({
               id: c.id, parentCommentId: c.parentCommentId ?? 0, author: c.author, content: c.content,
               publishedDate: c.publishedDate, commentType: c.commentType ?? 'text',
             })),
           })),
+          statuses: (pr.statuses ?? []).map((x) => ({ name: x.name, genre: x.genre ?? 'external', state: x.state, createdDate: x.createdDate ?? pr.creationDate })),
           workItems: pr.workItems ?? [],
           scriptedEvaluations: (pr.policyEvaluations ?? []).map((e) => ({ policyId: e.policyId, status: e.status, buildId: e.buildId ?? null })),
           mergeId: guid(`merge:${pr.id}`),
