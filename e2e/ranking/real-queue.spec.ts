@@ -58,9 +58,9 @@ test.describe('Full queue on real data', () => {
     await expect(cards.first().getByText('/unknown approvals')).toBeVisible();
     await expect(cards.first().getByText(/Low risk/)).toHaveCount(0);
     await shot(page, testInfo, 'AC-F02-1.1', 'real-queue-waiting-on-me', { fullPage: true });
-    // The views that need a fact it does not have say why they leave PRs out.
+    // A view that needs a fact the app does not have yet says why it leaves PRs out.
     const views = await page.evaluate(async () => ((await (await fetch('/api/v1/queue?view=all')).json()) as { views: { id: string; hint: string }[] }).views);
-    expect(views.find((v) => v.id === 'fast')?.hint).toContain('not judged');
+    expect(views.find((v) => v.id === 'ready')?.hint).toContain('not judged');
   });
 
   test('@AC-F02-1.1 History reads the real stores and shows its empty state, not the fixture', async ({ page }) => {

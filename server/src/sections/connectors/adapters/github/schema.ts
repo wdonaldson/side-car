@@ -59,10 +59,15 @@ export const PullResponse = Type.Object({
   mergeable: Type.Optional(Nullable(Type.Boolean())),
   labels: Type.Array(Type.Object({ name: Type.String() })),
   requested_reviewers: Type.Optional(Type.Array(Actor)),
+  /** Absent when the platform does not say; an empty list when it says there are none. */
+  assignees: Type.Optional(Type.Array(Actor)),
   requested_teams: Type.Optional(Type.Array(Type.Object({ slug: Str, node_id: Str }))),
   head: Type.Object({ ref: Str, sha: Str }),
   base: Type.Object({ ref: Str }),
 });
+
+/** The commits of a PR: only the message is read; everything else of a commit is left where it is. */
+export const CommitList = Type.Array(Type.Object({ sha: Type.String(), commit: Type.Object({ message: Type.String() }) }));
 
 export const ReviewList = Type.Array(
   Type.Object({ user: NullableActor, state: Type.String(), submitted_at: Type.Optional(Nullable(Type.String())), commit_id: Type.Optional(Nullable(Type.String())) }),

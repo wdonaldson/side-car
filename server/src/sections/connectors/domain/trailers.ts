@@ -74,3 +74,11 @@ export function extractTrailers(messages: readonly string[]): string[] {
   }
   return out;
 }
+
+/**
+ * What a connector learned about a PR's commits, by the head it read them at: a PR whose head did not move has the same commits, so it is
+ * not asked again. `lines` is undefined when the commits could not be read (and that is remembered too). It lives as long as the
+ * connector, one per source; losing it costs one read.
+ */
+export type TrailerMemory = Map<string, { sha: string; lines: string[] | undefined }>;
+export const TRAILER_MEMORY_MAX = 2000;

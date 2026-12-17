@@ -7,7 +7,7 @@ import { buildApp } from '../app.js';
 import { connectors, engines } from '../registrations.js';
 import { createDevHistory } from '../sections/activity/index.js';
 import { createFocusService, createMemoryFocusStateStore, readFocusSettings } from '../sections/focus/index.js';
-import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, createQueue } from '../sections/ranking/index.js';
+import { DEV_QUEUE_PRINCIPAL, builtinViewSet, createFixtureQueuePort, createQueue } from '../sections/ranking/index.js';
 import { createDevSources } from './dev-sources.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { MIGRATIONS } from '../sections/storage/index.js';
@@ -49,7 +49,7 @@ const focus = createFocusService({
   settings: (who) => readFocusSettings(sources.settings, who),
   now: Date.now,
 });
-const app = await buildApp({ token, webRoot, focus: { service: focus, principal: DEV_QUEUE_PRINCIPAL }, queue: { queue: createQueue({ port: queuePort, showDrafts: drafts.get }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+const app = await buildApp({ token, webRoot, focus: { service: focus, principal: DEV_QUEUE_PRINCIPAL }, queue: { queue: createQueue({ port: queuePort, showDrafts: drafts.get, views: () => Promise.resolve(builtinViewSet()) }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;

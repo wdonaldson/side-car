@@ -6,7 +6,7 @@
 import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore } from '@prdash/contracts';
 import type { QueueAuthor } from '@prdash/shared';
 import { webUrlOf } from '../../connectors/index.js';
-import { currentFiles, readinessOf } from '../../facts/index.js';
+import { currentFiles, fileKind, readinessOf } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
 import { mentions, type IdentityReader, type SourceIdentityView, type VisiblePrs } from '../../sync/index.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
@@ -162,6 +162,8 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               score: 0,
               factors: [],
               facts,
+              // What each changed file is, from its path: the fast path and the risk tiers read these (F17 T045).
+              files: files.map((f) => ({ path: f.path, kind: fileKind(f.path), status: f.status })),
               ...(comments === '' ? {} : { searchText: comments }),
             },
           };

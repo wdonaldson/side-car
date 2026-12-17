@@ -57,6 +57,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'approvals.viewerApprovalStale': { type: 'bool', label: 'Your approval is stale', description: 'You approved, then the PR changed after your approval.', example: false, section: 'sync', viewer: true },
   // reviewers (sync)
   'reviewers.viewerRequested': { type: 'bool', label: 'You are a requested reviewer', description: 'You, or a team you are in, are a requested reviewer.', example: true, section: 'sync', viewer: true },
+  'reviewers.teamRequested': { type: 'bool', label: 'A team of yours is requested', description: 'A team you are in is a requested reviewer.', example: false, section: 'sync', viewer: true },
   'reviewers.rerequestCount': { type: 'int', label: 'Re-requests', description: 'How many times a review was requested of you again.', example: 0, section: 'sync', viewer: true },
   'reviewers.nudgeCount': { type: 'int', label: 'Nudges', description: 'How many times someone nudged you about this PR.', example: 0, section: 'sync', viewer: true },
   // event (sync, triggers only)
@@ -106,7 +107,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   // readiness (facts, level 2)
   'readiness.conflict': { type: 'bool', label: 'Merge conflict', description: 'The PR has a merge conflict.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.mergeable': { type: 'bool', label: 'Mergeable', description: 'The platform says the PR can be merged.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
-  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'Approvals and required checks complete, no open threads, no conflict.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
+  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
   'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The first matching risk-tier criterion. AI never lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },

@@ -93,7 +93,7 @@ describe('explanations of the built-in criteria', () => {
   const builtin = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
   const golden = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/explanations.json', import.meta.url)), 'utf8')) as Record<string, Trace>;
   const pr = {
-    platform: 'github', isDraft: false, 'size.overBudget': false, 'checks.required': 'passing', 'risk.tier': 'low', 'author.type': 'human', 'wait.vsTeamP75': 1.4,
+    platform: 'github', isDraft: false, 'size.overBudget': false, 'size.linesChanged': 120, 'checks.required': 'passing', 'risk.tier': 'low', 'author.type': 'human', 'wait.vsTeamP75': 1.4,
     'readiness.ready': true, 'readiness.conflict': false, 'fastPath.eligible': true, 'reviewers.viewerRequested': true, 'approvals.viewerApprovalStale': false,
     files: [{ 'file.kind': 'docs', 'file.path': 'docs/a.md' }, { 'file.kind': 'lockfile', 'file.path': 'package-lock.json' }],
   };
