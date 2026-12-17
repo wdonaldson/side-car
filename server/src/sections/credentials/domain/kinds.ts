@@ -1,16 +1,20 @@
 // The ways a credential can be reached (F12 plan D1). A kind says what it is for and where it fits; the rules for what its
 // locator may hold are in locator.ts. Nothing here reads a secret.
 
-export const CREDENTIAL_KINDS = ['file', 'keychain', 'cli-login', 'ssh-key', 'ssh-agent', 'api-token', 'github-app'] as const;
-export type CredentialKindId = (typeof CREDENTIAL_KINDS)[number];
+import type { CredentialHolderName, CredentialKindName, CredentialPurposeName } from '@prdash/contracts';
+
+// The words are the contract's (credential-store.ts), so a kind added there and not here fails the build; the migration's
+// CHECK lists are tested against these arrays.
+export const CREDENTIAL_KINDS = ['file', 'keychain', 'cli-login', 'ssh-key', 'ssh-agent', 'api-token', 'github-app'] as const satisfies readonly CredentialKindName[];
+export type CredentialKindId = CredentialKindName;
 
 /** `api` is what the connectors send; `git` is what clone and fetch use. The `engine` purpose belongs to F09 and F10. */
-export const CREDENTIAL_PURPOSES = ['api', 'git'] as const;
-export type CredentialPurpose = (typeof CREDENTIAL_PURPOSES)[number];
+export const CREDENTIAL_PURPOSES = ['api', 'git'] as const satisfies readonly CredentialPurposeName[];
+export type CredentialPurpose = CredentialPurposeName;
 
 /** Who the account behind a credential belongs to; the posting rule reads it (F12 plan D9). */
-export const HOLDERS = ['personal', 'service', 'shared'] as const;
-export type Holder = (typeof HOLDERS)[number];
+export const HOLDERS = ['personal', 'service', 'shared'] as const satisfies readonly CredentialHolderName[];
+export type Holder = CredentialHolderName;
 
 export type CredentialPlatform = 'github' | 'ado';
 

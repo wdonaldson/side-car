@@ -49,12 +49,12 @@ const writeEverywhere = (tx: { repo<R>(name: string): R }): void => {
 };
 
 describe('the storage repositories in the unit of work', () => {
-  it('registers the job queue, event log, ledger, settings, activity, the five sync repositories and the directory, each under its own section', () => {
+  it('registers the job queue, event log, ledger, settings, activity, the five sync repositories, the directory and the credentials, each under its own section', () => {
     expect(rig().uow.registered()).toEqual([
       { section: 'storage', name: 'jobs' }, { section: 'storage', name: 'event-log' }, { section: 'agent-runner', name: 'cost-ledger' },
       { section: 'settings', name: 'settings' }, { section: 'activity', name: 'activity' },
       { section: 'sync', name: 'sources' }, { section: 'sync', name: 'source-identities' }, { section: 'sync', name: 'sync-state' },
-      { section: 'sync', name: 'pull-requests' }, { section: 'sync', name: 'involvement' }, { section: 'directory', name: 'directory' },
+      { section: 'sync', name: 'pull-requests' }, { section: 'sync', name: 'involvement' }, { section: 'directory', name: 'directory' }, { section: 'credentials', name: 'credentials' },
     ]);
   });
 
