@@ -70,6 +70,24 @@ const CHANGES = 'changes';
 const WHOLE_SOURCE = '';
 /** The cursor row that holds the full-refresh bookkeeping: cycles since the last full one, and what was excluded when it last listed. */
 const FULL_REFRESH = 'full-refresh';
+/** The cursor row that holds the PRs that could not be stored: how many cycles tried each, and the time of the change that was fetched. */
+const STORE_FAILURES = 'store-failures';
+/** A PR that cannot be stored is asked for at each poll this many times; after that it waits for the next full refresh. */
+const STORE_TRIES = 3;
+
+type StoreFailures = Map<PrKey, { tries: number; at: number }>;
+
+const parseStoreFailures = (token: string | null | undefined): StoreFailures => {
+  const out: StoreFailures = new Map();
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(token ?? '{}') as Record<string, { tries?: unknown; at?: unknown }>)) {
+      if (typeof v.tries === 'number' && typeof v.at === 'number') out.set(k as PrKey, { tries: v.tries, at: v.at });
+    }
+  } catch {
+    // An unreadable record is the same as none: the full refresh finds what was missed.
+  }
+  return out;
+};
 
 interface FullRefreshState { sinceFull: number; excluded: string[] }
 
@@ -184,6 +202,10 @@ export function createCycle(deps: CycleDeps): Cycle {
     const overlap = row?.overlapMs ?? DEFAULT_OVERLAP_MS;
     const since = row?.cursorAt == null ? undefined : Math.max(0, row.cursorAt - overlap);
 
+    // The PRs that could not be stored in an earlier cycle: asked for again at this poll (a few times), whatever the cursor says.
+    const failures = parseStoreFailures((await stores.state.getCursor(sourceId, WHOLE_SOURCE, STORE_FAILURES))?.cursorToken);
+    let failuresChanged = false;
+    let fullCycle = false;
     let queue: Fetch[] = [];
     let nextFull: FullRefreshState | undefined;
     if (stop === undefined) {
@@ -195,7 +217,10 @@ export function createCycle(deps: CycleDeps): Cycle {
         const every = Math.max(1, (await deps.fullRefreshEvery?.()) ?? SYNC_DEFAULTS.fullRefreshEvery);
         const due = since === undefined || held.sinceFull + 1 >= every;
         const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
-        queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted);
+        fullCycle = due;
+        queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
+        // A PR that has used up its tries waits for a full refresh, whatever a hint says (a change hint repeats until the cursor passes it).
+        queue = queue.filter((f) => fullCycle || (failures.get(f.prKey)?.tries ?? 0) < STORE_TRIES);
         // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
         nextFull = { sinceFull: due ? 0 : held.sinceFull + 1, excluded };
       } catch (e) {
@@ -226,14 +251,20 @@ export function createCycle(deps: CycleDeps): Cycle {
           }
           // A PR that is gone, or that this credential may not read, does not stop the others.
           clog.warn('cycle.pr-skipped', { prKey: f.prKey, code: code ?? 'unknown' });
+          if (failures.delete(f.prKey)) failuresChanged = true;
           continue;
         }
         try {
           const result = await ingest(sourceId, f, r.value, me, identity?.platformUserId, backfill);
           prsChanged += 1;
           events += result;
+          if (failures.delete(f.prKey)) failuresChanged = true;
         } catch (e) {
-          clog.error('cycle.ingest-failed', { prKey: f.prKey, error: messageOf(e) });
+          // Not stored: the cursor goes on (the others are not held back), and this PR is asked for again at the next polls.
+          const tries = (failures.get(f.prKey)?.tries ?? 0) + 1;
+          failures.set(f.prKey, { tries, at: failures.get(f.prKey)?.at ?? f.at });
+          failuresChanged = true;
+          clog.error('cycle.ingest-failed', { prKey: f.prKey, tries, error: messageOf(e) });
         }
       }
       done += stoppedAt;
@@ -261,7 +292,10 @@ export function createCycle(deps: CycleDeps): Cycle {
 
     const finishedAt = now();
     const snapshot = reads.rateBudget();
-    const state: 'ok' | 'partial' | 'failed' = stop?.state ?? 'ok';
+    // A PR that could not be stored is said so for as long as it is not, whatever else the cycle did.
+    const unstored = failures.size;
+    const reason = stop?.reason ?? (unstored > 0 ? `${unstored} pull request${unstored === 1 ? '' : 's'} could not be stored` : undefined);
+    const state: 'ok' | 'partial' | 'failed' = stop?.state ?? (unstored > 0 ? 'partial' : 'ok');
     const apiCalls = Math.max(details, snapshot.used ?? 0);
     const cycleEvent: DerivedEvent = {
       sourceId, eventKey: `cycle:${cycleId}`, kind: state === 'ok' ? 'sync.cycle.completed' : 'sync.cycle.partial', platformAt: finishedAt, backfill: false,
@@ -277,20 +311,23 @@ export function createCycle(deps: CycleDeps): Cycle {
       if (nextFull !== undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: FULL_REFRESH, cursorAt: null, cursorToken: JSON.stringify(nextFull), lastFullAt: null, overlapMs: overlap });
       }
+      if (failuresChanged) {
+        s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: STORE_FAILURES, cursorAt: null, cursorToken: JSON.stringify(Object.fromEntries(failures)), lastFullAt: null, overlapMs: overlap });
+      }
       if (cursorAt !== undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: CHANGES, cursorAt, cursorToken: null, lastFullAt: stop === undefined ? finishedAt : row?.lastFullAt ?? null, overlapMs: overlap });
       }
       s.finishCycle(cycleId, {
-        finishedAt, state, partialReason: stop?.reason ?? null, resumeAt: stop?.resumeAt ?? null, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining,
+        finishedAt, state, partialReason: reason ?? null, resumeAt: stop?.resumeAt ?? null, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining,
       });
       eventsTx(tx).append([cycleEvent]);
     });
-    clog.info('cycle.finished', { state, prsChanged, events, apiCalls, ...(stop === undefined ? {} : { reason: stop.reason }) });
+    clog.info('cycle.finished', { state, prsChanged, events, apiCalls, ...(reason === undefined ? {} : { reason }) });
     await deps.activity?.({
-      kind: 'sync', source: sourceId, durationMs: finishedAt - startedAt, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining, ...(stop === undefined ? {} : { partial: stop.reason }),
+      kind: 'sync', source: sourceId, durationMs: finishedAt - startedAt, prsChanged, events, apiCalls, rateRemaining: snapshot.remaining, ...(reason === undefined ? {} : { partial: reason }),
     }).catch((e: unknown) => clog.warn('activity.failed', { error: messageOf(e) }));
 
-    return { state, cycleId, prsChanged, events, apiCalls, ...(stop?.reason === undefined ? {} : { reason: stop.reason }), ...(stop?.resumeAt === undefined ? {} : { resumeAt: stop.resumeAt }), ...(stop?.waitFor === undefined ? {} : { waitFor: stop.waitFor }) };
+    return { state, cycleId, prsChanged, events, apiCalls, ...(reason === undefined ? {} : { reason }), ...(stop?.resumeAt === undefined ? {} : { resumeAt: stop.resumeAt }), ...(stop?.waitFor === undefined ? {} : { waitFor: stop.waitFor }) };
   }
 
   /** Why a cycle stopped: a limit waits for its reset, a rejected credential waits for a new one, anything else is a failed cycle the next tick retries. */
@@ -319,7 +356,7 @@ export function createCycle(deps: CycleDeps): Cycle {
   }
 
   /** What to fetch: every PR that changed since the cursor, and every PR a search finds that is not cached yet, oldest change first. */
-  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], readOptions: ReadOptions, since: number | undefined, signal: AbortSignal, accountId: string | undefined, readInFull: readonly string[] = []): Promise<Fetch[]> {
+  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], readOptions: ReadOptions, since: number | undefined, signal: AbortSignal, accountId: string | undefined, readInFull: readonly string[] = [], retry: readonly Fetch[] = []): Promise<Fetch[]> {
     const wanted = new Map<PrKey, Fetch>();
     if (scopes.length === 0) return [];
     const hints = async (from: readonly string[], cursor: number | undefined): Promise<void> => {
@@ -331,6 +368,7 @@ export function createCycle(deps: CycleDeps): Cycle {
       }
     };
     await hints(scopes, since);
+    for (const r of retry) if (!wanted.has(r.prKey)) wanted.set(r.prKey, r);
     // Repos included again: their open PRs without the cursor, whatever the cursor says.
     if (readInFull.length > 0 && since !== undefined) await hints(readInFull, undefined);
     if (accountId !== undefined) {
