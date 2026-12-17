@@ -73,7 +73,7 @@ description: "Tasks for F12 Credentials"
 
 Appended by `/speckit-converge` over US1 (T015), US2 (T018) and US4 (T019 to T021), run from `main` after #658. Checked: AC-F12-1.3, AC-F12-2.1, AC-F12-4.1, AC-F12-4.2, FR-001 to FR-003, FR-005, FR-007, FR-010, FR-011, SC-F12-1, plan D6 and D8, and the constitution's V and IX. Not assessed: US3 and US6 (T023 to T028, not started), T022 (Renew) and T011 (deferred by the owner).
 
-- [ ] T034 Show the expiring credential as a Critical system item: call `expiringCredentials(now)` from the system-item list that Focus and the Full queue use (DEP-4), with a test that a credential ending in 10 days with an open PR is Critical and one with none is not, per AC-F12-4.2 (partial) (#661)
+- [x] T034 Show the expiring credential as a Critical system item: call `expiringCredentials(now)` from the system-item list that Focus and the Full queue use (DEP-4), with a test that a credential ending in 10 days with an open PR is Critical and one with none is not, per AC-F12-4.2 (partial) (#661)
 - [ ] T035 Show the permission and expiry warnings on the source's card in Settings → Sources, with a link to the credential, at the three widths, per AC-F12-4.1 and AC-F12-4.2 (partial) (#662)
 - [ ] T036 Record the platform's token expiry when a sync cycle reads the identity (a small addition at the identity read in `server/src/sections/sync/app/`), and test it with the mock reporting an expiry 10 days away on a fixed clock, per AC-F12-4.2 and the US4 independent test (partial) (#663)
 - [ ] T037 Refresh the Credentials panel on `credential.status.changed`: a live key for the event and a re-read in `web/src/sections/credentials/`, tested over a fake live stream, per FR-011 (partial) (#664)
