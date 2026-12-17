@@ -61,6 +61,8 @@ export interface WorldPr {
   closedBy: string | null;
   /** Why the last attempt to complete failed; shown on the PR until the next attempt. */
   mergeFailure: { type: string; message: string } | null;
+  /** Content at the source commit that differs from the repo's files. */
+  headFiles: Map<string, string>;
 }
 
 export interface WorldRepo {
@@ -213,6 +215,7 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
           mergeCommit: sha1(`${r.name}:${pr.id}:merge`),
           closedBy: null,
           mergeFailure: null,
+          headFiles: new Map(Object.entries(pr.headFiles ?? {})),
         };
       });
       return repo;

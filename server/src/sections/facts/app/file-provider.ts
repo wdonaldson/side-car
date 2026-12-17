@@ -2,6 +2,7 @@ import type { FactDefinition, FactProvider, PrKey } from '@prdash/contracts';
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import { factDefinition } from '../../criteria/index.js';
 import type { PrCache } from '../../sync/index.js';
+import { currentFiles } from '../domain/current-files.js';
 import { fileKind } from '../domain/file-kind.js';
 
 // The `files`, `file.path` and `file.kind` facts (F17 T012, AC-F17-2.1), read from sync's cached `changed_file` rows. The generic
@@ -31,12 +32,7 @@ export function createFileFactProvider(deps: FileFactsDeps): FactProvider {
     async provide(pr: PrKey, _principal, into) {
       const cached = await deps.prs.get(pr);
       if (cached === undefined) return;
-      const { files, revisions } = cached.detail;
-      // Only the files of the revision the PR is at now (the one pushed last; a commit on GitHub, an iteration on Azure DevOps): an earlier
-      // revision's files are history, not the change under review. A PR whose files carry no revision we know shows them all.
-      const latest = revisions.reduce<(typeof revisions)[number] | undefined>((a, r) => (a === undefined || r.pushedAt >= a.pushedAt ? r : a), undefined)?.revisionId;
-      const current = latest === undefined ? files : files.filter((f) => f.revisionId === latest);
-      const records = (current.length > 0 ? current : files).map((f) => ({ 'file.path': f.path, 'file.kind': fileKind(f.path) }));
+      const records = currentFiles(cached.detail).map((f) => ({ 'file.path': f.path, 'file.kind': fileKind(f.path) }));
       into.set('files', records);
     },
   };
