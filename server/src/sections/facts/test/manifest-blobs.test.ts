@@ -103,6 +103,18 @@ describe('once per head commit', () => {
     expect(r.calls[1]?.[1]).toBe('head2');
   });
 
+  it('reads again when the PR is retargeted at the same head, and takes the new base', async () => {
+    const r = rig([file('package.json')], { 'head1:package.json': '{"v":2}', 'main:package.json': '{"v":0}', 'release:package.json': '{"v":1}' });
+    const first = await r.blobs.read(PR);
+    expect(first?.files[0]?.base).toEqual({ state: 'text', text: '{"v":0}' });
+    r.store.detail = { ...(r.store.detail as PullRequestDetail), baseRef: 'release' };
+    const again = await r.blobs.read(PR);
+    expect(again?.files[0]?.base).toEqual({ state: 'text', text: '{"v":1}' });
+    expect(r.calls.filter(([, ref]) => ref === 'release')).toHaveLength(1);
+    await r.blobs.read(PR);
+    expect(r.calls.filter(([, ref]) => ref === 'release')).toHaveLength(1);
+  });
+
   it('shares one read between callers that ask at the same time', async () => {
     const r = rig([file('package.json', 'added')], { 'package.json': '{}' });
     await Promise.all([r.blobs.read(PR), r.blobs.read(PR), r.blobs.read(PR)]);
