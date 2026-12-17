@@ -66,7 +66,7 @@ try {
     appVersion: APP_VERSION,
     compose: serviceCompose({ settingKeys, now: Date.now }),
   });
-  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: workerLogs.factory, compose: workerCompose({ engines, settingKeys, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
+  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: workerLogs.factory, compose: workerCompose({ engines, settingKeys, connectors, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
   const wrongVersion = isDatabaseVersionError(e);
