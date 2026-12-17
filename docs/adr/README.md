@@ -11,7 +11,7 @@ One file per decision. A decision is `Proposed` until the owner accepts it, then
 | [0005](0005-secrets-by-reference.md) | Secrets are stored by reference: file path, keychain item or CLI login | Accepted |
 | [0006](0006-settings-scope-cascade.md) | Settings and credentials cascade Global → source → org or project → repo | Accepted (amended by 0015) |
 | [0007](0007-sections-and-dependency-rule.md) | 21 sections in tiers; dependencies point down; checked from `sections.json` | Accepted |
-| [0008](0008-process-model-and-job-queue.md) | Service and worker under PM2; SQLite job queue and event log as the only channel | Accepted |
+| [0008](0008-process-model-and-job-queue.md) | Service and worker under PM2; SQLite job queue and event log as the only channel | Accepted (amended: dev.ts, foreground mode) |
 | [0009](0009-background-operations-lifecycle.md) | Background operations: scheduler, start at login, single instance, catch-up, Pause all, drain on upgrade, cleanup | Accepted |
 | [0010](0010-storage-ports-ids-and-migrations.md) | Async storage ports, ULIDs and natural keys, portable SQL, backup before migrations | Accepted |
 | [0011](0011-change-event-pipeline.md) | Change events: snapshot plus log, platform-derived keys, cursors, backfill flag, dry-run replay | Accepted |
