@@ -89,10 +89,10 @@ export function checkContent(files: readonly ChangedPath[], blobs: PrBlobs): Con
     if (b.kind !== 'manifest' || b.status === 'removed') continue;
 
     if (base(b.path) === 'package.json') {
-      if (head === undefined) { parsedInstall = false; continue; }
+      if (head === undefined) { parsedInstall = false; depsKnown = false; continue; }
       const now = installHooks(head);
       const was = before === undefined ? { ok: true as const, value: new Map<string, string>() } : installHooks(before);
-      if (!now.ok || !was.ok) { parsedInstall = false; continue; }
+      if (!now.ok || !was.ok) { parsedInstall = false; depsKnown = false; continue; }
       for (const [hook, cmd] of now.value) {
         const prior = was.value.get(hook);
         if (prior === cmd) continue;
