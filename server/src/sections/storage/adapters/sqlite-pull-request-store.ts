@@ -3,7 +3,7 @@ import type {
   PrListItem, PullRequestDetail, PullRequestStore, Reviewer, Thread, Vote, WorkItemLink,
 } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
-import { asPromise } from './as-promise.js';
+import { promisified, type Sync } from './as-promise.js';
 
 type Row = Record<string, unknown>;
 
@@ -23,6 +23,11 @@ const NO_REVISION = '';
  * here; nothing is queried through JSON1. Reads take the exclude flag as a function (`visible`), never a column.
  */
 export function createSqlitePullRequestStore(deps: { db: Database.Database; now: () => number }): PullRequestStore {
+  return promisified<PullRequestStore>(createSqlitePullRequestTx(deps));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqlitePullRequestTx(deps: { db: Database.Database; now: () => number }): Sync<PullRequestStore> {
   const { db } = deps;
   const q = <T = Row>(sql: string) => db.prepare(sql) as Database.Statement<unknown[], T>;
 
@@ -203,36 +208,38 @@ export function createSqlitePullRequestStore(deps: { db: Database.Database; now:
   const closedBefore = q("DELETE FROM pull_request WHERE state <> 'open' AND updated_at < ?");
 
   return {
-    upsert: (pr) => asPromise(() => upsert(pr)),
-    get: (key) => asPromise(() => read(key)),
-    resolve: (key) => asPromise(() => resolveKey(key) as PrKey | undefined),
-    list: (query = {}) =>
-      asPromise(() => {
-        const rows = (query.sourceId === undefined ? listAll.all() : listBySource.all(query.sourceId)) as Row[];
-        return rows.filter((r) => (query.state === undefined || r.state === query.state) && (query.visible === undefined || query.visible(r.scope_key as string))).map(toItem);
-      }),
-    rekey: (oldKey, newKey) =>
-      asPromise(() => {
-        db.transaction(() => {
-          checkForeignKeys();
-          const current = resolveKey(oldKey);
-          if (current === undefined) throw new Error(`no cached pull request for ${oldKey}`);
-          rekeyRow(current, newKey);
-          if (oldKey !== current && oldKey !== newKey) addAlias.run(oldKey, newKey, deps.now());
-        })();
-      }),
-    markStale: (sourceId, before, since) => asPromise(() => stale.run(since, sourceId, before).changes),
-    remove: (key) =>
-      asPromise(() => {
-        const k = resolveKey(key);
-        if (k !== undefined) dropPr.run(k);
-      }),
-    pruneClosed: (before) => asPromise(() => closedBefore.run(before).changes),
+    upsert: (pr) => upsert(pr),
+    get: (key) => read(key),
+    resolve: (key) => resolveKey(key) as PrKey | undefined,
+    list: (query = {}) => {
+      const rows = (query.sourceId === undefined ? listAll.all() : listBySource.all(query.sourceId)) as Row[];
+      return rows.filter((r) => (query.state === undefined || r.state === query.state) && (query.visible === undefined || query.visible(r.scope_key as string))).map(toItem);
+    },
+    rekey: (oldKey, newKey) => {
+      db.transaction(() => {
+        checkForeignKeys();
+        const current = resolveKey(oldKey);
+        if (current === undefined) throw new Error(`no cached pull request for ${oldKey}`);
+        rekeyRow(current, newKey);
+        if (oldKey !== current && oldKey !== newKey) addAlias.run(oldKey, newKey, deps.now());
+      })();
+    },
+    markStale: (sourceId, before, since) => stale.run(since, sourceId, before).changes,
+    remove: (key) => {
+      const k = resolveKey(key);
+      if (k !== undefined) dropPr.run(k);
+    },
+    pruneClosed: (before) => closedBefore.run(before).changes,
   };
 }
 
 /** `pr_involvement` (owner: sync): one row per (PR, account, reason), `first_seen_at` kept and `last_seen_at` moved on each sighting. */
 export function createSqliteInvolvementStore(deps: { db: Database.Database }): InvolvementStore {
+  return promisified<InvolvementStore>(createSqliteInvolvementTx(deps));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqliteInvolvementTx(deps: { db: Database.Database }): Sync<InvolvementStore> {
   const { db } = deps;
   const touch = db.prepare(
     `INSERT INTO pr_involvement (pr_key, account_id, reason, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
@@ -255,22 +262,21 @@ export function createSqliteInvolvementStore(deps: { db: Database.Database }): I
     firstSeenAt: r.first_seen_at as number, lastSeenAt: r.last_seen_at as number,
   });
   return {
-    touch: (prKey, accountId, reasons, at) => asPromise(() => touchAll(prKey, accountId, reasons, at)),
-    forPr: (prKey) => asPromise(() => (forPr.all(prKey) as Row[]).map(toRow)),
-    forAccount: (accountId) =>
-      asPromise(() => {
-        const out = new Map<string, { prKey: PrKey; reasons: InvolvementReason[]; firstSeenAt: number; lastSeenAt: number }>();
-        for (const r of (forAccount.all(accountId) as Row[]).map(toRow)) {
-          const e = out.get(r.prKey);
-          if (e === undefined) out.set(r.prKey, { prKey: r.prKey, reasons: [r.reason], firstSeenAt: r.firstSeenAt, lastSeenAt: r.lastSeenAt });
-          else {
-            e.reasons.push(r.reason);
-            e.firstSeenAt = Math.min(e.firstSeenAt, r.firstSeenAt);
-            e.lastSeenAt = Math.max(e.lastSeenAt, r.lastSeenAt);
-          }
+    touch: (prKey, accountId, reasons, at) => touchAll(prKey, accountId, reasons, at),
+    forPr: (prKey) => (forPr.all(prKey) as Row[]).map(toRow),
+    forAccount: (accountId) => {
+      const out = new Map<string, { prKey: PrKey; reasons: InvolvementReason[]; firstSeenAt: number; lastSeenAt: number }>();
+      for (const r of (forAccount.all(accountId) as Row[]).map(toRow)) {
+        const e = out.get(r.prKey);
+        if (e === undefined) out.set(r.prKey, { prKey: r.prKey, reasons: [r.reason], firstSeenAt: r.firstSeenAt, lastSeenAt: r.lastSeenAt });
+        else {
+          e.reasons.push(r.reason);
+          e.firstSeenAt = Math.min(e.firstSeenAt, r.firstSeenAt);
+          e.lastSeenAt = Math.max(e.lastSeenAt, r.lastSeenAt);
         }
-        return [...out.values()];
-      }),
-    dropUnseen: (sourceId, accountId, before) => asPromise(() => drop.run(accountId, before, sourceId).changes),
+      }
+      return [...out.values()];
+    },
+    dropUnseen: (sourceId, accountId, before) => drop.run(accountId, before, sourceId).changes,
   };
 }

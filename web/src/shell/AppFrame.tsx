@@ -1,5 +1,6 @@
-import { useContext, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { LayoutModeContext, useWindowLayoutMode, type LayoutMode } from './layout-mode.js';
+import { manageTabOrder } from './focus.js';
 import './ui.css';
 import './AppFrame.css';
 
@@ -23,6 +24,8 @@ export function AppFrame({ topBar, children, bottomBar, mainRef, mode }: AppFram
   const current = mode ?? outer ?? windowMode;
   const own = useRef<HTMLElement>(null);
   const main = mainRef ?? own;
+  // Safari's own Tab skips links and buttons; an explicit tab stop on each makes the reading order reachable there too.
+  useEffect(() => manageTabOrder(document.body), []);
   // Not an in-page hash link: the hash belongs to the app's own navigation (F18).
   const skip = (e: MouseEvent) => {
     e.preventDefault();

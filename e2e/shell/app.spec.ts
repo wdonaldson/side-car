@@ -168,7 +168,7 @@ test.describe('app shell: keyboard', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
   });
 
-  test('[AC-F18-2.3] Tab reaches every control in reading order and each shows a focus ring', async ({ page }) => {
+  test('Tab reaches every control in reading order and each shows a focus ring, in every browser @AC-F18-2.3 @AC-F18-7.1', async ({ page }) => {
     await open(page);
     const seen: string[] = [];
     for (let i = 0; i < 11; i += 1) {

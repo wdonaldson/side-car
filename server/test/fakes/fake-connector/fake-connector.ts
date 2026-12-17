@@ -82,12 +82,12 @@ export function createFakePlatform(prs: readonly { detail: PullRequestDetail; re
             const repos = [...new Set(prs.map((p) => p.detail.repo))];
             for (const repo of repos) yield { level: 'repo', platformId: `repo-${repo}`, naturalKey: scopeOf(repo), name: repo.split('/')[1] ?? repo, parent: 'org-1' };
           },
-          changeSource: (s, scopes) => ({
+          changeSource: (s, scopes, since) => ({
             sourceId: s.sourceId,
             async *poll(signal) {
               for (const p of prs) {
                 if (signal.aborted) return;
-                if (!scopes.includes(scopeOf(p.detail.repo))) continue;
+                if (!scopes.includes(scopeOf(p.detail.repo)) || (since !== undefined && p.detail.updatedAt < since)) continue;
                 yield { sourceId: s.sourceId, eventKey: `upd:${p.detail.prKey}:${p.detail.updatedAt}`, kind: 'pr.updated', prKey: p.detail.prKey, backfill: false, payload: {} };
               }
             },

@@ -38,11 +38,16 @@ export interface WorldPr {
     previousFilename?: string;
     sha: string;
   })[];
-  reviews: { id: number; user: string; state: string; body: string; submittedAt: string }[];
+  reviews: { id: number; user: string; state: string; body: string; submittedAt: string; commitSha: string | null }[];
   reviewComments: { id: number; reviewId?: number; user: string; body: string; path: string; line: number; createdAt: string; replyTo?: number; resolved: boolean; resolvedBy?: string; outdated: boolean }[];
   issueComments: { id: number; user: string; body: string; createdAt: string }[];
   checks: { id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; app: string }[];
+  statuses: { id: number; context: string; state: string; targetUrl: string | null; createdAt: string }[];
+  linkedIssues: { number: number; title: string; state: 'open' | 'closed'; labels: string[]; repo: string }[];
+  forcePushes: { sha: string; at: string }[];
 }
+
+export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean }
 
 export interface WorldRepo {
   id: number;
@@ -57,6 +62,9 @@ export interface WorldRepo {
   defaultBranch: string;
   files: Map<string, string>;
   prs: WorldPr[];
+  protection: (WorldRequirements & { branch: string }) | null;
+  rulesets: (WorldRequirements & { name: string; branch: string })[];
+  protectionHidden: boolean;
 }
 
 export interface World {
@@ -72,6 +80,13 @@ export interface World {
   /** The PR whose head is this commit sha or branch name. */
   prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
 }
+
+const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean; codeOwnerReview?: boolean }): WorldRequirements => ({
+  requiredChecks: [...(r.requiredChecks ?? [])],
+  requiredApprovals: r.requiredApprovals ?? 0,
+  threadResolution: r.threadResolution ?? false,
+  codeOwnerReview: r.codeOwnerReview ?? false,
+});
 
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
 
@@ -140,7 +155,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
           ...(f.previousFilename === undefined ? {} : { previousFilename: f.previousFilename }),
           sha: sha1(`${fullName}:${p.number}:${f.filename}`),
         })),
-        reviews: (p.reviews ?? []).map((v) => ({ id: v.id ?? nextId++, user: v.user, state: v.state, body: v.body ?? '', submittedAt: v.submittedAt })),
+        reviews: (p.reviews ?? []).map((v) => ({ id: v.id ?? nextId++, user: v.user, state: v.state, body: v.body ?? '', submittedAt: v.submittedAt, commitSha: v.commitSha ?? null })),
         reviewComments: (p.reviewComments ?? []).map((c) => ({
           id: c.id,
           ...(c.reviewId === undefined ? {} : { reviewId: c.reviewId }),
@@ -163,6 +178,9 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
           completedAt: c.completedAt ?? null,
           app: c.app ?? 'github-actions',
         })),
+        statuses: (p.statuses ?? []).map((c) => ({ id: nextId++, context: c.context, state: c.state, targetUrl: c.targetUrl ?? null, createdAt: c.createdAt })),
+        linkedIssues: (p.linkedIssues ?? []).map((i) => ({ number: i.number, title: i.title, state: i.state ?? 'open', labels: i.labels ?? [], repo: i.repo ?? fullName })),
+        forcePushes: (p.forcePushes ?? []).map((f) => ({ sha: f.sha, at: f.at })),
       };
     });
     return {
@@ -177,6 +195,9 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
       defaultBranch,
       files: new Map(Object.entries(r.files ?? {})),
       prs,
+      protection: r.branchProtection === undefined ? null : { branch: r.branchProtection.branch ?? defaultBranch, ...requirements(r.branchProtection) },
+      rulesets: (r.rulesets ?? []).map((x) => ({ name: x.name, branch: x.branch ?? defaultBranch, ...requirements(x) })),
+      protectionHidden: r.protectionHidden ?? false,
     };
   });
 

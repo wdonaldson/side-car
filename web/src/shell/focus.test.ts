@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { currentOpener, focusableIn, trapTarget } from "./focus.js";
+import { currentOpener, focusableIn, manageTabOrder, trapTarget } from "./focus.js";
 
 function build(html: string): HTMLElement {
   const root = document.createElement("div");
@@ -120,5 +120,55 @@ describe("currentOpener", () => {
     press(root.querySelector("#k1") as Element);
     root.querySelector("#k1")?.remove();
     expect(currentOpener()).toBe(document.body);
+  });
+});
+
+describe("manageTabOrder", () => {
+  const tick = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+  it("gives links, buttons and summaries an explicit tab stop, so Safari's Tab reaches them", () => {
+    const root = build(
+      '<a id="m1" href="#x">a</a><button id="m2">b</button><details><summary id="m3">s</summary></details><a id="m4">no href</a><button id="m5" disabled>d</button><button id="m6" tabindex="-1">roving</button><div id="m7" role="button">custom</div><p id="m8">text</p>',
+    );
+    const stop = manageTabOrder(root);
+    const tab = (id: string) => root.querySelector(`#${id}`)?.getAttribute("tabindex") ?? null;
+    expect(["m1", "m2", "m3"].map(tab)).toEqual(["0", "0", "0"]);
+    // Not a control, disabled, or already managed (a roving tabindex of -1 stays out of the tab order).
+    expect(["m4", "m5", "m6", "m8"].map(tab)).toEqual([null, null, "-1", null]);
+    expect(tab("m7")).toBe("0");
+    stop();
+  });
+
+  it("covers controls added later, including whole subtrees, until it is stopped", async () => {
+    const root = build("<div id=\"host\"></div>");
+    const stop = manageTabOrder(root);
+    const host = root.querySelector("#host") as HTMLElement;
+    host.innerHTML = '<section><button id="n1">a</button><a id="n2" href="#y">b</a></section>';
+    await tick();
+    expect(host.querySelector("#n1")?.getAttribute("tabindex")).toBe("0");
+    expect(host.querySelector("#n2")?.getAttribute("tabindex")).toBe("0");
+    stop();
+    host.insertAdjacentHTML("beforeend", '<button id="n3">c</button>');
+    await tick();
+    expect(host.querySelector("#n3")?.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("covers a button enabled later and a link given its href later", async () => {
+    const root = build('<button id="p1" disabled>a</button><a id="p2">b</a>');
+    const stop = manageTabOrder(root);
+    root.querySelector("#p1")?.removeAttribute("disabled");
+    root.querySelector("#p2")?.setAttribute("href", "#q");
+    await tick();
+    expect(root.querySelector("#p1")?.getAttribute("tabindex")).toBe("0");
+    expect(root.querySelector("#p2")?.getAttribute("tabindex")).toBe("0");
+    stop();
+  });
+
+  it("does not change what focusableIn lists, so the sheet's trap order is the same", () => {
+    const root = build('<button id="o1">1</button><a id="o2" href="#z">2</a><input id="o3" />');
+    const before = focusableIn(root).map((e) => e.id);
+    const stop = manageTabOrder(root);
+    expect(focusableIn(root).map((e) => e.id)).toEqual(before);
+    stop();
   });
 });
