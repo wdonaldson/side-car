@@ -394,7 +394,7 @@ export interface ServiceDeps {
    * once the database is open: `bin/service.ts` passes `serviceCompose`. With no database yet (a first run before the launcher has
    * migrated one, a test) the service mounts none of it.
    */
-  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => Pick<AppOptions, 'sync' | 'live' | 'directory'>;
+  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => Pick<AppOptions, 'sync' | 'live' | 'directory' | 'sources' | 'credentials'>;
 }
 
 export interface ServiceHandle {
@@ -418,7 +418,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   try {
     if (deps.compose !== undefined && existsSync(join(deps.dataDir, 'review-queue.db'))) {
       ({ db } = await openStorage({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '', now: deps.now, migrate: false, logs: deps.logs }));
-      parts = deps.compose({ db, ulid: createUlids({ now: deps.now }), principal: { id: readPrincipalId(db), kind: 'local' } });
+      parts = deps.compose({ db, ulid: createUlids({ now: deps.now }), principal: { id: readPrincipalId(db), kind: 'local' }, dataDir: deps.dataDir, logs: deps.logs });
     }
   } catch (e) {
     db?.close();
@@ -435,6 +435,8 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
       ...(parts?.sync === undefined ? {} : { sync: parts.sync }),
       ...(parts?.live === undefined ? {} : { live: parts.live }),
       ...(parts?.directory === undefined ? {} : { directory: parts.directory }),
+      ...(parts?.sources === undefined ? {} : { sources: parts.sources }),
+      ...(parts?.credentials === undefined ? {} : { credentials: parts.credentials }),
     });
     await app.listen({ host: LOOPBACK_HOST, port: deps.port });
   } catch (e) {
