@@ -20,7 +20,7 @@ createRoot(root).render(
   <StrictMode>
     <Shell screens={SCREENS} settingsPanels={(api) => (
       <>
-        <CredentialsPanel api={api} changes={changes} />
+        <CredentialsPanel api={api} changes={changes} live={browserLive} />
         <SourcesPanel api={api} changes={changes} />
         <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />

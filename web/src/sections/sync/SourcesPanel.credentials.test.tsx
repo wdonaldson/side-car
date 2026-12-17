@@ -2,10 +2,11 @@
 import './test-setup.js';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { CredentialView } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { CredentialsPanel, createChanges, fakeCredentialsApi, FIXTURE_NOW } from '../credentials/index.js';
+import { ADO_KEYCHAIN, CredentialsPanel, GITHUB_FILE, createChanges, fakeCredentialsApi, FIXTURE_NOW } from '../credentials/index.js';
 import { SourcesPanel } from './SourcesPanel.js';
-import { fakeSourcesApi } from './sources-fixtures.js';
+import { ADO_SOURCE, GITHUB_SOURCE, fakeSourcesApi } from './sources-fixtures.js';
 
 // F12 T017: the Credentials and Sources panels rendered together, with one service behind them, as the first-run path goes:
 // add a credential, then connect the source below it, and the reverse with the add form already open. Neither may need a reload.
@@ -86,5 +87,66 @@ describe('the Credentials and Sources panels', () => {
     await user.click(sourcesPanel().getByRole('button', { name: 'Remove ghe.contoso.test' }));
     await user.click(await sourcesPanel().findByRole('button', { name: 'Remove ghe.contoso.test and its cached data' }));
     expect(await credentialsPanel().findByText(/add this source in Sources/)).toBeInTheDocument();
+  });
+});
+
+// F12 T035 (AC-F12-4.1, AC-F12-4.2): the warnings a credential carries show on the card of the source it is kept for.
+describe('credential warnings on the source card', () => {
+  const OPEN: CredentialView = { ...GITHUB_FILE, status: { ...GITHUB_FILE.status, permsWarning: 'world-readable' as const, permsMode: '0644' } };
+  const cards = (credentials: CredentialView[]) => {
+    const sources = fakeSourcesApi({ sources: [GITHUB_SOURCE, ADO_SOURCE] });
+    const creds = fakeCredentialsApi({ credentials });
+    const api = { ...sources, ...creds, sources: sources.sources, credentials: creds.credentials };
+    const changes = createChanges();
+    render(
+      <>
+        <CredentialsPanel api={api} now={() => FIXTURE_NOW} changes={changes} />
+        <SourcesPanel api={api} now={() => FIXTURE_NOW} changes={changes} />
+      </>,
+    );
+  };
+
+  it('names a readable token file on its own source and not on another, never with a path', async () => {
+    cards([OPEN]);
+    const github = within(await sourcesPanel().findByRole('listitem', { name: 'github.com' }));
+    const warning = await github.findByText(/The file behind Contoso token file can be read by anyone on this computer \(mode 0644\)/);
+    expect(warning).toBeInTheDocument();
+    expect(warning.textContent).not.toContain('/home/');
+    expect(within(sourcesPanel().getByRole('listitem', { name: 'contoso' })).queryByRole('list', { name: /Credential warnings/ })).toBeNull();
+  });
+
+  it('says a token ends soon, or has ended, and a distant date says nothing', async () => {
+    cards([
+      { ...ADO_KEYCHAIN, scopeRef: 'ado:dev.azure.com/contoso', expiresAt: FIXTURE_NOW + 6 * 86_400_000 },
+      { ...GITHUB_FILE, expiresAt: FIXTURE_NOW - 86_400_000 },
+    ]);
+    const ado = within(await sourcesPanel().findByRole('listitem', { name: 'contoso' }));
+    expect(await ado.findByText(/Fabrikam keychain item: Expires in 6 days/)).toBeInTheDocument();
+    const github = within(sourcesPanel().getByRole('listitem', { name: 'github.com' }));
+    expect(await github.findByText(/Contoso token file: Expired on 2026-12-16/)).toBeInTheDocument();
+  });
+
+  it('shows no warning for a credential that is fine', async () => {
+    cards([{ ...GITHUB_FILE, expiresAt: FIXTURE_NOW + 90 * 86_400_000 }]);
+    const github = within(await sourcesPanel().findByRole('listitem', { name: 'github.com' }));
+    expect(await github.findByText(/Signed in as/)).toBeInTheDocument();
+    expect(github.queryByRole('list', { name: /Credential warnings/ })).toBeNull();
+  });
+
+  it('takes the person to the credential, which gets focus', async () => {
+    const user = userEvent.setup();
+    cards([OPEN]);
+    const github = within(await sourcesPanel().findByRole('listitem', { name: 'github.com' }));
+    const row = await credentialsPanel().findByRole('listitem', { name: 'Contoso token file' });
+    row.scrollIntoView = () => undefined;
+    await user.click(await github.findByRole('button', { name: 'Show it in Credentials' }));
+    expect(row).toHaveFocus();
+  });
+
+  it('keeps the sources when the credentials cannot be read', async () => {
+    const sources = fakeSourcesApi({ sources: [GITHUB_SOURCE] });
+    render(<SourcesPanel api={{ ...sources, credentials: () => Promise.reject(new Error('down')) }} now={() => FIXTURE_NOW} />);
+    const github = within(await sourcesPanel().findByRole('listitem', { name: 'github.com' }));
+    expect(github.queryByRole('list', { name: /Credential warnings/ })).toBeNull();
   });
 });
