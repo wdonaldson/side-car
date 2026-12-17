@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/sync/app/cycle.ts",
+   "line": 197,
+   "severity": "high",
+   "title": "A full-refresh cycle misses PRs closed or merged since the last cycle, then moves the cursor past them",
+   "why": "When a full refresh is due, the cycle passes `undefined` as the cursor. With no cursor, the connectors list only open PRs. A PR that was merged or closed between the previous cycle and this one is therefore not listed. When the cycle finishes cleanly, `cursorAt = Math.max(row.cursorAt, newest)` (line 254) moves the cursor past those closures, so no later incremental search finds them. Every Nth cycle, PRs that closed in the previous interval stay open in the cache and their merge or close events are never derived. Before this change, the cycle ran without a cursor only on the first sync, when nothing was cached yet, so this path never mattered.",
+   "evidence": "cycle.ts:197 calls `listFetches(..., due ? undefined : since, ...)`. github/search.ts:179 says \"One `pr.updated` hint per PR changed since `since` (any state), or per open PR when there is no cursor\", and line 189 uses `since === undefined ? 'is:open' : 'updated:>=\u2026'`. ado/search.ts:159 has `if (since === undefined) continue;`, which skips the closed-PR query. cycle.ts:254 is `cursorAt = Math.max(row?.cursorAt ?? 0, newest) || startedAt`. The new tests check only request counts and never close a PR between cycles."
+  },
+  {
+   "file": "server/src/sections/sync/app/cycle.ts",
+   "line": 330,
+   "severity": "medium",
+   "title": "A repo included again is listed for open PRs only, so PRs merged or closed while it was excluded stay open in the cache",
+   "why": "For a repo whose exclusion was lifted, `hints(readInFull, undefined)` asks for its open PRs with no cursor. Any PR in that repo that was merged or closed while the repo was excluded is not returned. Its last cached state was open, and that change is older than the cursor, so the incremental search will not find it either. T051 states this exact case as the problem to fix (\"a PR that changed while its repo was excluded stays out of date after the repo is included again\"), but it is only fixed for PRs that are still open.",
+   "evidence": "cycle.ts:330: `if (readInFull.length > 0 && since !== undefined) await hints(readInFull, undefined);`. The connectors list only open PRs when there is no cursor (github/search.ts:189, ado/search.ts:159). The test 'reads a repo that was excluded and is included again' only checks that web-app requests were made."
+  },
+  {
+   "file": "specs/001-sources-and-sync/tasks.md",
+   "line": 225,
+   "severity": "low",
+   "title": "The task line still asks for re-reading only PRs that differ, but the code and test re-read every open PR",
+   "why": "The updated T051 entry still says \"re-read the ones that differ\". The same entry's Done note says the cycle \"reads them all\", and the test requires a full refresh to make as many detail reads as the first sync. The task now contradicts itself, and the extra rate cost this decision brings is not recorded anywhere as a decision.",
+   "evidence": "tasks.md:225 contains both \"list the open PRs ... and re-read the ones that differ\" and \"it lists the open PRs without the cursor and reads them all\". sync-poll.test.ts: `expect(fourth.reads).toBe(first.reads)`."
+  }
+ ],
+ "summary": "The every-Nth-cycle and re-included-repo refresh only lists open PRs with no cursor, yet the cycle still moves the cursor forward, so PRs closed or merged just before a full refresh, or while their repo was excluded, are never re-read and stay open in the cache."
+}

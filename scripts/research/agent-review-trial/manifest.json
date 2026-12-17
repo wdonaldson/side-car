@@ -1,0 +1,142 @@
+[
+ {
+  "pr": 574,
+  "cls": "defect",
+  "title": "Shared proxy and CA dispatcher; GHES proven equal to github.com (#145)",
+  "base": "59ef6bcf60962ec9bc14f8ec1cf69362658abf27",
+  "head": "f4704350ec502a7fd25faacefd0657e6156cf0e0"
+ },
+ {
+  "pr": 575,
+  "cls": "defect",
+  "title": "F12 T013: SourceCredentials and the credential wait (#521)",
+  "base": "1b8241beebfb925cb4b1ad372b53a88f27228ced",
+  "head": "f4e61121c93687a3a56f9fc926c215b080112d33"
+ },
+ {
+  "pr": 186,
+  "cls": "defect",
+  "title": "UI primitives and Storybook (#148)",
+  "base": "1a9b1bfae7281465d3aaa7d288a108ce8316a9a1",
+  "head": "bd43afec6faa0ae63a18ade7b8225169dd165f31"
+ },
+ {
+  "pr": 337,
+  "cls": "defect",
+  "title": "Toast: Undo for reversible actions (#278)",
+  "base": "63d2d27adcf0ae0296494607e4ae815e238437d7",
+  "head": "8de88a11c0fcc2fc08e301c3f98d96e567e9b1fe"
+ },
+ {
+  "pr": 343,
+  "cls": "defect",
+  "title": "Say what dev.ts is, not both roots, task T078 (#334)",
+  "base": "8385ea58c319cbc1699943f30dccacb176237e44",
+  "head": "7e5f6ad3e6d0fd03dacbb2fa55a2afe267eae779"
+ },
+ {
+  "pr": 401,
+  "cls": "defect",
+  "title": "F00: converge round 4, tick T081 (#101)",
+  "base": "ecef94f100de5b6ea30afde0881585b8b445ad44",
+  "head": "2f242d36bc8963b3eb58e7a3ccd51d0bdf228fca"
+ },
+ {
+  "pr": 447,
+  "cls": "defect",
+  "title": "F01: converge the Identity story, task T047 (#2)",
+  "base": "451acbdb39ad5c3b0b34d3f6f6374e057b8f40d0",
+  "head": "7aa5301082ced7c373e5f1039830cec3ffa25c90"
+ },
+ {
+  "pr": 296,
+  "cls": "defect",
+  "title": "Sources service, scope tree and Sources routes (#234)",
+  "base": "f63e62c37cc665fbfd2b4767aa10dd987f86f1c0",
+  "head": "3b67b8852800e64bde9ab73c701b74af1b702a3c"
+ },
+ {
+  "pr": 565,
+  "cls": "control",
+  "title": "Full refresh: every Nth cycle, and when a repo is included again (#550)",
+  "base": "632c5f9ff5bf31f90fd823520386c62dd62c8729",
+  "head": "0714306ad54cbfde478066b17d59b7d48617ee8b"
+ },
+ {
+  "pr": 570,
+  "cls": "control",
+  "title": "Dev server: say the directory changed when a source is added (#563)",
+  "base": "632c5f9ff5bf31f90fd823520386c62dd62c8729",
+  "head": "0ce3f604fd8e186a9f808c1b50208217c2b6adb7"
+ },
+ {
+  "pr": 501,
+  "cls": "control",
+  "title": "Back restores the queue's list scroll and details after Settings (#124)",
+  "base": "674abb7b44b543c431c2b781a3bbc93bfc31e4be",
+  "head": "2c3fdce310d1020ce239c00ceae7c55b16fc432b"
+ },
+ {
+  "pr": 461,
+  "cls": "control",
+  "title": "check:skills: a gitignored path counts as generated (#460)",
+  "base": "02cd1e2aac62a5a843089db2d7ecbe335c62ccf1",
+  "head": "a9bc9284e11d6c4bf409c42926806c7608960c89"
+ },
+ {
+  "pr": 419,
+  "cls": "control",
+  "title": "Mark the data stale, with its age and why, when the platform cannot be reached (#242)",
+  "base": "748086566d416a9e14b40d8162956d0454305c3e",
+  "head": "61a72e9e2ebd3ba11d7f63c3cf71665b806bb1fe"
+ },
+ {
+  "pr": 541,
+  "cls": "control",
+  "title": "F17: the safety floors (#466)",
+  "base": "410a060d99f6a9b5fe478c30edeac3ca37af6fa6",
+  "head": "64fcd686d60ea720744b2afdfc22089634483b1e"
+ },
+ {
+  "pr": 558,
+  "cls": "control",
+  "title": "F12 T009: git access builders (#517)",
+  "base": "b2a287d73dbe8c08d7d34824b876fddf5f1b51a0",
+  "head": "b31abbd9192ea9550a32515ba55bc8158b4811b4"
+ },
+ {
+  "pr": 546,
+  "cls": "control",
+  "title": "F12 T004: one spawn point for credential tools (#512)",
+  "base": "5a7901f18990e4e4c5e857a0e25db20e537b73bc",
+  "head": "8b9751d1a41e7d6639a95af34869e98451ce8837"
+ },
+ {
+  "pr": 568,
+  "cls": "control",
+  "title": "Facts section scaffold and file kinds (#473)",
+  "base": "e5ee3013e6ba65d3742269fe8dbe992899dd1bb7",
+  "head": "d4d08b3e7dada81ee36057986c38391c9ff62867"
+ },
+ {
+  "pr": 340,
+  "cls": "control",
+  "title": "Route-table run, and the drawer's reduced-motion fix (#126)",
+  "base": "63d2d27adcf0ae0296494607e4ae815e238437d7",
+  "head": "ea09c2b5e6c22daf00331b4a3377415ee97b1bad"
+ },
+ {
+  "pr": 330,
+  "cls": "control",
+  "title": "The shell registers sections' screens (#319)",
+  "base": "fe0d26da3fc0a1849f1b63612c5481029d768640",
+  "head": "7612df289ff7ef917e2cc64e229b819c3bf7efc2"
+ },
+ {
+  "pr": 437,
+  "cls": "control",
+  "title": "Every list and panel says what is wrong with a source and what to do (#128)",
+  "base": "fd0bd408988767a98eb2cb3a642378d61cee658d",
+  "head": "9f8f430aaf3bc5d4c16743767aca2f9a0b978f5c"
+ }
+]
