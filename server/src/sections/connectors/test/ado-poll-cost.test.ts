@@ -14,6 +14,8 @@ import { THREAD_MAX_AGE_MS } from '../adapters/ado/search.js';
 
 const TOMAS = 'mock-ado-pat-tomas';
 const FIVE = 5 * 60_000;
+/** Less than a quarter of the age window: no PR's turn can come, whatever its key, so only what the list shows moving is read. */
+const SOON = 3 * 60_000;
 const T0 = Date.parse('2026-03-02T10:00:00Z');
 const open: MockAdo[] = [];
 afterEach(async () => {
@@ -64,8 +66,7 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
     expect(t.asked('/threads')).toBeGreaterThan(0);
 
     t.mock.requestLog.clear();
-    // No PR's turn comes before a quarter of the age window (3.75 minutes), so a poll three minutes later reads none.
-    t.clock.t += 3 * 60_000;
+    t.clock.t += SOON;
     const since = T0 - FIVE;
     const second = await t.poll(t.kept, scopes, since);
     expect(t.asked('/threads')).toBe(0);
@@ -79,7 +80,7 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
     await t.poll(t.kept, scopes);
     const pr = prOf(t.mock, 2001);
     pr.iterations.push({ ...pr.iterations.at(-1), id: pr.iterations.length + 1, createdDate: '2026-03-02T10:02:00Z', reason: 'push', sourceCommit: 'abcdef0123456789abcdef0123456789abcdef01' });
-    t.clock.t += FIVE;
+    t.clock.t += SOON;
     t.mock.requestLog.clear();
     const since = T0 - FIVE;
     const pushed = await t.poll(t.kept, scopes, since);
@@ -90,7 +91,7 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
 
     prOf(t.mock, 2002).reviewers.push({ identity: 'sofia-alvarez', vote: 10, isRequired: false });
     prOf(t.mock, 2003).labels.push('needs-docs');
-    t.clock.t += FIVE;
+    t.clock.t += SOON;
     t.mock.requestLog.clear();
     const moved = await t.poll(t.kept, scopes, since);
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2002/threads' })).toBe(1);
@@ -125,7 +126,7 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
     const t = await start(scenario());
     const scopes = [t.scope(BP)];
     const first = await t.poll(t.kept, scopes);
-    t.clock.t += FIVE;
+    t.clock.t += SOON;
     t.mock.requestLog.clear();
     const second = await t.poll(t.kept, scopes, T0 - FIVE);
     expect(t.asked('/threads')).toBe(0);
