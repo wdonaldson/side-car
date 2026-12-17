@@ -1,11 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PORT } from '@prdash/shared';
-import { connectors, engines } from '../registrations.js';
+import { connectors, engines, settingKeys } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
 import { EXIT_DATABASE_VERSION, isDatabaseVersionError } from '../sections/service/version-guard.js';
 import { startService } from '../sections/service/process.js';
+import { serviceCompose } from '../service-handlers.js';
 import { APP_VERSION } from '../version.js';
 
 // The prdash-service PM2 app (ADR-0008): the local HTTP service. It writes `run/service.json` (port, launch token,
@@ -24,6 +25,7 @@ try {
     logs: rotating.factory,
     about: { sources: connectors.list(), engines: engines.list() },
     appVersion: APP_VERSION,
+    compose: serviceCompose({ settingKeys, now: Date.now }),
   });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;

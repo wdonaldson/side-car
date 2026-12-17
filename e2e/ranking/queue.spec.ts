@@ -119,7 +119,7 @@ test.describe('Full queue: the ranked list', () => {
     await expect(page.getByRole('article').getByRole('heading', { name: mine ?? '', exact: true })).toBeVisible();
   });
 
-  test('j and k move the selection and Enter opens it; the keys are ignored in a text field', async ({ page }) => {
+  test('@AC-F02-1.2 @AC-F02-4.2 j and k move the selection and Enter opens it; the keys are ignored in a text field', async ({ page }) => {
     test.skip(MODE(page) === 'narrow', 'a phone has no selection beside the list');
     await open(page);
     await expect(cards(page).first()).toBeVisible();
@@ -133,6 +133,60 @@ test.describe('Full queue: the ranked list', () => {
     await expect.poll(() => here(page)).toMatch(/sel=/);
     await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('jjj');
     await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+test.describe('Full queue: the key table', () => {
+  const idle = async (page: Page) => {
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+  };
+
+  test('@AC-F02-4.2 the footer says what each key does, and the ones that need later features are disabled with the reason', async ({ page }) => {
+    test.skip(MODE(page) === 'narrow', 'a phone has no footer hints');
+    await open(page);
+    const foot = page.getByRole('contentinfo', { name: 'Keyboard hints' }).or(page.locator('footer[aria-label="Keyboard hints"]'));
+    await expect(foot).toContainText('Next PR');
+    for (const [key, reason] of [['a', 'arrives with reviewing'], ['r', 'arrives with reviewing'], ['s', 'arrives with snoozing'], ['x', 'arrives with bulk actions'], ['g', 'arrives with grouping']] as const) {
+      const hint = foot.locator('[data-disabled]').filter({ has: page.locator('kbd', { hasText: new RegExp(`^${key}$`) }) });
+      await expect(hint, key).toContainText(`(${reason})`);
+    }
+    await fits(page);
+  });
+
+  test('@AC-F02-4.2 the ? list names every key, with the reason on the disabled ones', async ({ page }) => {
+    await idle(page);
+    await page.keyboard.press('?');
+    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(sheet).toBeVisible();
+    for (const text of ['Next and previous card', 'Open the selected PR', 'Next PR', 'Go to Focus', 'Go to Team health', 'Approve', 'Request changes', 'Snooze', 'Select', 'Group by']) await expect(sheet).toContainText(text);
+    await expect(sheet).toContainText('(arrives with reviewing)');
+    await page.keyboard.press('Escape');
+  });
+
+  test('@AC-F02-4.2 a key whose feature has not arrived does nothing: no selection, no change of address', async ({ page }) => {
+    await idle(page);
+    const before = await here(page);
+    for (const key of ['a', 'r', 's', 'x', 'g']) await page.keyboard.press(key);
+    expect(await here(page)).toBe(before);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(cards(page).locator('xpath=self::*[@aria-selected="true"]')).toHaveCount(0);
+  });
+
+  test('@AC-F02-4.2 f goes to Focus, h to Team health, and neither works while typing in the search', async ({ page }) => {
+    await idle(page);
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('fh');
+    expect(await here(page)).toContain('tab=queue');
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('');
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('h');
+    await expect(page.getByRole('heading', { level: 1, name: 'Team health' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('f');
+    await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
   });
 });
 
