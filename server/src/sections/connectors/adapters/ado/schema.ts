@@ -155,13 +155,17 @@ export const PolicyList = list(
     settings: Type.Object({ requiredReviewerIds: Type.Optional(Type.Array(Str)), filenamePatterns: Type.Optional(Type.Array(Type.String())) }),
   }),
 );
+/** The identities a descriptor lookup answers: an entry the service does not know is `null`, not an error. */
 export const IdentityList = list(
-  Type.Object({
-    id: Str,
-    providerDisplayName: Type.Optional(Type.String()),
-    isContainer: Type.Optional(Type.Boolean()),
-    properties: Type.Optional(Type.Object({ Account: Type.Optional(Type.Object({ $value: Type.Optional(Type.String()) })) })),
-  }),
+  Type.Union([
+    Type.Null(),
+    Type.Object({
+      id: Str,
+      providerDisplayName: Type.Optional(Type.String()),
+      isContainer: Type.Optional(Type.Boolean()),
+      properties: Type.Optional(Type.Object({ Account: Type.Optional(Type.Object({ $value: Type.Optional(Type.String()) })) })),
+    }),
+  ]),
 );
 
 /** Returns `value` as its schema's type, or throws `unsupported` naming the paths that do not fit (never the values). */

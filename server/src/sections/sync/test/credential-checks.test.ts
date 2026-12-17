@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryCheck, identityFailed, identityInconclusive, gitSkipped, identityRateLimited, resultOf, scopesCheck } from '../domain/credential-checks.js';
+import { accessCheck, expiryCheck, identityFailed, identityInconclusive, gitSkipped, identityRateLimited, resultOf, safeName, scopesCheck, ssoOrgOf } from '../domain/credential-checks.js';
 
 // F12 T016 (AC-F12-2.1): the words of each check and the one result they add up to. A fixed clock; no platform text anywhere.
 
@@ -56,5 +56,39 @@ describe('answers that say nothing about the credential', () => {
 describe('git, when it could not be tried', () => {
   it('is marked skipped: not a pass and not a failure', () => {
     expect(gitSkipped('No repository has been found to read with git yet.')).toEqual({ id: 'git', ok: true, phrase: 'No repository has been found to read with git yet.', skipped: true });
+  });
+});
+
+describe('the four failure words (AC-F12-2.1)', () => {
+  it('each says what is wrong and what to do, in the server\'s own words', () => {
+    expect(identityFailed('rejected')).toEqual({ id: 'identity', ok: false, phrase: 'The platform rejected this credential.', action: 'Renew the token, update where it is kept, then Test again.' });
+    expect(identityFailed('no-access')).toMatchObject({ phrase: 'This credential is not allowed to read here.' });
+    expect(identityFailed('unreachable')).toMatchObject({ phrase: 'The platform could not be reached.', action: 'Check the network and the address, then Test again.' });
+    expect(identityFailed('sso-required')).toMatchObject({ phrase: 'The organisation requires single sign-on for this token.' });
+  });
+  it('names the organisation single sign-on is needed for, when the platform\'s address says which', () => {
+    expect(ssoOrgOf('x needs single sign-on. Authorize this token for the organisation at http://localhost:1/orgs/contoso/sso?authorization_request=a, then sync again.')).toBe('contoso');
+    expect(ssoOrgOf('needs single sign-on.')).toBeUndefined();
+    expect(identityFailed('sso-required', undefined, undefined, 'contoso')).toMatchObject({ phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' });
+  });
+});
+
+describe('access', () => {
+  it('is silent when everything discovery found could be read', () => {
+    expect(accessCheck([{ name: 'contoso', access: 'ok' }])).toBeUndefined();
+    expect(accessCheck([])).toBeUndefined();
+  });
+  it('names the organisations that need single sign-on, said before what is unreadable, and caps the list', () => {
+    expect(accessCheck([{ name: 'acme', access: 'no-access' }, { name: 'contoso', access: 'sso-required' }])).toEqual({ result: 'sso-required', check: { id: 'access', ok: false, phrase: 'The organisation contoso requires single sign-on for this token.', action: 'Authorise the token for contoso in your account settings, then Test again.' } });
+    const many = accessCheck(['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, access: 'sso-required' as const })));
+    expect(many?.check.phrase).toBe('The organisations a, b, c and 2 more require single sign-on for this token.');
+  });
+  it('names the repositories or organisations the credential cannot read', () => {
+    expect(accessCheck([{ name: 'contoso/legacy-api', access: 'no-access' }])).toEqual({ result: 'no-access', check: { id: 'access', ok: false, phrase: 'This credential cannot read contoso/legacy-api.', action: 'Ask for access to it, or exclude it from this source, then Test again.' } });
+    expect(accessCheck([{ name: 'a/x', access: 'no-access' }, { name: 'a/y', access: 'no-access' }])?.check.action).toBe('Ask for access to them, or exclude them from this source, then Test again.');
+  });
+  it('keeps a platform-supplied name to plain characters', () => {
+    expect(safeName('contoso\n<script>')).toBe('contososcript');
+    expect(safeName('x'.repeat(200))).toHaveLength(80);
   });
 });
