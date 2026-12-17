@@ -6,6 +6,9 @@ import { groupRow, identityRow } from '../domain/source-identity.js';
 /** The teams a credential belongs to change slowly and cost a call per team, so they are listed this often; the identity, which is cheap, every cycle. */
 export const GROUPS_REFRESH_MS = 60 * 60_000;
 
+/** Source ids of the platforms that say when a token ends, so no date means none (GitHub: `gh:`). Azure DevOps (`ado:`) never says. */
+const REPORTS_EXPIRY = ['gh:'];
+
 export interface IdentityCaptureDeps {
   stores: { identities: SourceIdentityStore };
   now: () => number;
@@ -44,14 +47,21 @@ export function createIdentityCapture(deps: IdentityCaptureDeps): IdentityCaptur
   const groupsAt = new Map<string, number>();
   const codeOf = (e: unknown): string => (typeof e === 'object' && e !== null && 'code' in e && typeof (e as { code: unknown }).code === 'string' ? (e as { code: string }).code : 'unknown');
 
-  /** Records the platform's expiry on the source's API credential when it differs from what is kept. A failure is logged and never stops the cycle. */
+  /**
+   * Keeps the credential's expiry in step with what the platform says (F12 T036). A date the platform gives is recorded when it
+   * differs. On a platform that reports expiry (GitHub), a good identity read with no date means the token does not expire, so a date
+   * kept from an earlier token is cleared: the user replaced the token in the same file. Azure DevOps never reports one, so its
+   * absence says nothing and the date the user recorded stands. A failure is logged and never stops the cycle.
+   */
   const noteExpiry = async (sourceId: string, expiresAt: number | undefined): Promise<void> => {
-    if (deps.credentials === undefined || expiresAt === undefined) return;
+    if (deps.credentials === undefined) return;
+    if (expiresAt === undefined && !REPORTS_EXPIRY.some((prefix) => sourceId.startsWith(prefix))) return;
     try {
       const credential = await deps.credentials.find(sourceId, 'api');
       if (credential === undefined) return;
-      if ((await deps.credentials.status(credential.id))?.expiresAt === expiresAt) return;
-      await deps.credentials.recordStatus(credential.id, { expiresAt });
+      const kept = (await deps.credentials.status(credential.id))?.expiresAt ?? undefined;
+      if (kept === expiresAt) return;
+      await deps.credentials.recordStatus(credential.id, { expiresAt: expiresAt ?? null });
     } catch (e) {
       log.warn('identity.expiry-failed', { sourceId, code: codeOf(e) });
     }

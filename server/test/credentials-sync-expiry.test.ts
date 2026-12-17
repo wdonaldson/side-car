@@ -83,15 +83,37 @@ describe('the platform expiry recorded by a sync cycle', () => {
     expect((await service.status(api?.id ?? ''))?.expiresAt).toBe(NOW + 10 * DAY);
   });
 
-  it('a platform that reports no date leaves the credential as it was, and a failing record never stops the cycle', async () => {
-    const quiet = createIdentityCapture({ stores: { identities: createSqliteSourceIdentityStore({ db }) }, credentials: service, now: () => NOW });
+  it('GitHub: a good read with no date clears a date kept from the token that was replaced, and the recorded date stands @AC-F12-4.2', async () => {
+    const capture = createIdentityCapture({ stores: { identities: createSqliteSourceIdentityStore({ db }) }, credentials: service, now: () => NOW });
     const reads = await cycleReads();
     const bare = { ...reads, getIdentity: async () => ({ ...(await reads.getIdentity()), tokenExpiresAt: undefined }) };
     const api = await service.find(sourceId, 'api');
-    await service.recordStatus(api?.id ?? '', { expiresAt: NOW + 30 * DAY });
-    expect((await quiet.run(src, bare as never)).identity).toBe('recorded');
-    expect((await service.status(api?.id ?? ''))?.expiresAt).toBe(NOW + 30 * DAY);
+    await service.recordStatus(api?.id ?? '', { expiresAt: NOW + 3 * DAY });
+    expect(await service.expiringCredentials(NOW)).toHaveLength(1);
+    expect((await capture.run(src, bare as never)).identity).toBe('recorded');
+    expect((await service.status(api?.id ?? ''))?.expiresAt).toBeNull();
+    expect(await service.expiringCredentials(NOW)).toEqual([]);
+    // Nothing changes when there is nothing kept: no write for a status that already has no date.
+    const writes: unknown[] = [];
+    const watched = { ...service, find: service.find, status: service.status, recordStatus: (id: string, patch: Parameters<CredentialsService['recordStatus']>[1]) => (writes.push(patch), service.recordStatus(id, patch)) };
+    await createIdentityCapture({ stores: { identities: createSqliteSourceIdentityStore({ db }) }, credentials: watched, now: () => NOW }).run(src, bare as never);
+    expect(writes).toEqual([]);
+  });
 
+  it('Azure DevOps never reports a date, so a read with none changes nothing and the date the user recorded stands', async () => {
+    const adoId = 'ado:dev.azure.com/contoso';
+    const adoSrc = { sourceId: adoId, baseUrl: 'https://dev.azure.com/contoso', edition: 'ado-services' } as SourceRef;
+    await createSqliteSourceStore({ db }).put({ id: adoId, ownerId: 'owner-1', platform: 'ado', baseUrl: adoSrc.baseUrl, edition: 'ado-services', displayName: 'contoso', addedAt: NOW, lastDiscoveredAt: NOW, access: 'ok' });
+    const { credential } = await service.create({ name: 'Fabrikam token file', scopeRef: adoId, purpose: 'api', kind: 'file', locator: join(dir, 'gh.token'), expiresAt: NOW + 20 * DAY });
+    await service.recordStatus(credential.id, { expiresAt: NOW + 5 * DAY });
+    const reads = { getIdentity: async () => ({ platformUserId: 'U_tomas', login: 'tomas', kind: 'person' as const }), listTeams: async function* () { /* none */ } };
+    const capture = createIdentityCapture({ stores: { identities: createSqliteSourceIdentityStore({ db }) }, credentials: service, now: () => NOW });
+    expect((await capture.run(adoSrc, reads as never)).identity).toBe('recorded');
+    expect((await service.status(credential.id))?.expiresAt).toBe(NOW + 5 * DAY);
+    expect((await service.find(adoId, 'api'))?.expiresAt).toBe(NOW + 20 * DAY);
+  });
+
+  it('a failing record never stops the cycle', async () => {
     const broken = createIdentityCapture({ stores: { identities: createSqliteSourceIdentityStore({ db }) }, credentials: { ...service, find: () => Promise.reject(new Error('down')) }, now: () => NOW });
     expect((await broken.run(src, await cycleReads())).identity).toBe('recorded');
   });
