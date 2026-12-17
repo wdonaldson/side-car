@@ -223,7 +223,7 @@ export function threadJson(c: Ctx, repo: WorldRepo, pr: WorldPr, t: WorldThread)
   const dates = t.comments.map((x) => x.publishedDate).sort();
   const at = t.line === null ? null : { line: t.line, offset: 1 };
   return {
-    pullRequestThreadContext: null,
+    pullRequestThreadContext: t.filePath === null ? null : { iterationContext: { firstComparingIteration: t.iteration ?? pr.iterations.at(-1)?.id ?? 1, secondComparingIteration: t.iteration ?? pr.iterations.at(-1)?.id ?? 1 }, changeTrackingId: 1, trackingCriteria: null },
     id: t.id,
     publishedDate: t.comments[0]?.publishedDate,
     lastUpdatedDate: dates.at(-1),
