@@ -149,7 +149,7 @@ describe('writing', () => {
 describe('the catalogue, the floors and the views', () => {
   it('lists the facts with what each is, and which are not available yet, and the twelve operators', async () => {
     const r = (await get('/criteria/facts')).body;
-    expect(r.facts.length).toBe(71);
+    expect(r.facts.length).toBe(75);
     expect(r.operators.map((o: any) => o.op)).toHaveLength(12);
     const f = r.facts.find((x: any) => x.id === 'size.linesChanged');
     expect(f).toMatchObject({ label: 'Changed lines', type: 'int', origin: 'platform' });
