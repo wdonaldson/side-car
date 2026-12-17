@@ -109,7 +109,7 @@ description: "Tasks for F02 Full queue and ranking"
 
 ## Phase 8: Polish
 
-- [ ] T033 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#326)
+- [ ] T033 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. **Partial** (`web/src/sections/ranking`, `server/src/sections/ranking` and `storage` tests, `specs/002-full-queue-and-ranking/ac-proof.json`): the server tests that titled their AC `[AC-F02-x.y]` are retagged `@AC-F02-x.y`, so `check:ac` now sees AC-F02-1.4, 2.3, 2.4 and 4.1's unit proofs; AC-F02-5.1's perf proof is declared (`e2e/perf/queue-screen.perf.ts`). Left, each when its task lands: AC-F02-2.2 (T007), 6.1 to 6.3 (T028 to T032), 7.1 and 7.3 (T023 to T025); SC-F02-1 is measured in the pilot, not in CI. (#326)
 - [ ] T034 Retake the walkthrough visuals in `docs/visuals/F02-full-queue-and-ranking/` with `scripts/shoot-visuals.sh`, and the History shots; the epic's Visuals table lists the History shots too (decision 12; the PO edits the epic). (#326)
 - [ ] T035 Update `docs/architecture.md` for `ranking`'s ports and the FTS index, and the section table for `activity` and `directory`. (#326)
 - [ ] T036 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#326)
