@@ -9,7 +9,7 @@ export interface SourceHandlerDeps {
 
 const STATUS: Record<SourceErrorCode, number> = {
   'unknown-platform': 400, 'unknown-edition': 400, 'bad-url': 400, 'already-added': 409, 'not-found': 404, 'no-connector': 501, 'no-credential': 409,
-  'credential-rejected': 422, 'no-access': 422, 'sso-required': 422, unreachable: 502, 'rate-limited': 429, unsupported: 422, 'nothing-found': 422,
+  'credential-rejected': 422, 'no-access': 422, 'sso-required': 422, unreachable: 502, 'rate-limited': 429, unsupported: 422, 'nothing-found': 422, 'key-clash': 409,
 };
 
 const nodeView = (n: ScopeNodeRow): ScopeNodeView => ({
