@@ -6,7 +6,7 @@ afterEach(() => {
   while (undo.length > 0) undo.pop()?.();
 });
 
-describe('Esc layers (AC-F18-2.4)', () => {
+describe('Esc layers @AC-F18-2.4', () => {
   it('has no layer by default, and the innermost layer is the one opened last', () => {
     expect(topEscLayer()).toBeUndefined();
     const outer = { onEscape: vi.fn() };

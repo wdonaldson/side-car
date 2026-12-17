@@ -1,34 +1,34 @@
-import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
-import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse } from '@prdash/shared';
-import { Button } from '../../ui/index.js';
-import { CardList } from '../../ui/index.js';
-import { EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
-import { useLayoutMode } from '../../ui/index.js';
-import { SplitView } from '../../ui/index.js';
-import { Tag } from '../../ui/index.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
+import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
 import { ago, formatDay, safeHref, SOURCE_NAME, stateName } from './format.js';
-import type { Place } from './routes.js';
+import { closedRange } from './history-range.js';
+import './history.css';
 
-const DAY = 86_400_000;
-const DAYS = ['7', '30', '90'] as const;
 
-/** The filters live in the address: `#tab=history&outcome=merged&source=ado&repo=...&days=30&q=billing&sel=<pr key>`. */
+/**
+ * The filters live in the address: `#tab=history&outcome=merged&source=ado&repo=...&days=30&q=billing&sel=<pr key>`. `days` is a
+ * preset (7, 30, 90) or `range`, which adds `from` and `to` as `YYYY-MM-DD` (T037, decision 15).
+ */
 interface Filters {
   outcome: string;
   source: string;
   repo: string;
   days: string;
+  from: string;
+  to: string;
   q: string;
 }
-const readFilters = (p: Place): Filters => ({ outcome: p.params['outcome'] ?? '', source: p.params['source'] ?? '', repo: p.params['repo'] ?? '', days: p.params['days'] ?? '', q: p.params['q'] ?? '' });
+const readFilters = (p: ScreenPlace): Filters => ({ outcome: p.params['outcome'] ?? '', source: p.params['source'] ?? '', repo: p.params['repo'] ?? '', days: p.params['days'] ?? '', from: p.params['from'] ?? '', to: p.params['to'] ?? '', q: p.params['q'] ?? '' });
 const isActive = (f: Filters): boolean => Object.values(f).some((v) => v !== '');
 
 function toQuery(f: Filters, now: number): HistoryQuery {
+  const range = closedRange(f, now);
   return {
     ...(f.outcome === 'merged' || f.outcome === 'closed' ? { outcome: f.outcome } : {}),
     ...(f.source === 'github' || f.source === 'ado' ? { source: f.source } : {}),
     ...(f.repo === '' ? {} : { repo: f.repo }),
-    ...((DAYS as readonly string[]).includes(f.days) ? { since: String(now - Number(f.days) * DAY) } : {}),
+    ...('error' in range ? {} : range),
     ...(f.q.trim() === '' ? {} : { q: f.q.trim() }),
     limit: '200',
   };
@@ -54,41 +54,42 @@ function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load<T>,
   return [state, () => setAttempt((n) => n + 1)];
 }
 
-export interface HistoryScreenProps {
-  api: ApiClient;
-  place: Place;
-  go: (place: Place, options?: { replace?: boolean }) => void;
-  back: () => void;
-  backTo: string | null;
-  titleRef: Ref<HTMLHeadingElement>;
-}
+const NOTHING: HistoryResponse = { entries: [], total: 0, repos: [], all: 0 };
 
 /**
  * History (F02 US7): closed PRs the user took part in through the app. A list with filters (outcome, source, repo, date,
  * title search) in the middle pane and the chosen PR, read-only, in the right pane: side by side on a desktop, a drawer
  * on a tablet, a page of its own on a phone. The data is read from `GET /history`; History never touches a platform.
  */
-export function HistoryScreen({ api, place, go, back, backTo, titleRef }: HistoryScreenProps) {
+export function HistoryScreen({ api, place, go, replace, back, backTo }: ScreenProps) {
   const mode = useLayoutMode();
   const filters = readFilters(place);
   const sel = place.params['sel'] ?? '';
   const [now] = useState(() => Date.now());
   const key = JSON.stringify(filters);
-  const [list, retry] = useLoad<HistoryResponse>(() => api.history(toQuery(filters, Date.now())), [api, key]);
-  // Choices for the repo filter come from the unfiltered answer, so they do not shrink while filtering.
-  const repos = list.state === 'ready' ? list.data.repos : [];
+  const rangeError = (() => {
+    const r = closedRange(filters, now);
+    return 'error' in r ? r.error : '';
+  })();
+  // A range that cannot be asked for (from after to, or not a date) asks for nothing: no request, and the list says why.
+  const [list, retry] = useLoad<HistoryResponse>(() => (rangeError === '' ? api.history(toQuery(filters, Date.now())) : Promise.resolve(NOTHING)), [api, key]);
+  // Choices for the repo filter come from the unfiltered answer, so they do not shrink while filtering (or while the range is wrong).
+  const lastRepos = useRef<string[]>([]);
+  if (list.state === 'ready' && rangeError === '') lastRepos.current = list.data.repos;
+  const repos = lastRepos.current;
 
   const withParams = useCallback(
-    (next: Partial<Filters> & { sel?: string }): Place => {
+    (next: Partial<Filters> & { sel?: string }): ScreenPlace => {
       const merged = { ...filters, sel, ...next };
       return { tab: 'history', params: Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== '')) };
     },
     [key, sel],
   );
-  const setFilter = (name: keyof Filters, value: string) => go(withParams({ [name]: value, sel: '' }), { replace: true });
-  const clear = () => go({ tab: 'history', params: {} }, { replace: true });
-  const open = (prKey: string) => go(withParams({ sel: prKey }), { replace: mode !== 'narrow' });
-  const closeDetail = () => (backTo === 'History' ? back() : go(withParams({ sel: '' }), { replace: true }));
+  // A preset and a custom range are one choice: picking a preset drops the dates, picking the range starts it empty.
+  const setFilter = (name: keyof Filters, value: string) => replace(withParams({ [name]: value, ...(name === 'days' && value !== 'range' ? { from: '', to: '' } : {}), sel: '' }));
+  const clear = () => replace({ tab: 'history', params: {} });
+  const open = (prKey: string) => (mode === 'narrow' ? go(withParams({ sel: prKey })) : replace(withParams({ sel: prKey })));
+  const closeDetail = () => (backTo === 'History' && back !== undefined ? back() : replace(withParams({ sel: '' })));
 
   const [text, setText] = useState(filters.q);
   useEffect(() => setText(filters.q), [filters.q]);
@@ -100,11 +101,6 @@ export function HistoryScreen({ api, place, go, back, backTo, titleRef }: Histor
 
   const middle = (
     <div className="app-history">
-      <div className="app-screen__head">
-        <h1 className="app-screen__title" tabIndex={-1} ref={titleRef}>
-          History
-        </h1>
-      </div>
       <form
         className="app-filters"
         role="search"
@@ -121,14 +117,25 @@ export function HistoryScreen({ api, place, go, back, backTo, titleRef }: Histor
         <Select label="Outcome" value={filters.outcome} onChange={(v) => setFilter('outcome', v)} options={[['', 'Any'], ['merged', 'Merged or completed'], ['closed', 'Closed or abandoned']]} />
         <Select label="Source" value={filters.source} onChange={(v) => setFilter('source', v)} options={[['', 'Any'], ['github', 'GitHub'], ['ado', 'Azure DevOps']]} />
         <Select label="Repo" value={filters.repo} onChange={(v) => setFilter('repo', v)} options={[['', 'Any'], ...repos.map((r): [string, string] => [r, r]), ...(filters.repo !== '' && !repos.includes(filters.repo) ? [[filters.repo, filters.repo] as [string, string]] : [])]} />
-        <Select label="Closed" value={filters.days} onChange={(v) => setFilter('days', v)} options={[['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']]} />
+        <Select label="Closed" value={filters.days} onChange={(v) => setFilter('days', v)} options={[['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['range', 'Custom range']]} />
+        {filters.days === 'range' ? (
+          <>
+            <DateField label="From" value={filters.from} invalid={rangeError !== ''} describedBy="history-range-error" onChange={(v) => setFilter('from', v)} />
+            <DateField label="To" value={filters.to} invalid={rangeError !== ''} describedBy="history-range-error" onChange={(v) => setFilter('to', v)} />
+            {rangeError === '' ? null : (
+              <p className="app-field__error" id="history-range-error" role="alert">
+                {rangeError}
+              </p>
+            )}
+          </>
+        ) : null}
         {isActive(filters) ? (
           <Button onClick={clear} icon="close">
             Clear filters
           </Button>
         ) : null}
       </form>
-      {list.state === 'loading' ? (
+      {rangeError !== '' ? null : list.state === 'loading' ? (
         <LoadingRows count={4} label="Loading History" />
       ) : list.state === 'failed' ? (
         <ErrorState title="Could not load History" hint={`${list.message} Nothing was changed.`}>
@@ -185,9 +192,25 @@ function describeFilters(f: Filters): string {
     f.outcome === 'merged' ? 'merged or completed' : f.outcome === 'closed' ? 'closed or abandoned' : '',
     f.source === '' ? '' : `on ${SOURCE_NAME[f.source] ?? f.source}`,
     f.repo === '' ? '' : `in ${f.repo}`,
-    f.days === '' ? '' : `closed in the last ${f.days} days`,
+    f.days === 'range' ? rangeWords(f) : f.days === '' ? '' : `closed in the last ${f.days} days`,
   ].filter(Boolean);
   return `Nothing in History is ${parts.join(', ')}. Clear a filter to see more.`;
+}
+
+function rangeWords(f: Filters): string {
+  if (f.from !== '' && f.to !== '') return f.from === f.to ? `closed on ${f.from}` : `closed from ${f.from} to ${f.to}`;
+  if (f.from !== '') return `closed on or after ${f.from}`;
+  if (f.to !== '') return `closed on or before ${f.to}`;
+  return '';
+}
+
+function DateField({ label, value, invalid, describedBy, onChange }: { label: string; value: string; invalid: boolean; describedBy: string; onChange: (v: string) => void }) {
+  return (
+    <label className="app-field">
+      <span>{label}</span>
+      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid || undefined} {...(invalid ? { 'aria-describedby': describedBy } : {})} />
+    </label>
+  );
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly (readonly [string, string])[] }) {
