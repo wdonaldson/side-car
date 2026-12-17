@@ -1,25 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
+import { limitOf, median, percentile } from './budget.js';
 
-// AC-F02-5.1: with 500 PRs, the queue re-renders after new data in under 100 ms on a 2020-era laptop (F02 plan D11, T019).
+// perf:queue-screen (@AC-F02-5.1, F02 plan D11, T019): with 500 PRs, the queue re-renders after new data in under 100 ms on a
+// 2020-era laptop.
 //
-// How it is measured: the real Full queue screen (QueueScreen, QueueCard, CardList) in Chromium, against a stubbed
+// How it is measured: the real Full queue screen (QueueScreen, QueueCard, CardList) in Chrome, against a stubbed
 // `GET /api/v1/queue` that answers with 500 fictional PRs and changes a few of them on every read, as a sync does. The
-// 2020-era laptop is Chromium's CPU throttle at 4x (Emulation.setCPUThrottlingRate), the usual stand-in for a mid-range
+// 2020-era laptop is Chrome's CPU throttle at 4x (Emulation.setCPUThrottlingRate), the usual stand-in for a mid-range
 // laptop. With the keyboard resting on a card, a change of address makes the screen read again; the clock runs from that
 // change to the first frame painted after the new rows are in the DOM, so it counts the read, React's work, style and
-// layout. The median of 10 reads is the number; the p95 and the max are printed. Where: here, in the normal e2e run
-// (desktop project, Chromium only: the throttle is a Chrome DevTools Protocol feature). The limit is the `queue-render`
-// budget in docs/architecture/budgets.json. That keyboard focus survives a re-render is proved where it is decided, in
-// the CardList component test (`@AC-F02-5.1` in web/src/ui/CardList.test.tsx): the list keys its options, so React keeps
-// the focused element. The shell moves focus to a screen's title only on a move to a new screen.
-test.skip(({ browserName }) => browserName !== 'chromium', 'the CPU throttle is a Chrome DevTools Protocol feature');
+// layout. The median of 10 reads is the number; the p95 and the max are printed. Where: `npm run perf` (the `perf
+// budgets` CI job, on push to main and on `approved-for-ci`), never `npm run ci` or the normal e2e run, because a wall-clock
+// timing on a shared runner must not block a PR. The normal e2e run keeps a non-timing check that 500 rows render
+// (e2e/ranking/queue.spec.ts). The limit is the `queue-screen` budget in docs/architecture/budgets.json.
+// That keyboard focus survives a re-render is proved where it is decided, in the CardList component test
+// (`@AC-F02-5.1` in web/src/ui/CardList.test.tsx): the list keys its options, so React keeps the focused element.
 test.use({ reducedMotion: 'reduce' });
 
-const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
+const token = process.env.PRDASH_TOKEN ?? 'perf-launch-token';
 const ROWS = 500;
 const THROTTLE = 4;
 const READS = 10;
-const LIMIT_MS = 100;
 
 interface Item {
   prKey: string;
@@ -50,13 +51,7 @@ async function stub500(page: Page): Promise<void> {
   });
 }
 
-const median = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] as number;
-};
-
-test('@AC-F02-5.1 500 PRs re-render after new data in under 100 ms at a 4x CPU throttle', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'ranking-desktop', 'measured once, on a desktop');
+test('queue screen re-render, 500 PRs, 4x CPU throttle: @AC-F02-5.1 500 PRs re-render after new data in under 100 ms at a 4x CPU throttle', async ({ page }) => {
   test.setTimeout(120_000);
   await stub500(page);
   await page.goto(`/?token=${token}#tab=queue&view=all`);
@@ -91,9 +86,9 @@ test('@AC-F02-5.1 500 PRs re-render after new data in under 100 ms at a 4x CPU t
   }, READS);
 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  const sorted = [...times].sort((a, b) => a - b);
+  const limit = limitOf('queue-screen');
   const med = median(times);
-  console.log(`perf:queue-screen ${String(ROWS)} rows, ${String(THROTTLE)}x CPU throttle: median ${med.toFixed(1)} ms, p95 ${(sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)] as number).toFixed(1)} ms, max ${Math.max(...times).toFixed(1)} ms (limit ${String(LIMIT_MS)} ms)`);
+  console.log(`perf:queue-screen ${String(ROWS)} rows, ${String(THROTTLE)}x CPU throttle: median ${med.toFixed(1)} ms, p95 ${percentile(times, 95).toFixed(1)} ms, max ${Math.max(...times).toFixed(1)} ms (limit ${String(limit)} ms)`);
   expect(times).toHaveLength(READS);
-  expect(med).toBeLessThan(LIMIT_MS);
+  expect(med).toBeLessThan(limit);
 });

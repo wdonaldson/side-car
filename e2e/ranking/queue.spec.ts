@@ -413,3 +413,24 @@ test.describe('Full queue: the selected PR on every device', () => {
     expect((await viewButton(page, 'Waiting on me').boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
 });
+
+test.describe('Full queue: 500 rows', () => {
+  // AC-F02-5.1's timing is `npm run perf` (e2e/perf/queue-screen.perf.ts); this is the part that is not a wall-clock number: the
+  // screen draws 500 rows, the first one is selectable, and the list's count is right.
+  test('@AC-F02-5.1 500 PRs render as 500 options and the keyboard works on them', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.endsWith('-webkit'), 'a smoke check, run on the Chromium and Firefox projects');
+    await page.route('**/api/v1/queue?*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { items: Record<string, unknown>[]; views: { count: number }[] };
+      const base = body.items[0] as Record<string, unknown>;
+      const items = Array.from({ length: 500 }, (_, i) => ({ ...base, prKey: `smoke:${String(i)}`, number: 2000 + i, score: 500 - i }));
+      await route.fulfill({ response: res, json: { ...body, items, total: 500, all: 500, views: body.views.map((v) => ({ ...v, count: 500 })) } });
+    });
+    await page.goto(`/?token=${token}#tab=queue&view=all`);
+    const options = page.getByRole('listbox', { name: 'Pull requests' }).getByRole('option');
+    await expect(options).toHaveCount(500);
+    await options.first().focus();
+    await page.keyboard.press('j');
+    await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+  });
+});
