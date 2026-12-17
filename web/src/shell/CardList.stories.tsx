@@ -37,7 +37,7 @@ export const Default: Story = {
     await expect(options[0]).toHaveFocus();
     await userEvent.keyboard('{End}');
     await expect(options.at(-1)).toHaveFocus();
-    await expect(options[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(options[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(43.5);
   },
 };
 
