@@ -9,6 +9,7 @@
 import type { FactDefinition, FactProvider, Principal, PrKey } from '@prdash/contracts';
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import type { QueueItem } from '@prdash/shared';
+import { checkContent } from '../../facts/index.js';
 import { waitingOnMe, type ViewRecord } from '../domain/views.js';
 
 type Value = boolean | number | string | readonly Record<string, unknown>[];
@@ -47,17 +48,27 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
     ['readiness.ready', tri(ready, r.draft !== true && r.checks === 'pass' && (need === UNKNOWN || r.conflict === UNKNOWN))],
     ['isDraft', r.draft === true],
     ['size.linesChanged', lines ?? UNKNOWN],
-    // Until the risk-tier criteria run over the cache (F17 T016's follow-up), the tier is the record's own; unknown where not assessed.
-    ['risk.tier', r.risk],
     ['files', r.files === undefined ? UNKNOWN : r.files.map((f) => ({ 'file.kind': f.kind, 'file.path': f.path }))],
+    ...contentFacts(r),
   ]);
+}
+
+/**
+ * The `content.*` facts the paths alone decide, which is what the risk tiers read of them: the content check run with no blob read. It
+ * says false for a PR that changes no manifest or CI configuration, and unknown for one that does (its blobs are not read for a list
+ * of PRs), so a tier that needs the blobs is unknown rather than guessed. A record with no file list gives unknown for both.
+ */
+function contentFacts(r: ViewRecord): [string, Value | typeof UNKNOWN][] {
+  if (r.files === undefined) return [['content.ciConfigChanged', UNKNOWN], ['content.newInstallScripts', UNKNOWN]];
+  const c = checkContent(r.files.map((f) => ({ path: f.path, status: f.status, revisionId: '' })), { prKey: r.prKey as never, headSha: '', complete: false, files: [] });
+  return [['content.ciConfigChanged', c.ciConfigChanged], ['content.newInstallScripts', c.newInstallScripts]];
 }
 
 /** The ids the bridge fills, for the provider's declaration and the test that ties each to the catalogue. */
 export const BRIDGE_FACTS = [
   'platform', 'reviewers.viewerRequested', 'reviewers.teamRequested', 'ai.raised', 'threads.waitingOnViewer', 'mentions.unansweredOfViewer',
   'author.isViewer', 'author.type', 'author.accountableHuman', 'threads.unresolved', 'readiness.conflict', 'checks.required', 'wait.vsTeamP75',
-  'size.overBudget', 'readiness.ready', 'isDraft', 'size.linesChanged', 'risk.tier', 'files',
+  'size.overBudget', 'readiness.ready', 'isDraft', 'size.linesChanged', 'files', 'content.ciConfigChanged', 'content.newInstallScripts',
 ] as const;
 
 /**

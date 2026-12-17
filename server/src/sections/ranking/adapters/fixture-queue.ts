@@ -232,7 +232,7 @@ function factsFor(s: Spec, now: number): ReviewFacts {
  */
 export function filesFor(spec: Pick<Spec, 'riskFrom' | 'files'>): RecordFile[] {
   const from = spec.riskFrom;
-  if (from.startsWith('package.json')) return [{ path: 'package.json', kind: 'manifest' }, { path: 'package-lock.json', kind: 'lockfile' }];
+  if (from.startsWith('package.json')) return [{ path: 'package.json', kind: 'manifest', status: 'modified' }, { path: 'package-lock.json', kind: 'lockfile', status: 'modified' }];
   const n = Math.max(1, spec.files);
   const kindAt = (i: number): { dir: string; kind: string; ext: string } => {
     if (from === 'docs/**, tests/**') return i % 2 === 0 ? { dir: 'docs', kind: 'docs', ext: 'md' } : { dir: 'tests', kind: 'test', ext: 'test.ts' };
@@ -242,7 +242,7 @@ export function filesFor(spec: Pick<Spec, 'riskFrom' | 'files'>): RecordFile[] {
   };
   return Array.from({ length: n }, (_, i) => {
     const k = kindAt(i);
-    return { path: `${k.dir}/file-${String(i + 1)}.${k.ext}`, kind: k.kind };
+    return { path: `${k.dir}/file-${String(i + 1)}.${k.ext}`, kind: k.kind, status: 'modified' };
   });
 }
 
