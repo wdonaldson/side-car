@@ -6,6 +6,12 @@ import type { CredentialResultName } from '@prdash/contracts';
 
 export type CheckId = 'identity' | 'scopes' | 'expiry' | 'git';
 
+/**
+ * What a Test says. The credential's own results, and two that say nothing about the credential: the platform is limiting
+ * requests, or answered in a way that settles nothing. Those two are shown, never recorded as a failure of the credential.
+ */
+export type TestResultName = CredentialResultName | 'rate-limited' | 'inconclusive';
+
 export interface CredentialCheck {
   id: CheckId;
   ok: boolean;
@@ -31,6 +37,16 @@ export function identityFailed(result: Exclude<CredentialResultName, 'ok' | 'git
   }
 }
 
+const clock = (at: number): string => `${new Date(at).toISOString().slice(11, 16)} UTC`;
+
+/** The platform is limiting requests: the credential is fine, and the user is told when to try again when the platform said. */
+export const identityRateLimited = (retryAt: number | undefined): CredentialCheck =>
+  failed('identity', retryAt === undefined ? 'The platform is limiting requests, so this could not be tested.' : `The platform is limiting requests, so this could not be tested. It allows more at ${clock(retryAt)}.`, 'Wait, then Test again.');
+
+/** The platform answered, but not with an answer about this credential (the address or the call is not there). */
+export const identityInconclusive = (): CredentialCheck =>
+  failed('identity', 'The platform did not answer the sign-in check, so this could not be tested.', 'Check the address of the source, then Test again.');
+
 /** GitHub classic tokens name their scopes; reading a private repository needs `repo`. Other tokens do not say, and that is not a failure. */
 export function scopesCheck(platform: string, scopes: readonly string[] | undefined): CredentialCheck {
   if (scopes === undefined) return ok('scopes', 'The platform does not list what this token may do.');
@@ -54,7 +70,7 @@ export const gitOk = (repo: string): CredentialCheck => ok('git', `Git can read 
 export const gitFailed = (repo: string, detail: string): CredentialCheck => failed('git', `Git cannot read ${repo}: ${detail}`, 'Fix the git credential, then Test again.');
 
 /** The one result a set of checks adds up to: the first failure decides, in the order the checks are shown. */
-export function resultOf(checks: readonly CredentialCheck[], identityResult: CredentialResultName | undefined): CredentialResultName {
+export function resultOf(checks: readonly CredentialCheck[], identityResult: TestResultName | undefined): TestResultName {
   if (identityResult !== undefined && identityResult !== 'ok') return identityResult;
   const bad = checks.find((c) => !c.ok);
   if (bad === undefined) return 'ok';

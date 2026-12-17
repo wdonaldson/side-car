@@ -4,7 +4,7 @@ import { isCredentialUnavailable, type CredentialsService } from '../../credenti
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
 import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
-import { expiryCheck, gitFailed, gitOk, identityFailed, identityOk, resultOf, scopesCheck, type CredentialCheck } from '../domain/credential-checks.js';
+import { expiryCheck, gitFailed, gitOk, identityFailed, identityInconclusive, identityOk, identityRateLimited, resultOf, scopesCheck, type CredentialCheck, type TestResultName } from '../domain/credential-checks.js';
 import { identityRow } from '../domain/source-identity.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
@@ -46,9 +46,11 @@ export interface SourcesDeps {
 /** What Test found, as the panel shows it: named checks, each ok or failed with a phrase and what to do, and the one result they add up to. */
 export interface CredentialTestResult {
   credentialId: string;
-  result: CredentialResultName;
+  result: TestResultName;
   checks: CredentialCheck[];
   testedAt: number;
+  /** When the platform allows more requests, when it said (a `rate-limited` result). */
+  retryAt?: number;
 }
 
 export interface SourceDetails {
@@ -259,7 +261,8 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
       const platform = platformOf(row.platform);
       const src = refOf(row);
       const checks: CredentialCheck[] = [];
-      let failure: Exclude<CredentialResultName, 'ok' | 'git-failed'> | undefined;
+      let failure: Exclude<TestResultName, 'ok' | 'git-failed'> | undefined;
+      let retryAt: number | undefined;
       let identity: IdentityDto | undefined;
       try {
         const connector = deps.connectors.list().find((c) => c.platform === row.platform);
@@ -274,8 +277,17 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
         } else {
           const known = failureOf(error);
           if (known === undefined || known.code === 'no-credential' || known.code === 'no-connector') throw known ?? error;
-          failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
-          checks.push(identityFailed(failure));
+          if (known.code === 'rate-limited') {
+            failure = 'rate-limited';
+            retryAt = known.retryAt;
+            checks.push(identityRateLimited(retryAt));
+          } else if (known.code === 'not-found' || known.code === 'unsupported') {
+            failure = 'inconclusive';
+            checks.push(identityInconclusive());
+          } else {
+            failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
+            checks.push(identityFailed(failure));
+          }
         }
       }
       let expiresAt = api.expiresAt ?? undefined;
@@ -306,10 +318,15 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
 
       const result = resultOf(checks, failure);
       const testedAt = now();
+      // A rate limit or an answer that settles nothing says nothing about the credential: shown, not recorded.
+      if (result === 'rate-limited' || result === 'inconclusive') {
+        log.info('sources.tested', { sourceId: id, result });
+        return { credentialId: api.id, result, checks, testedAt, ...(retryAt === undefined ? {} : { retryAt }) };
+      }
       const said = checks.find((c) => !c.ok)?.phrase ?? 'It works.';
       await testing.recordStatus(api.id, {
         identityLogin: identity?.login ?? null, identityId: identity?.platformUserId ?? null, scopes: identity?.scopes === undefined ? null : [...identity.scopes],
-        expiresAt: identity?.tokenExpiresAt ?? null, lastTestAt: testedAt, lastResult: result, lastResultDetail: said, gitResult, gitRepo,
+        expiresAt: identity?.tokenExpiresAt ?? null, lastTestAt: testedAt, lastResult: result as CredentialResultName, lastResultDetail: said, gitResult, gitRepo,
       });
       if (git !== undefined && gitResult !== 'not-run') await testing.recordStatus(git.id, { lastTestAt: testedAt, lastResult: gitResult === 'ok' ? 'ok' : 'git-failed', lastResultDetail: gitResult === 'ok' ? 'It works.' : said, gitResult, gitRepo });
       log.info('sources.tested', { sourceId: id, result });

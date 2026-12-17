@@ -411,9 +411,12 @@ export type CredentialCheckView = Static<typeof CredentialCheckView>;
 export const TestSourceResponse = Type.Object(
   {
     credentialId: Type.String(),
-    result: Type.Union(CREDENTIAL_RESULTS.map((r) => Type.Literal(r))),
+    /** The credential's own results, or `rate-limited` / `inconclusive`: the platform said nothing about the credential, so none is recorded. */
+    result: Type.Union([...CREDENTIAL_RESULTS, 'rate-limited', 'inconclusive'].map((r) => Type.Literal(r))),
     checks: Type.Array(CredentialCheckView),
     testedAt: Type.Number(),
+    /** When the platform allows more requests, when it said (a `rate-limited` result). */
+    retryAt: Type.Optional(Type.Number()),
   },
   { additionalProperties: false },
 );

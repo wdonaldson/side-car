@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryCheck, identityFailed, resultOf, scopesCheck } from '../domain/credential-checks.js';
+import { expiryCheck, identityFailed, identityInconclusive, identityRateLimited, resultOf, scopesCheck } from '../domain/credential-checks.js';
 
 // F12 T016 (AC-F12-2.1): the words of each check and the one result they add up to. A fixed clock; no platform text anywhere.
 
@@ -38,5 +38,17 @@ describe('the result', () => {
   it('words each sign-in failure with an action', () => {
     for (const r of ['rejected', 'sso-required', 'no-access', 'unreachable'] as const) expect(identityFailed(r).action).toMatch(/Test again\.$/);
     expect(identityFailed('unavailable', 'The credential "X" is unavailable: the file is missing.', 'Run "gh auth login" in a terminal.')).toMatchObject({ phrase: 'The credential "X" is unavailable: the file is missing.', action: 'Run "gh auth login" in a terminal.' });
+  });
+});
+
+describe('answers that say nothing about the credential', () => {
+  it('a rate limit says so, with the time to try again when the platform gave one', () => {
+    expect(identityRateLimited(Date.UTC(2026, 2, 2, 10, 5))).toEqual({ id: 'identity', ok: false, phrase: 'The platform is limiting requests, so this could not be tested. It allows more at 10:05 UTC.', action: 'Wait, then Test again.' });
+    expect(identityRateLimited(undefined).phrase).toBe('The platform is limiting requests, so this could not be tested.');
+  });
+  it('an answer that settles nothing is inconclusive, not a failure of the credential', () => {
+    expect(identityInconclusive()).toMatchObject({ ok: false, phrase: 'The platform did not answer the sign-in check, so this could not be tested.' });
+    expect(resultOf([identityInconclusive()], 'inconclusive')).toBe('inconclusive');
+    expect(resultOf([identityRateLimited(undefined)], 'rate-limited')).toBe('rate-limited');
   });
 });

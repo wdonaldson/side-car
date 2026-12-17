@@ -168,6 +168,20 @@ describe('Test on a credential that does not', () => {
     expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, phrase: 'The platform could not be reached.' });
   });
 
+  it('a rate limit is said to be a rate limit, with when to try again, and nothing is recorded against the credential', async () => {
+    const { sourceId, apiId } = await addGithubSource();
+    github.faults.add({ kind: 'primary-rate-limit' });
+    const r = await post('/sources/test', { id: sourceId });
+    expect(r.status).toBe(200);
+    expect(r.json['result']).toBe('rate-limited');
+    expect(r.json['checks']).toHaveLength(1);
+    expect(r.json['checks'][0]).toMatchObject({ id: 'identity', ok: false, action: 'Wait, then Test again.' });
+    expect(r.json['checks'][0].phrase).toMatch(/^The platform is limiting requests, so this could not be tested\.( It allows more at \d\d:\d\d UTC\.)?$/);
+    expect(r.json['checks'][0].phrase).not.toMatch(/reached|network/);
+    if (r.json['retryAt'] !== undefined) expect(typeof r.json['retryAt']).toBe('number');
+    expect((await service.status(apiId))?.lastResult).toBeUndefined();
+  });
+
   it('a git credential that cannot read the repository fails the git check, named, in the probe’s own words', async () => {
     const { sourceId, apiId } = await addGithubSource();
     const keyless = join(dir, 'no-such-key');
