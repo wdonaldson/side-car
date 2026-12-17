@@ -24,7 +24,7 @@ async function read(url: string, deps: { logs?: ReturnType<typeof createLoggerFa
   return res;
 }
 
-describe('[AC-F02-4.1] the queue read logs under prdash:ranking:queue', () => {
+describe('@AC-F02-4.1 the queue read logs under prdash:ranking:queue', () => {
   it('says which view, how many filters, how many rows and how long, with a request id', async () => {
     const { destination, logs } = logged();
     const res = await read('/api/v1/queue?view=all&source=ado&limit=5', { logs });
@@ -55,7 +55,7 @@ describe('[AC-F02-4.1] the queue read logs under prdash:ranking:queue', () => {
   });
 });
 
-describe('[AC-F02-4.1] the search index logs under prdash:ranking:search-index', () => {
+describe('@AC-F02-4.1 the search index logs under prdash:ranking:search-index', () => {
   const key = (n: number): PrKey => `gh:github.com/acme/api#${n}` as PrKey;
   const ev = (seq: number, prKey: PrKey) => ({ seq, id: `E${seq}` as never, sourceId: 'gh:github.com', eventKey: `k${seq}`, kind: 'pr.updated' as const, prKey, ingestedAt: 0, backfill: false, payload: {} });
 
