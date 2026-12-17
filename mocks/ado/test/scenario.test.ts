@@ -18,6 +18,11 @@ function problems(mutate: (s: any) => void): string {
 const billing = (s: any) => s.ado.projects[0].repos[0];
 
 describe('ADO scenario validation', () => {
+  it('refuses a thread on an iteration the PR does not have, and an unknown status state', () => {
+    expect(problems((s) => (billing(s).prs[0].threads[0].iteration = 9))).toMatch(/iteration 9 does not exist/);
+    expect(problems((s) => (billing(s).prs[0].statuses = [{ name: 'x', state: 'green' }]))).not.toBe('');
+  });
+
   it('accepts the default scenario, which also seeds GitHub', () => {
     const s = parseAdoScenario(defaultScenarioJson());
     expect(s.ado.org).toBe('contoso');
