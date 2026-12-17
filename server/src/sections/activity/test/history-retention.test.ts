@@ -18,7 +18,7 @@ function setup(days: number | (() => Promise<number>) = DEFAULT_HISTORY_RETENTIO
   return { closed, recorded, run };
 }
 
-describe('[AC-F02-7.3] the History retention setting', () => {
+describe('the History retention setting @AC-F02-7.3', () => {
   it('is a Global setting, 180 days by default, in the same choices as the Activity log', () => {
     const defined: Array<Parameters<SettingsRegistry['define']>[0]> = [];
     registerHistorySettings({ define: (d: (typeof defined)[number]) => void defined.push(d) } as unknown as SettingsRegistry);
@@ -28,7 +28,7 @@ describe('[AC-F02-7.3] the History retention setting', () => {
   });
 });
 
-describe('[AC-F02-7.3] the prune', () => {
+describe('the prune @AC-F02-7.3', () => {
   it('removes closed PRs past the retention age, keeps the rest, and records one entry that says how many', async () => {
     const { closed, recorded, run } = setup();
     await closed.put(closedRow({ prKey: 'old', closedAt: NOW - 181 * DAY }));

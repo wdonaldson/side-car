@@ -8,7 +8,7 @@ afterEach(() => {
   while (cleanups.length > 0) cleanups.pop()?.();
 });
 
-describe('shortcut table (AC-F18-2.1)', () => {
+describe('shortcut table @AC-F18-2.1', () => {
   it('has the shell rows for every screen, each with keys and a label', () => {
     expect(BUILT_IN_SHORTCUTS.length).toBeGreaterThan(3);
     for (const row of BUILT_IN_SHORTCUTS) {

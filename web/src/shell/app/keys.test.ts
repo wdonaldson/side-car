@@ -5,7 +5,7 @@ const key = (k: string, extra: Partial<KeyEvent> = {}): KeyEvent => ({ key: k, c
 const page: KeyContext = { target: { interactive: false, textField: false, search: false, inLayer: false }, layerOpen: false, canGoBack: false, searchHasText: false };
 const on = (t: Partial<KeyContext['target']>, rest: Partial<KeyContext> = {}): KeyContext => ({ ...page, ...rest, target: { ...page.target, ...t } });
 
-describe('shell keys (AC-F18-2.1, 2.4)', () => {
+describe('shell keys @AC-F18-2.1 @AC-F18-2.4', () => {
   it('/ and ? act on the page, and only there', () => {
     expect(keyAction(key('/'), page)).toBe('focus-search');
     expect(keyAction(key('?'), page)).toBe('shortcuts');
@@ -38,7 +38,7 @@ describe('shell keys (AC-F18-2.1, 2.4)', () => {
     expect(keyAction(key('Escape'), page)).toBeNull();
   });
 
-  it('Esc goes to an open composer before anything outside it, even from inside its text box (AC-F18-2.4)', () => {
+  it('Esc goes to an open composer before anything outside it, even from inside its text box @AC-F18-2.4', () => {
     expect(keyAction(key('Escape'), on({ textField: true, interactive: true }, { composerOpen: true, canGoBack: true }))).toBe('layer');
     expect(keyAction(key('Escape'), { ...page, composerOpen: true, canGoBack: true })).toBe('layer');
     // A dialog or menu above the composer closes itself first.

@@ -6,8 +6,10 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
 import type { Principal, Ulid } from '@prdash/contracts';
 import type { LiveDeps } from '../sections/service/index.js';
-import { createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
-import { POLL_KIND, adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
+import { createSqliteDirectoryStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
+import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
+import type { DirectoryHandlerDeps } from '../sections/directory/index.js';
+import { POLL_KIND, createIdentityReader, adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
 
 /**
  * The Sources service for the development server and the e2e run: an in-memory database, the real GitHub and Azure DevOps
@@ -20,6 +22,8 @@ export interface DevSources {
   /** Sync status and Sync now, and the live channel, on the same database: a poll runs in this process, at once, when asked. */
   sync: SyncHandlerDeps;
   live: LiveDeps;
+  /** Who I am on each source and who is one person: refreshed from the identities each time it is read, since no worker runs here. */
+  directory: DirectoryHandlerDeps;
   /** Where the mock platforms are, for the add flow: type these. */
   urls: { github: string; ado: string };
   close(): Promise<void>;
@@ -95,10 +99,24 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const principal: Principal = { id: 'dev-owner' as Ulid, kind: 'local' };
   const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
   const live: LiveDeps = { events: createSqliteEventLog({ db, now, ulid }), keysFor: liveKeysFor, pollMs: 100 };
+  const directoryStore = createSqliteDirectoryStore(db);
+  const reader = createIdentityReader({ stores: { sources: stores.sources, identities: stores.identities } });
+  const builder = createIdentityBuilder({ store: directoryStore, reader, ownerId: principal.id, ulid });
+  const linking = createLinkingService({ store: directoryStore, ownerId: principal.id, ulid, now });
+  // The real service reads what the worker's `directory.refresh` job built. Here there is no worker: build it when it is read.
+  const linkingAndRefresh = { ...linking, view: async () => { await builder.refresh(); await linking.autoLink(); return linking.view(); } };
+  const directory: DirectoryHandlerDeps = {
+    service: linkingAndRefresh,
+    sources: async () => {
+      const seen = await reader.read(principal.id);
+      return (await stores.sources.list(principal.id)).map((s) => ({ id: s.id, name: s.displayName, platform: s.platform, groupsReadable: seen.find((i) => i.source.id === s.id)?.identity.groupsReadable ?? null }));
+    },
+  };
   return {
     service,
     sync,
     live,
+    directory,
     urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
       aborter.abort();
