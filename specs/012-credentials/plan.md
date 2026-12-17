@@ -54,7 +54,7 @@ specs/012-credentials/
 ### Source code
 
 ```text
-packages/contracts/src/source-connector.ts       IdentityDto.scopes and tokenExpiresAt, optional (1.2.0)       [T001]
+packages/contracts/src/source-connector.ts       IdentityDto.scopes and tokenExpiresAt, optional (4.1.0)       [T001]
 server/src/sections/credentials/                 tier 1
   domain/   kinds.ts (the kind registry and per-kind locator rules), locator.ts (token-shaped values refused),
             resolve.ts (the scope chain: repo, project or organisation, source), perms.ts, expiry.ts, posting.ts (holder rule)
@@ -140,7 +140,7 @@ A **canary** test seeds a recognisable fake token (token-shaped, so the scanner 
 
 ```text
 prereqs (built): #26 store, #144 mocks, #152 gate, #31 settings registry, F01's connectors and sync
-Phase 2  Foundational   T001-T005   contract 1.2.0, scaffold and locator rules, schema, run-tool, mock additions
+Phase 2  Foundational   T001-T005   contract 4.1.0, scaffold and locator rules, schema, run-tool, mock additions
 Phase 3  US1 references T006-T015   file, keychain, CLI login, git access, git probe, GitHub App, service and API, SourceCredentials, mounting, the canary scan  (needs Phase 2)
 Phase 4  US2 Test       T016-T018   Test in sync's sources service, the panel, failure words                                                                      (needs T010, T013)
 Phase 5  US4 warnings   T019-T022   permissions, expiry and the Critical item, Activity and events, Renew                                                  (needs T016)

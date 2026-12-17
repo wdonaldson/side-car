@@ -159,6 +159,40 @@ describe('identity', () => {
     expect(await reads.getIdentity()).toMatchObject({ email: 'priya.raman@contoso.example', emailVerified: false, groupsReadable: true });
   });
 
+  it('names the scopes a classic token has, and not the token (F12 T001)', async () => {
+    const { reads } = await start('ghes');
+    const id = await reads.getIdentity();
+    expect(id.scopes).toEqual(['repo', 'read:org', 'user:email']);
+    expect(JSON.stringify(id)).not.toContain(TOKEN);
+    expect(id).not.toHaveProperty('tokenExpiresAt');
+  });
+
+  it('reads the expiry GitHub sends for a token that expires (F12 T001)', async () => {
+    const stamped: typeof fetch = async (input, init) => {
+      const res = await fetch(input, init);
+      if (!new URL(String(input)).pathname.endsWith('/user')) return res;
+      const headers = new Headers(res.headers);
+      headers.set('github-authentication-token-expiration', '2027-01-31 12:30:00 UTC');
+      return new Response(res.body, { status: res.status, headers });
+    };
+    const { reads } = await start('github.com', scenario(), undefined, { fetch: stamped });
+    expect((await reads.getIdentity()).tokenExpiresAt).toBe(Date.UTC(2027, 0, 31, 12, 30, 0));
+  });
+
+  it('claims neither scopes nor an expiry for a token that sends no scope header, and ignores an expiry it cannot read (F12 T001)', async () => {
+    const bare: typeof fetch = async (input, init) => {
+      const res = await fetch(input, init);
+      const headers = new Headers(res.headers);
+      headers.delete('x-oauth-scopes');
+      headers.set('github-authentication-token-expiration', 'sometime soon');
+      return new Response(res.body, { status: res.status, headers });
+    };
+    const { reads } = await start('github.com', scenario(), undefined, { fetch: bare });
+    const id = await reads.getIdentity();
+    expect(id).not.toHaveProperty('scopes');
+    expect(id).not.toHaveProperty('tokenExpiresAt');
+  });
+
   it('knows a bot account', async () => {
     const s = scenario((x) => x.tokens.push({ value: 'mock-token-bot', login: 'autofix-agent[bot]', scopes: ['repo'] }));
     const { reads } = await start('ghes', s, undefined, { token: 'mock-token-bot' });
