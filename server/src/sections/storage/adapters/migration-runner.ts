@@ -330,11 +330,32 @@ export function pendingMigrations(dbPath: string, migrations: readonly Migration
   }
 }
 
+/**
+ * Opening a WAL-mode file read-only creates -wal and -shm beside it, and a read-only connection cannot remove them. Nothing
+ * here removes them by hand: another process may have opened the database since the read began (the worker and the service
+ * start while the launcher and the About screen read), and a live database that loses its -wal and -shm hides every later
+ * write from every other connection for good (#212). Instead, after the read, open the file for writing and close it: SQLite
+ * itself checkpoints and removes the two files when that was the last connection, atomically, and leaves them when it was not.
+ */
+function tidyAfterRead(path: string, createdSidecars: boolean): void {
+  if (!createdSidecars) return;
+  try {
+    const db = new Database(path, { fileMustExist: true });
+    try {
+      db.pragma('busy_timeout = 0');
+      db.pragma('user_version', { simple: true });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // Busy, or not writable: the files stay, which is harmless. SQLite clears them when the last writer closes.
+  }
+}
+
 /** The schema version and the app version that last opened the database at `path`, read-only; undefined when there is no file. A file that is not ours reads as schema 0. */
 export function readDatabaseVersions(path: string): { schema: number; appVersion?: string } | undefined {
   if (!existsSync(path)) return undefined;
-  // Opening a WAL-mode file can create -wal and -shm beside it; remove the ones this read made.
-  const sidecars = ['-wal', '-shm'].filter((s) => !existsSync(path + s));
+  const createdSidecars = !existsSync(`${path}-wal`) && !existsSync(`${path}-shm`);
   let db: Database.Database | undefined;
   try {
     db = new Database(path, { readonly: true });
@@ -345,7 +366,7 @@ export function readDatabaseVersions(path: string): { schema: number; appVersion
     return { schema: 0 };
   } finally {
     db?.close();
-    for (const s of sidecars) rmSync(path + s, { force: true });
+    tidyAfterRead(path, createdSidecars);
   }
 }
 
@@ -359,7 +380,7 @@ export interface MigrationRecord {
 /** The latest rows of `migration_history`, newest first. Read-only; an unreadable or missing database gives none. The backup path is not returned. */
 export function readMigrationHistory(path: string, limit = 5): MigrationRecord[] {
   if (!existsSync(path)) return [];
-  const sidecars = ['-wal', '-shm'].filter((s) => !existsSync(path + s));
+  const createdSidecars = !existsSync(`${path}-wal`) && !existsSync(`${path}-shm`);
   let db: Database.Database | undefined;
   try {
     db = new Database(path, { readonly: true });
@@ -369,7 +390,7 @@ export function readMigrationHistory(path: string, limit = 5): MigrationRecord[]
     return [];
   } finally {
     db?.close();
-    for (const s of sidecars) rmSync(path + s, { force: true });
+    tidyAfterRead(path, createdSidecars);
   }
 }
 
