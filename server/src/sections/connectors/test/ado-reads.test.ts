@@ -466,6 +466,45 @@ describe.each<Flavor>(['services', 'server'])('change hints, %s flavour', (flavo
   });
 });
 
+describe.each<Flavor>(['services', 'server'])('what the user excluded is never asked about, %s flavour @AC-F01-4.1', (flavor) => {
+  const live = new AbortController().signal;
+  /** Requests that name a repository, by its name or by its id (the platform's paths use either). */
+  const askedAbout = async (t: Awaited<ReturnType<typeof start>>, repo: string): Promise<number> => {
+    const id = (await all(t.reads.discover(t.src))).find((n) => n.naturalKey.endsWith(`/${repo}`))?.platformId as string;
+    return t.mock.requestLog.count({ mentions: repo }) + t.mock.requestLog.count({ mentions: id });
+  };
+
+  it('reads a whole project as before when nothing under it is excluded', async () => {
+    const t = await start(flavor);
+    t.mock.requestLog.clear();
+    const whole = await all(t.reads.changeSource(t.src, [t.scope(BP)], undefined, { excluded: [t.scope('Payroll')] }).poll(live));
+    expect(whole.map((e) => num(e)).sort()).toEqual(['2001', '2002', '2003', '2010', '2011']);
+    expect(await askedAbout(t, 'jobs')).toBeGreaterThan(0);
+  });
+
+  it('reads the included repos of a whole project one by one when one is excluded, and asks nothing about the excluded one', async () => {
+    const t = await start(flavor);
+    t.mock.requestLog.clear();
+    const hints = await all(t.reads.changeSource(t.src, [t.scope(BP)], undefined, { excluded: [t.scope(BP, 'jobs')] }).poll(live));
+    expect(hints.map((e) => num(e)).sort()).toEqual(['2001', '2002', '2003']);
+    expect(await askedAbout(t, 'jobs')).toBe(0);
+    expect(await askedAbout(t, 'billing-api')).toBeGreaterThan(0);
+
+    t.mock.requestLog.clear();
+    await all(t.reads.involvement(t.src, [t.scope(BP)], live, { excluded: [t.scope(BP, 'jobs')] }));
+    expect(await askedAbout(t, 'jobs')).toBe(0);
+  });
+
+  it('reads nothing of a project that is excluded whole, and drops a repo named but excluded', async () => {
+    const t = await start(flavor);
+    t.mock.requestLog.clear();
+    expect(await all(t.reads.changeSource(t.src, [t.scope(BP)], undefined, { excluded: [t.scope(BP)] }).poll(live))).toEqual([]);
+    expect(await all(t.reads.changeSource(t.src, [t.scope(BP, 'jobs')], undefined, { excluded: [t.scope(BP, 'jobs')] }).poll(live))).toEqual([]);
+    expect(t.mock.requestLog.count({ mentions: BP.replace(' ', '%20') })).toBe(0);
+    expect(await askedAbout(t, 'jobs')).toBe(0);
+  });
+});
+
 describe.each<Flavor>(['services', 'server'])('involvement, %s flavour', (flavor) => {
   const find = async (t: Awaited<ReturnType<typeof start>>, scopes: string[]) =>
     new Map((await all(t.reads.involvement(t.src, scopes, new AbortController().signal))).map((h) => [Number(h.prKey.split('!')[1]), h]));

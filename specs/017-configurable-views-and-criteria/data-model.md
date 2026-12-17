@@ -4,7 +4,7 @@ Owner section: `criteria` (tier 1). Criteria themselves are not a table: they ar
 
 ## The `criteria` setting
 
-One registered key, `criteria` (`registerCriteriaSettings` in `server/src/sections/criteria`).
+One registered key, `criteria.items` (a settings key is `<section>.<name>`; `registerCriteriaSettings` in `server/src/sections/criteria`).
 
 | Property | Value |
 |---|---|
@@ -15,7 +15,7 @@ One registered key, `criteria` (`registerCriteriaSettings` in `server/src/sectio
 | `tab` | `Views and criteria` |
 | item shape | `Criterion` below |
 
-Stored as `setting_override` rows (`key = 'criteria'`, `item_id = <criterion id>`, `value = <Criterion JSON>`), written only through `Settings.set` and removed through `Settings.reset`. Reading goes through the resolver: the merged set for a repo scope is the built-ins, then each scope's items down the path, nearest scope winning each id.
+Stored as `setting_override` rows (`key = 'criteria.items'`, `item_id = <criterion id>`, `value = <Criterion JSON>`), written only through `Settings.set` and removed through `Settings.reset`. Reading goes through the resolver: the merged set for a repo scope is the built-ins, then each scope's items down the path, nearest scope winning each id.
 
 Below Global a scope may carry an item that changes only `enabled` and `params` (question 6). The validator on save enforces it: an override row below Global whose `when`, `then`, `kind` or `on` differs from the item it overrides is refused with the reason.
 

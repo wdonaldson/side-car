@@ -1,0 +1,54 @@
+{
+ "packVersion": "1.0.0",
+ "schemaVersion": "1.0.0",
+ "facts": ">=1.0 <2",
+ "criteria": [
+  {
+   "schemaVersion": "1.0.0",
+   "id": "view.waiting-on-me",
+   "kind": "view",
+   "version": 1,
+   "label": "Waiting on me",
+   "description": "I, or a team I am in, am a requested reviewer (including a re-request after a push) and have not responded since the last push.",
+   "enabled": true,
+   "when": {
+    "all": [
+     {
+      "fact": "reviewers.viewerRequested",
+      "op": "eq",
+      "value": true
+     },
+     {
+      "fact": "approvals.viewerApprovalStale",
+      "op": "eq",
+      "value": false
+     }
+    ]
+   },
+   "then": {
+    "section": "my-queue",
+    "order": 1,
+    "sort": "score"
+   }
+  },
+  {
+   "schemaVersion": "1.0.0",
+   "id": "view.bad",
+   "kind": "view",
+   "version": 1,
+   "label": "Raised by auto-review",
+   "description": "A review run crossed the raise threshold.",
+   "enabled": true,
+   "when": {
+    "fact": "gone.fact",
+    "op": "eq",
+    "value": 1
+   },
+   "then": {
+    "section": "my-queue",
+    "order": 2,
+    "sort": "score"
+   }
+  }
+ ]
+}
