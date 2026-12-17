@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import '../test-setup.js';
+import './test-setup.js';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Shell } from '../Shell.js';
 import { ENTRIES, fakeHistoryApi } from './history-fixtures.js';
+import { HistoryHarness as App } from './history-harness.js';
 
 // History (F02 US7). The F02 spec is not pulled yet, so the AC ids are in the titles.
 const setWidth = (w: number) => {
@@ -25,8 +25,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('History list', () => {
-  it('[AC-F02-7.2] lists closed PRs in the order the service gives, with outcome, source, date and what I did', async () => {
-    render(<Shell api={fakeHistoryApi()} />);
+  it('lists closed PRs in the order the service gives, with outcome, source, date and what I did @AC-F02-7.2', async () => {
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(ENTRIES.length));
     const first = cards()[0] as HTMLElement;
     expect(first).toHaveTextContent('Add saved filters to the queue view');
@@ -40,10 +40,10 @@ describe('History list', () => {
     expect(count()).toHaveTextContent('4 closed PRs');
   });
 
-  it('[AC-F02-7.2] asks the service for the filters, keeps them in the address, and clears them', async () => {
+  it('asks the service for the filters, keeps them in the address, and clears them @AC-F02-7.2', async () => {
     const api = fakeHistoryApi();
     const user = userEvent.setup();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     await user.selectOptions(field('Outcome'), 'merged');
     await waitFor(() => expect(cards()).toHaveLength(2));
@@ -62,10 +62,10 @@ describe('History list', () => {
     expect(field('Outcome')).toHaveValue('');
   });
 
-  it('[AC-F02-7.2] filters by a custom range of days: the dates go in the address, and the service is asked for whole days', async () => {
+  it('filters by a custom range of days: the dates go in the address, and the service is asked for whole days @AC-F02-7.2', async () => {
     const api = fakeHistoryApi();
     const user = userEvent.setup();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     expect(screen.queryByLabelText('From')).toBeNull();
     await user.selectOptions(field('Closed'), 'range');
@@ -77,11 +77,11 @@ describe('History list', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('[AC-F02-7.2] opens a range from the address, and a preset replaces it (the dates are dropped)', async () => {
+  it('opens a range from the address, and a preset replaces it (the dates are dropped) @AC-F02-7.2', async () => {
     startAt('#tab=history&days=range&from=2026-12-01&to=2026-12-31');
     const api = fakeHistoryApi();
     const user = userEvent.setup();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     expect(field('Closed')).toHaveValue('range');
     expect(screen.getByLabelText('From')).toHaveValue('2026-12-01');
@@ -93,11 +93,11 @@ describe('History list', () => {
     expect(Number(api.calls.at(-1)?.since)).toBeGreaterThan(Date.now() - 8 * 86_400_000);
   });
 
-  it('[AC-F02-7.2] refuses a from after the to: it says so, asks the service for nothing, and keeps the repo choices', async () => {
+  it('refuses a from after the to: it says so, asks the service for nothing, and keeps the repo choices @AC-F02-7.2', async () => {
     startAt('#tab=history&days=range&from=2026-12-31&to=2026-12-01');
     const api = fakeHistoryApi();
     const user = userEvent.setup();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('From is after To. Put the dates in order.');
     expect(api.calls).toHaveLength(0);
     expect(screen.queryByRole('listbox', { name: 'Closed pull requests' })).toBeNull();
@@ -113,10 +113,10 @@ describe('History list', () => {
     expect(api.calls.at(-1)).toMatchObject({ since: String(new Date(2026, 11, 1).getTime()), until: String(new Date(2027, 0, 1).getTime()) });
   });
 
-  it('[AC-F02-7.2] says which range matched nothing, in words, and clears it', async () => {
+  it('says which range matched nothing, in words, and clears it @AC-F02-7.2', async () => {
     startAt('#tab=history&days=range&from=2020-01-01&to=2020-01-05');
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     expect(await screen.findByText('No closed PRs match these filters')).toBeInTheDocument();
     expect(screen.getByText(/closed from 2020-01-01 to 2020-01-05/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0] as HTMLElement);
@@ -124,20 +124,20 @@ describe('History list', () => {
     expect(hash()).toBe('#tab=history');
   });
 
-  it('[AC-F02-7.2] opens with the filters of the address, so a copied link shows the same list', async () => {
+  it('opens with the filters of the address, so a copied link shows the same list @AC-F02-7.2', async () => {
     startAt('#tab=history&source=github&q=saved');
     const api = fakeHistoryApi();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     await waitFor(() => expect(cards()).toHaveLength(1));
     expect(field('Source')).toHaveValue('github');
     expect(screen.getByRole('searchbox', { name: 'Search titles' })).toHaveValue('saved');
     expect(api.calls[0]).toMatchObject({ source: 'github', q: 'saved' });
   });
 
-  it('[AC-F02-7.2] searches the title after the typing pauses, not on every key', async () => {
+  it('searches the title after the typing pauses, not on every key @AC-F02-7.2', async () => {
     const api = fakeHistoryApi();
     const user = userEvent.setup();
-    render(<Shell api={api} />);
+    render(<App api={api} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     const before = api.calls.length;
     await user.type(screen.getByRole('searchbox', { name: 'Search titles' }), 'logging');
@@ -147,10 +147,10 @@ describe('History list', () => {
     expect(hash()).toBe('#tab=history&q=logging');
   });
 
-  it('[AC-F02-7.2] says no PR matches, and offers to clear, when filters leave nothing', async () => {
+  it('says no PR matches, and offers to clear, when filters leave nothing @AC-F02-7.2', async () => {
     startAt('#tab=history&q=zzz');
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     expect(await screen.findByText('No closed PRs match these filters')).toBeInTheDocument();
     expect(screen.getByText(/title contains "zzz"/)).toBeInTheDocument();
     expect(screen.queryByText(/History fills as you work on PRs/)).toBeNull();
@@ -158,16 +158,16 @@ describe('History list', () => {
     await waitFor(() => expect(cards()).toHaveLength(4));
   });
 
-  it('[AC-F02-7.1] says History fills as I work on PRs when there is nothing yet, with no filter to clear', async () => {
-    render(<Shell api={fakeHistoryApi({ entries: [] })} />);
+  it('says History fills as I work on PRs when there is nothing yet, with no filter to clear @AC-F02-7.1', async () => {
+    render(<App api={fakeHistoryApi({ entries: [] })} />);
     expect(await screen.findByText('History is empty so far')).toBeInTheDocument();
     expect(screen.getByText(/History fills as you work on PRs/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
-  it('[AC-F02-7.2] says the load failed, changes nothing, and tries again', async () => {
+  it('says the load failed, changes nothing, and tries again @AC-F02-7.2', async () => {
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi({ failHistory: true })} />);
+    render(<App api={fakeHistoryApi({ failHistory: true })} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load History');
     expect(screen.getByRole('alert')).toHaveTextContent('Nothing was changed.');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -176,9 +176,9 @@ describe('History list', () => {
 });
 
 describe('a closed PR, read-only', () => {
-  it('[AC-F02-7.2] shows what I did, my comments and votes, and the AI findings as they were', async () => {
+  it('shows what I did, my comments and votes, and the AI findings as they were @AC-F02-7.2', async () => {
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     await user.click(cards()[0] as HTMLElement);
     const detail = await screen.findByRole('article');
@@ -195,9 +195,9 @@ describe('a closed PR, read-only', () => {
     expect(within(detail).getByRole('link', { name: /Open on GitHub/ })).toHaveAttribute('href', 'https://github.com/contoso/web-app/pull/96');
   });
 
-  it('[AC-F02-7.2] always says what the AI did: none is not approval, not run, skipped with its reason', async () => {
+  it('always says what the AI did: none is not approval, not run, skipped with its reason @AC-F02-7.2', async () => {
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     const texts: [number, RegExp][] = [
       [1, /No AI review was run on this PR\./],
@@ -212,27 +212,27 @@ describe('a closed PR, read-only', () => {
 
   it('never makes a link of an address that is not https', async () => {
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     await user.click(cards()[3] as HTMLElement);
     const detail = await screen.findByRole('article');
     expect(within(detail).queryByRole('link')).toBeNull();
   });
 
-  it('[AC-F02-7.3] says a PR is no longer in History when it was reopened or aged out, and goes back', async () => {
+  it('says a PR is no longer in History when it was reopened or aged out, and goes back @AC-F02-7.3', async () => {
     startAt('#tab=history&sel=gh%3Agone');
     const user = userEvent.setup();
     setWidth(1024);
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     expect(await screen.findByText('This PR is no longer in History')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to History' }));
     await waitFor(() => expect(hash()).toBe('#tab=history'));
   });
 
-  it('[AC-F02-7.4] on a phone the PR is its own page with its title as the heading, and Back returns to the list', async () => {
+  it('on a phone the PR is its own page with its title as the heading, and Back returns to the list @AC-F02-7.4', async () => {
     setWidth(390);
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     await user.click(cards()[0] as HTMLElement);
     const detail = await screen.findByRole('article');
@@ -243,9 +243,9 @@ describe('a closed PR, read-only', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
   });
 
-  it('[AC-F02-7.4] beside the list the PR is a sub-heading and the list stays', async () => {
+  it('beside the list the PR is a sub-heading and the list stays @AC-F02-7.4', async () => {
     const user = userEvent.setup();
-    render(<Shell api={fakeHistoryApi()} />);
+    render(<App api={fakeHistoryApi()} />);
     await waitFor(() => expect(cards()).toHaveLength(4));
     expect(screen.getByText('Select a closed PR')).toBeInTheDocument();
     await user.click(cards()[0] as HTMLElement);
