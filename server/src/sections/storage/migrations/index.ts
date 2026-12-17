@@ -550,6 +550,7 @@ CREATE TABLE credential_status (
   last_result_detail TEXT,
   git_result         TEXT CHECK (git_result IS NULL OR git_result IN ('ok', 'failed', 'not-run')),
   git_repo           TEXT
+);`;
 
 /**
  * `criterion_version` and `criterion_seen` (criteria, F17 T009): the append-only history of saved criteria and the one fact
