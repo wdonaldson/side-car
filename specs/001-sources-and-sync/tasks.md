@@ -134,3 +134,14 @@ description: "Tasks for F01 Sources and sync"
 Blockers are written in each issue (`Blocked by #N`) and carried by the `blocked` label; #29 (credentials) blocks #234, #36, #37 and #38. Run `/speckit-converge` at the end of each user-story phase; what it appends is built before the next phase.
 
 **Format check**: every task line above ends with its issue reference. None carries scope that is not in the epic's ACs or in a prerequisite it names.
+
+## Phase 9: Convergence (first user story, T008 to T015)
+
+Appended by `/speckit-converge` on the first story. Checked: the four acceptance scenarios, FR-001, FR-004, FR-008, FR-010, the plan's connector and sync decisions and the constitution's secrets, loopback, mocks and every-screen rules. Not gaps (owned by tasks that are still open): AC-F01-1.2 end to end and AC-F01-1.3 across repeated polls need the poll job and the queue (T017, F02); AC-F01-1.4 is T032; `unfinished` parts in the kit are T033. Justified additions, no task: the development server's mock-backed sources service and the Settings `settingsPanels` slot (the shell may not import a section).
+
+- [ ] T035 Adding or rediscovering a source answers 500 when a scope key is held by another platform id; answer 409 `key-clash` with a reason, keep the stored tree, test first per AC-F01-1.1 (contradicts). (#305)
+- [ ] T036 Mount the sources routes in `server/src/bin/` with the credentials section's token source once #29 lands, per AC-F01-1.1 (partial). (#306)
+- [ ] T037 GitHub: page review-thread comments past the first 100 per FR-004 (partial). (#307)
+- [ ] T038 GitHub: verify the `user:` and `repo:` search scopes against a live GitHub, or record why not, per plan: involvement searches (partial). (#308)
+- [ ] T039 Azure DevOps: external PR statuses, thread `outdated`, vote time, and the recorded cost of the change hints per FR-004 (partial). (#309)
+- [ ] T040 Azure DevOps: security groups and their members through the Graph API per FR-009 (partial). (#310)
