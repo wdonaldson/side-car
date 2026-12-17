@@ -484,23 +484,6 @@
                       "CodeReviewThreadType": "VoteUpdate",
                       "CodeReviewVoteResult": "-5"
                     }
-                  },
-                  {
-                    "id": 505,
-                    "status": "closed",
-                    "comments": [
-                      {
-                        "id": 1,
-                        "author": "priya-raman",
-                        "content": "Priya Raman voted 10",
-                        "publishedDate": "2026-02-27T10:30:00Z",
-                        "commentType": "system"
-                      }
-                    ],
-                    "properties": {
-                      "CodeReviewThreadType": "VoteUpdate",
-                      "CodeReviewVoteResult": "10"
-                    }
                   }
                 ],
                 "workItems": [

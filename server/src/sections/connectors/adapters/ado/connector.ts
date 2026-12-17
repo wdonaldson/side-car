@@ -4,7 +4,6 @@ import {
   type ConnectorCapabilities,
   type ConnectorReads,
   type IdentityDto,
-  type InvolvementHit,
   type ScopeNodeDto,
   type SourceConnector,
   type SourceRef,

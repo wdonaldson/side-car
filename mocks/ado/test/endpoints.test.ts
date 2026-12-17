@@ -202,8 +202,8 @@ describe('threads and comments', () => {
   it('lists threads with status, file context and comments', async () => {
     const { get } = await start();
     const t = (await get(`${PRS}/2001/threads`)).json<any>();
-    expect(t.count).toBe(5);
-    expect(t.value.map((x: any) => [x.id, x.status])).toEqual([[501, 'active'], [502, 'fixed'], [503, 'active'], [504, 'closed'], [505, 'closed']]);
+    expect(t.count).toBe(4);
+    expect(t.value.map((x: any) => [x.id, x.status])).toEqual([[501, 'active'], [502, 'fixed'], [503, 'active'], [504, 'closed']]);
     expect(t.value[0].threadContext).toMatchObject({ filePath: '/src/Billing/InvoiceCalculator.cs', rightFileStart: { line: 43, offset: 1 }, rightFileEnd: { line: 43 } });
     expect(t.value[2].threadContext).toBeNull();
     expect(t.value[0].comments).toHaveLength(2);

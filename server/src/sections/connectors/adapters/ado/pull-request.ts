@@ -270,7 +270,7 @@ async function readChanges(client: AdoClient, ref: PrRef, iteration: number, wha
   return out;
 }
 
-async function readWorkItems(client: AdoClient, ref: PrRef, webBase: string, what: string): Promise<WorkItemLink[]> {
+async function readWorkItems(client: AdoClient, ref: PrRef, web: { base: string; project: string }, what: string): Promise<WorkItemLink[]> {
   const refs = await optional(async () => parseResponse(WorkItemRefs, `the work items of ${what}`, await (await client.get(`${base(ref.id, ref.repo)}/workitems`, { project: ref.project, what: `the work items of ${what}` })).json()).value, []);
   const ids = refs.map((r) => Number(r.id));
   const out: WorkItemLink[] = [];
@@ -294,7 +294,7 @@ async function readWorkItems(client: AdoClient, ref: PrRef, webBase: string, wha
         ...(str('System.WorkItemType') === undefined ? {} : { type: str('System.WorkItemType') as string }),
         ...(typeof priority === 'number' ? { priority } : {}),
         tags: (str('System.Tags') ?? '').split(';').map((t) => t.trim()).filter((t) => t !== ''),
-        url: `${webBase}/${encodeURIComponent(ref.project)}/_workitems/edit/${id}`,
+        url: `${web.base}/${encodeURIComponent(web.project)}/_workitems/edit/${id}`,
       });
     });
   }
@@ -319,7 +319,7 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
       const res = await client.get('/policy/evaluations', { project: pr.repository.project.id, what: `the policies of ${what}`, version: 'preview', query: { artifactId: artifact } });
       return parseResponse(EvaluationList, `the policies of ${what}`, await res.json()).value;
     }, []),
-    readWorkItems(client, { project: pr.repository.project.id, repo: pr.repository.id, id: pr.pullRequestId }, o.webBase, what),
+    readWorkItems(client, at2, { base: o.webBase, project: pr.repository.project.name }, what),
   ]);
 
   const last = iterations.at(-1);

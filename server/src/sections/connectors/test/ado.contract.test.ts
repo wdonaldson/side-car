@@ -5,9 +5,9 @@ import type { PrKey } from '@prdash/contracts';
 import { afterEach } from 'vitest';
 import { createAdoConnector } from '../adapters/ado/connector.js';
 
-// F01 T009: the Azure DevOps connector against the contract kit (ADR-0013), for the hosted service and the Server flavour of
-// the mock. PR reads, change hints, involvement and ownership (the PR reads task) and writes (F05) are declared unfinished
-// until they land; the kit skips them by name.
+// F01 T009, T011: the Azure DevOps connector against the contract kit (ADR-0013), for the hosted service and the Server flavour
+// of the mock. Ownership rules (the required-reviewer path policies) and writes (F05) are declared unfinished until they land;
+// the kit skips them by name.
 
 const open: MockAdo[] = [];
 afterEach(async () => {
@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 const CANARY = 'mock-token-canary-do-not-use-0000';
-const UNFINISHED = ['detail', 'changes', 'involvement', 'ownership', 'writes'] as const;
+const UNFINISHED = ['ownership', 'writes'] as const;
 
 for (const flavor of ['services', 'server'] as const) {
   sourceConnectorContract(`Azure DevOps connector, ${flavor} flavour`, async (): Promise<ConnectorUnderTest> => {
