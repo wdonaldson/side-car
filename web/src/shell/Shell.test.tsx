@@ -6,6 +6,7 @@ import { ApiError, type ApiClient, type VersionResponse } from '@prdash/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushEscLayer, setEscSelection } from './app/esc-layers.js';
 import { registerShortcuts } from './app/shortcut-table.js';
+import type { ScreenProps } from '@prdash/shared';
 import { Shell } from './Shell.js';
 
 const info: VersionResponse = {
@@ -444,5 +445,52 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the running version');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('schema-version')).toBeInTheDocument();
+  });
+});
+
+describe('sections register their screens (F02 decision 13)', () => {
+  const Queue = ({ place, go }: ScreenProps) => (
+    <div>
+      <p>A section's queue, q={place.params['q'] ?? ''}</p>
+      <button onClick={() => go({ tab: 'queue', params: { q: 'next' } })}>Go to a filter</button>
+    </div>
+  );
+  const screens = [{ tab: 'queue' as const, label: 'Full queue', component: Queue, keys: [{ keys: 'n', label: 'Next PR to review', hint: true }] }];
+
+  it('shows the registered screen under the shell header instead of its empty state', async () => {
+    startAt('#tab=queue&q=abc');
+    render(<Shell api={fakeApi()} screens={screens} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Full queue' })).toBeInTheDocument();
+    expect(screen.getByText("A section's queue, q=abc")).toBeInTheDocument();
+    expect(screen.queryByText('The Full queue is empty')).toBeNull();
+  });
+
+  it('lets the screen move to its own place, and the address follows', async () => {
+    const user = userEvent.setup();
+    startAt('#tab=queue');
+    render(<Shell api={fakeApi()} screens={screens} />);
+    await user.click(screen.getByRole('button', { name: 'Go to a filter' }));
+    expect(hash()).toBe('#tab=queue&q=next');
+    expect(screen.getByText("A section's queue, q=next")).toBeInTheDocument();
+  });
+
+  it('adds the keys of the screen to the hints only while it is shown', async () => {
+    const user = userEvent.setup();
+    startAt('#tab=queue');
+    render(<Shell api={fakeApi()} screens={screens} />);
+    expect(within(screen.getByRole('contentinfo', { name: 'Keyboard hints' })).getByText('Next PR to review')).toBeInTheDocument();
+    await user.click(within(main()).getByRole('link', { name: 'Focus' }));
+    expect(within(screen.getByRole('contentinfo', { name: 'Keyboard hints' })).queryByText('Next PR to review')).toBeNull();
+  });
+
+  it('leaves the other tabs on the shell own screens', () => {
+    startAt('#tab=health');
+    render(<Shell api={fakeApi()} screens={screens} />);
+    expect(screen.getByText('No team data yet')).toBeInTheDocument();
+  });
+
+  it('refuses a screen whose label differs from the navigation name', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Shell api={fakeApi()} screens={[{ tab: 'queue', label: 'Queue', component: Queue }]} />)).toThrow(/Full queue/);
   });
 });
