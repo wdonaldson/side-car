@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { ApiError, type ApiClient, type VersionResponse } from '@prdash/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pushEscLayer, setEscSelection } from './app/esc-layers.js';
+import { registerShortcuts } from './app/shortcut-table.js';
 import { Shell } from './Shell.js';
 
 const info: VersionResponse = {
@@ -207,6 +209,57 @@ describe('keyboard (US2)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Focus' })).toBeInTheDocument());
+  });
+
+  it('Esc goes to an open composer first, and the page stays where it is (AC-F18-2.4)', async () => {
+    const user = userEvent.setup();
+    const onEscape = vi.fn();
+    render(<Shell api={fakeApi()} />);
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const close = pushEscLayer({ onEscape });
+    await user.keyboard('{Escape}');
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    close();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Focus' })).toBeInTheDocument());
+  });
+
+  it('Esc says what it would do to a multi-selection, and clears it only on the second press (FR-002)', async () => {
+    const user = userEvent.setup();
+    const clear = vi.fn();
+    render(<Shell api={fakeApi()} />);
+    const withdraw = setEscSelection(3, clear);
+    await user.keyboard('{Escape}');
+    expect(clear).not.toHaveBeenCalled();
+    expect(screen.getByText('3 selected. Press Esc again to clear the selection.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Selection cleared.')).toBeInTheDocument();
+    withdraw();
+  });
+
+  it('the ? list and the footer hints come from one table that screens add rows to', async () => {
+    const user = userEvent.setup();
+    const remove = registerShortcuts([{ screen: 'focus', keys: 'A', label: 'Approve the open PR', available: true, hint: true }]);
+    render(<Shell api={fakeApi()} />);
+    const hints = screen.getByRole('contentinfo', { name: 'Keyboard hints' });
+    expect(within(hints).getByText('Approve the open PR')).toBeInTheDocument();
+    expect(within(hints).getByText('Show this list')).toBeInTheDocument();
+    await user.keyboard('?');
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(dialog).getByText('Approve the open PR')).toBeInTheDocument();
+    expect(within(dialog).getByText('Search the queue')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(within(screen.getByRole('contentinfo', { name: 'Keyboard hints' })).queryByText('Approve the open PR')).toBeNull();
+    remove();
+  });
+
+  it('shows no footer hints on a phone, where there is no keyboard', () => {
+    setWidth(390);
+    render(<Shell api={fakeApi()} />);
+    expect(screen.queryByRole('contentinfo', { name: 'Keyboard hints' })).toBeNull();
   });
 
   it('searching opens the Full queue with the search in the address, and the empty state offers a way out', async () => {

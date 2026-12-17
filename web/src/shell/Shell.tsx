@@ -4,10 +4,12 @@ import { AppFrame } from './AppFrame.js';
 import { useLayoutMode } from './layout-mode.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { HistoryScreen } from './app/HistoryScreen.js';
+import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
-import { Shortcuts } from './app/Shortcuts.js';
+import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
+import { useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
 import { useRoute } from './app/useRoute.js';
@@ -33,6 +35,8 @@ export function Shell({ api, settingsPanels }: ShellProps) {
   const { place, backTo, moves, go, back } = useRoute(main);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
+  const [said, setSaid] = useState('');
+  const keys = useShortcutRows(place.tab);
   const [theme, setTheme] = useState<ThemeChoice>(() => readTheme(browserStore()));
 
   // The system choice is the page's own default, so it is only written when the user changes it (or has chosen light/dark).
@@ -63,10 +67,24 @@ export function Shell({ api, settingsPanels }: ShellProps) {
   const canGoBack = HAS_BACK.includes(place.tab);
   const onKey = useCallback(
     (e: KeyboardEvent) => {
-      const action = keyAction(e, { target: describeTarget(e.target), layerOpen: keysOpen, canGoBack, searchHasText: (search.current?.value ?? '') !== '' });
+      const action = keyAction(e, {
+        target: describeTarget(e.target),
+        layerOpen: keysOpen,
+        canGoBack,
+        searchHasText: (search.current?.value ?? '') !== '',
+        composerOpen: topEscLayer() !== undefined,
+        selection: currentSelection(),
+      });
       if (action === null) return;
       e.preventDefault();
-      if (action === 'focus-search') search.current?.focus();
+      if (action === 'layer') topEscLayer()?.onEscape();
+      else if (action === 'warn-selection') {
+        warnSelection();
+        setSaid(`${currentSelection().count} selected. Press Esc again to clear the selection.`);
+      } else if (action === 'clear-selection') {
+        clearSelection();
+        setSaid('Selection cleared.');
+      } else if (action === 'focus-search') search.current?.focus();
       else if (action === 'shortcuts') setKeysOpen(true);
       else if (action === 'clear-search') setSearchText('');
       else if (action === 'blur') (document.activeElement as HTMLElement | null)?.blur();
@@ -86,7 +104,7 @@ export function Shell({ api, settingsPanels }: ShellProps) {
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} />}
-      {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : {})}
+      {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
@@ -101,7 +119,10 @@ export function Shell({ api, settingsPanels }: ShellProps) {
       ) : (
         <FocusScreen {...screen} />
       )}
-      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} tab={place.tab} />
+      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} rows={keys.rows} />
+      <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
+        {said}
+      </p>
     </AppFrame>
   );
 }

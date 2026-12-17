@@ -107,11 +107,11 @@ Built. `parsePlace` and `formatPlace` are a pure pair; `go(place, { replace })` 
 
 ### D3. Keys are a pure function over the event and the target
 
-`keyAction(event, target)` decides: nothing when focus is on an interactive element (`INTERACTIVE` selector), the element's own activation for Enter, otherwise a shell action. Screens add rows to one shortcut table that feeds the `?` list and the footer hints (F02 T018 builds the queue's rows). Built; the table form is the next step (T009).
+`keyAction(event, target)` decides: nothing when focus is on an interactive element (`INTERACTIVE` selector), the element's own activation for Enter, otherwise a shell action. Screens add rows to one shortcut table that feeds the `?` list and the footer hints (F02 T018 builds the queue's rows). Built (T009): `shortcut-table.ts`, `Shortcuts.tsx`.
 
 ### D4. Esc is a ladder
 
-Innermost first: a menu, then a modal, then a composer (asking before discarding text), then Back. The shell owns the ladder; each layer registers itself while open. Built for the menu, the keys list and the search text; the modal and composer rungs come with T010 and T011.
+Innermost first: a menu, then a modal, then a composer (asking before discarding text), then Back. The shell owns the ladder; each layer registers itself while open. Built (T009, T010) for the menu, the modal, the keys list, the search text, a composer layer and a multi-selection; the composer's own ask comes with T011.
 
 ### D5. One confirmation dialog, built on `Sheet`
 
