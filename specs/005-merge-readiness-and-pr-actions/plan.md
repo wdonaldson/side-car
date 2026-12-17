@@ -106,7 +106,8 @@ A line is `met`, `not-met`, `waiting` or `unknown`. The section is `ready` when 
 | 3 | GitHub, a required check has not reported | checks waiting | not ready |
 | 4 | GitHub, only an optional check failing, rest met | checks met, optional listed apart | ready |
 | 5 | GitHub, protection hidden from the token, a ruleset answers | rules partial: a line the visible rules leave met is unknown (a hidden rule may ask for more); an unmet line stands | unknown, or not ready |
-| 6 | GitHub, protection hidden, no ruleset | checks and approvals unknown (`rules-unreadable`) | unknown |
+| 6 | GitHub, protection hidden, no ruleset, GitHub does not say the PR is clean | checks and approvals unknown (`rules-unreadable`) | unknown |
+| 6b | The same, and GitHub's own merge state says clean (every requirement met) | the rules read as `read` from the flags and the merge state; settings no source gave stay not known | ready |
 | 7 | GitHub, rules read, nothing required, no other problem | checks "none required" met, approvals met | ready |
 | 8 | Conflict | conflicts not met | not ready |
 | 9 | Mergeability not computed yet | conflicts unknown (`not-computed`) | unknown |

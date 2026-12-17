@@ -855,6 +855,33 @@
               "submittedAt": "2026-03-01T12:00:00Z"
             }
           ]
+        },
+        {
+          "number": 2,
+          "title": "Case 6: protection hidden, a required check has not reported",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
         }
       ],
       "protectionHidden": true,
