@@ -51,6 +51,14 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
         const criterion = compileOnce(c);
         return criterion === undefined ? [] : [{ c, criterion }];
       });
+    // The fast-path criteria define `fastPath.eligible` (stratum 3), which the Low-risk fast path view reads: they are decided first, and the
+    // fact is any of them true, else unknown if any could not judge, else false. A PR is on the fast path only if a criterion says so.
+    const fast = criteria
+      .filter((c) => c.kind === 'fast-path' && c.enabled)
+      .flatMap((c) => {
+        const criterion = compileOnce(c);
+        return criterion === undefined ? [] : [criterion];
+      });
     const views: ViewSpec[] = chosen.map(({ c }) => {
       const id = viewIdOf(c.id);
       const words = BUILTIN_HINTS[id];
@@ -66,8 +74,11 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
     return {
       views,
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
-        const facts = queueFacts(record);
-        const snapshot: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
+        const facts = new Map(queueFacts(record));
+        const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
+        const verdicts = fast.map((f) => f.eval(base));
+        facts.set('fastPath.eligible', verdicts.includes(true) ? true : verdicts.includes('unknown') ? 'unknown' : false);
+        const snapshot = base;
         return new Map(chosen.map(({ c, criterion }) => [viewIdOf(c.id), criterion.eval(snapshot)]));
       },
     };

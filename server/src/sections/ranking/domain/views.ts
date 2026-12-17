@@ -27,8 +27,14 @@ export interface ReviewFacts {
   authoredByMe: boolean;
 }
 
-/** A PR the queue holds: the row and the facts the views need. */
-export type ViewRecord = QueueItem & { facts: ReviewFacts };
+/** One changed file as the file rules see it: its path and what kind of file it is (docs, test, lockfile, source, ...). */
+export interface RecordFile {
+  path: string;
+  kind: string;
+}
+
+/** A PR the queue holds: the row and the facts the views need. `files` is absent where the kinds are not known (the PR cache has none yet): the fast path then cannot judge it. */
+export type ViewRecord = QueueItem & { facts: ReviewFacts; files?: readonly RecordFile[] };
 
 /** A PR counts as small enough for the low-risk fast path below this many changed lines (the content check). */
 export const FAST_PATH_MAX_LINES = 300;
@@ -73,8 +79,8 @@ export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string
   team: { hint: 'Review requests to any team you belong to.' },
   authored: { hint: 'Your PRs with unresolved threads, failing checks or conflicts.' },
   fast: {
-    hint: 'Docs, tests and dev-dependency PRs with green checks, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
-    why: 'their risk is not assessed yet, the platform has not said whether they merge, or it gives no line counts to size them by',
+    hint: 'Docs, test and lockfile PRs under 300 changed lines with green checks and no conflict, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
+    why: 'their risk is not assessed yet, which files they change is not known, the platform has not said whether they merge, or it gives no line counts to size them by',
   },
   stale: { hint: "Waiting longer than the team's p75 pickup time." },
   unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
