@@ -53,6 +53,7 @@ export function sourceHandlers(deps: SourceHandlerDeps): Handler[] {
     handler(routes.sources, async () => ({ sources: await Promise.all((await sources.list()).map(viewOf)) })),
     handler(routes.addSource, ({ body }) => translate(async () => viewOf(await sources.add(body)))),
     handler(routes.rediscoverSource, ({ body }) => translate(async () => viewOf(await sources.rediscover(body.id)))),
+    handler(routes.testSource, ({ body }) => translate(() => sources.test(body.id))),
     handler(routes.removeSource, ({ body }) => translate(async () => {
       await sources.remove(body.id);
       return { removed: true as const };

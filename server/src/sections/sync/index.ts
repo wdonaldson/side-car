@@ -2,6 +2,8 @@
 // sources, polling, change events, rate budgets and exclusions. Today: its settings keys, the sources service and the scope tree over `scope_node`.
 export { SYNC_DEFAULTS, SYNC_KEYS, registerSyncSettings } from './domain/settings.js';
 export { createSourcesService, SourceError } from './app/sources.js';
+export type { CredentialTestResult } from './app/sources.js';
+export type { CredentialCheck, CheckId, TestResultName } from './domain/credential-checks.js';
 export type { AddSourceInput, SourceCredentials, SourceDetails, SourceErrorCode, SourcesDeps, SourcesService } from './app/sources.js';
 export { createScopeNodeTree } from './app/scope-tree.js';
 export type { ScopeNodeTreeDeps } from './app/scope-tree.js';

@@ -395,6 +395,33 @@ export type CredentialIdRequest = Static<typeof CredentialIdRequest>;
 export const RemoveCredentialResponse = Type.Object({ removed: Type.Literal(true) }, { additionalProperties: false });
 export type RemoveCredentialResponse = Static<typeof RemoveCredentialResponse>;
 
+/** One named check of testing a credential (F12): what was found, and when it failed, what to do. Phrases are written by the server, never taken from a platform. */
+export const CredentialCheckView = Type.Object(
+  {
+    id: Type.Union([Type.Literal('identity'), Type.Literal('scopes'), Type.Literal('expiry'), Type.Literal('git')]),
+    ok: Type.Boolean(),
+    phrase: Type.String(),
+    action: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+export type CredentialCheckView = Static<typeof CredentialCheckView>;
+
+/** What testing a source's credential found: the checks, and the one result they add up to. */
+export const TestSourceResponse = Type.Object(
+  {
+    credentialId: Type.String(),
+    /** The credential's own results, or `rate-limited` / `inconclusive`: the platform said nothing about the credential, so none is recorded. */
+    result: Type.Union([...CREDENTIAL_RESULTS, 'rate-limited', 'inconclusive'].map((r) => Type.Literal(r))),
+    checks: Type.Array(CredentialCheckView),
+    testedAt: Type.Number(),
+    /** When the platform allows more requests, when it said (a `rate-limited` result). */
+    retryAt: Type.Optional(Type.Number()),
+  },
+  { additionalProperties: false },
+);
+export type TestSourceResponse = Static<typeof TestSourceResponse>;
+
 // ---- Sync status and Sync now (F01 US2) ----
 
 /**
@@ -822,6 +849,7 @@ export const routes = {
   addSource: route('POST', `${API_PREFIX}/sources`, AddSourceRequest, SourceView),
   rediscoverSource: route('POST', `${API_PREFIX}/sources/rediscover`, SourceIdRequest, SourceView),
   removeSource: route('POST', `${API_PREFIX}/sources/remove`, SourceIdRequest, RemoveSourceResponse),
+  testSource: route('POST', `${API_PREFIX}/sources/test`, SourceIdRequest, TestSourceResponse),
   setExclusion: route('POST', `${API_PREFIX}/sources/exclusion`, SetExclusionRequest, SourceView),
   syncStatus: route('GET', `${API_PREFIX}/sync/status`, undefined, SyncStatusResponse),
   syncNow: route('POST', `${API_PREFIX}/sync/now`, SyncNowRequest, SyncNowResponse),
