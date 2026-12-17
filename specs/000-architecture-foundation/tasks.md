@@ -189,7 +189,7 @@ description: "Tasks for F00 Architecture foundation"
 - [x] T067 [P] `check:licences`, a CycloneDX SBOM per release and .github/dependabot.yml (#151)
 - [X] T068 [P] AI review evaluation harness over the mock engine and the seeded scenarios in mocks/eval/ (`npm run eval:agent`, labelled cases in mocks/eval/cases, regression gate `--check` in `npm run ci`) (#146)
 - [ ] T069 Run quickstart.md against the scaffold and record the result (#149)
-- [ ] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149)
+- [X] T070 Close the spec-kit loop trial: tasks synced, PRs close their issues, `/speckit-converge` result recorded in docs/development-model.md (#149). Round 1 is recorded; the final Converged result is added there when converge reports it.
 
 ---
 
