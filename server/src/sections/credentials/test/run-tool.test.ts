@@ -1,5 +1,5 @@
 import { Secret } from '@prdash/core';
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ import { DEFAULT_MAX_OUTPUT_BYTES, INHERITED_ENV, TOOLS, createRunTool } from '.
 const FAKE = `#!/usr/bin/env node
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === 'echo') process.stdout.write(rest.join('|'));
+else if (mode === 'pwd') process.stdout.write(process.cwd());
 else if (mode === 'env') process.stdout.write(JSON.stringify(process.env));
 else if (mode === 'exit') { process.stderr.write('refused'); process.exit(Number(rest[0])); }
 else if (mode === 'sleep') setTimeout(() => {}, 60000);
@@ -75,6 +76,17 @@ describe('running a tool', () => {
     expect(await run({ tool: 'sh' as never, args: ['-c', 'true'] })).toMatchObject({ outcome: 'error', ok: false });
     expect(await run({ tool: 'gh', args: ['echo', 'a\u0000b'] })).toMatchObject({ outcome: 'error', ok: false });
     expect(await run({ tool: 'gh', args: ['echo', 'x'.repeat(5000)] })).toMatchObject({ outcome: 'error', ok: false });
+  });
+});
+
+describe('where a tool starts', () => {
+  it('in a neutral folder, never the app\'s working directory (which may be a checkout), unless the caller names one', async () => {
+    const result = await runner()({ tool: 'gh', args: ['pwd'] });
+    const cwd = realpathSync(result.stdout.toString('utf8'));
+    expect(cwd).toBe(realpathSync(tmpdir()));
+    expect(cwd).not.toBe(realpathSync(process.cwd()));
+    const named = await createRunTool({ env: parentEnv(), toolPaths: fakes, cwd: dir })({ tool: 'gh', args: ['pwd'] });
+    expect(realpathSync(named.stdout.toString('utf8'))).toBe(realpathSync(dir));
   });
 });
 
