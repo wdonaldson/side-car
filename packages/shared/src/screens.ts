@@ -31,6 +31,8 @@ export interface ScreenKey {
   readonly keys: string;
   readonly label: string;
   readonly hint?: boolean;
+  /** Why the key does nothing yet ("arrives with reviewing"). The key is still listed, shown disabled with this reason. */
+  readonly disabled?: string;
 }
 
 /**
