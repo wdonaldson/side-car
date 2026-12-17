@@ -322,6 +322,23 @@ def cmd_canary(args: argparse.Namespace) -> None:
     print(json.dumps(row, indent=1))
 
 
+PLAN_STOP_5H, PLAN_STOP_7D = 0.70, 0.60
+
+
+def cmd_batch(args: argparse.Namespace) -> None:
+    """Run PR:model pairs in order. Stops on any non-ok run or when plan usage reaches the stop levels."""
+    for item in args.items:
+        pr, model = item.split(":")
+        ns = argparse.Namespace(pr=int(pr), model=model, cap=args.cap, timeout=args.timeout)
+        cmd_run(ns)
+        row = ledger()[-1]
+        if row["status"] != "ok":
+            raise SystemExit(f"stopping: PR {pr} on {model} ended {row['status']}")
+        if (row.get("plan_5h_util") or 0) >= PLAN_STOP_5H or (row.get("plan_7d_util") or 0) >= PLAN_STOP_7D:
+            (ROOT / "STOP").write_text(f"plan usage at {row.get('plan_5h_util')} / {row.get('plan_7d_util')}\n")
+            raise SystemExit("stopping: plan usage reached the stop level")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -335,6 +352,11 @@ def main() -> None:
     r.add_argument("--cap", type=float, default=1.00)
     r.add_argument("--timeout", type=int, default=600)
     r.set_defaults(fn=cmd_run)
+    b = sub.add_parser("batch")
+    b.add_argument("items", nargs="+", help="PR:model, for example 575:sonnet")
+    b.add_argument("--cap", type=float, default=1.00)
+    b.add_argument("--timeout", type=int, default=600)
+    b.set_defaults(fn=cmd_batch)
     args = ap.parse_args()
     args.fn(args)
 
