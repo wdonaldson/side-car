@@ -440,7 +440,11 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const r = repoIn(project, params['repo']);
     if (!r) return noRepo(reply, params['repo'] ?? '');
     const path = q['path'] ?? q['scopePath'] ?? '/';
-    const text = r.files.get(path.replace(/^\//, ''));
+    const rel = path.replace(/^\//, '');
+    // A request for a PR's source (its branch or one of its commits) reads that PR's own files first; any other version reads the repo's.
+    const version = q['versionDescriptor.version'];
+    const atSource = version === undefined ? undefined : r.prs.find((p) => p.sourceRefName === `refs/heads/${version.replace(/^refs\/heads\//, '')}` || p.iterations.some((i) => i.sourceCommit === version));
+    const text = atSource?.headFiles.get(rel) ?? r.files.get(rel);
     if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
     if (q['download'] === 'true' || q['$format'] === 'octetStream') return reply.type('application/octet-stream').send(Buffer.from(text, 'utf8'));
     if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
