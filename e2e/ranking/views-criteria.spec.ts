@@ -81,7 +81,7 @@ test.describe('The queue follows the criteria', () => {
     await shot(page, testInfo, 'AC-F17-1.1', 'views-criteria-after');
   });
 
-  test('@AC-F17-1.1 turning a view off removes it from the queue's views with no reload', async ({ page }) => {
+  test('@AC-F17-1.1 turning a view off removes it from the list of views with no reload', async ({ page }) => {
     await page.goto(`${url}#tab=queue&view=stale`);
     await expect(page.locator('.queue-view-name strong')).toHaveText('Past p75 wait');
     await page.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1));
