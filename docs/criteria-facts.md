@@ -34,8 +34,11 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 
 | Fact | Type | Origin | Stratum | Platforms | Notes | What it is |
 |---|---|---|---|---|---|---|
+| `assignees` | ref[] | platform | 0 | GitHub only |  | The logins of the accounts assigned to the PR. Unknown where the platform has no assignee (Azure DevOps). |
+| `author.accountKind` | enum: person, service, bot | platform | 0 | GitHub, Azure DevOps |  | What the platform says the author account is: a person, a service account or a bot. The input of the agent detectors and of the accountable-human rule. |
 | `author.accountableHuman` | ref | derived | 1 | GitHub, Azure DevOps |  | The person accountable for an agent PR. Empty for an unowned agent PR. |
 | `author.agentName` | string | derived | 1 | GitHub, Azure DevOps |  | The agent that wrote the PR, when the author type is agent. |
+| `author.agentRule` | ref | derived | 1 | GitHub, Azure DevOps |  | The id of the agent-detector criterion that decided the agent name. |
 | `author.type` | enum: human, bot, agent | derived | 1 | GitHub, Azure DevOps |  | Who wrote the PR: a person, a bot such as Dependabot, or a coding agent. Set by the agent-detector criteria. |
 | `autoClose.in` | duration | derived | 1 | GitHub, Azure DevOps |  | Time until an unowned agent PR auto-closes. |
 | `content.ciConfigChanged` | bool | derived | 1 | GitHub, Azure DevOps |  | The PR changes a CI workflow or its permissions. |
@@ -57,6 +60,7 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `readiness.ready` | bool | derived | 2 | GitHub, Azure DevOps |  | Approvals and required checks complete, no open threads, no conflict. |
 | `relations.blocksCount` | int | derived | 1 | GitHub, Azure DevOps |  | How many other PRs wait on this one. |
 | `relations.isStackBase` | bool | derived | 1 | GitHub, Azure DevOps |  | Other PRs in a stack are based on this one. |
+| `risk.matchedPath` | string | derived | 2 | GitHub, Azure DevOps |  | The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path. |
 | `risk.ruleMatched` | ref | criteria | 2 | GitHub, Azure DevOps |  | The id of the risk-tier criterion that set the tier. |
 | `risk.tier` | enum: high, medium, low | criteria | 2 | GitHub, Azure DevOps |  | The first matching risk-tier criterion. AI never lowers it. |
 

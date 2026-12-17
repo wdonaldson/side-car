@@ -1,0 +1,235 @@
+{
+  "$comment": "The merge state each PR of mocks/scenarios/readiness.json stands for: what the platform itself says (GitHub GraphQL reviewDecision and mergeStateStatus; Azure DevOps policy evaluation status by policy id) and the checklist section the plan P3 table expects. Written by hand from the platforms rules, then proved against the mocks by their readiness tests. The \"case\" is the row of specs/005-merge-readiness-and-pr-actions/plan.md P3.",
+  "github": {
+    "contoso/rd-classic#1": {
+      "case": 1,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready"
+    },
+    "contoso/rd-classic#2": {
+      "case": 2,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#3": {
+      "case": 3,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#4": {
+      "case": 4,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "UNSTABLE",
+      "section": "ready",
+      "note": "an optional check failing: GitHub shows unstable, the checklist is ready"
+    },
+    "contoso/rd-classic#8": {
+      "case": 8,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "DIRTY",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#9": {
+      "case": 9,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "UNKNOWN",
+      "section": "unknown"
+    },
+    "contoso/rd-classic#10": {
+      "case": 10,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "DRAFT",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#11": {
+      "case": 11,
+      "reviewDecision": "CHANGES_REQUESTED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#13": {
+      "case": "13 (a thread)",
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready"
+    },
+    "contoso/rd-classic#20": {
+      "case": 20,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "owner line not met but it does not gate"
+    },
+    "contoso/rd-classic#21": {
+      "case": 21,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready"
+    },
+    "contoso/rd-classic#22": {
+      "case": 22,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready"
+    },
+    "contoso/rd-classic#23": {
+      "case": "auto-merge",
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready"
+    },
+    "contoso/rd-stale#1": {
+      "case": 12,
+      "reviewDecision": "REVIEW_REQUIRED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready",
+      "note": "dismiss-stale on: the approval on the older commit does not count"
+    },
+    "contoso/rd-stale-off#1": {
+      "case": 12,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "dismiss-stale off: it counts"
+    },
+    "contoso/rd-rulesets#1": {
+      "case": 7,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "rules from a ruleset only"
+    },
+    "contoso/rd-rulesets#2": {
+      "case": "ruleset check failing",
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready"
+    },
+    "contoso/rd-hidden#1": {
+      "case": 5,
+      "reviewDecision": "REVIEW_REQUIRED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "unknown",
+      "note": "REST shows the ruleset only (partial); GitHub also applies the hidden protection (a second check and two approvals), so ready would be wrong"
+    },
+    "contoso/rd-hidden-bare#1": {
+      "case": 6,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "unknown",
+      "note": "REST shows no rules at all (unreadable): the answer is not known, though GitHub itself says clean"
+    },
+    "contoso/rd-norules#1": {
+      "case": 7,
+      "reviewDecision": null,
+      "mergeStateStatus": "CLEAN",
+      "section": "ready"
+    },
+    "contoso/rd-norules#2": {
+      "case": 7,
+      "reviewDecision": null,
+      "mergeStateStatus": "UNSTABLE",
+      "section": "ready",
+      "note": "nothing required: a failing check is optional"
+    }
+  },
+  "ado": {
+    "3001": {
+      "case": 13,
+      "repo": "rd-min",
+      "evaluations": {
+        "1": "running"
+      },
+      "section": "not-ready"
+    },
+    "3002": {
+      "case": 19,
+      "repo": "rd-min",
+      "evaluations": {
+        "1": "approved"
+      },
+      "section": "ready",
+      "note": "unknown (checks, approvals) when the evaluations read fails"
+    },
+    "3011": {
+      "case": 14,
+      "repo": "rd-req",
+      "evaluations": {
+        "2": "approved",
+        "3": "running"
+      },
+      "section": "not-ready"
+    },
+    "3012": {
+      "case": 14,
+      "repo": "rd-req",
+      "evaluations": {
+        "2": "approved",
+        "3": "notApplicable"
+      },
+      "section": "ready"
+    },
+    "3021": {
+      "case": 15,
+      "repo": "rd-builds",
+      "evaluations": {
+        "5": "rejected",
+        "6": "approved"
+      },
+      "section": "ready"
+    },
+    "3022": {
+      "case": 15,
+      "repo": "rd-builds",
+      "evaluations": {
+        "5": "approved",
+        "6": "running"
+      },
+      "section": "not-ready"
+    },
+    "3031": {
+      "case": 16,
+      "repo": "rd-links",
+      "evaluations": {
+        "7": "rejected"
+      },
+      "section": "not-ready"
+    },
+    "3032": {
+      "case": 16,
+      "repo": "rd-links",
+      "evaluations": {
+        "7": "approved"
+      },
+      "section": "ready"
+    },
+    "3041": {
+      "case": 17,
+      "repo": "rd-comments",
+      "evaluations": {
+        "8": "rejected"
+      },
+      "section": "not-ready"
+    },
+    "3042": {
+      "case": 17,
+      "repo": "rd-comments",
+      "evaluations": {
+        "8": "approved"
+      },
+      "section": "ready"
+    },
+    "3051": {
+      "case": 18,
+      "repo": "rd-nocomment",
+      "evaluations": {
+        "9": "approved"
+      },
+      "section": "ready",
+      "note": "active thread shown, does not block"
+    }
+  }
+}
