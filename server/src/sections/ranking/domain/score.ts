@@ -1,0 +1,97 @@
+import type { QueueAi, QueueAuthor, QueueFactor } from '@prdash/shared';
+import type { RankingWeights } from './weights.js';
+
+/**
+ * The scorer (F02 T006, AC-F02-2.1): a pure function from what is known about a PR and the weights in force to a score
+ * and the factors it is made of. `score` is defined as the sum of the points of its factors, so the breakdown the user
+ * reads adds up by construction. Nothing here reads a setting, a clock or the database: the caller resolves the weights
+ * (`readRankingSettings`) and the inputs.
+ *
+ * Each signal is a fraction of its weight, rounded to whole points; a signal that contributes nothing gives no factor.
+ * The score is not clamped: a failing, oversized PR can go below zero. The AI signal can only add (principle II), and
+ * the scorer takes and returns no risk tier.
+ */
+
+export interface ScoreInputs {
+  /** How long it has waited on this reviewer, and the p75 it is held to (the team's, or the Global default: AC-F02-2.4). */
+  waitHours: number;
+  p75Hours: number;
+  p75From: 'team' | 'default';
+  /** PRs stacked on top of this one, which wait for it. */
+  stackedBehind: number;
+  /** The user is a required reviewer or a code owner of something it changes. */
+  requiredReviewer: boolean;
+  /** Threads waiting on the user. */
+  repliesWaiting: number;
+  checks: 'pass' | 'fail' | 'running';
+  size: { added: number; deleted: number; budget: number };
+  author: QueueAuthor;
+  ai: QueueAi;
+  /** Commits pushed since the user last reviewed. */
+  newCommits: number;
+}
+
+/** One line of the breakdown. */
+export interface ScoreFactor {
+  signal: keyof RankingWeights;
+  label: string;
+  points: number;
+}
+
+export interface Scored {
+  score: number;
+  factors: ScoreFactor[];
+}
+
+/** The nine signals, in the order the breakdown lists them. */
+export const SIGNALS = ['age', 'blocking', 'requiredReviewer', 'repliesWaiting', 'checks', 'sizePenalty', 'unownedAgent', 'ai', 'newCommits'] as const satisfies ReadonlyArray<keyof RankingWeights>;
+
+type Signal = (inputs: ScoreInputs, weight: number) => { label: string; points: number } | undefined;
+
+const AGE_CAP = 2;
+const BLOCKING_CAP = 3;
+const REPLIES_CAP = 2;
+const FAILING_CHECKS = 4;
+const SEVERITY = { high: 1, medium: 0.6, low: 0.3 } as const;
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const hours = (h: number): string => `${Math.round(h)}h`;
+const lines = (s: ScoreInputs['size']): number => s.added + s.deleted;
+
+const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
+  age: (i, w) => {
+    if (!(i.waitHours > i.p75Hours) || i.p75Hours <= 0) return undefined;
+    const where = i.p75From === 'team' ? `${hours(i.p75Hours)}` : `the default ${hours(i.p75Hours)}`;
+    return { label: `Past p75 wait (${hours(i.waitHours)} vs ${where})`, points: w * Math.min(i.waitHours / i.p75Hours, AGE_CAP) };
+  },
+  blocking: (i, w) => (i.stackedBehind > 0 ? { label: `Blocks ${plural(i.stackedBehind, 'stacked PR', 'stacked PRs')}`, points: w * Math.min(i.stackedBehind, BLOCKING_CAP) } : undefined),
+  requiredReviewer: (i, w) => (i.requiredReviewer ? { label: 'You are a required reviewer or code owner', points: w } : undefined),
+  repliesWaiting: (i, w) => (i.repliesWaiting > 0 ? { label: `${plural(i.repliesWaiting, 'reply', 'replies')} waiting on you`, points: w * Math.min(i.repliesWaiting, REPLIES_CAP) } : undefined),
+  checks: (i, w) =>
+    i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
+  sizePenalty: (i, w) => (lines(i.size) > i.size.budget ? { label: `Over the size budget (${lines(i.size).toLocaleString('en-US')} lines)`, points: -w } : undefined),
+  unownedAgent: (i, w) => (i.author.kind === 'agent' && i.author.directedBy === undefined ? { label: 'Unowned agent PR: assign or close', points: w } : undefined),
+  ai: (i, w) => {
+    if (i.ai.state !== 'findings') return undefined;
+    const { high, medium, low } = i.ai;
+    if (high > 0) return { label: `AI: ${plural(high, 'high-severity finding', 'high-severity findings')}`, points: w * SEVERITY.high };
+    if (medium > 0) return { label: `AI: ${plural(medium, 'medium-severity finding', 'medium-severity findings')}`, points: w * SEVERITY.medium };
+    if (low > 0) return { label: `AI: ${plural(low, 'low-severity finding', 'low-severity findings')}`, points: w * SEVERITY.low };
+    return undefined;
+  },
+  newCommits: (i, w) => (i.newCommits > 0 ? { label: 'New commits since you reviewed', points: w } : undefined),
+};
+
+/** The score of a PR and the factors that make it up. */
+export function score(inputs: ScoreInputs, weights: RankingWeights): Scored {
+  const factors: ScoreFactor[] = [];
+  for (const signal of SIGNALS) {
+    const got = SIGNAL[signal](inputs, weights[signal]);
+    const points = got === undefined ? 0 : Math.round(got.points);
+    if (got !== undefined && points !== 0) factors.push({ signal, label: got.label, points });
+  }
+  return { score: factors.reduce((sum, f) => sum + f.points, 0), factors };
+}
+
+/** The factors as a client sees them: the label and its points. */
+export const toQueueFactors = (factors: readonly ScoreFactor[]): QueueFactor[] => factors.map(({ label, points }) => ({ label, points }));
