@@ -156,6 +156,8 @@ const Pr = Type.Object(
     mergeable: Type.Optional(Type.Boolean()),
     commits: Type.Optional(Count),
     files: Type.Optional(Type.Array(FileChange)),
+    /** Files as they are at the PR's head commit, by path: read for the head sha or the head branch, over the repo's files (which are the base). */
+    headFiles: Type.Optional(Type.Record(Type.String(), Type.String())),
     reviews: Type.Optional(Type.Array(Review)),
     reviewComments: Type.Optional(Type.Array(ReviewComment)),
     issueComments: Type.Optional(Type.Array(IssueComment)),

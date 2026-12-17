@@ -13,6 +13,7 @@ import {
 import { createRegistry, type Registry } from '@prdash/core';
 import { createAdoConnector, createGithubConnector, createNetworkFetch, networkFromEnv } from './sections/connectors/index.js';
 import { registerActivitySettings, registerHistorySettings } from './sections/activity/index.js';
+import { loadBuiltinPack, registerCriteriaSettings } from './sections/criteria/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
 import { registerRankingSettings } from './sections/ranking/index.js';
@@ -41,6 +42,8 @@ export async function createRegistrations(env: Env) {
   registerServiceSettings(settingKeys);
   registerSyncSettings(settingKeys);
   registerRankingSettings(settingKeys);
+  // The built-in criteria are the default of the `criteria.items` setting; an invalid built-in pack stops the start, listing why.
+  registerCriteriaSettings(settingKeys, loadBuiltinPack());
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
   // The connectors are built without a log destination: they log nothing until a bin passes one (their errors reach the poll's own log).

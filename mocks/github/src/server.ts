@@ -514,7 +514,10 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/contents/*', (req, reply) => {
       const repo = repoOf(req.params);
       const path = req.params['*'];
-      const text = repo?.files.get(path);
+      // A request for a PR's head (its sha or its branch) reads that PR's own files first; any other ref reads the repo's.
+      const ref = (req.query as { ref?: string }).ref;
+      const atHead = ref === undefined ? undefined : repo?.prs.find((p) => p.headSha === ref || p.headRef === ref);
+      const text = atHead?.headFiles.get(path) ?? repo?.files.get(path);
       if (!repo || text === undefined) return notFound(reply);
       if (String(req.headers.accept ?? '').includes('application/vnd.github.raw')) {
         return reply.type('text/plain; charset=utf-8').send(text);

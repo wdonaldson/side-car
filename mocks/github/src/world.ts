@@ -45,6 +45,8 @@ export interface WorldPr {
   statuses: { id: number; context: string; state: string; targetUrl: string | null; createdAt: string }[];
   linkedIssues: { number: number; title: string; state: 'open' | 'closed'; labels: string[]; repo: string }[];
   forcePushes: { sha: string; at: string }[];
+  /** Content at the head commit that differs from the repo's files. */
+  headFiles: Map<string, string>;
 }
 
 export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean }
@@ -181,6 +183,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
         statuses: (p.statuses ?? []).map((c) => ({ id: nextId++, context: c.context, state: c.state, targetUrl: c.targetUrl ?? null, createdAt: c.createdAt })),
         linkedIssues: (p.linkedIssues ?? []).map((i) => ({ number: i.number, title: i.title, state: i.state ?? 'open', labels: i.labels ?? [], repo: i.repo ?? fullName })),
         forcePushes: (p.forcePushes ?? []).map((f) => ({ sha: f.sha, at: f.at })),
+        headFiles: new Map(Object.entries(p.headFiles ?? {})),
       };
     });
     return {

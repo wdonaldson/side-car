@@ -155,6 +155,8 @@ const Pr = Type.Object(
     reviewers: Type.Optional(Type.Array(Reviewer)),
     /** None given: one empty iteration at the creation date. */
     iterations: Type.Optional(Type.Array(Iteration)),
+    /** Files as they are at the PR's source commit, by path (no leading slash): read for the source branch or a source commit, over the repo's files (which are the target). */
+    headFiles: Type.Optional(Type.Record(Type.String(), Type.String())),
     threads: Type.Optional(Type.Array(Thread)),
     /** Statuses that outside services (a build system, a scanner) posted to the PR. */
     statuses: Type.Optional(Type.Array(Status)),
