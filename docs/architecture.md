@@ -205,7 +205,7 @@ Each is a versioned contract with a registry, a reference implementation and a c
 | Settings key | code | every section's keys |
 | **Fact provider** | code | facts from sync, facts, directory, conversations, metrics, review, agent-runner |
 | **Criteria operator** | code | `eq`, `in`, `lte`, `glob`, `allFiles`, … |
-| Urgency criterion | data (criteria kind) + code `SystemAlertSource` | the ten built-in criteria; credential expiry, worker down |
+| Urgency criterion | data (criteria kind) + code `SystemAlertSource` | the nine urgency criteria in the built-in pack, plus the credential-expiry system alert; worker down |
 | Auto-review rule | data (criteria kind) | the five seeded rules |
 | Views, groups, risk tiers, fast path, bulk pre-filters, agent detectors | data (criteria kinds) | `packs/builtin.json` |
 | Theme and brand pack | data (JSON Schema) | Light, Dark, a sample client pack |
