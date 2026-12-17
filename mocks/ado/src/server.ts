@@ -352,9 +352,14 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   }, { noVersion: true, orgOnly: true });
 
   route('/identities', ({ ctx, q, reply }) => {
-    const ids = (q['identityIds']?.split(',') ?? (q['descriptors'] === undefined ? undefined : q['descriptors'].split(',').map(idOfDescriptor)))?.filter((x) => x !== '');
+    // The real service answers `descriptors=` with identity descriptors (`Microsoft.IdentityModel.Claims.ClaimsIdentity;...`), and for a Graph
+    // subject descriptor (`aad.`, `msa.`, `vssgp.`, `svc.`) it answers 200 with a `null` in that place, not an error and not the identity.
+    // `subjectDescriptors=` is the one that takes those.
+    const nulls = q['descriptors']?.split(',').filter((x) => x !== '' && !x.includes(';'));
+    if (nulls !== undefined && nulls.length > 0 && q['identityIds'] === undefined && q['subjectDescriptors'] === undefined) return list(nulls.map(() => null));
+    const ids = (q['identityIds']?.split(',') ?? (q['subjectDescriptors'] === undefined ? undefined : q['subjectDescriptors'].split(',').map(idOfDescriptor)))?.filter((x) => x !== '');
     const text = q['filterValue']?.toLowerCase();
-    if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds or searchFilter and filterValue.', 'ArgumentException');
+    if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds, subjectDescriptors or searchFilter and filterValue.', 'ArgumentException');
     const people = [...cur.world.identities.values()]
       .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
       .map((i) => identityJson(ctx, i.key));

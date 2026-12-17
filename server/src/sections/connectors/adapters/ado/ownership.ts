@@ -51,6 +51,7 @@ async function resolve(client: AdoClient, ids: readonly string[], what: string, 
     try {
       const res = await client.get('/identities', { version: 'preview', what: `the reviewers of ${what}`, query: { identityIds: chunk.join(',') } });
       for (const id of parseResponse(IdentityList, `the reviewers of ${what}`, await res.json()).value) {
+        if (id === null) continue; // an identity the service does not know
         const account = id.properties?.Account?.$value;
         const group = id.isContainer === true;
         const label = group ? id.providerDisplayName : (account ?? id.providerDisplayName);
