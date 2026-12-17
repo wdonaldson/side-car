@@ -135,11 +135,11 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
       }
     },
 
-    changeSource(src, scopes, since): ChangeSource {
-      return changeSource(deps, src.sourceId, scopes, since);
+    changeSource(src, scopes, since, options): ChangeSource {
+      return changeSource(deps, src.sourceId, scopes, since, options?.excluded);
     },
 
-    involvement: (_src, scopes, signal) => involvement(deps, scopes, signal),
+    involvement: (_src, scopes, signal, options) => involvement(deps, scopes, signal, options?.excluded),
 
     getPrDetail: (prKey) => readPullRequest(client, { prefix, webBase, prKey, log }),
 

@@ -3,7 +3,7 @@ import { ConnectorFailure } from '../../domain/errors.js';
 import type { AdoClient } from './client.js';
 import { isName } from './names.js';
 import { lastActivity, prKeyOf, readIterations, readThreads, type Log, type Pr } from './pull-request.js';
-import { PrList, TeamList, parseResponse } from './schema.js';
+import { PrList, RepoList, TeamList, parseResponse } from './schema.js';
 
 /**
  * The searches of the Azure DevOps connector (F01 T011): the pull requests the user is involved in, and the hints that say
@@ -31,6 +31,45 @@ export function targetsOf(prefix: string, scopes: readonly string[]): Target[] {
 }
 
 const CONCURRENCY = 4;
+
+/**
+ * What to read for the scopes a poll is given, leaving out what the user excluded (F01 US4). A repository named and excluded is
+ * dropped, a project excluded whole is dropped, and a project given whole with something under it excluded is read repository by
+ * repository (its repositories are listed once, and the excluded ones left out), so no request asks about what was left out. A
+ * project with nothing under it excluded is read whole, as before.
+ */
+export async function targetsExcluding(d: SearchDeps, scopes: readonly string[], excluded: readonly string[], signal: AbortSignal): Promise<Target[]> {
+  const out: Target[] = [];
+  const left = excluded.map((k) => k.toLowerCase());
+  const is = (key: string): boolean => left.some((k) => k === key.toLowerCase());
+  const below = (key: string): boolean => left.some((k) => k.startsWith(`${key.toLowerCase()}/`));
+  for (const t of targetsOf(d.prefix, scopes)) {
+    if (signal.aborted) return out;
+    const project = `${d.prefix}${t.project}`;
+    if (is(project)) continue;
+    if (t.repo !== undefined) {
+      if (!is(`${project}/${t.repo}`)) out.push(t);
+      continue;
+    }
+    if (!below(project)) {
+      out.push(t);
+      continue;
+    }
+    try {
+      const body = await (await d.client.get('/git/repositories', { project: t.project, what: `the repositories of ${t.project}` })).json();
+      for (const r of parseResponse(RepoList, `the repository list of ${t.project}`, body).value) {
+        if (r.isDisabled !== true && isName(r.name) && !is(`${project}/${r.name}`)) out.push({ project: t.project, repo: r.name });
+      }
+    } catch (e) {
+      if (e instanceof ConnectorFailure && SKIPPED.has(e.code)) {
+        d.log.info('ado.search.skipped', { project: t.project, code: e.code });
+        continue;
+      }
+      throw e;
+    }
+  }
+  return out;
+}
 const SKIPPED = new Set(['not-found', 'no-access']);
 const enc = encodeURIComponent;
 
@@ -87,8 +126,8 @@ async function myTeams(d: SearchDeps, project: string, signal: AbortSignal): Pro
  * to), the author, mentioned in a thread (`@<their id>`), or having written a comment. The first three come from the
  * platform's own reviewer and creator searches; the last two from reading the threads of the open PRs in the scopes.
  */
-export async function* involvement(d: SearchDeps, scopes: readonly string[], signal: AbortSignal): AsyncIterable<InvolvementHit> {
-  const targets = targetsOf(d.prefix, scopes);
+export async function* involvement(d: SearchDeps, scopes: readonly string[], signal: AbortSignal, excluded: readonly string[] = []): AsyncIterable<InvolvementHit> {
+  const targets = await targetsExcluding(d, scopes, excluded, signal);
   if (targets.length === 0 || signal.aborted) return;
   const me = await d.me();
   const mention = new RegExp(`@<${escape(me)}>`, 'i');
@@ -146,11 +185,11 @@ export async function* involvement(d: SearchDeps, scopes: readonly string[], sig
  * PR in the scopes has its iterations and threads read to find when it last changed; PRs closed since `since` come from the
  * platform's own closing-time filter.
  */
-export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly string[], since: number | undefined): ChangeSource {
+export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly string[], since: number | undefined, excluded: readonly string[] = []): ChangeSource {
   return {
     sourceId,
     async *poll(signal) {
-      const targets = targetsOf(d.prefix, scopes);
+      const targets = await targetsExcluding(d, scopes, excluded, signal);
       if (targets.length === 0 || signal.aborted) return;
       const candidates = new Map<PrKey, Pr>();
       for (const t of targets) {

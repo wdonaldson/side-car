@@ -12,6 +12,7 @@ export * from './cost-ledger-store.js';
 export * from './criteria.js';
 export * from './extension.js';
 export * from './credential-store.js';
+export * from './criteria-history-store.js';
 export * from './directory-store.js';
 export * from './history-store.js';
 export * from './search-index.js';
