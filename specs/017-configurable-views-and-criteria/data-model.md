@@ -46,7 +46,7 @@ Locked criteria (the four platform views) carry `then.locked = true` in the buil
 
 | Field | Constraint |
 |---|---|
-| `id` | dotted name, unique (`size.linesChanged`, `author.type`, `ai.highestSeverity`) |
+| `id` | a name or dotted name starting lower case, unique (`platform`, `size.linesChanged`, `ai.highestSeverity`) |
 | `type` | `bool`, `int`, `duration`, `ratio`, `enum`, `string`, `string[]`, `ref`, `ref[]`, `file-list` |
 | `enumValues?` | present exactly when `type` is `enum` |
 | `unit?` | for `int` and `duration` |
@@ -56,7 +56,8 @@ Locked criteria (the four platform views) carry `then.locked = true` in the buil
 | `section` | owner section id from `sections.json` |
 | `viewerRelative` | true for `*.viewer*` facts: results are per principal |
 | `platforms` | `github`, `ado` or both; a fact a platform lacks is `unknown` there |
-| `deprecated?` | the version it was deprecated in; a fact is never removed silently |
+| `deprecated?` | the catalogue version that deprecated it; a fact is never removed silently |
+| `perFile?` | true for the `file.*` facts, which are read inside `anyFile`, `allFiles` or `noFile` over the `files` fact |
 
 Operators (`CriteriaOperator`): `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `between`, `containsAny`, `containsAll`, `isEmpty`, `count`, `glob`, with the file quantifiers. Each names the fact types it applies to and an explanation template. `containsAny` is the only way PR text is reachable and takes literal strings.
 

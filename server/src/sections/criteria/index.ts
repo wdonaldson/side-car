@@ -4,3 +4,6 @@ export { AI_QUARANTINED, CRITERION_KINDS, LIMITS, RISK_TIERS, SORTS, URGENCIES, 
 export type { Catalogue } from './domain/schema.js';
 export { validatePack } from './domain/pack.js';
 export type { Pack, PackReport } from './domain/pack.js';
+export { FACT_CATALOGUE, FACT_CATALOG_VERSION, catalogueIds, factDefinition } from './domain/catalogue.js';
+export { renderCatalogueDoc } from './domain/catalogue-doc.js';
+export { OPERATORS, operator, operatorNames, valueProblem } from './domain/operators.js';

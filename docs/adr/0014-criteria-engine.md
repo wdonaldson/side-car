@@ -32,6 +32,10 @@ AC-F00-2.5 and F17 ([#118](https://github.com/wdonaldson/side-car/issues/118)) r
 - The fact catalogue becomes a public, versioned vocabulary to maintain.
 - Constitution VII's list changes (owner decision 2). Whether a lower scope may replace `when` entirely is owner decision 14.
 
+## Amendments
+
+- **2026-12-17, central fact catalogue (F17 planning, owner answer 2).** The Decision says fact providers live in the owning sections. Most owners (F04, F05, F08, F09) are unbuilt, and a pack or the editor can only be validated against a catalogue that exists before they do. So for now **one catalogue file in `criteria`** (`domain/catalogue.ts`) defines every fact once, naming its owner section; a provider in that section declares the ids it fills, and a contract test ties each declaration to its catalogue entry. A fact no provider fills yet is `unknown` and marked "not available yet" in the editor. Per-provider definitions come as each fact owner is built: its entries then move to its section's provider and the catalogue is assembled from the registered providers. The documentation page `docs/criteria-facts.md` is generated from the catalogue (`npm run gen:facts`).
+
 ## Alternatives considered
 
 | Option | Why it lost |

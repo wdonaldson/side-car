@@ -79,7 +79,7 @@ export const FACT_TYPE_LIST = FACT_TYPES;
 export function factDefinitionProblems(f: unknown, at: string): string[] {
   if (!isRec(f)) return [`${at} must be an object`];
   const out: string[] = [];
-  if (!text(f['id']) || !/^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/.test(f['id'])) out.push(`${at}.id must look like "size.linesChanged"`);
+  if (!text(f['id']) || !/^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(f['id'])) out.push(`${at}.id must look like "size.linesChanged" or "platform"`);
   if (!FACT_TYPES.includes(f['type'] as FactType)) out.push(`${at}.type must be one of ${FACT_TYPES.join(', ')}`);
   if (f['type'] === 'enum' && !(Array.isArray(f['enumValues']) && f['enumValues'].length > 0)) out.push(`${at}.enumValues must list the values of an enum fact`);
   if (f['type'] !== 'enum' && f['enumValues'] !== undefined) out.push(`${at}.enumValues is only for an enum fact`);

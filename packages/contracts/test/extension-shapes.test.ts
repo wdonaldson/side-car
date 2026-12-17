@@ -66,9 +66,11 @@ describe('factDefinitionProblems', () => {
   it('accepts a complete fact and an enum with its values', () => {
     expect(factDefinitionProblems(fact, 'f')).toEqual([]);
     expect(factDefinitionProblems({ ...fact, id: 'pr.state', type: 'enum', enumValues: ['open'] }, 'f')).toEqual([]);
+    expect(factDefinitionProblems({ ...fact, id: 'platform' }, 'f')).toEqual([]);
   });
   it.each([
-    ['an id with no namespace', { id: 'lines' }, /look like/],
+    ['an id that is not a dotted name', { id: 'Lines' }, /look like/],
+    ['an id with a space', { id: 'size lines' }, /look like/],
     ['an unknown type', { type: 'number' }, /type must be one of/],
     ['an enum with no values', { type: 'enum' }, /enumValues must list/],
     ['values on a non-enum', { enumValues: ['a'] }, /only for an enum/],
