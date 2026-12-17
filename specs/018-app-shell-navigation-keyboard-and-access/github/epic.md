@@ -11,7 +11,7 @@ The walkthrough's UX review (38 findings, 10 High) found that the app has no con
 - **US1 (P1)** As a user, wherever I go from a link (Settings, Team health, a review, a credential), I can get back to exactly where I was: same view, selection, PR, file, scroll and unsent text.
 - **US2 (P1)** As a keyboard user, Enter and Esc do what the focused element and the current place say, never a hidden global action, and I can reach every control by Tab.
 - **US3 (P1)** As any user, the app meets WCAG 2.2 AA in both themes and at supported widths, and I always know whether data is loading, stale, failed or rate-limited.
-- **US5 (P1)** As a user on a phone or tablet, the app works there too: the layout is fluid from a 360 px phone to a wide monitor, and I can triage, read, comment and approve (with the same read-before-approve rule).
+- **US5 (P1)** As a user on a phone or tablet, the app works there too: the layout is fluid from a 360 px phone to a wide monitor, and I can triage and read. Full review (commenting and approving) on a phone waits for a secure way to connect one. *(owner, 2026-12-17)*
 - **US4 (P2)** As a user, I can bookmark or share a link to any screen, and browser Back and Forward work.
 - **US6 (P1)** As a user or a lead introducing the app, I can read in the app what it is: a helper over GitHub and Azure DevOps, which stay the systems of record.
 
@@ -67,7 +67,7 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F18-4.2** **Given** a sequence of navigations, **when** the user presses browser Back and Forward, **then** the app moves through them without leaving.
 
 ### US5 Phones and tablets
-- [ ] **AC-F18-5.1** **Given** a 390 px phone, **when** the user opens Focus, a PR and its review, **then** they can triage, read every file, comment on a line, and approve once every file is viewed, using touch targets of at least 44 px.
+- [ ] **AC-F18-5.1** **Given** a 390 px phone, **when** the user opens Focus and a PR, **then** they can triage and read its details, using touch targets of at least 44 px. *(owner, 2026-12-17: full review on a phone is out of scope until there is a secure way to connect one)*
 - [ ] **AC-F18-5.2** **Given** a phone, **when** the user goes from list to PR to review, **then** the header's Back and the browser's Back return them step by step.
 - [ ] **AC-F18-5.3** **Given** any width from 360 to 1920 px, **when** the window is resized, **then** the layout reflows without a reload and keeps the current place.
 
@@ -76,7 +76,7 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F18-6.2** **Given** About, **when** shown, **then** it also lists the version, the data folder, the connected sources and engines (no secrets), the licence and links to the README and onboarding guide, and works at phone, tablet and desktop.
 
 **US7 Browsers** (owner's CI decision, 2026-12-16: Chromium, Firefox and WebKit)
-- [ ] **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, Firefox and WebKit, **then** all pass; and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser. *(added 2026-12-16 from the spec-kit pull; PO)*
+- [ ] **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, **then** all pass, and in Firefox and WebKit at the cross-browser pass (#442) *(owner, 2026-12-17)*; and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser. *(added 2026-12-16 from the spec-kit pull; PO)*
 
 ## Edge cases
 
@@ -91,15 +91,15 @@ Not platform-specific.
 
 - **SC-F18-1** Zero "no way back" screens in the e2e navigation suite.
 - **SC-F18-2** Zero axe AA violations on every screen in both themes.
-- **SC-F18-3** The shell's proof suites pass on Chromium, Firefox and WebKit. *(added 2026-12-16; PO)*
+- **SC-F18-3** The shell's proof suites pass on Chromium, and on Firefox and WebKit at the cross-browser pass (#442). *(added 2026-12-16; amended by the owner 2026-12-17)*
 
 ## Out of scope
 
-Native mobile apps; screen-reader optimisation beyond AA (later).
+Full review on a phone (until there is a secure way to connect one); native mobile apps; screen-reader optimisation beyond AA (later).
 
 ## Open questions
 
-- ~~Minimum supported width~~ Decided by the owner (2026-12-16): fluid and responsive down to 360 px phones, with full review on a phone.
+- ~~Minimum supported width~~ Decided by the owner (2026-12-16): fluid and responsive down to 360 px phones. Full review on a phone was dropped on 2026-12-17 until there is a secure way to connect one.
 
 ## Slices
 
@@ -108,8 +108,15 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 ## Execution (spec-kit)
 
 <!-- speckit:execution:start -->
-Not pulled yet.
+- Spec: [spec.md](https://github.com/wdonaldson/side-car/blob/main/specs/018-app-shell-navigation-keyboard-and-access/spec.md) · Plan: [plan.md](https://github.com/wdonaldson/side-car/blob/main/specs/018-app-shell-navigation-keyboard-and-access/plan.md) · Data model: [data-model.md](https://github.com/wdonaldson/side-car/blob/main/specs/018-app-shell-navigation-keyboard-and-access/data-model.md) · Tasks: [tasks.md](https://github.com/wdonaldson/side-car/blob/main/specs/018-app-shell-navigation-keyboard-and-access/tasks.md)
+- Pulled and planned 2026-12-16 (PR #248, merged); tasks synced to issues the same day.
+- Tasks: 33 in 8 phases, mapped to 12 sub-issues (#124 to #129, #277 to #282). Tasks done 6 (T001, T002, T008, T022, T023, T024; most of the shell is built), issues closed 1 (#280, About, closed with the #207 evidence), open 11, bugs open 0.
+- Analyze: no CRITICAL findings (re-run after the PO's answers and the epic re-pull).
+- Converge: first run 2026-12-16 against main plus a WebKit run; three findings added as T031 to T033 (Safari Tab, WebKit contrast, a dev-only sample). Not Converged: most ACs wait on other features' screens (F06, F07, F08, F03, F05).
+- Scope drift: the epic's Visuals table lists four shots; the spec also lists the phone, tablet and About shots (PO decision 9). Decisions applied: ACs that need other features' screens stay F18's, blocked; 44 px targets on every layout; AC-F18-3.5 applies to F02's rows; Safari's Tab gap fixed in the app.
 <!-- speckit:execution:end -->
+
+
 
 
 
