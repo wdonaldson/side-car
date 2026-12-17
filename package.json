@@ -35,6 +35,7 @@
     "check:ac": "tsx scripts/check-ac.ts",
     "evidence": "tsx scripts/evidence.ts",
     "shots:spec": "tsx scripts/shots-spec.ts",
+    "report:ac": "tsx scripts/report-ac.ts",
     "check:docs": "tsx scripts/check-docs.ts",
     "check:speckit": "tsx scripts/check-speckit.ts",
     "check:skills": "tsx scripts/check-skills.ts",

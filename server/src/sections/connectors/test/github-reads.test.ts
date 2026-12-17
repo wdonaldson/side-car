@@ -5,6 +5,7 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGithubConnector } from '../adapters/github/connector.js';
+import { THREAD_COMMENTS_QUERY } from '../adapters/github/pull-request.js';
 import { scopeQualifiers } from '../adapters/github/search.js';
 
 // F01 T010: PR detail, change hints and involvement from GitHub, mapped to the neutral model, against the mock GitHub
@@ -216,6 +217,37 @@ describe('PR detail, failure and size', () => {
     expect(d.threads.filter((t) => t.kind === 'review')).toHaveLength(122); // the 120 added and the two the scenario had
     expect(new Set(d.threads.map((t) => t.platformId)).size).toBe(d.threads.length);
     expect(d.files).toHaveLength(134); // the 130 added and the scenario's own 4
+  });
+});
+
+describe('long review threads', () => {
+  const longThread = (n: number) => (s: any) => {
+    const pr = s.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101);
+    pr.reviewComments.push({ id: 70_000, user: 'jun-takeda', body: 'start', path: 'long.ts', line: 3, createdAt: '2026-03-01T10:00:00Z' });
+    for (let i = 1; i < n; i++) pr.reviewComments.push({ id: 70_000 + i, user: i % 2 === 0 ? 'jun-takeda' : 'priya-raman', body: `reply ${i}`, path: 'long.ts', line: 3, createdAt: '2026-03-01T10:00:00Z', replyTo: 70_000 + i - 1 });
+  };
+
+  it.each(['github.com', 'ghes'] as const)('reads every comment of a thread of 250, in order, past the first 100 (%s layout)', async (layout) => {
+    const { reads, key, logs } = await start(layout, scenario(longThread(250)));
+    const d = await reads.getPrDetail(key('web-app', 101));
+    const thread = d.threads.find((t) => t.comments[0]?.body === 'start');
+    expect(thread?.comments).toHaveLength(250);
+    expect(thread?.comments.map((c) => c.body)).toEqual(['start', ...Array.from({ length: 249 }, (_, i) => `reply ${i + 1}`)]);
+    expect(new Set(thread?.comments.map((c) => c.platformId)).size).toBe(250);
+    expect(logs.text()).not.toContain('github.thread.truncated');
+  });
+
+  it('reads one more page per 100 comments, with the cost reported, and none when no thread is long', async () => {
+    const quiet = await start('ghes');
+    quiet.mock.requestLog.clear();
+    await quiet.reads.getPrDetail(quiet.key('web-app', 101));
+    const graphqlCalls = (mock: MockGithub) => mock.requestLog.list().filter((r) => r.method === 'POST' && /graphql/.test(r.path)).length;
+    expect(graphqlCalls(quiet.mock)).toBe(1);
+    const long = await start('ghes', scenario(longThread(250)));
+    long.mock.requestLog.clear();
+    await long.reads.getPrDetail(long.key('web-app', 101));
+    expect(graphqlCalls(long.mock)).toBe(3); // the PR query, then two more pages of that one thread
+    expect(THREAD_COMMENTS_QUERY).toContain('rateLimit { cost limit remaining resetAt }'); // so the connector's budget counts each page like the first query
   });
 });
 

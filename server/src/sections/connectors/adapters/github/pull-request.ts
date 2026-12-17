@@ -4,7 +4,7 @@ import { ConnectorFailure } from '../../domain/errors.js';
 import type { GithubClient } from './client.js';
 import { isName } from './names.js';
 import {
-  CheckRunsPage, FileList, GqlPrDetail, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
+  CheckRunsPage, FileList, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
 } from './schema.js';
 
 /**
@@ -28,6 +28,7 @@ export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, 
           resolvedBy { __typename login ... on User { id } ... on Bot { id } }
           comments(first: 100) {
             totalCount
+            pageInfo { hasNextPage endCursor }
             nodes {
               id body createdAt lastEditedAt
               author { __typename login ... on User { id } ... on Bot { id } }
@@ -47,8 +48,29 @@ export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, 
   }
 }`;
 
+/** The rest of one long thread: GitHub gives a thread's comments 100 at a time, and each page is a read that costs a point. */
+export const THREAD_COMMENTS_QUERY = `query ThreadComments($id: ID!, $after: String) {
+  rateLimit { cost limit remaining resetAt }
+  node(id: $id) {
+    ... on PullRequestReviewThread {
+      comments(first: 100, after: $after) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id body createdAt lastEditedAt
+          author { __typename login ... on User { id } ... on Bot { id } }
+          replyTo { id }
+          originalCommit { oid }
+        }
+      }
+    }
+  }
+}`;
+
 const GHOST: AccountRef = { platformUserId: 'ghost', login: 'ghost', kind: 'person' };
 const MAX_THREAD_PAGES = 40;
+/** 100 comments a page: 5,000 comments in one thread is far past any review, and the read stops there, says so, and keeps what it has. */
+const MAX_COMMENT_PAGES = 50;
 
 const at = (iso: string | null | undefined): number | undefined => {
   if (iso === null || iso === undefined) return undefined;
@@ -303,6 +325,23 @@ function mapRevisions(head: string, createdAt: number, pushes: readonly { sha: s
 
 interface Graph { threads: Thread[]; issues: WorkItemLink[]; forcePushes: { sha: string; at: number }[] }
 
+/** The comments of a thread after its first 100, read page by page; a thread that fits in one page costs nothing more. */
+async function moreComments(
+  client: GithubClient, threadId: string, first: Static<typeof GqlThread>['comments'], what: string, log: { warn(msg: string, f?: Record<string, unknown>): void },
+): Promise<Static<typeof GqlThread>['comments']['nodes']> {
+  const out: Static<typeof GqlThread>['comments']['nodes'] = [];
+  let page = first.pageInfo;
+  for (let i = 0; page?.hasNextPage === true && i < MAX_COMMENT_PAGES; i++) {
+    const data = await client.graphql(THREAD_COMMENTS_QUERY, { id: threadId, after: page.endCursor }, { what });
+    const comments = parseResponse(GqlThreadComments, `a long thread of ${what}`, data).node?.comments;
+    if (comments === undefined) break;
+    out.push(...comments.nodes);
+    page = comments.pageInfo;
+  }
+  if (page?.hasNextPage === true) log.warn('github.thread.truncated', { thread: threadId, shown: first.nodes.length + out.length, total: first.totalCount });
+  return out;
+}
+
 async function readGraph(client: GithubClient, owner: string, name: string, number: number, what: string, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<Graph> {
   const out: Graph = { threads: [], issues: [], forcePushes: [] };
   let after: string | null = null;
@@ -311,7 +350,8 @@ async function readGraph(client: GithubClient, owner: string, name: string, numb
     const pr = parseResponse(GqlPrDetail, `the threads of ${what}`, data).repository?.pullRequest;
     if (pr === null || pr === undefined) throw new ConnectorFailure('not-found', `${what} was not found. It may have been deleted, renamed or moved.`);
     for (const t of pr.reviewThreads.nodes) {
-      if (t.comments.totalCount > t.comments.nodes.length) log.warn('github.thread.truncated', { thread: t.id, shown: t.comments.nodes.length, total: t.comments.totalCount });
+      const rest = await moreComments(client, t.id, t.comments, what, log);
+      t.comments.nodes.push(...rest);
       const side = t.diffSide === 'LEFT' ? 'base' : t.diffSide === 'RIGHT' ? 'head' : undefined;
       const line = t.line ?? t.originalLine ?? undefined;
       const revision = t.comments.nodes[0]?.originalCommit?.oid;
