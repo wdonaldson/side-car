@@ -14,6 +14,7 @@ import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
+import { ToastProvider } from './Toast.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 
@@ -32,7 +33,15 @@ export interface ShellProps {
  * The app frame (F18): the top navigation, the places and their addresses, the keyboard basics, and the screens
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
-export function Shell({ api, settingsPanels, barStatus, screens }: ShellProps) {
+export function Shell(props: ShellProps) {
+  return (
+    <ToastProvider>
+      <ShellFrame {...props} />
+    </ToastProvider>
+  );
+}
+
+function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
