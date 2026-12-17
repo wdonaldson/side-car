@@ -211,8 +211,10 @@ describe('the default criteria reproduce the agreed membership over the 50-PR fi
     it(`@AC-F17-1.1 ${id} holds exactly the PRs agreed for it, rows and count`, async () => {
       const rows = await fixture();
       const page = selectQueue(rows, { view: id, limit: '500' });
-      expect(page.items.map((i) => short(i.prKey)).sort(), id).toEqual([...AGREED[id as Exclude<QueueViewId, 'all'>]].sort());
-      expect(page.views.find((v) => v.id === id)?.count, id).toBe(AGREED[id as Exclude<QueueViewId, 'all'>].length);
+      const agreed = [...(AGREED as Readonly<Record<string, readonly string[]>>)[id] ?? []];
+      expect(agreed.length, id).toBeGreaterThan(0);
+      expect(page.items.map((i) => short(i.prKey)).sort(), id).toEqual(agreed.sort());
+      expect(page.views.find((v) => v.id === id)?.count, id).toBe(agreed.length);
     });
   }
 
