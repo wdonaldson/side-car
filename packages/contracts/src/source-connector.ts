@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.2.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '4.1.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
