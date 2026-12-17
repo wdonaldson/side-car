@@ -1,0 +1,13 @@
+{
+ "findings": [
+  {
+   "file": "web/src/shell/SplitView.tsx",
+   "line": 148,
+   "severity": "low",
+   "title": "Resetting one divider also clears the other pane's saved width",
+   "why": "Both dividers share one reset handler, and it saves an empty width set (`commit({}, true)`), which removes the whole `prdash.cols.<layoutId>` entry. On a wide layout, double-clicking or pressing Home on the left divider also throws away the width the user set for the Actions pane on the right, and the reverse. The handle's tooltip and the e2e test describe resetting the divider being used, not both panes.",
+   "evidence": "Line 148 is `const reset = () => commit({}, true);`. Each divider uses it via `onDoubleClick={reset}` and the Home branch of `onKeyDown(divider)`, which calls `reset()` without using `divider`. `commit` then calls `clearWidths(store, layoutId)` when both widths are undefined (line 99). The e2e test 'drag resizes the pane\u2026 double-click resets' only checks the Views width, so nothing tests whether the other pane keeps its width."
+  }
+ ],
+ "summary": "I found one low-severity defect in the new layout primitives: resetting one SplitView divider also wipes the other pane's saved width. The other files I read (width maths and storage, Sheet, layout modes, CSS tokens, card keys) looked consistent with their tests and tokens; I did not read the second half of the diff or every new file."
+}

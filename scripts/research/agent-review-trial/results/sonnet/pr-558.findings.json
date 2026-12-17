@@ -1,0 +1,37 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/credentials/adapters/askpass/askpass.ts",
+   "line": 26,
+   "severity": "medium",
+   "title": "Askpass install is not atomic and does not repair permissions",
+   "why": "`installAskpass` rewrites the file in place with `writeFile`, which truncates it and then writes. Two git calls running at once can find a half-written script, or one that is empty or being replaced. The helper then prints nothing or fails, and authentication fails intermittently. The `mode` option only applies when the file is created. If the file already holds the right content but has looser permissions, or the directory already exists with a looser mode, the check `current !== ASKPASS_SCRIPT` passes and nothing corrects the mode. The doc comment promises 'owner-only'.",
+   "evidence": "Lines 28-33: the content is compared with `ASKPASS_SCRIPT`. On a mismatch, `mkdir` with `mode: 0o700` and `writeFile` with `mode: 0o700` run. No temp-file-plus-rename step and no chmod or stat check."
+  },
+  {
+   "file": "server/src/sections/credentials/adapters/git-access.ts",
+   "line": 119,
+   "severity": "low",
+   "title": "keyNeedsPassphrase can throw on a malformed key",
+   "why": "The function says an unreadable or non-key file returns false. If a malformed OpenSSH key has the magic string followed by fewer than 4 more bytes, `raw.readUInt32BE` throws a RangeError. The earlier try/catch covers only the file read, so the promise rejects.",
+   "evidence": "Lines 136-138: the magic check only confirms the first 15 bytes. `raw.readUInt32BE(SSH_MAGIC.length)` follows with no length guard. The test only covers 'not a key' and missing files."
+  },
+  {
+   "file": "server/src/sections/credentials/adapters/git-access.ts",
+   "line": 1,
+   "severity": "low",
+   "title": "Header says user ssh and git config are never read, but they still are",
+   "why": "The header says none of the builders reads the user's git or ssh configuration files. They only reset `credential.helper` and set ssh options on the command line. `ssh` still reads `~/.ssh/config` and `/etc/ssh`, so entries such as `IdentityAgent`, `ProxyCommand`, `Include` or a `Host *` stanza still apply. User git config is still loaded in the api-token case. The sshKey and sshAgent builders also do not set `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_NOSYSTEM`, which `run-tool` allows. The stated isolation does not hold, and neither does the intent behind 'only that key'.",
+   "evidence": "Lines 41-44 make the claim. The builders at lines 68-100 add only `-o` options, `GIT_TERMINAL_PROMPT` and `-c credential.helper=`. `run-tool.ts` line 28 allows `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`, but none of the builders use them."
+  },
+  {
+   "file": "specs/012-credentials/tasks.md",
+   "line": 33,
+   "severity": "low",
+   "title": "T009 is marked done but the 'encrypted key says to use ssh-agent' behaviour is not wired in",
+   "why": "The task text requires that an encrypted ssh key say to use ssh-agent. The change adds `keyNeedsPassphrase` but nothing that produces that message, and `sshKeyAccess` never calls it. No test proves the stated behaviour. The box is ticked anyway.",
+   "evidence": "git-access.ts has `keyNeedsPassphrase` as a bare boolean. The tests only check the boolean result. The tasks.md T009 line still includes 'an encrypted key says to use ssh-agent' and is now `[x]`."
+  }
+ ],
+ "summary": "The git access builders are mostly sound and the token stays out of arguments and URLs. The askpass installer has a non-atomic write and does not repair permissions, and `keyNeedsPassphrase` can throw on a malformed key. The header overstates config isolation, and the 'encrypted key says to use ssh-agent' requirement is not implemented but T009 is ticked done."
+}

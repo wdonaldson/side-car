@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "scripts/check-skills.ts",
+   "line": 122,
+   "severity": "medium",
+   "title": "Any path git ignores now passes, so typos under ignored folders are no longer caught",
+   "why": "The missing-path error is now skipped whenever `git check-ignore` says the path is ignored. That covers every path under `reports/`, `dist/`, `coverage/`, `node_modules/`, `eval-results/`, `baseline-results/` and `plan/`, plus any `*.db` / `*.key` / `.env.*` file. So a misspelled name such as `reports/ac-tracability.json` or `server/dist/indx.js` is accepted without a warning. The check now skips the whole folder instead of just the one known generated file, so typos in links to generated output can never be caught.",
+   "evidence": "check-skills.ts:122 `if (!input.exists(p) && input.ignored?.(p) !== true)`; .gitignore lines 2-23 ignore `reports/`, `dist/`, `node_modules/`, `*.db`, `.env.*` and others; gitIgnores (line 149) returns true for any ignored path, whatever its name. The only skill path the change was needed for is `reports/ac-traceability.json` in skills/prdash-tests/SKILL.md:25."
+  },
+  {
+   "file": "skills/README.md",
+   "line": 3,
+   "severity": "low",
+   "title": "README still says check:skills fails for any file that does not exist",
+   "why": "The README tells contributors that check:skills fails when a skill names a file that no longer exists. After this change, a missing file is accepted if git ignores it. The header comment of check-skills.ts was updated, but this user-facing description was not, so the two now disagree.",
+   "evidence": "skills/README.md:3 \"`npm run check:skills` fails ... when a skill names a file or command that no longer exists.\" compared with check-skills.ts:7-8 \"exists, or is ignored by git\"."
+  }
+ ],
+ "summary": "The change does stop the false error for generated report files, but it accepts any missing path under any git-ignored folder, so typos there are no longer caught, and skills/README.md still describes the old rule."
+}

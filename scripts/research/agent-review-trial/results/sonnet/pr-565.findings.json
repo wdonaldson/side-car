@@ -1,0 +1,13 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/sync/app/cycle.ts",
+   "line": 199,
+   "severity": "low",
+   "title": "Full-refresh state is saved even when the cycle stops partway through the queue",
+   "why": "The counter is reset to 0 and the `excluded` set is overwritten as soon as the list is read. That happens even if the cycle then stops at the rate reserve, on a rate limit, or on an abort, before every PR in the queue is fetched. A repo that was included again is then no longer treated as lifted at the next cycle. A full refresh that did not finish also counts as a completed one, so the next one is a full N cycles away. The unfetched PRs are only covered because the cursor moves back to the oldest unfetched change. A PR that is skipped, or whose ingest fails, is not covered. A PR whose hint has no `platformAt` gets `at` 0, so it is only retried if the cursor moves back to 0.",
+   "evidence": "cycle.ts:199 sets `nextFull` right after `listFetches`. Lines 274-276 write it whenever `nextFull !== undefined`, independent of `stop`. Lines 250-257 are the only recovery path for unfetched PRs."
+  }
+ ],
+ "summary": "The full-refresh cursor row and the settings wiring look correct and are tested. The one concern is that a full refresh or re-inclusion that stops partway is still recorded as complete."
+}

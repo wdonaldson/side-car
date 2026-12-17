@@ -1,0 +1,37 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/connectors/adapters/http.ts",
+   "line": 202,
+   "severity": "high",
+   "title": "The CA bundle replaces the system's trusted authorities instead of adding to them",
+   "why": "In Node's TLS, the `ca` option replaces the default root certificates; it does not add to them. Once PRDASH_CA_BUNDLE is set for a GitHub Enterprise Server or Azure DevOps Server, connections to github.com, dev.azure.com and any other public host fail certificate checks. Those sources then show as unreachable. The docs and the code comment both promise the opposite.",
+   "evidence": "`connect: { ca }` passes only the PEM file's contents, with no merge with `tls.rootCertificates`. The NetworkConfig comment says 'A PEM file of the authorities to trust, in addition to the platform's own', and onboarding.md says 'in addition to the usual ones'. The tests only call a localhost server signed by the test authority; none calls a publicly signed host with the bundle set."
+  },
+  {
+   "file": "server/src/sections/connectors/adapters/http.ts",
+   "line": 199,
+   "severity": "medium",
+   "title": "HTTP_PROXY alone also sends https:// traffic through the proxy, contrary to the docs",
+   "why": "When no HTTPS proxy is set, undici's EnvHttpProxyAgent reuses the HTTP proxy agent for https:// requests. Because the code passes `httpsProxy: ''`, setting only HTTP_PROXY routes all GitHub and Azure DevOps API traffic, tokens included, through that proxy. The docs say HTTP_PROXY is only for http:// hosts.",
+   "evidence": "`httpsProxy: config.httpsProxy ?? ''`. The empty string is falsy, so the dispatcher uses its HTTP proxy agent for https. The NetworkConfig comment says httpProxy is 'Where requests to `http://` hosts go', and onboarding.md says 'The same, for `http://` hosts (only this machine's\u2026)'. No test sets HTTP_PROXY alone and calls an https:// URL."
+  },
+  {
+   "file": "server/src/sections/connectors/adapters/http.ts",
+   "line": 202,
+   "severity": "medium",
+   "title": "The CA passed as `connect.ca` may not reach the TLS connection made through a proxy tunnel",
+   "why": "undici's ProxyAgent sets up the TLS connection to the target server from its `requestTls` option and replaces the `connect` option with its own tunnelling connector. If that holds for undici 8, a custom CA set only through `connect` is ignored for any host reached through HTTPS_PROXY. That covers the case the docs describe: a private-CA GitHub Enterprise Server behind a company proxy.",
+   "evidence": "The EnvHttpProxyAgent is built with `{ httpProxy, httpsProxy, noProxy, connect: { ca } }` and has no `requestTls: { ca }`. The test 'works through a proxy too' (http.test.ts line 462) is skipped when openssl is missing, so CI without openssl never checks this. I could not confirm this against undici's source because node_modules is not installed here."
+  },
+  {
+   "file": "server/src/registrations.ts",
+   "line": 86,
+   "severity": "low",
+   "title": "The network dispatcher's `close` is thrown away, so pooled connections are never closed",
+   "why": "`createRegistrations` runs at module load and on every test call. Each time it builds a new dispatcher with a connection pool and discards `close`, so nothing can shut the pool down when the service stops or a test ends. Connections through the proxy can stay open and keep the process alive.",
+   "evidence": "`const { fetch: networkFetch } = createNetworkFetch(networkFromEnv(env));`. The `close` field is never used, and NetworkFetch's comment says only 'A short-lived process need not call it', while this is the long-running service."
+  }
+ ],
+ "summary": "The shared proxy/CA dispatcher breaks public hosts once a CA bundle is set, because the bundle replaces rather than adds to the trusted authorities. It also sends https:// traffic through HTTP_PROXY, which the docs say it doesn't, and it may not apply the custom CA to connections made through a proxy tunnel."
+}
