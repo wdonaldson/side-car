@@ -11,3 +11,12 @@ export type {
 } from './domain/directory.js';
 export { createIdentityBuilder } from './app/identity.js';
 export type { IdentityBuilder, IdentityBuilderDeps, RefreshResult } from './app/identity.js';
+export { candidateLinks, looseEmailKey } from './domain/linking.js';
+export { createLinkingService, LinkingError } from './app/linking.js';
+export type {
+  DirectoryAccountView, DirectoryPersonView, DirectorySuggestion, DirectoryView, LinkingDeps, LinkingErrorCode, LinkingService,
+} from './app/linking.js';
+export { directoryHandlers, directoryView } from './api/handlers.js';
+export type { DirectoryHandlerDeps, DirectorySourceInfo } from './api/handlers.js';
+export { DEGRADED_FEATURES, degradations } from './domain/degrade.js';
+export type { Degradation, DegradedFeature, DegradeInput } from './domain/degrade.js';

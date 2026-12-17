@@ -11,7 +11,7 @@ import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting 
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
 import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createIdentityCapture, createIdentityReader, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
-import { createIdentityBuilder } from './sections/directory/index.js';
+import { createIdentityBuilder, createLinkingService } from './sections/directory/index.js';
 import { catchUpSearchIndex } from './sections/ranking/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSearchIndex, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -220,19 +220,23 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
 
     // The directory (F01 T027): accounts, "me" and teams built from what sync recorded about each source's credential. It reads
     // sync's identity tables and writes its own; local only, so it runs while paused.
+    const directoryStore = createSqliteDirectoryStore(db);
     const directoryBuilder = createIdentityBuilder({
-      store: createSqliteDirectoryStore(db),
+      store: directoryStore,
       reader: createIdentityReader({ stores: { sources: sourceStore, identities: identityStore } }),
       ownerId: principal.id,
       ulid,
     });
+    const directoryLinking = createLinkingService({ store: directoryStore, ownerId: principal.id, ulid, now });
     const directoryLog = logs.log('prdash:directory:identity');
     const directorySpec: RecurringSpec = { kind: DIRECTORY_REFRESH_KIND, payloadVersion: 1, payload: {}, everyMs: DIRECTORY_REFRESH_EVERY_MS };
     const directoryJob = recurringHandler(
       directorySpec,
       async () => {
         const result = await directoryBuilder.refresh();
-        if (result.accounts > 0) directoryLog.debug('directory.refreshed', { ...result });
+        // Accounts that share a verified email are one person (AC-F01-6.2); what the user separated stays separate.
+        const linked = await directoryLinking.autoLink();
+        if (result.accounts > 0) directoryLog.debug('directory.refreshed', { ...result, linked });
       },
       now,
       { pausable: false },

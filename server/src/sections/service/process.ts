@@ -390,11 +390,11 @@ export interface ServiceDeps {
   /** The running version, published in `run/service.json` for `prdash status`. */
   appVersion?: string;
   /**
-   * What the service serves from the database (the sync status, Sync now, the live channel), built on the service's own connection
+   * What the service serves from the database (the sync status, Sync now, the live channel, the directory), built on the service's own connection
    * once the database is open: `bin/service.ts` passes `serviceCompose`. With no database yet (a first run before the launcher has
    * migrated one, a test) the service mounts none of it.
    */
-  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => Pick<AppOptions, 'sync' | 'live'>;
+  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => Pick<AppOptions, 'sync' | 'live' | 'directory'>;
 }
 
 export interface ServiceHandle {
@@ -434,6 +434,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
       about: { dataDir: deps.dataDir, ...deps.about, database: () => describeDatabase({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '' }) },
       ...(parts?.sync === undefined ? {} : { sync: parts.sync }),
       ...(parts?.live === undefined ? {} : { live: parts.live }),
+      ...(parts?.directory === undefined ? {} : { directory: parts.directory }),
     });
     await app.listen({ host: LOOPBACK_HOST, port: deps.port });
   } catch (e) {

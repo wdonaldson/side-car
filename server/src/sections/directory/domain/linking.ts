@@ -20,20 +20,29 @@ const pairKey = (a: AccountKey, b: AccountKey): string => [keyOf(a), keyOf(b)].s
 export interface LinkSuggestion {
   a: AccountKey;
   b: AccountKey;
-  /** The verified email both accounts carry. */
+  /** The email both accounts carry, lower-cased. */
   email: string;
 }
 
-/**
- * The pairs of accounts the app suggests are one person: a verified email in common, on two different sources. It leaves
- * out accounts that are already one person and pairs the user unlinked. Ordered by source then user id, so the list is stable.
- */
-export function suggestLinks(accounts: readonly PlatformAccountRow[], links: readonly PersonAccountRow[], refusals: readonly LinkRefusalRow[]): LinkSuggestion[] {
+/** The email an account carries whether or not the platform vouches for it: lower-cased and trimmed, for a person's account only. */
+export function looseEmailKey(account: Pick<PlatformAccountRow, 'email' | 'kind'>): string | null {
+  if (account.kind !== 'person' || account.email === null) return null;
+  const key = account.email.trim().toLowerCase();
+  return key === '' ? null : key;
+}
+
+function pairsBy(
+  accounts: readonly PlatformAccountRow[],
+  links: readonly PersonAccountRow[],
+  refusals: readonly LinkRefusalRow[],
+  emailOf: (a: PlatformAccountRow) => string | null,
+  keep: (a: PlatformAccountRow, b: PlatformAccountRow) => boolean,
+): LinkSuggestion[] {
   const personOf = new Map(links.map((l) => [keyOf(l), l.personId]));
   const refused = new Set(refusals.map((r) => pairKey(r.a, r.b)));
   const byEmail = new Map<string, PlatformAccountRow[]>();
   for (const account of accounts) {
-    const key = emailKey(account);
+    const key = emailOf(account);
     if (key !== null) byEmail.set(key, [...(byEmail.get(key) ?? []), account]);
   }
   const out: LinkSuggestion[] = [];
@@ -43,7 +52,7 @@ export function suggestLinks(accounts: readonly PlatformAccountRow[], links: rea
       for (let j = i + 1; j < sorted.length; j += 1) {
         const a = sorted[i] as PlatformAccountRow;
         const b = sorted[j] as PlatformAccountRow;
-        if (a.sourceId === b.sourceId) continue;
+        if (a.sourceId === b.sourceId || !keep(a, b)) continue;
         const pa = personOf.get(keyOf(a));
         if (pa !== undefined && pa === personOf.get(keyOf(b))) continue;
         if (refused.has(pairKey(a, b))) continue;
@@ -52,6 +61,22 @@ export function suggestLinks(accounts: readonly PlatformAccountRow[], links: rea
     }
   }
   return out.sort((x, y) => byCode(pairKey(x.a, x.b), pairKey(y.a, y.b)));
+}
+
+/**
+ * The pairs of accounts that are one person without asking: a verified email in common, on two different sources. It leaves
+ * out accounts that are already one person and pairs the user unlinked. Ordered by source then user id, so the list is stable.
+ */
+export function suggestLinks(accounts: readonly PlatformAccountRow[], links: readonly PersonAccountRow[], refusals: readonly LinkRefusalRow[]): LinkSuggestion[] {
+  return pairsBy(accounts, links, refusals, emailKey, () => true);
+}
+
+/**
+ * The pairs the user is asked about: the same email, but the platform vouches for at most one of the two. Not linked until the
+ * user says so, because anyone can type someone else's address into a profile.
+ */
+export function candidateLinks(accounts: readonly PlatformAccountRow[], links: readonly PersonAccountRow[], refusals: readonly LinkRefusalRow[]): LinkSuggestion[] {
+  return pairsBy(accounts, links, refusals, looseEmailKey, (a, b) => !(a.emailVerified === true && b.emailVerified === true));
 }
 
 export type CanLink = { ok: true } | { ok: false; reason: 'same-account' | 'not-a-person' };

@@ -40,7 +40,8 @@ export function SyncChip({ api, live = browserLive, now = Date.now, refreshMs = 
       setTick(now());
       const w = waiting.current;
       if (w !== undefined) {
-        const done = next.every((s) => s.state === 'failed' || s.state === 'partial' || (s.lastGoodSyncAt ?? 0) > (w.before.get(s.sourceId) ?? 0));
+        // A poll has answered when its source failed, paused, could not reach the platform (stale, with the reason), or has a newer good sync.
+        const done = next.every((s) => s.state === 'failed' || s.state === 'partial' || (s.state === 'stale' && s.reason !== undefined) || (s.lastGoodSyncAt ?? 0) > (w.before.get(s.sourceId) ?? 0));
         if (done || now() > w.until) {
           waiting.current = undefined;
           setAsked(false);
