@@ -1,7 +1,7 @@
 import { useId, type MouseEvent, type RefObject } from 'react';
-import { IconButton } from '../Button.js';
-import { Menu } from '../Menu.js';
-import type { LayoutMode } from '../layout-mode.js';
+import { IconButton } from '../../ui/index.js';
+import { Menu } from '../../ui/index.js';
+import type { LayoutMode } from '../../ui/index.js';
 import { formatPlace, MAIN_TABS, TAB_LABEL, type Place, type Tab } from './routes.js';
 import { THEME_CHOICES, THEME_LABEL, type ThemeChoice } from './theme.js';
 

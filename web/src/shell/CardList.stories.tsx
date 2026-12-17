@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CardList } from './CardList.js';
-import { EmptyState } from './states.js';
+import { CardList } from '../ui/index.js';
+import { EmptyState } from '../ui/index.js';
 import { LONG_PRS, MANY_PRS, PrCard, RTL_PRS, SAMPLE_PRS, type SamplePr } from './sample/sample.js';
 
 const meta = {

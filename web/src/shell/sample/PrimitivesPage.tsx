@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppFrame } from '../AppFrame.js';
-import { ConfirmDialog } from '../ConfirmDialog.js';
-import { Sheet } from '../Sheet.js';
-import { ToastProvider, useToast } from '../Toast.js';
-import { SyncNotice, type SyncNoticeKind } from '../SyncNotice.js';
+import { ConfirmDialog, Sheet, SyncNotice, type SyncNoticeKind } from '../../ui/index.js';
+import { ToastProvider, useToast } from '../../ui/index.js';
 import { LONG_PRS, MANY_PRS, QUEUE_500_PRS, SAMPLE_PRS, SampleTopBar, type SamplePr } from './sample.js';
 import { ComponentsGallery } from './ComponentsGallery.js';
 import { QueueScreen } from './QueueScreen.js';

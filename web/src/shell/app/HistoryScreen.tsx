@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse } from '@prdash/shared';
-import { Button } from '../Button.js';
-import { CardList } from '../CardList.js';
-import { EmptyState, ErrorState, LoadingRows } from '../states.js';
-import { useLayoutMode } from '../layout-mode.js';
-import { SplitView } from '../SplitView.js';
-import { Tag } from '../Tag.js';
+import { Button } from '../../ui/index.js';
+import { CardList } from '../../ui/index.js';
+import { EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
+import { useLayoutMode } from '../../ui/index.js';
+import { SplitView } from '../../ui/index.js';
+import { Tag } from '../../ui/index.js';
 import { ago, formatDay, safeHref, SOURCE_NAME, stateName } from './format.js';
 import type { Place } from './routes.js';
 

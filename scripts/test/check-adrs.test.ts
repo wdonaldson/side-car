@@ -205,9 +205,9 @@ describe('the repository', () => {
   const files: Record<string, string> = {};
   for (const name of readdirSync(dir)) if (/^\d{4}-.*\.md$/.test(name)) files[name] = readFileSync(new URL(name, dir), 'utf8');
 
-  it('lists 22 ADRs and every one passes', () => {
+  it('lists 23 ADRs and every one passes', () => {
     const readme = readFileSync(new URL('README.md', dir), 'utf8');
-    expect(parseReadmeTable(readme)).toHaveLength(22);
+    expect(parseReadmeTable(readme)).toHaveLength(23);
     expect(checkAdrs({ readme, files, directory: readdirSync(dir) })).toEqual([]);
   });
 });
