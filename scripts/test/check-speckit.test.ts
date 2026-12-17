@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkSpeckit, featureOfDir, issuesNamed, parseTasks, type PulledSpec, type SectionInfo, type SpeckitInput } from '../check-speckit.js';
+import { checkSpeckit, featureOfDir, issuesNamed, parseTasks, summaryOf, type PulledSpec, type SectionInfo, type SpeckitInput } from '../check-speckit.js';
 
 const sections: SectionInfo[] = [
   { id: 'storage', paths: ['server/src/sections/storage', 'e2e/storage'], epics: ['F00', 'F13'] },
@@ -67,6 +68,18 @@ describe('check:speckit', () => {
       expect(r.problems[0]).toMatch(/T061 is issue #159 in tasks\.md, but the PR names #7/);
     });
 
+    it('does not fail a PR for mentioning another task: only the task it delivers is judged', () => {
+      const body = 'Closes #159\n\nT061 is the job queue. The layout task, T059, follows; T052 waits on the standalone proof.';
+      expect(checkSpeckit(input({ files: ['server/src/sections/storage/queue.ts'], body })).problems).toEqual([]);
+      // a mention of an id that does not exist is not judged either, while a task is delivered
+      expect(checkSpeckit(input({ files: ['server/src/sections/storage/queue.ts'], body: 'Closes #159. T061, not T999' })).problems).toEqual([]);
+    });
+
+    it('still fails when every task named is a mention: none is the one the PR delivers', () => {
+      const r = checkSpeckit(input({ files: ['server/src/sections/storage/queue.ts'], title: 'Do it (#7)', body: 'Closes #7. After T061 and T059' }));
+      expect(r.problems).toEqual([expect.stringMatching(/T061 is issue #159/), expect.stringMatching(/T059 is issue #148/)]);
+    });
+
     it('fails a task that has no issue yet, and says to sync', () => {
       const r = checkSpeckit(input({ files: ['e2e/service/x.ts', 'server/src/sections/storage/a.ts'], body: 'Closes #159. T052' }));
       expect(r.problems[0]).toMatch(/T052 \(000-architecture-foundation\) has no issue in tasks\.md\. Fix: run \/speckit-github-sync/);
@@ -115,6 +128,27 @@ describe('check:speckit', () => {
     it('fails an AC no spec defines, and a bug with no issue', () => {
       const r = checkSpeckit(input({ files: ['server/src/sections/storage/a.ts'], title: 'Fix', body: 'Bug: AC-F00-1.7' }));
       expect(r.problems).toEqual([expect.stringContaining('no pulled specs/*/spec.md defines that AC'), expect.stringContaining('A bug fix names its issue')]);
+    });
+  });
+
+  describe('what the check says', () => {
+    it('says why an exempt PR passes, and what a covered one touched, and counts the problems of a failure', () => {
+      expect(summaryOf({ touched: [], exempt: true, problems: [] }, 2)).toBe("check:speckit: 2 changed files, none in a section's code (docs, specs, skills, mocks, packages, scripts and config are exempt): no task needed.");
+      expect(summaryOf({ touched: ['storage', 'sync'], exempt: false, problems: [] }, 3)).toMatch(/touches storage, sync and names a pulled spec-kit task/);
+      expect(summaryOf({ touched: ['storage'], exempt: false, problems: ['a', 'b'] }, 3)).toBe('check:speckit failed with 2 problems.');
+    });
+
+    it('is a pass with a notice on GitHub Actions, for a PR that is exempt by path', () => {
+      const root = fileURLToPath(new URL('../../', import.meta.url));
+      const out = execFileSync('node', ['scripts/check-speckit.ts'], { cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: '', FILES: 'docs/a.md,AGENTS.md', TITLE: 'Docs (#9)', BODY: 'Closes #9' } });
+      expect(out).toMatch(/^check:speckit: 2 changed files, none in a section's code/);
+      expect(out).toMatch(/::notice title=spec-kit task::check:speckit: 2 changed files/);
+    });
+
+    it('is a failure with a non-zero exit for code with no task', () => {
+      const root = fileURLToPath(new URL('../../', import.meta.url));
+      const run = (): string => execFileSync('node', ['scripts/check-speckit.ts'], { cwd: root, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, FILES: 'server/src/sections/storage/a.ts', TITLE: 'x (#9)', BODY: 'Closes #9' } });
+      expect(run).toThrow(/names no spec-kit task|not pulled through spec-kit/);
     });
   });
 
