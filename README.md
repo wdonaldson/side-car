@@ -25,8 +25,6 @@ The app does not replace them. It is a harness for the load that comes from work
 
 The same statement is in the app under **About**.
 
-Gaps we ship with on purpose are listed in [known issues](docs/known-issues.md).
-
 ## Foundations
 
 Two rules shape every feature. Anything that weakens them is a bug, not a trade-off.

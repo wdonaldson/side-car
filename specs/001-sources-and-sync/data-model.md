@@ -50,7 +50,7 @@ An excluded scope's rows are kept, flagged by the read-side filter (the resolved
 | `rate_budget` | source_id | limit, remaining, used, reset_at, resume_at (null if open), observed_at, kind (`primary`, `secondary`, `retry-after`) |
 | `sync_cycle` | id | source_id, started_at, finished_at, state (`running`, `ok`, `partial`, `failed`, `skipped`), partial_reason, resume_at, prs_changed, events, api_calls, rate_remaining, trigger (`scheduled`, `manual`, `catch-up`), correlation_id. The chip reads the latest row per source and the latest `ok` finish time. |
 | `source_identity` | source_id | login, platform_user_id, email, email_verified, display_name, kind (`person`, `service`, `bot`), groups_readable, scopes_seen (opaque), observed_at |
-| `source_group` | (source_id, group_ref) | name, kind (`team`, `group`), parent, observed_at |
+| `source_group` | (source_id, group_ref) | name, kind (`team`, `group`), parent, members (opaque list of logins; null when the credential cannot read them), observed_at |
 
 ## Event log (owner: storage)
 

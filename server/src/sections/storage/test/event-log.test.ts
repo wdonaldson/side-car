@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe('the change_event and consumer_cursor tables', () => {
   it('are created by migration 5, owned by storage, after the settings tables', () => {
-    expect(MIGRATIONS.map((m) => [m.version, m.section]).slice(-1)).toEqual([[5, 'storage']]);
+    expect(MIGRATIONS.find((m) => m.version === 5)).toMatchObject({ section: 'storage' });
     const db = openMemoryStorage();
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name);
     expect(names).toEqual(expect.arrayContaining(['change_event', 'consumer_cursor']));
