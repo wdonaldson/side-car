@@ -37,6 +37,9 @@ export function toQuery(f: Params): QueueQuery {
 }
 
 /** The address for the params with `next` changed: empty values and the view the address would give anyway are left out. */
+/** The address of a criterion in Settings, which the view header links to (F17 T018). */
+export const criterionHref = (id: string): string => `#tab=settings&scope=global&stab=criteria&crit=${encodeURIComponent(id)}`;
+
 export function toPlace(f: Params, next: Partial<Params>): ScreenPlace {
   const merged = { ...f, ...next };
   const params = Object.fromEntries(Object.entries(merged).filter(([k, v]) => v !== '' && !(k === 'view' && v === defaultView(merged.q))));
