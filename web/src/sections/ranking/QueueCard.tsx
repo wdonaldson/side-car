@@ -4,8 +4,8 @@ import { count, openInPlatform } from '@prdash/shared';
 import { Icon, Tag } from '../../ui/index.js';
 import { aiLine, authorLabel, hours, platformName, safeHref } from './queue-model.js';
 
-const RISK_NAME = { high: 'High', medium: 'Medium', low: 'Low' } as const;
-const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral' } as const;
+const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
+const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
 const lines = (n: number): string => n.toLocaleString('en-US');
 
 /**
@@ -57,21 +57,23 @@ function QueueCardView({ item }: { item: QueueItem }) {
         </span>
         <span className="queue-card__status">
           <Tag tone={RISK_TONE[item.risk]} {...(item.risk === 'high' ? { icon: 'alert' as const } : {})}>
-            {RISK_NAME[item.risk]} risk
+            {RISK_NAME[item.risk]}
           </Tag>
-          <Tag tone={item.checks === 'pass' ? 'success' : item.checks === 'fail' ? 'danger' : 'neutral'} icon={item.checks === 'pass' ? 'check' : item.checks === 'fail' ? 'close' : 'spinner'}>
-            {item.checks === 'pass' ? 'Checks passed' : item.checks === 'fail' ? 'Checks failed' : 'Checks running'}
+          <Tag tone={item.checks === 'pass' ? 'success' : item.checks === 'fail' ? 'danger' : 'neutral'} icon={item.checks === 'pass' ? 'check' : item.checks === 'fail' ? 'close' : item.checks === 'none' ? 'alert' : 'spinner'}>
+            {item.checks === 'pass' ? 'Checks passed' : item.checks === 'fail' ? 'Checks failed' : item.checks === 'none' ? 'No checks reported' : 'Checks running'}
           </Tag>
-          <Tag tone={item.approvals.have >= item.approvals.need ? 'success' : 'neutral'}>
-            {item.approvals.have}/{item.approvals.need} approvals
+          <Tag tone={typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need ? 'success' : 'neutral'}>
+            {item.approvals.have}/{item.approvals.need === 'unknown' ? 'unknown' : item.approvals.need} approvals
           </Tag>
           {item.openThreads > 0 ? <Tag tone="danger">{count(item.openThreads, 'open thread')}</Tag> : null}
-          {item.conflict ? <Tag tone="danger">Conflict</Tag> : null}
+          {item.conflict === true ? <Tag tone="danger">Conflict</Tag> : item.conflict === 'unknown' ? <Tag>Mergeability unknown</Tag> : null}
         </span>
         <span className="queue-card__labels">
           {over ? <Tag tone="warning">Over size budget</Tag> : null}
-          {item.newCommits > 0 ? <Tag tone="info">{count(item.newCommits, 'new commit')} since your review</Tag> : null}
-          {item.repliesWaiting > 0 ? <Tag tone="info">{count(item.repliesWaiting, 'reply', 'replies')} waiting on you</Tag> : null}
+          {typeof item.newCommits === 'number' && item.newCommits > 0 ? <Tag tone="info">{count(item.newCommits, 'new commit')} since your review</Tag> : null}
+          {typeof item.repliesWaiting === 'number' && item.repliesWaiting > 0 ? <Tag tone="info">{count(item.repliesWaiting, 'reply', 'replies')} waiting on you</Tag> : null}
+          {item.newCommits === 'unknown' ? <Tag>New commits unknown</Tag> : null}
+          {item.repliesWaiting === 'unknown' ? <Tag>Replies unknown</Tag> : null}
         </span>
         <span className="queue-card__size">
           +{lines(item.size.added)} −{lines(item.size.deleted)} in {count(item.size.files, 'file')}

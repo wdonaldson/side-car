@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ApiError, type ScreenPlace } from '@prdash/shared';
 import { QueueScreen } from './QueueScreen.js';
-import { fakeQueueApi, ITEMS } from './queue-fixtures.js';
+import { fakeQueueApi, ITEMS, UNKNOWN_ITEM } from './queue-fixtures.js';
 
 /** The screen with its address held in state, as the shell holds it. */
 function Held({ api, start }: { api: ReturnType<typeof fakeQueueApi>; start: ScreenPlace }) {
@@ -44,6 +44,20 @@ export const NoFindingsIsNotApproval: Story = {
   play: async ({ canvasElement }) => {
     const detail = await within(canvasElement).findByRole('article');
     await expect(detail).toHaveTextContent('not approval and not a sign the PR is safe');
+  },
+};
+
+export const UnknownFacts: Story = {
+  args: { api: fakeQueueApi({ items: [UNKNOWN_ITEM] }), start: { tab: 'queue', params: { sel: UNKNOWN_ITEM.prKey } } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const list = await c.findByRole('listbox', { name: 'Pull requests' });
+    await expect(within(list).getByText('Risk unknown')).toBeInTheDocument();
+    await expect(within(list).getByText('No checks reported')).toBeInTheDocument();
+    await expect(within(list).getByText('0/unknown approvals')).toBeInTheDocument();
+    const detail = await c.findByRole('article');
+    await expect(detail).toHaveTextContent('Not scored, unknown');
+    await expect(within(detail).queryByText(/Low risk/)).not.toBeInTheDocument();
   },
 };
 

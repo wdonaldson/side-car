@@ -570,12 +570,29 @@ export const QueueViewInfo = Type.Object(
 export type QueueViewInfo = Static<typeof QueueViewInfo>;
 
 export const QUEUE_RISKS = ['high', 'medium', 'low'] as const;
-export const QUEUE_CHECKS = ['pass', 'fail', 'running'] as const;
+/** `none`: the platform reports no checks for the PR, which is not the same as passing. */
+export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none'] as const;
+
+/**
+ * A fact the app does not have yet, said so (F02 plan D5a): never guessed, never zero, never a good state, and never scored.
+ * The screen shows it as "unknown".
+ */
+export const UNKNOWN = 'unknown' as const;
+const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
 
 /** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
 export const QueueAuthor = Type.Union([
   Type.Object({ kind: Type.Literal('human'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal('agent'), agent: Type.String({ minLength: 1 }), directedBy: Type.Optional(Type.String({ minLength: 1 })) }, { additionalProperties: false }),
+  Type.Object(
+    {
+      kind: Type.Literal('agent'),
+      agent: Type.String({ minLength: 1 }),
+      directedBy: Type.Optional(Type.String({ minLength: 1 })),
+      /** The platform says a bot wrote it but the app does not know who directs it yet: not the same as "no owner". */
+      ownerUnknown: Type.Optional(Type.Boolean()),
+    },
+    { additionalProperties: false },
+  ),
 ]);
 export type QueueAuthor = Static<typeof QueueAuthor>;
 
@@ -631,18 +648,18 @@ export const QueueItem = Type.Object(
       { added: Type.Integer({ minimum: 0 }), deleted: Type.Integer({ minimum: 0 }), files: Type.Integer({ minimum: 0 }), budget: Type.Integer({ minimum: 1 }) },
       { additionalProperties: false },
     ),
-    risk: Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r))),
+    risk: OrUnknown(Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r)))),
     /** What decided the risk tier (a path rule, a content check). */
     riskFrom: Type.String(),
     ai: QueueAi,
     checks: Type.Union(QUEUE_CHECKS.map((c) => Type.Literal(c))),
-    approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: Type.Integer({ minimum: 0 }) }, { additionalProperties: false }),
+    approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false }),
     openThreads: Type.Integer({ minimum: 0 }),
-    conflict: Type.Boolean(),
+    conflict: OrUnknown(Type.Boolean()),
     /** Commits pushed since this reviewer last reviewed. */
-    newCommits: Type.Integer({ minimum: 0 }),
+    newCommits: OrUnknown(Type.Integer({ minimum: 0 })),
     /** Replies in threads waiting on this reviewer. */
-    repliesWaiting: Type.Integer({ minimum: 0 }),
+    repliesWaiting: OrUnknown(Type.Integer({ minimum: 0 })),
     stack: Type.Optional(Type.Object({ position: Type.Integer({ minimum: 1 }), of: Type.Integer({ minimum: 1 }), name: Type.String() }, { additionalProperties: false })),
     workItem: Type.Optional(Type.String()),
     summary: Type.Optional(Type.String()),

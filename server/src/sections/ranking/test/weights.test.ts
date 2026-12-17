@@ -1,16 +1,22 @@
 import type { Clock, Ids, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { createMemoryScopeTree, createMemorySettingsStore, createSettings, createSettingsRegistry, GLOBAL, SettingsError, type SettingChange } from '../../settings/index.js';
-import { DEFAULT_P75_HOURS, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings } from '../domain/weights.js';
+import { DEFAULT_P75_HOURS, DEFAULT_SIZE_BUDGET, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings, sizeBudgetFor } from '../domain/weights.js';
 
 // T007, AC-F02-2.2: the nine weights and the default p75 are Global settings, read only through the resolver.
 
 const me: Principal = { id: 'me' as Ulid, kind: 'local' };
 const source: ScopeRef = { level: 'source', key: 'gh:github.com' };
+const org: ScopeRef = { level: 'org', key: 'gh:github.com/contoso' };
+const repo: ScopeRef = { level: 'repo', key: 'gh:github.com/contoso/api' };
+const other: ScopeRef = { level: 'repo', key: 'gh:github.com/contoso/web' };
 
 function setup() {
   const tree = createMemoryScopeTree();
   tree.add(source, GLOBAL);
+  tree.add(org, source);
+  tree.add(repo, org);
+  tree.add(other, org);
   const registry = createSettingsRegistry();
   registerRankingSettings(registry);
   let n = 0;
@@ -22,26 +28,39 @@ function setup() {
 }
 
 describe('the keys', () => {
-  it('registers nine weights and the default p75, each named <section>.<name>', () => {
+  it('registers nine weights, the default p75 and the size budget, each named <section>.<name>', () => {
     const { registry } = setup();
     const keys = Object.values(RANKING_KEYS);
-    expect(keys).toHaveLength(10);
+    expect(keys).toHaveLength(11);
     for (const k of keys) {
       expect(k).toMatch(/^ranking\.[A-Za-z][A-Za-z0-9]*$/);
       expect(registry.get(k)).toBeDefined();
     }
   });
 
-  it('are Global only in v0.1 (decision 6)', () => {
+  it('are Global only in v0.1 (decision 6), except the size budget, which a scope may set', () => {
     const { registry } = setup();
-    for (const k of Object.values(RANKING_KEYS)) expect(registry.get(k)).toMatchObject({ globalOnly: true, minScope: 'global' });
+    for (const k of Object.values(RANKING_KEYS).filter((k) => k !== RANKING_KEYS.sizeBudget)) expect(registry.get(k)).toMatchObject({ globalOnly: true, minScope: 'global' });
+    expect(registry.get(RANKING_KEYS.sizeBudget)).toMatchObject({ globalOnly: false, minScope: 'repo', combine: 'nearest' });
+  });
+
+  it('the size budget is 400 changed lines unless a scope says otherwise, and the nearest scope wins', async () => {
+    const { settings } = setup();
+    expect(DEFAULT_SIZE_BUDGET).toBe(400);
+    expect(await sizeBudgetFor(settings.resolver, me, repo)).toBe(400);
+    await settings.set(RANKING_KEYS.sizeBudget, org, 800, me);
+    expect(await sizeBudgetFor(settings.resolver, me, repo)).toBe(800);
+    await settings.set(RANKING_KEYS.sizeBudget, repo, 1200, me);
+    expect(await sizeBudgetFor(settings.resolver, me, repo)).toBe(1200);
+    expect(await sizeBudgetFor(settings.resolver, me, other)).toBe(800);
+    expect((await readRankingSettings(settings.resolver, me)).sizeBudget).toBe(400);
   });
 
   it('default p75 is 24 working hours (decision 5), and the weights start from the prototype numbers on an unbounded scale (decision 1)', async () => {
     const { settings } = setup();
     expect(DEFAULT_P75_HOURS).toBe(24);
     const read = await readRankingSettings(settings.resolver, me);
-    expect(read).toEqual({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24 });
+    expect(read).toEqual({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400 });
     for (const w of Object.values(DEFAULT_WEIGHTS)) expect(w).toBeGreaterThanOrEqual(0);
     expect(await settings.resolver.get(RANKING_KEYS.age, GLOBAL, me)).toMatchObject({ from: 'default' });
   });

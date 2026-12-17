@@ -1,0 +1,221 @@
+import type { Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentityRow, SourceRow, ScopeNodeRow, Ulid } from '@prdash/contracts';
+import { QueueItem } from '@prdash/shared';
+import { Value } from '@sinclair/typebox/value';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
+import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
+import { createCacheQueuePort, prUrl } from '../src/sections/ranking/adapters/cache-queue.js';
+import { createQueue, selectQueue } from '../src/sections/ranking/domain/queue.js';
+import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
+
+// F02 T020 to T022: the real read port over the real PR cache. It works out what the cache holds and marks the rest unknown.
+
+const T0 = Date.UTC(2026, 11, 16, 12); // a Wednesday, noon UTC
+const HOUR = 3_600_000;
+const SRC = 'gh:github.com';
+const ORG = `${SRC}/acme`;
+const REPO = `${ORG}/api`;
+const key = (n: number, repo = REPO): PrKey => `${repo}#${n}` as PrKey;
+const ME = { platformUserId: 'U_me', login: 'me', kind: 'person' as const };
+const OTHER = { platformUserId: 'U_sam', login: 'sam', displayName: 'Sam Rivera', kind: 'person' as const };
+const BOT = { platformUserId: 'U_bot', login: 'build-bot[bot]', kind: 'bot' as const };
+const who: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
+const sha = (c: string): string => c.repeat(40);
+// Every hour counts in these tests: the window is open all week.
+const ALWAYS = { timeZone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as never, start: '00:00', end: '23:59' };
+
+const source: SourceRow = { id: SRC, ownerId: 'owner-1', platform: 'github', baseUrl: 'https://github.com', edition: 'github.com', displayName: 'github.com', addedAt: T0, lastDiscoveredAt: T0, access: 'ok' };
+const node = (naturalKey: string, level: ScopeNodeRow['level'], parent: string | null, platformId: string): ScopeNodeRow =>
+  ({ naturalKey, sourceId: SRC, level, parent, platformId, name: naturalKey.split('/').pop() ?? '', defaultBranch: 'main', archived: false, seenAt: T0, access: 'ok' });
+const identity: SourceIdentityRow = { sourceId: SRC, login: 'me', platformUserId: 'U_me', email: null, emailVerified: null, displayName: 'Me', kind: 'person', groupsReadable: true, scopesSeen: [], observedAt: T0 };
+const team: SourceGroupRow = { sourceId: SRC, groupRef: 'T_core', name: 'acme/core', kind: 'team', parent: null, members: ['me'], observedAt: T0 };
+
+function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDetail {
+  return {
+    prKey: key(n), platformId: `PR_${n}`, repo: 'acme/api', number: n, state: 'open', draft: false, title: `Change ${n}`, body: '', author: OTHER, baseRef: 'main', headRef: `f/${n}`, headSha: sha('a'),
+    createdAt: T0 - 30 * HOUR, updatedAt: T0 - HOUR, labels: [], mergeable: 'mergeable',
+    reviewers: [], threads: [], votes: [], checks: [], policies: [],
+    revisions: [{ revisionId: sha('a'), kind: 'head-sha', sha: sha('a'), pushedAt: T0 - 20 * HOUR, forcePush: false }],
+    files: [{ path: 'src/a.ts', status: 'modified', additions: 30, deletions: 10, revisionId: sha('a') }],
+    workItems: [],
+    ...over,
+  };
+}
+
+let db: Db;
+let cache: PrCache;
+const excluded = new Set<string>();
+const budgets = new Map<string, number>();
+
+const port = () =>
+  createCacheQueuePort({
+    prs: createVisiblePrs({ cache, excluded: (scope) => Promise.resolve(excluded.has(scope.key)) }),
+    sources: createSqliteSourceStore({ db }),
+    identities: createIdentityReader({ stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) } }),
+    sizeBudgetFor: (_who, scopeKey) => Promise.resolve(budgets.get(scopeKey) ?? 400),
+    defaultP75Hours: () => Promise.resolve(24),
+    workingWindow: () => Promise.resolve(ALWAYS),
+    now: () => T0,
+  });
+const put = (d: PullRequestDetail) => cache.ingest({ detail: d, sourceId: SRC, fetchedAt: T0 });
+const rows = async () => port().list(who);
+const row = async (n: number) => {
+  const r = (await rows()).find((x) => x.number === n);
+  if (r === undefined) throw new Error(`PR ${n} is not in the queue`);
+  return r;
+};
+
+beforeEach(async () => {
+  excluded.clear();
+  budgets.clear();
+  db = openMemoryStorage();
+  const registry = createUnitOfWork(db);
+  registerStorageRepositories(registry, { now: () => T0, ulid: () => 'ULID' as never, localDay: () => '2026-12-16' });
+  cache = createPrCache({ unitOfWork: registry.forSection('sync'), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => T0 }), involvement: createSqliteInvolvementStore({ db }) }, now: () => T0 });
+  await createSqliteSourceStore({ db }).put(source);
+  await createSqliteSourceStore({ db }).putNodes([node(ORG, 'org', null, 'O1'), node(REPO, 'repo', ORG, 'R1'), node(`${ORG}/web`, 'repo', ORG, 'R2')]);
+  await createSqliteSourceIdentityStore({ db }).put(identity);
+  await createSqliteSourceIdentityStore({ db }).replaceGroups(SRC, [team]);
+});
+afterEach(() => db.close());
+
+describe('what the cache holds becomes a queue row', () => {
+  it('is a valid queue item with the address, the organisation, the size and the wait, in working hours', async () => {
+    await put(detail(1, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: true, requestedAt: T0 - 6 * HOUR }] }));
+    const r = await row(1);
+    const { facts, searchText, ...item } = r;
+    void facts;
+    void searchText;
+    expect(Value.Check(QueueItem, item), [...Value.Errors(QueueItem, item)].map((e) => `${e.path} ${e.message}`).join('; ')).toBe(true);
+    expect(r).toMatchObject({ source: 'github', org: 'acme', repo: 'acme/api', number: 1, url: 'https://github.com/acme/api/pull/1', author: { kind: 'human', name: 'Sam Rivera' }, size: { added: 30, deleted: 10, files: 1, budget: 400 }, p75Hours: 24, p75From: 'default' });
+    expect(r.waitHours).toBe(6);
+  });
+
+  it('counts a wait only inside the active window', async () => {
+    const weekdays = createCacheQueuePort({ ...(portDeps()), workingWindow: () => Promise.resolve({ timeZone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri'] as never, start: '09:00', end: '17:00' }) });
+    await put(detail(2, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 24 * HOUR }] }));
+    // Noon Tuesday to noon Wednesday: five hours left on Tuesday, three on Wednesday morning.
+    expect((await weekdays.list(who))[0]?.waitHours).toBe(8);
+  });
+
+  it('says what it does not know: risk, replies, new commits, approvals needed, AI; never a number or a good state', async () => {
+    await put(detail(3));
+    expect(await row(3)).toMatchObject({ risk: 'unknown', riskFrom: 'not assessed yet', repliesWaiting: 'unknown', newCommits: 'unknown', approvals: { have: 0, need: 'unknown' }, ai: { state: 'not-run' } });
+  });
+
+  it('reads the checks of the newest revision, preferring the required ones, and says "none" when there are none', async () => {
+    const check = (state: 'success' | 'failure' | 'pending', required: boolean, revisionId = sha('a')) => ({ name: `c-${state}-${String(required)}`, state, required, revisionId });
+    await put(detail(4));
+    await put(detail(5, { checks: [check('success', true), check('failure', false)] }));
+    await put(detail(6, { checks: [check('success', true), check('failure', true)] }));
+    await put(detail(7, { checks: [check('success', true), check('pending', true)] }));
+    await put(detail(8, { checks: [check('failure', true, sha('0'))] }));
+    expect(await Promise.all([4, 5, 6, 7, 8].map(async (n) => (await row(n)).checks))).toEqual(['none', 'pass', 'fail', 'running', 'none']);
+  });
+
+  it('counts approvals from each reviewer\'s latest standing vote, and mergeability as the platform said it', async () => {
+    const vote = (reviewerRef: string, value: 'approved' | 'changes-requested', votedAt: number, stale = false) => ({ reviewerRef, value, platformValue: value, votedAt, stale });
+    await put(detail(9, { votes: [vote('U_a', 'approved', 1), vote('U_a', 'changes-requested', 2), vote('U_b', 'approved', 3), vote('U_c', 'approved', 4, true)], mergeable: 'conflicting', threads: [{ platformId: 't1', kind: 'review', resolved: false, outdated: false, comments: [] }, { platformId: 't2', kind: 'review', resolved: true, outdated: false, comments: [] }] }));
+    await put(detail(10, { mergeable: 'unknown' }));
+    expect(await row(9)).toMatchObject({ approvals: { have: 1, need: 'unknown' }, conflict: true, openThreads: 1 });
+    expect((await row(10)).conflict).toBe('unknown');
+  });
+
+  it('shows a bot as an agent author whose owner is not known yet', async () => {
+    await put(detail(11, { author: BOT }));
+    expect((await row(11)).author).toEqual({ kind: 'agent', agent: 'build-bot[bot]', ownerUnknown: true });
+  });
+
+  it('builds the address of an Azure DevOps PR from its project and repository', () => {
+    expect(prUrl({ platform: 'ado', baseUrl: 'https://dev.azure.com/contoso' }, 'Payments/ledger', 7)).toBe('https://dev.azure.com/contoso/Payments/_git/ledger/pullrequest/7');
+    expect(prUrl({ platform: 'github', baseUrl: 'https://ghe.contoso.test/' }, 'acme/api', 3)).toBe('https://ghe.contoso.test/acme/api/pull/3');
+  });
+
+  it('uses the size budget in force for the PR\'s repo', async () => {
+    budgets.set(REPO, 1500);
+    await put(detail(12));
+    expect((await row(12)).size.budget).toBe(1500);
+  });
+
+  it('leaves out a PR in an excluded repo, and a PR that is not open', async () => {
+    await put(detail(13));
+    await put(detail(14, { state: 'merged' }));
+    excluded.add(REPO);
+    expect((await rows()).map((r) => r.number)).toEqual([]);
+    excluded.clear();
+    expect((await rows()).map((r) => r.number)).toEqual([13]);
+  });
+});
+
+describe('waiting on me, from the cache (T022)', () => {
+  const view = async (id: 'mine' | 'team' | 'convo' | 'authored') => selectQueue(await rows(), { view: id }).items.map((i) => i.number);
+  const request = { reviewerRef: 'U_me', kind: 'account' as const, login: 'me', required: false, requestedAt: T0 - HOUR };
+
+  it('lists a PR that asks me, or a team I am in, and none that ask someone else', async () => {
+    await put(detail(20, { reviewers: [request] }));
+    await put(detail(21, { reviewers: [{ reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false }] }));
+    await put(detail(22, { reviewers: [{ reviewerRef: 'T_other', kind: 'team', login: 'acme/other', required: false }, { reviewerRef: 'U_sam', kind: 'account', login: 'sam', required: false }] }));
+    expect((await view('mine')).sort()).toEqual([20, 21]);
+    expect(await view('team')).toEqual([21]);
+  });
+
+  it('stops waiting once I responded after the last push, and waits again after a re-request or a push', async () => {
+    const voted = { reviewerRef: 'U_me', value: 'commented' as const, platformValue: 'COMMENTED', votedAt: T0 - 10 * HOUR, stale: false };
+    await put(detail(23, { reviewers: [{ ...request, requestedAt: T0 - 30 * HOUR }], votes: [voted] }));
+    expect(await view('mine')).toEqual([]);
+    await put(detail(23, { reviewers: [request], votes: [voted] })); // asked again after I answered
+    expect(await view('mine')).toEqual([23]);
+  });
+
+  it('puts a PR where someone mentions me and I have not answered under Replies waiting on me, and my own under My PRs needing action', async () => {
+    const comment = (id: string, login: string, body: string, createdAt: number) => ({ platformId: id, author: login === 'me' ? ME : OTHER, body, createdAt });
+    await put(detail(24, { threads: [{ platformId: 't', kind: 'issue', resolved: false, outdated: false, comments: [comment('c1', 'sam', 'what do you think @me?', T0 - 2 * HOUR)] }] }));
+    await put(detail(25, { author: ME, checks: [{ name: 'ci', state: 'failure', required: true, revisionId: sha('a') }] }));
+    await put(detail(26, { threads: [{ platformId: 't', kind: 'issue', resolved: false, outdated: false, comments: [comment('c2', 'sam', 'ping @me', T0 - 2 * HOUR), comment('c3', 'me', 'done', T0 - HOUR)] }] }));
+    expect(await view('convo')).toEqual([24]);
+    expect(await view('authored')).toEqual([25]);
+  });
+
+  it('knows no one on a source it has no identity for, rather than guessing', async () => {
+    await createSqliteSourceStore({ db }).put({ ...source, id: 'gh:ghe.contoso.test', baseUrl: 'https://ghe.contoso.test', displayName: 'ghe.contoso.test' });
+    const idless = createCacheQueuePort({ ...portDeps(), identities: { read: () => Promise.resolve([]) } });
+    await put(detail(27, { reviewers: [request] }));
+    expect(selectQueue(await idless.list(who), { view: 'mine' }).items).toEqual([]);
+  });
+});
+
+describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
+  it('skips what is unknown, and says so in a row that adds no points', async () => {
+    await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
+    const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400 }) });
+    const { items, views } = await queue.select(who, { view: 'mine' });
+    const [item] = items;
+    expect(item?.factors.map((f) => f.label)).toEqual(expect.arrayContaining(['Past p75 wait (60h vs the default 24h)', 'Checks green', 'Not scored, unknown: replies waiting on you, commits since you reviewed']));
+    expect(item?.factors.find((f) => f.label.startsWith('Not scored'))?.points).toBe(0);
+    expect(item?.factors.reduce((n, f) => n + f.points, 0)).toBe(item?.score);
+    // Views that need a fact that is unknown leave the PR out and say how many and why.
+    const fast = views.find((v) => v.id === 'fast');
+    expect([fast?.count, fast?.hint]).toEqual([0, expect.stringContaining('1 open PR is not judged: their risk is not assessed yet')]);
+    expect(views.find((v) => v.id === 'ready')?.hint).toContain('how many approvals they need');
+    expect(views.find((v) => v.id === 'unowned')?.count).toBe(0);
+  });
+
+  it('does not count an unowned agent PR until it knows who directs the agent', async () => {
+    await put(detail(31, { author: BOT }));
+    const { views } = await createQueue({ port: port() }).select(who, {});
+    expect(views.find((v) => v.id === 'unowned')).toMatchObject({ count: 0, hint: expect.stringContaining('who directs an agent is not known yet') });
+    expect(views.find((v) => v.id === 'agent')?.count).toBe(1);
+  });
+});
+
+function portDeps() {
+  return {
+    prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }),
+    sources: createSqliteSourceStore({ db }),
+    identities: createIdentityReader({ stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) } }),
+    sizeBudgetFor: () => Promise.resolve(400),
+    defaultP75Hours: () => Promise.resolve(24),
+    workingWindow: () => Promise.resolve(ALWAYS),
+    now: () => T0,
+  };
+}

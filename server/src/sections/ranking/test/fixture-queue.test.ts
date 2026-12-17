@@ -61,7 +61,7 @@ describe('the fixture', () => {
     for (const i of page(all, 'stale')) expect(i.waitHours, i.prKey).toBeGreaterThan(i.p75Hours);
     for (const i of page(all, 'unowned')) expect(i.author.kind === 'agent' && i.author.directedBy === undefined, i.prKey).toBe(true);
     for (const i of page(all, 'big')) expect(i.size.added + i.size.deleted, i.prKey).toBeGreaterThan(i.size.budget);
-    for (const i of page(all, 'ready')) expect([i.checks, i.openThreads, i.conflict, i.approvals.have >= i.approvals.need], i.prKey).toEqual(['pass', 0, false, true]);
+    for (const i of page(all, 'ready')) expect([i.checks, i.openThreads, i.conflict, typeof i.approvals.need === 'number' && i.approvals.have >= i.approvals.need], i.prKey).toEqual(['pass', 0, false, true]);
     for (const i of page(all, 'gh')) expect(i.source).toBe('github');
     for (const i of page(all, 'ado')) expect(i.source).toBe('ado');
     for (const i of page(all, 'agent')) expect(i.author.kind).toBe('agent');
