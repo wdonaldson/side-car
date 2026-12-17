@@ -502,6 +502,10 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const r = f.pr.reviewers.find((x) => x.id === c.params['reviewerId']);
     return r ? reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo) : notFound(c.reply, `The reviewer "${c.params['reviewerId']}"`);
   });
+  pr('/statuses', (c, f) => list(f.pr.statuses.map((x, i) => ({
+    id: i + 1, state: x.state, description: x.name, context: { name: x.name, genre: x.genre }, creationDate: x.createdDate, updatedDate: x.createdDate,
+    createdBy: identityJson(c.ctx, f.pr.createdBy), targetUrl: `https://mock.invalid/status/${i + 1}`,
+  }))));
   pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${cur.world.org}/_apis/wit/workItems/${id}` }))));
 
   pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
@@ -518,8 +522,13 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const it = iterationOf(c, f);
     if (!it) return notFound(c.reply, `The iteration ${c.params['iterId']}`);
     const { top, skip } = topSkipWindow(c.req, c.cap);
-    const more = skip + top < it.changes.length;
-    return { changeEntries: it.changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
+    // `$compareTo=k` (k between 1 and this iteration): what iterations k+1 to this one changed, each path once. Without it, this iteration's own list.
+    const compareTo = Number((c.req.query as Record<string, string | undefined>)['$compareTo'] ?? 0);
+    const changes = compareTo > 0 && compareTo < it.id
+      ? [...new Map(f.pr.iterations.filter((x) => x.id > compareTo && x.id <= it.id).flatMap((x) => x.changes).map((ch) => [ch.path, ch])).values()]
+      : it.changes;
+    const more = skip + top < changes.length;
+    return { changeEntries: changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
   });
 
   pr('/threads', (c, f) => list(f.pr.threads.map((t) => threadJson(c.ctx, f.repo, f.pr, t))));

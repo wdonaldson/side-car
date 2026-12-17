@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from 'vitest';
-import { JOBS, ORG, P, REPO, start, type Started } from './helpers.js';
+import { JOBS, ORG, P, REPO, defaultScenarioJson, start, type Started } from './helpers.js';
 
 const PRS = `${REPO}/pullrequests`;
 
@@ -185,6 +185,37 @@ describe('iterations and changes', () => {
     expect(c.changeEntries[0].changeTrackingId).toBe(1);
     expect(c).toMatchObject({ nextSkip: 0, nextTop: 0 });
     expect((await get(`${PRS}/2001/iterations/1/changes`)).json<any>().changeEntries).toHaveLength(2);
+  });
+
+  it('answers $compareTo with what the iterations after it changed, each path once', async () => {
+    const scenario = defaultScenarioJson();
+    const pr = scenario.ado.projects[0].repos[0].prs.find((x: any) => x.id === 2001);
+    pr.iterations = [
+      { createdDate: '2026-02-20T10:00:00Z', changes: [{ path: '/a.cs' }, { path: '/b.cs' }] },
+      { createdDate: '2026-02-21T10:00:00Z', changes: [{ path: '/a.cs' }] },
+      { createdDate: '2026-02-22T10:00:00Z', changes: [{ path: '/a.cs' }, { path: '/c.cs' }] },
+    ];
+    const { get } = await start({ scenario });
+    const paths = async (q: string) => (await get(`${PRS}/2001/iterations/3/changes${q}`)).json<any>().changeEntries.map((e: any) => e.item.path);
+    expect(await paths('')).toEqual(['/a.cs', '/c.cs']);
+    expect(await paths('?$compareTo=1')).toEqual(['/a.cs', '/c.cs']);
+    expect(await paths('?$compareTo=2')).toEqual(['/a.cs', '/c.cs']);
+    expect((await get(`${PRS}/2001/iterations/2/changes?$compareTo=1`)).json<any>().changeEntries.map((e: any) => e.item.path)).toEqual(['/a.cs']);
+  });
+
+  it('reports a file thread\'s iteration context, and lists the statuses outside services posted', async () => {
+    const scenario = defaultScenarioJson();
+    const pr = scenario.ado.projects[0].repos[0].prs.find((x: any) => x.id === 2001);
+    pr.threads[0].iteration = 1;
+    pr.statuses = [{ name: 'scan', genre: 'security', state: 'failed' }];
+    const { get } = await start({ scenario });
+    const threads = (await get(`${PRS}/2001/threads`)).json<any>().value;
+    expect(threads[0].pullRequestThreadContext.iterationContext).toEqual({ firstComparingIteration: 1, secondComparingIteration: 1 });
+    expect(threads.find((t: any) => t.threadContext === null).pullRequestThreadContext).toBeNull();
+    const statuses = (await get(`${PRS}/2001/statuses`)).json<any>().value;
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toMatchObject({ state: 'failed', context: { name: 'scan', genre: 'security' } });
+    expect((await get(`${PRS}/2003/statuses`)).json<any>().value).toEqual([]);
   });
 
   it('pages changes with $top and $skip and says where the next page starts', async () => {
