@@ -37,13 +37,14 @@ export const RESULT_TEXT: Readonly<Record<Result, { text: string; tone: Tone }>>
 
 export const DAY = 86_400_000;
 
-/** "just now", "5 minutes ago", "2 days ago" for a time in the past. */
+/** "just now", "5 minutes ago", "1 hour ago", "2 days ago" for a time in the past. */
 export function ago(at: number, now: number): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
+  const unit = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'} ago`;
   if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} minutes ago`;
-  if (s < 86_400) return `${Math.round(s / 3600)} hours ago`;
-  return `${Math.round(s / 86_400)} days ago`;
+  if (s < 3600) return unit(Math.round(s / 60), 'minute');
+  if (s < 86_400) return unit(Math.round(s / 3600), 'hour');
+  return unit(Math.round(s / 86_400), 'day');
 }
 
 export const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
@@ -69,4 +70,13 @@ export function scopeRefFor(platform: 'github' | 'ado', edition: string, typed: 
   }
   const [host = '', org = ''] = bare.split('/');
   return host === '' || org === '' ? undefined : `ado:${host.toLowerCase()}/${org}`;
+}
+
+/** A time of day in the person's own time zone, such as "10:05 AM". */
+export const localTime = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** The server words a rate limit with a time in UTC; the panel shows it in the person's own time. */
+export function inLocalTime(phrase: string, retryAt: number | undefined): string {
+  if (retryAt === undefined) return phrase;
+  return phrase.replace(/ It allows more at \d\d:\d\d UTC\./, ` It allows more at ${localTime(retryAt)}.`);
 }

@@ -1,6 +1,6 @@
 import type { CredentialView, SourceView, TestSourceResponse } from '@prdash/shared';
 import { Button, Tag } from '../../ui/index.js';
-import { HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_TEXT, ago, expiryText } from './labels.js';
+import { HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
 
 export interface CredentialRowProps {
   credential: CredentialView;
@@ -73,11 +73,12 @@ export function CredentialRow({ credential: c, source, now, testing, tested, onT
       ) : (
         <ul className="cred-checks" aria-label={`Test of ${c.name}`}>
           {tested.checks.map((k) => (
-            <li key={k.id} data-ok={k.ok}>
-              <span className="cred-checks__mark" aria-hidden="true">{k.ok ? '✓' : '✗'}</span>
+            <li key={k.id} data-ok={k.skipped === true ? 'skipped' : k.ok}>
+              <span className="cred-checks__mark" aria-hidden="true">{k.skipped === true ? '–' : k.ok ? '✓' : '✗'}</span>
               <span>
-                <span className="cred-visually-hidden">{k.ok ? 'Passed: ' : 'Failed: '}</span>
-                {k.phrase}
+                <span className="cred-visually-hidden">{k.skipped === true ? 'Not tested: ' : k.ok ? 'Passed: ' : 'Failed: '}</span>
+                {k.skipped === true ? <strong className="cred-checks__skipped">Not tested. </strong> : null}
+                {inLocalTime(k.phrase, tested.retryAt)}
                 {k.action === undefined ? null : <span className="cred-checks__action"> {k.action}</span>}
               </span>
             </li>

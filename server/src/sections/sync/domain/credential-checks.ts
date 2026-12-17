@@ -19,6 +19,8 @@ export interface CredentialCheck {
   phrase: string;
   /** What to do about it; present when the check failed. */
   action?: string;
+  /** The check was not run (nothing to run it on). It is neither a pass nor a failure, and is shown as "not tested". */
+  skipped?: true;
 }
 
 const ok = (id: CheckId, phrase: string): CredentialCheck => ({ id, ok: true, phrase });
@@ -65,6 +67,8 @@ export function expiryCheck(expiresAt: number | undefined, now: number): Credent
   return ok('expiry', `It expires on ${day(expiresAt)}.`);
 }
 
+/** Git could not be tried: a reason, as a fixed phrase. Not a pass. */
+export const gitSkipped = (phrase: string): CredentialCheck => ({ id: 'git', ok: true, phrase, skipped: true });
 export const gitOk = (repo: string): CredentialCheck => ok('git', `Git can read ${repo}.`);
 /** `detail` is the git probe's own fixed sentence. */
 export const gitFailed = (repo: string, detail: string): CredentialCheck => failed('git', `Git cannot read ${repo}: ${detail}`, 'Fix the git credential, then Test again.');

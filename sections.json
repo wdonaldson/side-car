@@ -21,7 +21,7 @@
       "id": "credentials",
       "tier": 1,
       "paths": ["server/src/sections/credentials", "web/src/sections/credentials", "e2e/credentials"],
-      "dependsOn": ["storage"],
+      "dependsOn": ["storage", "ui"],
       "epics": ["F12"],
       "namespace": "prdash:credentials",
       "suites": {

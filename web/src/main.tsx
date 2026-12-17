@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
+import { CredentialsPanel } from './sections/credentials/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { queueScreen } from './sections/ranking/index.js';
@@ -16,6 +17,7 @@ createRoot(root).render(
   <StrictMode>
     <Shell screens={SCREENS} settingsPanels={(api) => (
       <>
+        <CredentialsPanel api={api} />
         <SourcesPanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
       </>

@@ -402,6 +402,8 @@ export const CredentialCheckView = Type.Object(
     ok: Type.Boolean(),
     phrase: Type.String(),
     action: Type.Optional(Type.String()),
+    /** The check was not run, so it is neither a pass nor a failure: show it as "not tested". */
+    skipped: Type.Optional(Type.Literal(true)),
   },
   { additionalProperties: false },
 );
