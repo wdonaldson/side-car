@@ -1,0 +1,205 @@
+{
+  "name": "fast-path",
+  "extends": "default",
+  "repos": [
+    {
+      "org": "contoso",
+      "name": "docs-lab",
+      "description": "Synthetic repository for the fast path",
+      "language": "TypeScript",
+      "private": true,
+      "files": {
+        "README.md": "# docs-lab\n\nSynthetic sample repository.\n",
+        "docs/guide.md": "# Guide\n"
+      },
+      "prs": [
+        {
+          "number": 201,
+          "title": "Document the retry settings",
+          "author": "jun-takeda",
+          "headRef": "fast/201",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/retry.md",
+              "status": "modified",
+              "additions": 30,
+              "deletions": 2
+            },
+            {
+              "filename": "README.md",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            }
+          ],
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "success",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        },
+        {
+          "number": 202,
+          "title": "Add retries and document them",
+          "author": "jun-takeda",
+          "headRef": "fast/202",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "src/retry.ts",
+              "status": "modified",
+              "additions": 40,
+              "deletions": 0
+            },
+            {
+              "filename": "docs/retry.md",
+              "status": "modified",
+              "additions": 12,
+              "deletions": 0
+            }
+          ],
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "success",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        },
+        {
+          "number": 203,
+          "title": "Explain the export schedule",
+          "author": "jun-takeda",
+          "headRef": "fast/203",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/schedule.md",
+              "status": "modified",
+              "additions": 22,
+              "deletions": 0
+            }
+          ],
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "failure",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        },
+        {
+          "number": 204,
+          "title": "Fix a typo in the guide",
+          "author": "jun-takeda",
+          "headRef": "fast/204",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/guide.md",
+              "status": "modified",
+              "additions": 1,
+              "deletions": 1
+            }
+          ]
+        },
+        {
+          "number": 205,
+          "title": "WIP: rewrite the guide",
+          "author": "jun-takeda",
+          "headRef": "fast/205",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/guide.md",
+              "status": "modified",
+              "additions": 60,
+              "deletions": 40
+            }
+          ],
+          "draft": true,
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "success",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        },
+        {
+          "number": 206,
+          "title": "Add cases for the parser",
+          "author": "jun-takeda",
+          "headRef": "fast/206",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "tests/parser.test.ts",
+              "status": "modified",
+              "additions": 35,
+              "deletions": 0
+            }
+          ],
+          "mergeable": false,
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "success",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        },
+        {
+          "number": 207,
+          "title": "Cover the schedule edge cases",
+          "author": "jun-takeda",
+          "headRef": "fast/207",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T09:00:00Z",
+          "files": [
+            {
+              "filename": "tests/schedule.test.ts",
+              "status": "modified",
+              "additions": 28,
+              "deletions": 3
+            }
+          ],
+          "checks": [
+            {
+              "name": "ci",
+              "status": "completed",
+              "conclusion": "success",
+              "startedAt": "2026-03-01T09:01:00Z",
+              "completedAt": "2026-03-01T09:03:00Z",
+              "app": "github-actions"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

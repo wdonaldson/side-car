@@ -59,10 +59,15 @@ export const PullResponse = Type.Object({
   mergeable: Type.Optional(Nullable(Type.Boolean())),
   labels: Type.Array(Type.Object({ name: Type.String() })),
   requested_reviewers: Type.Optional(Type.Array(Actor)),
+  /** Absent when the platform does not say; an empty list when it says there are none. */
+  assignees: Type.Optional(Type.Array(Actor)),
   requested_teams: Type.Optional(Type.Array(Type.Object({ slug: Str, node_id: Str }))),
   head: Type.Object({ ref: Str, sha: Str }),
   base: Type.Object({ ref: Str }),
 });
+
+/** The commits of a PR: only the message is read; everything else of a commit is left where it is. */
+export const CommitList = Type.Array(Type.Object({ sha: Type.String(), commit: Type.Object({ message: Type.String() }) }));
 
 export const ReviewList = Type.Array(
   Type.Object({ user: NullableActor, state: Type.String(), submitted_at: Type.Optional(Nullable(Type.String())), commit_id: Type.Optional(Nullable(Type.String())) }),
@@ -131,6 +136,24 @@ export const GqlThread = Type.Object({
 export const GqlThreadComments = Type.Object({
   node: Nullable(Type.Object({ comments: Type.Object({ totalCount: Type.Integer(), pageInfo: PageInfo, nodes: Type.Array(GqlComment) }) })),
 });
+const GqlRollupCommits = Type.Object({
+  nodes: Type.Array(
+    Type.Object({
+      commit: Type.Object({
+        oid: Str,
+        statusCheckRollup: Nullable(
+          Type.Object({
+            contexts: Type.Object({
+              pageInfo: Type.Object({ hasNextPage: Type.Boolean(), endCursor: Nullable(Type.String()) }),
+              nodes: Type.Array(Type.Object({ __typename: Type.String(), name: Type.Optional(Type.String()), context: Type.Optional(Type.String()), isRequired: Type.Boolean() })),
+            }),
+          }),
+        ),
+      }),
+    }),
+  ),
+});
+
 export const GqlPrDetail = Type.Object({
   repository: Nullable(
     Type.Object({
@@ -156,6 +179,11 @@ export const GqlPrDetail = Type.Object({
           timelineItems: Type.Object({
             nodes: Type.Array(Type.Object({ __typename: Type.String(), createdAt: Type.Optional(Type.String()), afterCommit: Type.Optional(Nullable(Type.Object({ oid: Str }))) })),
           }),
+          /** The merge state (F05 T004), on the first page only. */
+          reviewDecision: Type.Optional(Nullable(Type.String())),
+          mergeStateStatus: Type.Optional(Type.String()),
+          autoMergeRequest: Type.Optional(Nullable(Type.Object({}))),
+          commits: Type.Optional(GqlRollupCommits),
         }),
       ),
     }),
@@ -163,3 +191,6 @@ export const GqlPrDetail = Type.Object({
 });
 
 export const RepoInfo = Type.Object({ default_branch: Str });
+
+/** The further pages of a head commit's checks (F05 T004). */
+export const GqlMergeState = Type.Object({ repository: Nullable(Type.Object({ pullRequest: Nullable(Type.Object({ commits: GqlRollupCommits })) })) });

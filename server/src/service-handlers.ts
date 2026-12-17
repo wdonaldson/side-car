@@ -1,6 +1,7 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
+import { createFocusService, credentialAlerts, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
 import { isPaused } from './sections/service/index.js';
-import type { ConnectorReads, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
+import type { ConnectorReads, PrKey, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
@@ -11,9 +12,9 @@ import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
-import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
-import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The service's composition root for what it serves from the database (ADR-0008): the sync status, Sync now and the live
@@ -29,7 +30,7 @@ export interface ServiceWiring extends Omit<CredentialsWiring, 'now'> {
   connectors?: { list(): readonly SourceConnector[] };
 }
 
-export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history'>;
+export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history' | 'focus'>;
 
 /** What the service mounts, and the criteria engine it composed: nothing in the app reads the engine yet (the queue's views do in T015), so a test reaches it here. */
 export type ServiceComposed = ServiceParts & { engine: Engine };
@@ -101,17 +102,33 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
+    const queuePort = createCacheQueuePort({
+      prs,
+      sources,
+      identities,
+      sizeBudgetFor: (who, scopeKey) => sizeBudgetFor(settings.resolver, who, { level: 'repo', key: scopeKey }),
+      defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
+      workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
+      now,
+    });
+    const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
     const queue = createQueue({
-      port: createCacheQueuePort({
-        prs,
-        sources,
-        identities,
-        sizeBudgetFor: (who, scopeKey) => sizeBudgetFor(settings.resolver, who, { level: 'repo', key: scopeKey }),
-        defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
-        workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
-        now,
-      }),
+      port: queuePort,
       settings: (who) => readRankingSettings(settings.resolver, who),
+      // The queue's views are the `view` criteria in force at Global, decided by the engine (F17 T015).
+      views: async (who) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion)),
+    });
+    // Focus reads the same candidates as the queue, through the same draft setting, and the criteria in force at each PR's repository.
+    const focus = createFocusService({
+      candidates: queuePort,
+      showDrafts: (who) => showDraftsOf(settings.resolver, who),
+      criteria: criteria.service,
+      engine: criteria.engine,
+      scopeOf: (prKey) => ({ level: 'repo', key: scopeKeyOf(prKey as PrKey) }),
+      state: createSqliteFocusStateStore(db),
+      settings: (who) => readFocusSettings(settings.resolver, who),
+      now,
+      alerts: credentialAlerts(credentials),
     });
     // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
     const history = createHistory({
@@ -132,6 +149,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         },
       },
       history: { history, principal },
+      focus: { service: focus, principal, logs },
       credentials: { service: credentials },
       sources: { sources: sourcesService, exclusions: createExclusions({ settings, principal, sources }) },
       sync: {
@@ -142,7 +160,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },
-      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)) },
+      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), ...focusKeysFor(event)] },
       criteria: criteria.handlers,
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
