@@ -1,0 +1,13 @@
+{
+ "findings": [
+  {
+   "file": "specs/001-sources-and-sync/tasks.md",
+   "line": 176,
+   "severity": "low",
+   "title": "T047 points to the wrong file for serviceCompose",
+   "why": "T047 says the directory routes are \"mounted by `serviceCompose` in `server/src/sections/service`\". That function is not in that folder. Whoever picks up T047 will look for the mounting code and the composition root in the wrong place. The existing text in T028 and T029 says \"through\" that section, which is accurate; the new \"in\" is not.",
+   "evidence": "Searching server/src for serviceCompose finds only one definition, at `export function serviceCompose` in server/src/service-handlers.ts:22. server/src/bin/service.ts:9 and server/src/bin/foreground.ts:15 import it from '../service-handlers.js'. server/src/sections/service/process.ts only takes a `compose` callback (lines 394-397) and does not define serviceCompose."
+  }
+ ],
+ "summary": "This change only edits tasks.md, adding T047 and its convergence notes. The test files it names exist. One problem found: the new task says serviceCompose is in server/src/sections/service, but it is defined in server/src/service-handlers.ts."
+}

@@ -5,7 +5,7 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGithubConnector } from '../adapters/github/connector.js';
-import { THREAD_COMMENTS_QUERY } from '../adapters/github/pull-request.js';
+import { PR_DETAIL_QUERY, THREAD_COMMENTS_QUERY } from '../adapters/github/pull-request.js';
 import { planScopes, scopeQualifiers } from '../adapters/github/search.js';
 
 // F01 T010: PR detail, change hints and involvement from GitHub, mapped to the neutral model, against the mock GitHub
@@ -535,5 +535,15 @@ describe('a GitHub Enterprise Server source syncs the same way as github.com @AC
     const paths = (t: typeof dotcom) => t.mock.requestLog.list().map((r) => r.path);
     expect(paths(ghes).every((p) => p.startsWith('/api/v3/') || p === '/api/graphql')).toBe(true);
     expect(paths(dotcom).some((p) => p.startsWith('/api/v3'))).toBe(false);
+  });
+});
+
+// A live check of github.com (#578) found the detail query refused: GitHub validates a query against its schema and the mock does not.
+// `resolvedBy` is a `User`, so a fragment on `Bot` cannot be spread inside it (a comment's `author` is an `Actor`, where both are fine).
+describe('the PR detail query against what github.com validates', () => {
+  it('spreads no Bot fragment inside resolvedBy, which is a User and not an Actor', () => {
+    const resolvedBy = /resolvedBy\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(PR_DETAIL_QUERY)?.[1] ?? '';
+    expect(resolvedBy).toContain('login');
+    expect(resolvedBy).not.toMatch(/on\s+Bot/);
   });
 });

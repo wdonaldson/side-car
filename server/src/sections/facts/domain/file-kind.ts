@@ -40,11 +40,16 @@ const GENERATED_DIRS = set('node_modules', 'vendor', 'third_party', 'third-party
 const GENERATED_SUFFIXES = ['.generated.', '.g.cs', '.g.i.cs', '.designer.cs', '.pb.go', '_pb2.py', '_pb2_grpc.py', '.pb.cc', '.pb.h', '.min.js', '.min.css', '.min.mjs', '.js.map', '.css.map', '.bundle.js'];
 
 const TEST_DIRS = set('test', 'tests', '__tests__', 'spec', 'specs', 'e2e', '__mocks__', 'testdata', 'test-data', 'fixtures', '__fixtures__', '__snapshots__', 'cypress', 'playwright');
-const TEST_NAME = [/\.(test|spec|tests|specs)\.[a-z0-9]+$/, /(^|[_-])test\.[a-z0-9]+$/, /^test[_-].+\.[a-z0-9]+$/, /tests?\.(cs|java|kt|scala|swift|vb|fs)$/, /spec\.(rb|scala|swift)$/, /\.snap$/, /_test\.(go|py|rb|exs?|dart|rs|cpp|cc|c)$/];
+const TEST_NAME = [/\.(test|spec|tests|specs)\.[a-z0-9]+$/, /(^|[_-])test\.[a-z0-9]+$/, /^test[_-].+\.[a-z0-9]+$/, /[_-]spec\.(rb|scala|swift)$/, /\.snap$/, /_test\.(go|py|rb|exs?|dart|rs|cpp|cc|c)$/];
+// The .NET, Java, Kotlin and Swift conventions (`OrdersTests.cs`, `OrderServiceTest.java`, `UserSpec.scala`) mark the word with a capital
+// letter, so they are matched on the name as written. `Latest.cs`, `Contest.java` and `inspec.rb` end in the same letters and are source.
+// A name written wholly in lower or upper case is not recognised as a test and falls to `source`: the more scrutinised kind.
+const TEST_NAME_CASED = [/Tests?\.(cs|java|kt|scala|swift|vb|fs)$/, /Specs?\.(rb|scala|swift)$/];
 
 const DOC_DIRS = set('docs', 'doc', 'documentation', 'wiki');
 const DOC_EXTENSIONS = set('md', 'mdx', 'markdown', 'rst', 'adoc', 'asciidoc', 'rdoc');
-const DOC_NAMES = /^(readme|license|licence|copying|notice|authors|contributors|changelog|changes|history|contributing|code_of_conduct|security|maintainers)(\.[a-z0-9]+)?$/;
+// A documentation name counts as docs with no extension or a text one. `security.ts`, `history.go`, `changes.py` and `notice.js` are code.
+const DOC_NAMES = /^(readme|license|licence|copying|notice|authors|contributors|changelog|changes|history|contributing|code_of_conduct|security|maintainers)(\.(md|mdx|markdown|rst|adoc|asciidoc|rdoc|txt|text))?$/;
 
 const stripExtension = (name: string): { stem: string; ext: string } => {
   const dot = name.lastIndexOf('.');
@@ -78,8 +83,10 @@ const isMigration = (segments: readonly string[]): boolean => {
 
 /** The kind of one changed file. Unrecognised paths are `source`: the most scrutinised kind is the default. */
 export function fileKind(path: string): FileKind {
-  const parts = path.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase().split('/').filter((s) => s !== '');
+  const written = path.replace(/\\/g, '/').replace(/^\/+/, '').split('/').filter((s) => s !== '');
+  const parts = written.map((s) => s.toLowerCase());
   const name = parts.at(-1) ?? '';
+  const writtenName = written.at(-1) ?? '';
   const dirs = parts.slice(0, -1);
   const { ext } = stripExtension(name);
 
@@ -91,7 +98,7 @@ export function fileKind(path: string): FileKind {
   if (BINARY_EXTENSIONS.has(ext)) return 'binary';
   if (isMigration(dirs)) return 'migration';
   if (GENERATED_SUFFIXES.some((s) => name.includes(s) || name.endsWith(s))) return 'generated';
-  if (dirs.some((d) => TEST_DIRS.has(d)) || TEST_NAME.some((re) => re.test(name))) return 'test';
+  if (dirs.some((d) => TEST_DIRS.has(d)) || TEST_NAME.some((re) => re.test(name)) || TEST_NAME_CASED.some((re) => re.test(writtenName))) return 'test';
   if (dirs.some((d) => DOC_DIRS.has(d)) || DOC_EXTENSIONS.has(ext) || DOC_NAMES.test(name)) return 'docs';
   return 'source';
 }
