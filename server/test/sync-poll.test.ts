@@ -220,6 +220,74 @@ describe('exclusions @AC-F01-4.1', () => {
   });
 });
 
+describe('the full refresh', () => {
+  const entries = () => github.requestLog.list();
+  /** The PR reads (GraphQL) and the change searches that had a cursor, since request number `from`. */
+  const since = (from: number) => {
+    const seen = entries().slice(from);
+    return {
+      reads: seen.filter((r) => r.graphql !== undefined).length,
+      cursored: seen.filter((r) => r.path.endsWith('/search/issues') && decodeURIComponent(r.query ?? '').includes('updated:>=')).length,
+      searches: seen.filter((r) => r.path.endsWith('/search/issues')).length,
+    };
+  };
+  const step = async (c: Cycle) => {
+    now += 5 * 60_000;
+    const from = entries().length;
+    expect(await c.run(ghId, { trigger: 'scheduled', signal: new AbortController().signal })).toMatchObject({ state: 'ok' });
+    return since(from);
+  };
+
+  it('lists the open PRs without the cursor every Nth cycle, and reads them all again, and only then', async () => {
+    const every = makeCycle({ fullRefreshEvery: () => Promise.resolve(3) });
+    const first = await step(every);
+    expect(first.cursored).toBe(0);
+    expect(first.reads).toBeGreaterThan(0);
+    const second = await step(every);
+    const third = await step(every);
+    // An incremental cycle re-reads only what is at the cursor's edge (the overlap), a few PRs, not the open ones.
+    for (const incremental of [second, third]) {
+      expect(incremental.cursored).toBeGreaterThan(0);
+      expect(incremental.reads).toBeLessThan(first.reads / 2);
+    }
+    const fourth = await step(every);
+    expect(fourth.cursored).toBe(0);
+    expect(fourth.reads).toBe(first.reads);
+    expect((await step(every)).cursored).toBeGreaterThan(0);
+  });
+
+  it('reads a repo that was excluded and is included again at once, not at the next full refresh @AC-F01-4.1', async () => {
+    const c = makeCycle({ fullRefreshEvery: () => Promise.resolve(30) });
+    await step(c);
+    excluded = new Set([`${ghId}/contoso/web-app`]);
+    const from = entries().length;
+    await step(c);
+    expect(github.requestLog.list().slice(from).some((r) => `${r.path}${r.query ?? ''}${JSON.stringify(r.graphql?.variables ?? '')}`.includes('web-app'))).toBe(false);
+
+    excluded = new Set();
+    const back = entries().length;
+    const again = await step(c);
+    expect(again.reads).toBeGreaterThan(0);
+    expect(github.requestLog.list().slice(back).some((r) => JSON.stringify(r.graphql?.variables ?? '').includes('web-app'))).toBe(true);
+    // Only that repo: the others were not read again.
+    expect(github.requestLog.list().slice(back).some((r) => JSON.stringify(r.graphql?.variables ?? '').includes('billing-api'))).toBe(false);
+    expect((await step(c)).reads).toBeLessThan(again.reads);
+  });
+
+  it('does not count a cycle that could not list, so a source that was unreachable does not run its full refresh early', async () => {
+    const c = makeCycle({ fullRefreshEvery: () => Promise.resolve(3) });
+    await step(c);
+    await step(c);
+    github.faults.add({ kind: 'offline', mode: 'reset' });
+    now += 5 * 60_000;
+    expect(await c.run(ghId, { trigger: 'scheduled', signal: new AbortController().signal })).toMatchObject({ state: 'failed' });
+    github.faults.clear();
+    // Two cycles have counted, not three: this one is still incremental, the next one is the full refresh.
+    expect((await step(c)).cursored).toBeGreaterThan(0);
+    expect((await step(c)).cursored).toBe(0);
+  });
+});
+
 describe('an Azure DevOps poll', () => {
   it('reads the open PRs, caches them as discovered history and writes nothing ', async () => {
     const result = await run(adoId);
