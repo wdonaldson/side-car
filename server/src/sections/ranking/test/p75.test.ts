@@ -8,7 +8,7 @@ import { score, type ScoreInputs } from '../domain/score.js';
 // The two rules that had no AC id (F02 T009): ties sort by the longer wait, then the lower number (AC-F02-1.4); a team with
 // no p75, or a PR in no team, is held to the Global default and the breakdown says so (AC-F02-2.4). Fictional PRs.
 
-describe('[AC-F02-2.4] the p75 a PR is held to', () => {
+describe('@AC-F02-2.4 the p75 a PR is held to', () => {
   it('is the team\'s own p75 when the team has one', () => {
     expect(heldTo(18, DEFAULT_P75_HOURS)).toEqual({ hours: 18, from: 'team' });
   });
@@ -46,7 +46,7 @@ describe('[AC-F02-2.4] the p75 a PR is held to', () => {
   });
 });
 
-describe('[AC-F02-1.4] ties', () => {
+describe('@AC-F02-1.4 ties', () => {
   const pr = (prKey: string, number: number, waitHours: number): QueueItem => ({ score: 40, waitHours, number, prKey }) as QueueItem;
 
   it('go to the PR that has waited longer, then to the lower number', () => {

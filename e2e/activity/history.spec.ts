@@ -1,7 +1,7 @@
 import { shot as takeShot } from '../support/shots.js';
 import { expectAccessible } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
-import { modeOf, noSidewaysScroll, token } from './helpers.js';
+import { modeOf, noSidewaysScroll, token } from '../shell/helpers.js';
 
 // History (F02 US7, epic #3): closed PRs the user took part in, from `GET /api/v1/history` over the dev fixture (fictional
 // Contoso data). The F02 spec is not pulled yet, so the AC ids are in the titles, not as @AC tags (check:ac would refuse
