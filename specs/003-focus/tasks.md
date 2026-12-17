@@ -6,7 +6,7 @@ description: "Tasks for F03 Focus"
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md)
 
-**Epic**: [#4](https://github.com/wdonaldson/side-car/issues/4). **Not synced yet**: these tasks are not sub-issues. `/speckit-github-sync` runs after the PO approves this plan; each task will then end with its issue `(#N)`. The epic's existing slices stay as the slices the tasks deliver (#42, #43, #44, #45, #47, #48, #87, #88, #89, #97, #98, #99, #134) and each task names its slice. #96 (learning mode) has no task (spec question 6).
+**Epic**: [#4](https://github.com/wdonaldson/side-car/issues/4). **Paused** (see below). **Not synced yet**: these tasks are not sub-issues. `/speckit-github-sync` runs when work resumes (the plan is approved); each task will then end with its issue `(#N)`. The epic's existing slices stay as the slices the tasks deliver (#42, #43, #44, #45, #47, #48, #87, #88, #89, #97, #98, #99, #134) and each task names its slice. #96 (learning mode) has no task (spec question 6).
 
 **Tests**: required. Pure logic is written test-first by section (the read model's order and exclusions, the reasons, the wake table, the ownership matcher), and every AC gets a tagged proof `@AC-F03-x.y` (Playwright against the mocks by default; `unit`, `integration` or `check` as declared in `ac-proof.json`, added by T041). Do not tag a test with an AC until the spec is merged (it is, with this PR).
 
@@ -153,3 +153,25 @@ description: "Tasks for F03 Focus"
 | new | Proofs, F18 hand-offs, visuals, perf, docs, converge | T020, T024, T027, T030, T032, T039 to T045 | all |
 
 New sub-issues are proposed for T001 to T010 (the foundation: under #42) and T040 to T045; every other task is a sub-issue of the epic that names its existing slice.
+
+## Paused
+
+**State (2026-12-17).** The spec and plan gates are approved (PO review on PR #572, all eleven questions answered as the defaults, recorded in [spec.md](spec.md#open-questions-new-none-changes-an-ac-id-or-wording)). The owner has paused Focus until real PRs show in the queue, so nothing below has started: **no code exists, the tasks are not synced** (no `/speckit-github-sync` has run, the epic's sub-issues are still the old slices #42 to #99 and #134), and the board status is unchanged.
+
+**What must land first** (the plan's [dependency list](plan.md#dependencies-on-other-sections)):
+
+- **Real PRs in the queue**: F01's read path and F02's queue over live data, so Focus is built against what users will see and the dev fixture provider (T009) stays a stand-in. This is the owner's gate.
+- **F17**: pack version 2 (T016), the engine's `view` and `urgency` evaluation consumed by the queue (T015), and the new catalogue fact `reviews.byOthers` (DEP-1, ruled: the F17 agent adds it). T006 starts only after T016 merges.
+- **F01 sync**: cached ownership rules per repo (DEP-2); only T022's live data waits for it.
+- **F18**: the nav `badge` on `ScreenRegistration` (DEP-3); only T018's nav half waits.
+- **F12**: `expiringCredentials` as a `SystemAlertSource` (DEP-4, T020 there); a test double covers AC-F03-1.8 until then.
+- **F05, F07, F15**: the `actions` kinds and the composer (DEP-5, DEP-6); the posting controls ship disabled with their reason until then, and AC-F03-3.2, 4.2 and 6.4 stay unproven until they land (ruling 7).
+- **F06, F09, F10**: the review read port and the findings port (DEP-7, DEP-8); fixtures until then.
+
+**First steps on resuming**
+
+1. `git fetch origin && git merge origin/main`; re-read the epic (`/speckit-github-pull 4` re-pulls if it changed: diff `github/epic.md`) and the F17 and F18 task lists for anything that moved. Check the DEP rows above against `main`.
+2. Run `/speckit-github-sync` for this feature: link T001 to T045 to the existing slices (#42, #43, #44, #45, #47, #48, #87, #88, #89, #97, #98, #99, #134), create the proposed new sub-issues (T001 to T010 under #42, T040 to T045), write the epic's Execution block and move the board status to In progress. #96 gets no task (ruling 6).
+3. Open a draft claim PR for T001 (the scaffold), then T002 to T005 in parallel, then T007, T008, T009, T010; T006 as soon as F17 T016 is in.
+4. Build the M1 spine in the plan's order: T001 to T025, T028 and T040. Every posting control is disabled with its reason; no Approve anywhere; no handled list, set-aside list, height cap or "start here" line (ruling 5).
+5. Run `/speckit-converge` at the end of each story phase (T045).
