@@ -24,7 +24,16 @@ import { APP_VERSION } from '../version.js';
 
 const dataDir = resolveDataDir(process.env);
 process.env['PM2_HOME'] ??= join(dataDir, 'pm2');
-const { default: pm2 } = (await import('pm2')) as { default: typeof import('pm2') };
+// PM2 is optional for foreground mode (`prdash run` with no PR): without it everything but start, stop and upgrade still works.
+const pm2Loaded = await import('pm2').then((m) => (m as { default: typeof import('pm2') }).default, () => undefined);
+const pm2: typeof import('pm2') =
+  pm2Loaded ??
+  (new Proxy({} as typeof import('pm2'), {
+    get: () => {
+      process.stderr.write('PM2 is not installed, so this command cannot run. Run `npm install`, or use `prdash run` (no pull request) or `npm start` to run in the foreground without it.\n');
+      process.exit(1);
+    },
+  }));
 
 const APPS = ['prdash-service', 'prdash-worker'] as const;
 const ecosystem = fileURLToPath(new URL('../../../ecosystem.config.cjs', import.meta.url));
@@ -414,7 +423,12 @@ async function runReview(args: string[]): Promise<void> {
   };
   const flagValues = new Set(['--engine', '--model'].flatMap((f) => (value(f) === undefined ? [] : [value(f) as string])));
   const pr = args.find((a) => !a.startsWith('--') && !flagValues.has(a));
-  if (pr === undefined) return fail('Usage: prdash run <pull request> [--engine ID] [--model NAME]\nFor example: prdash run acme/api#101, prdash run ado:dev.azure.com/org/project/repo#12, or the address of the pull request.');
+  // No pull request: foreground mode, the service and the worker in this one process, with no PM2 (the same as `npm start`).
+  if (args.length === 0) {
+    await import('./foreground.js');
+    return;
+  }
+  if (pr === undefined) return fail('Usage: prdash run [<pull request> [--engine ID] [--model NAME]]\nWith no pull request, `prdash run` runs the service and the worker in this terminal, without PM2.\nFor example: prdash run acme/api#101, prdash run ado:dev.azure.com/org/project/repo#12, or the address of the pull request.');
   const { queueManualReview, ManualReviewError } = await import('../sections/service/manual-review.js');
   const { engines } = await import('../registrations.js');
   try {
@@ -436,6 +450,8 @@ function status(): void {
 }
 
 const [command, ...rest] = process.argv.slice(2);
+// Foreground mode keeps this process running: the service and the worker it started end it on Ctrl-C.
+const foreground = command === 'run' && rest.length === 0;
 switch (command) {
   case 'start':
     await start(rest);
@@ -485,6 +501,6 @@ switch (command) {
     status();
     break;
   default:
-    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|open [--print]|run <pr> [--engine ID] [--model NAME]|diag [--out DIR] [--hours N] [--include-names]|upgrade [--drain-timeout SECONDS]|rollback [--list|--backup NAME] [--yes]|version|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
+    fail('Usage: prdash <start [--drain-timeout SECONDS]|stop|open [--print]|run [<pr> [--engine ID] [--model NAME]]|diag [--out DIR] [--hours N] [--include-names]|upgrade [--drain-timeout SECONDS]|rollback [--list|--backup NAME] [--yes]|version|status|pause|resume|autostart on|off|status|disable|uninstall [--remove-data --yes]|logs [-n N] [-f]>');
 }
-process.exit(0);
+if (!foreground) process.exit(0);
