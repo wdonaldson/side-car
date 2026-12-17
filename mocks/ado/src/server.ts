@@ -372,7 +372,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const refused = graphRefused(req, reply);
     if (refused) return refused;
     const key = params['storageKey'] ?? '';
-    const known = cur.world.projects.some((p) => p.id === key || [...p.teams, ...p.groups].some((g) => g.id === key));
+    const known = cur.world.projects.some((p) => p.id === key || [...p.teams, ...p.groups].some((g) => g.id === key)) || [...cur.world.identities.values()].some((i) => i.id === key);
     return known ? { value: projectDescriptor(key) } : notFound(reply, `The storage key "${key}"`);
   }, { preview: true, orgOnly: true });
   route('/graph/groups', ({ q, req, reply, ctx }) => {

@@ -13,6 +13,7 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
   - ADO: honour `Retry-After` and `X-RateLimit-*`.
   - Each source has a budget; sync degrades to "partial" and never fails the whole app.
 - **Incremental sync.** Use `updated` cursors and `minTime`. Write change events only for real changes; deduplicate by platform ID plus the updated timestamp.
+- **Azure DevOps security groups** come from the Graph API, which the hosted service keeps on its own host (`vssps.dev.azure.com`) and which needs a PAT with the identity read scope. `listTeams` lists a project's teams, then its other security groups (`kind: 'group'`, `[Project]\\Group`) with the people directly in them; a nested group is not expanded. `getIdentity` sets `groupsReadable` from one read of the Graph API, so a PAT without the scope says so (the Sources panel and the directory name what degrades) and the groups are left out, never a sync failure. Azure DevOps Server has no Graph: nothing is asked and `groupsReadable` is absent.
 - **Code ownership.**
   - GitHub CODEOWNERS: the last matching rule wins, and team membership comes from the API.
   - ADO: required-reviewer policies matched by path filter, with group membership resolved.

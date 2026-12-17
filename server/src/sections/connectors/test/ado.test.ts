@@ -135,7 +135,10 @@ describe.each<Flavor>(['services', 'server'])('identity, %s flavour', (flavor) =
     expect(id.platformUserId).toMatch(/^[0-9a-f-]{36}$/);
     // A sign-in name is only vouched for as an address where the platform's identity provider owns it.
     expect(id.emailVerified).toBe(flavor === 'services');
-    expect(mock.requestLog.list().map((r) => r.path)).toEqual(['/contoso/_apis/connectionData']);
+    // The hosted service also says whether groups can be read, with one read of the Graph API; the Server flavour has none.
+    const paths = mock.requestLog.list().map((r) => r.path);
+    expect(paths).toEqual(flavor === 'services' ? ['/contoso/_apis/connectionData', expect.stringMatching(/^\/contoso\/_apis\/graph\/descriptors\//)] : ['/contoso/_apis/connectionData']);
+    expect(id.groupsReadable).toBe(flavor === 'services' ? true : undefined);
   });
 
   it('knows a service account', async () => {

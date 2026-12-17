@@ -14,6 +14,7 @@ import type { Logger, LoggerFactory } from '@prdash/core';
 import { adoEdition } from '../../domain/ado-editions.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import { createAdoClient, type AdoClient } from './client.js';
+import { graphReadable, readGroups } from './graph.js';
 import { readOwnershipRules } from './ownership.js';
 import { readPullRequest } from './pull-request.js';
 import { changeSource, involvement, type SearchDeps } from './search.js';
@@ -71,15 +72,16 @@ export function createAdoConnector(options: AdoConnectorOptions = {}): SourceCon
     capabilities: CAPABILITIES,
     create(src: SourceRef, tokens: TokenSource) {
       const edition = adoEdition(src.edition);
-      const client = createAdoClient({ root: edition.rest(src.baseUrl), apiVersion: edition.apiVersion, tokens, fetch: options.fetch ?? fetch, log, now });
-      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.rest(src.baseUrl), edition.vouchesForEmail, log), writes: writes() };
+      const graph = edition.graph(src.baseUrl);
+      const client = createAdoClient({ root: edition.rest(src.baseUrl), ...(graph === undefined ? {} : { graphRoot: graph }), apiVersion: edition.apiVersion, tokens, fetch: options.fetch ?? fetch, log, now });
+      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.rest(src.baseUrl), edition.vouchesForEmail, graph !== undefined, log), writes: writes() };
     },
   };
 }
 
 const DENIED = new Set(['sso-required', 'no-access']);
 
-function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail: boolean, log: Logger): ConnectorReads {
+function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail: boolean, hasGraph: boolean, log: Logger): ConnectorReads {
   const prefix = `${key}/`;
   let me: Promise<string> | undefined;
   const deps: SearchDeps = { client, prefix, log, me: () => (me ??= identity().then((i) => i.platformUserId, (e: unknown) => { me = undefined; throw e; })) };
@@ -104,6 +106,8 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
       ...(displayName === undefined || displayName === '' ? {} : { displayName }),
       // The sign-in name of an Entra or Microsoft account is vouched for by that identity provider; a Windows account is not an address.
       ...(isEmail ? { email: account, emailVerified: vouchesForEmail } : {}),
+      // Whether group and team membership can be read: the Graph API needs its own scope. An edition without a Graph says nothing.
+      ...(hasGraph ? { groupsReadable: await graphReadable(client, u.id) } : {}),
     };
   }
 
@@ -181,8 +185,10 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
           }
           throw e;
         }
+        const listed = new Set<string>();
         for (const t of teams) {
           const members = await memberLogins(client, p, t);
+          listed.add(t.name);
           yield {
             platformId: t.id,
             // The spelling the service shows for a group, and the one a required-reviewer policy and a reviewer carry.
@@ -192,6 +198,8 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
             ...(members === undefined ? {} : { memberLogins: members }),
           };
         }
+        // The security groups that are not teams: only where there is a Graph API, and only if this credential may read it.
+        if (hasGraph) yield* (await readGroups(client, p, listed, log)) ?? [];
       }
     },
 

@@ -144,4 +144,4 @@ Appended by `/speckit-converge` on the first story. Checked: the four acceptance
 - [ ] T037 GitHub: page review-thread comments past the first 100 per FR-004 (partial). (#307)
 - [ ] T038 GitHub: verify the `user:` and `repo:` search scopes against a live GitHub, or record why not, per plan: involvement searches (partial). (#308)
 - [ ] T039 Azure DevOps: external PR statuses, thread `outdated`, vote time, and the recorded cost of the change hints per FR-004 (partial). (#309)
-- [ ] T040 Azure DevOps: security groups and their members through the Graph API per FR-009 (partial). (#310)
+- [x] T040 Azure DevOps: security groups and their members through the Graph API per FR-009 (partial). Done: the hosted service's Graph API (own host, `graphRoot`) for a project's security groups and their members; `groupsReadable` from one Graph read; the mock gains groups, the Graph routes and a PAT without the scope. (#310)
