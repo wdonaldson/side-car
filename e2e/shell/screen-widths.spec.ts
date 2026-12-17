@@ -48,8 +48,7 @@ const check = async (page: Page, w: number, where: string) => {
     // Reachable: not off the left or right edge; rows below the fold are reached by scrolling, so only the sides are judged.
     expect(b.x, `${where} at ${w}: ${b.name}`).toBeGreaterThanOrEqual(-0.5);
     expect(b.right, `${where} at ${w}: ${b.name}`).toBeLessThanOrEqual(w + 0.5);
-    // Known: History's inline "Open on <platform>" link in the details is about 18 px tall (#503); every other control holds 44 px.
-    if (!b.name.startsWith('Open on')) expect(b.h, `${where} at ${w}: ${b.name} is a touch target`).toBeGreaterThanOrEqual(43.5);
+    expect(b.h, `${where} at ${w}: ${b.name} is a touch target`).toBeGreaterThanOrEqual(43.5);
   }
   // Two controls on top of each other: only pairs where neither contains the other (a card holds its own buttons).
   const owned = await page.evaluate(() => {

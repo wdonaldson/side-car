@@ -1,0 +1,11 @@
+{
+  "$comment": "Every screen that shows a PR and must let the user open it on its platform (AC-F05-3.1, FR-015). A built surface names its file and how it links; a pending one names the task that builds the screen and its file, which must not exist yet. check:open-in reads this.",
+  "surfaces": [
+    { "id": "queue-row", "label": "Queue row", "file": "web/src/sections/ranking/QueueCard.tsx", "via": "anchor" },
+    { "id": "action-column-header", "label": "Action column header", "file": "web/src/sections/ranking/QueueDetail.tsx", "via": "component" },
+    { "id": "history-detail", "label": "History details", "file": "web/src/sections/activity/HistoryScreen.tsx", "via": "component" },
+    { "id": "review-header", "label": "Review header", "file": "web/src/sections/review/ReviewHeader.tsx", "pending": "F06 review screen (specs/006, not pulled yet)" },
+    { "id": "review-box", "label": "Review box", "file": "web/src/sections/review/ReviewBox.tsx", "pending": "F06 review screen (specs/006, not pulled yet)" },
+    { "id": "focus-card", "label": "Focus card", "file": "web/src/sections/focus/FocusCard.tsx", "pending": "F03 T015" }
+  ]
+}
