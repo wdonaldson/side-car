@@ -1,0 +1,151 @@
+{
+  "view.waiting-on-me": {
+    "node": "when",
+    "result": true,
+    "facts": {
+      "reviewers.viewerRequested": true,
+      "approvals.viewerApprovalStale": false
+    },
+    "text": "Every condition holds (2 of 2)",
+    "children": [
+      {
+        "node": "when.all[0]",
+        "result": true,
+        "facts": {
+          "reviewers.viewerRequested": true
+        },
+        "text": "You are a requested reviewer is yes (it is yes)"
+      },
+      {
+        "node": "when.all[1]",
+        "result": true,
+        "facts": {
+          "approvals.viewerApprovalStale": false
+        },
+        "text": "Your approval is stale is no (it is no)"
+      }
+    ]
+  },
+  "view.past-p75-wait": {
+    "node": "when",
+    "result": true,
+    "facts": {
+      "wait.vsTeamP75": 1.4
+    },
+    "text": "Wait against team p75 is above 1 (it is 1.4)"
+  },
+  "view.ready-to-merge": {
+    "node": "when",
+    "result": true,
+    "facts": {
+      "readiness.ready": true
+    },
+    "text": "Ready to merge is yes (it is yes)"
+  },
+  "view.over-size-budget": {
+    "node": "when",
+    "result": false,
+    "facts": {
+      "size.overBudget": false
+    },
+    "text": "Over the size budget is yes (it is no)"
+  },
+  "fastpath.default": {
+    "node": "when",
+    "result": true,
+    "facts": {
+      "risk.tier": "low",
+      "checks.required": "passing",
+      "files": "2 files"
+    },
+    "text": "Every condition holds (3 of 3)",
+    "children": [
+      {
+        "node": "when.all[0]",
+        "result": true,
+        "facts": {
+          "risk.tier": "low"
+        },
+        "text": "Risk tier is low (it is low)"
+      },
+      {
+        "node": "when.all[1]",
+        "result": true,
+        "facts": {
+          "checks.required": "passing"
+        },
+        "text": "Required checks is passing (it is passing)"
+      },
+      {
+        "node": "when.all[2]",
+        "result": true,
+        "facts": {
+          "files": "2 files"
+        },
+        "text": "Every changed file matches (2 of 2 files)"
+      }
+    ]
+  },
+  "risk.low": {
+    "node": "when",
+    "result": true,
+    "facts": {
+      "files": "2 files"
+    },
+    "text": "Every changed file matches (2 of 2 files)"
+  },
+  "urgency.waiting-on-you": {
+    "node": "when",
+    "result": "unknown",
+    "facts": {
+      "reviewers.viewerRequested": true,
+      "wait.onViewer": "unknown"
+    },
+    "text": "Not every condition holds (1 of 2)",
+    "children": [
+      {
+        "node": "when.all[0]",
+        "result": true,
+        "facts": {
+          "reviewers.viewerRequested": true
+        },
+        "text": "You are a requested reviewer is yes (it is yes)"
+      },
+      {
+        "node": "when.all[1]",
+        "result": "unknown",
+        "facts": {
+          "wait.onViewer": "unknown"
+        },
+        "text": "Waiting on you is at least 24 hours: unknown, waiting on you is not known for this PR"
+      }
+    ]
+  },
+  "autoreview.low-risk-fast-path": {
+    "node": "when",
+    "result": "unknown",
+    "facts": {
+      "fastPath.eligible": true,
+      "event.backfill": "unknown"
+    },
+    "text": "Not every condition holds (1 of 2)",
+    "children": [
+      {
+        "node": "when.all[0]",
+        "result": true,
+        "facts": {
+          "fastPath.eligible": true
+        },
+        "text": "On the fast path is yes (it is yes)"
+      },
+      {
+        "node": "when.all[1]",
+        "result": "unknown",
+        "facts": {
+          "event.backfill": "unknown"
+        },
+        "text": "Backfill is no: unknown, backfill is not known for this PR"
+      }
+    ]
+  }
+}
