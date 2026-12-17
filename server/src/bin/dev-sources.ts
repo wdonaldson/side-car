@@ -1,4 +1,5 @@
 import { Secret, createLoggerFactory } from '@prdash/core';
+import { LOOPBACK_HOST } from '@prdash/shared';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
@@ -22,11 +23,11 @@ export interface DevSources {
 const MOCK_GITHUB_TOKEN = 'mock-token-priya';
 const MOCK_ADO_TOKEN = 'mock-ado-pat-tomas';
 
-async function listen(mock: { listen(port?: number): Promise<string> }, port: number): Promise<string> {
+async function listen(mock: { listen(o: { host: typeof LOOPBACK_HOST; port: number }): Promise<string> }, port: number): Promise<string> {
   try {
-    return await mock.listen(port); // the mocks listen on loopback only
+    return await mock.listen({ host: LOOPBACK_HOST, port });
   } catch {
-    return mock.listen(0); // the port was taken: any free one
+    return mock.listen({ host: LOOPBACK_HOST, port: 0 }); // the port was taken: any free one
   }
 }
 
