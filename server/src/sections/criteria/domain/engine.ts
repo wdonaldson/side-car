@@ -11,7 +11,7 @@
 // the engine never reads settings itself. Pure of I/O except the providers it is given.
 
 import type {
-  CompiledCriterion, CriteriaEngine, Criterion, CriterionKind, Explanation, FactDefinition, FactProvider, FactSnapshot, PrKey, Principal,
+  CompiledCriterion, CriteriaEngine, Criterion, CriterionKind, Explanation, FactDefinition, FactProvider, FactSnapshot, LowerFacts, PrKey, Principal,
   ScopeRef, Tri, Trace, ValidationIssue,
 } from '@prdash/contracts';
 import { FACT_CATALOGUE } from './catalogue.js';
@@ -141,19 +141,27 @@ export function createCriteriaEngine(deps: CriteriaEngineDeps = {}): Engine {
 
   const buildSnapshot = async (pr: PrKey, principal: Principal, scope: ScopeRef, now: number): Promise<FactSnapshot> => {
     const values = new Map<string, unknown>();
-    await Promise.all(
-      registered.map(async (p) => {
-        const into = new Map<string, unknown>();
-        try {
-          await p.provide(pr, principal, into);
-        } catch (e) {
-          failures.push({ provider: p.id, message: e instanceof Error ? e.message : String(e) });
-          return;
-        }
-        const declared = new Set(p.facts.map((f) => f.id));
-        for (const [id, v] of into) if (declared.has(id)) values.set(id, v);
-      }),
-    );
+    // Providers run stratum by stratum, lowest first; those of one stratum run together and see only what the strata below filled.
+    const strata = [...new Set(registered.map((p) => p.stratum ?? 0))].sort((a, b) => a - b);
+    for (const stratum of strata) {
+      const below = new Map(values);
+      const lower: LowerFacts = { get: (id) => (below.has(id) ? below.get(id) : 'unknown') };
+      await Promise.all(
+        registered
+          .filter((p) => (p.stratum ?? 0) === stratum)
+          .map(async (p) => {
+            const into = new Map<string, unknown>();
+            try {
+              await (p.provideAbove === undefined ? p.provide(pr, principal, into) : p.provideAbove(pr, principal, into, lower));
+            } catch (e) {
+              failures.push({ provider: p.id, message: e instanceof Error ? e.message : String(e) });
+              return;
+            }
+            const declared = new Set(p.facts.map((f) => f.id));
+            for (const [id, v] of into) if (declared.has(id)) values.set(id, v);
+          }),
+      );
+    }
     const platform = typeof values.get('platform') === 'string' ? (values.get('platform') as string) : Object.entries(PLATFORMS).find(([prefix]) => pr.startsWith(prefix))?.[1];
     return {
       prKey: pr,
