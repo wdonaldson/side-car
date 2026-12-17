@@ -11,6 +11,9 @@ import { resolveDataDir } from '../sections/service/data-dir.js';
 import { MIGRATIONS } from '../sections/storage/index.js';
 import { APP_VERSION } from '../version.js';
 
+// The development and e2e server (plan.md, project structure): the app on fixtures, in one process, with no database and no
+// worker. The real pair is `service.ts` and `worker.ts` under PM2, started by `prdash start`; there is no one-process
+// foreground build of both yet.
 const token = process.env.PRDASH_TOKEN ?? randomBytes(24).toString('base64url');
 const port = Number(process.env.PRDASH_PORT ?? DEFAULT_PORT);
 const webRoot = fileURLToPath(new URL('../../../web/dist', import.meta.url));

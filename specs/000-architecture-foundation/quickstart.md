@@ -85,7 +85,7 @@ Expected once T073 lands: the fake platform's PRs appear in the queue and Focus.
 
 ## 5. Processes under PM2 (US9)
 
-The launcher is `server/src/bin/prdash.ts`; there is no `prdash` command on the PATH from a clone, so the examples use `prdash` for `node --import tsx server/src/bin/prdash.ts`. Give it a scratch data dir so it never touches yours: `PRDASH_HOME=$(mktemp -d) PM2_HOME=$PRDASH_HOME/pm2 PRDASH_PORT=0 PRDASH_NO_OPEN=1`.
+The launcher is `server/src/bin/prdash.ts`. From a clone, run it by name with `npx prdash` (the server workspace's `bin` entry, linked by `npm install`); the examples below write `prdash` for that. An installed release has `prdash` on the PATH. Give it a scratch data dir so it never touches yours: `PRDASH_HOME=$(mktemp -d) PM2_HOME=$PRDASH_HOME/pm2 PRDASH_PORT=0 PRDASH_NO_OPEN=1`.
 
 ```bash
 prdash start          # PM2 (pinned local copy) starts prdash-service and prdash-worker
@@ -150,4 +150,4 @@ Run in a clean worktree, command by command, with the launcher on a scratch data
 | 7. Upgrades | Works: `npm run e2e -- --project "storage-*" --grep @AC-F00-6.1` passes at all three viewports. |
 | 8. Proving an AC in a PR | Steps 1, 2 and 4 work. `npm run evidence` and `npm run shots:spec` (ADR-0018) do not exist. |
 
-Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec`; the launcher as a command on the PATH and `logs --ns`; `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).
+Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec`; `logs --ns` (the `prdash` command by name is built since: T077); `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).

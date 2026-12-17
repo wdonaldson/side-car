@@ -1,6 +1,6 @@
 # 0008: Process model: service and worker under PM2, SQLite job queue
 
-- Status: **Accepted** (owner, 2026-12-16)
+- Status: **Accepted** (owner, 2026-12-16). Amended (2026-12-16): `bin/dev.ts` is the development and e2e server (the app on fixtures, no database, no worker), not the "both in one process" entry point. Running both roots in one process without PM2 is foreground mode (`npm start`, `prdash run` with no PR), built as its own entry point; see the spec's "PM2 not installed" edge case.
 - Date: 2026-12-16
 - Deciders: owner
 
