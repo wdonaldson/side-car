@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Criterion, PrKey, Principal } from '@prdash/contracts';
 import { QUEUE_VIEW_ALIASES, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { createCriteriaEngine, FACT_CATALOGUE, loadBuiltinPack } from '../../criteria/index.js';
-import { UnknownViewError, builtinViewSet, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, selectQueue, viewIdOf, type QueueRecord } from '../index.js';
+import { UnknownViewError, builtinViewSet, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, viewIdOf, type QueueRecord } from '../index.js';
+import { selectQueue } from './views-support.js';
 
 // F17 T015, AC-F17-1.1: the queue's views are `view` criteria the engine decides. The rows of a view, and the count beside it, are
 // the engine's own verdicts. The engine here is reached the way the explainer reaches it (a registered provider and a snapshot of
@@ -66,6 +67,20 @@ describe('views are data', () => {
     const expected = all.filter((r) => r.draft !== true && r.checks === 'fail' && typeof r.size.added === 'number' && Number(r.size.added) + Number(r.size.deleted) > r.size.budget);
     expect(page.items.map((i) => i.prKey).sort()).toEqual(expected.map((r) => r.prKey).sort());
     expect(page.views.find((v) => v.id === 'view.custom.big-and-red')?.count).toBe(expected.length);
+  });
+
+  it('a view over a fact the queue does not have yet is empty and says why, naming the fact and how many PRs it could not judge', async () => {
+    const all = await rows();
+    const set = make(who, [...pack.criteria, custom({ id: 'view.custom.linked-work', label: 'Linked work', description: 'PRs with a work item.', when: { fact: 'workItem.linked', op: 'eq', value: true } })]);
+    const page = selectQueue(all, { view: 'view.custom.linked-work' }, { views: set });
+    const open = all.filter((r) => r.draft !== true).length;
+    expect(page.total).toBe(0);
+    expect(page.views.find((v) => v.id === 'view.custom.linked-work')).toMatchObject({
+      count: 0,
+      hint: `PRs with a work item. ${String(open)} open PRs are not judged: it reads linked work item, which the queue does not have yet.`,
+    });
+    // A view over facts it does have says nothing of the kind.
+    expect(page.views.find((v) => v.id === 'mine')?.hint).not.toContain('does not have yet');
   });
 
   it('a disabled view leaves the list, and asking for it is not found; a view that does not compile is left out and the others stay', async () => {

@@ -1,8 +1,8 @@
 import type { Principal, Ulid } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WEIGHTS, createQueue, selectQueue, type QueueRecord } from '../index.js';
-import { VIEWS } from './views-support.js';
+import { DEFAULT_WEIGHTS, type QueueRecord } from '../index.js';
+import { VIEWS, createQueue, selectQueue } from './views-support.js';
 
 // F02 T044 (AC-F02-1.5): a draft is between the person who opened it and their CI, so by default it asks nothing of the team.
 // Off: no view, count, search result or Next PR holds a draft, whoever opened it, and the response says how many are hidden.

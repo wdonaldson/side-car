@@ -2,7 +2,8 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS, createApiClient, type QueueViewId } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../../../app.js';
-import { DEFAULT_PAGE, MAX_PAGE, byRank, createQueue, matchesText, selectQueue, toItem, type QueueReadPort, type QueueRecord } from '../index.js';
+import { DEFAULT_PAGE, MAX_PAGE, byRank, matchesText, toItem, type QueueReadPort, type QueueRecord } from '../index.js';
+import { createQueue, selectQueue } from './views-support.js';
 
 // The Full queue read model (F02 T002): view selection, filters, ordering, paging and counts over what a read port hands
 // over. Hand-built records here; the 50-PR fixture adapter is T003.
