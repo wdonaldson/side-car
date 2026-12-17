@@ -139,6 +139,23 @@ Notifications start quiet: a **morning digest** is on, and real-time alerts are 
 
 Team-level numbers only, never per person. The coverage line says which repos and teams the numbers include. Speed numbers sit next to quality numbers, so a faster queue can't hide skimming.
 
+## Behind a company network
+
+GitHub and Azure DevOps are reached over HTTPS from your machine, with a token for the API. For GitHub, a token is the only way in: its API does not accept SSH keys, which are for `git` only. Add the token by file path or keychain reference, never by pasting it. (A source whose token needs your organisation's single sign-on says so: authorise the token for the organisation at the address shown, then sync again.)
+
+Set these in the environment of the service (the shell that starts it, or its service definition):
+
+| Variable | Meaning |
+|---|---|
+| `HTTPS_PROXY` | The proxy for `https://` hosts, for example `http://proxy.contoso.test:3128`. A login can be in the URL (`http://user:pass@proxy:3128`); it goes to the proxy only and never into a log. |
+| `HTTP_PROXY` | The same, for `http://` hosts (only this machine's, since a token must not cross a network in the clear). |
+| `NO_PROXY` | Hosts that skip the proxy: names, `.suffix` or `*.suffix`, with an optional `:port`; `*` for all. |
+| `PRDASH_CA_BUNDLE` | The path of a PEM file of the certificate authorities to trust, in addition to the usual ones. For a GitHub Enterprise Server or Azure DevOps Server whose certificate your organisation's authority signed. |
+
+If a proxy URL is not valid, or the CA file cannot be read, the service does not start and says which. A host that is unreachable is shown as "could not be reached" on its source, and the app keeps working from its cache.
+
+If your organisation restricts which addresses may call the platform (an IP allow-list), the machine that runs this app must be on it: the platform answers a request from any other address with a 403, shown as "no access". Ask your platform admin to add your machine's, or your VPN's, address.
+
 ## Getting help
 
 - Stuck on a PR? Use **Not me → Ask for help**, or comment with your question. Asking is part of reviewing.
