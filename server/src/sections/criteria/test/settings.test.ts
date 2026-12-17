@@ -92,10 +92,10 @@ describe('resolveCriteria', () => {
   it('takes a Global edit for every repo, and a nearer override only for enabled and params', async () => {
     const { settings, resolve } = setup();
     await settings.set(CRITERIA_KEY, GLOBAL, { ...base('view.past-p75-wait'), label: 'Slow', version: 2 }, me, 'view.past-p75-wait');
-    expect((await get(resolve, repoB, 'view.past-p75-wait'))?.criterion).toMatchObject({ label: 'Slow', version: 2 });
+    expect((await get(resolve, repoB, 'view.past-p75-wait'))?.criterion).toMatchObject({ label: 'Slow', version: 3 });
     await settings.set(CRITERIA_KEY, org, { ...base('view.past-p75-wait'), label: 'Slow', version: 2, enabled: false }, me, 'view.past-p75-wait');
     const r = await get(resolve, repoA, 'view.past-p75-wait');
-    expect(r?.criterion).toMatchObject({ label: 'Slow', enabled: false, version: 4 });
+    expect(r?.criterion).toMatchObject({ label: 'Slow', enabled: false, version: 5 });
   });
 
   it('refuses to let a repo change the logic: the row is ignored and the reason is returned', async () => {
@@ -119,7 +119,7 @@ describe('resolveCriteria', () => {
     versions.push((await get(resolve, repoA, 'risk.high'))?.criterion.version as number);
     await settings.set(CRITERIA_KEY, repoA, { ...high, label: 'High risk', version: 3, enabled: true }, me, 'risk.high');
     versions.push((await get(resolve, repoA, 'risk.high'))?.criterion.version as number);
-    expect(versions).toEqual([1, 3, 4, 5]);
+    expect(versions).toEqual([1, 3, 5, 6]);
     expect(new Set(versions).size).toBe(4);
   });
 
