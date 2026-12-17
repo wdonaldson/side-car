@@ -26,6 +26,8 @@ export interface ShellProps {
   settingsPanels?: (api: ApiClient) => ReactNode;
   /** What sits in the top bar beside the tools (the Synced chip): composed in `main.tsx`, because the shell may not import sections. */
   barStatus?: (api: ApiClient) => ReactNode;
+  /** A notice above every screen (the sync notice: what is wrong with a source and what to do): composed in `main.tsx`, because the shell may not import sections. `openSettings` is where a credential is reconnected. */
+  notice?: (api: ApiClient, actions: { openSettings: () => void }) => ReactNode;
   /** The screens sections register (F02 decision 13), composed in `main.tsx`. A tab without one shows the shell's own screen. */
   screens?: readonly ShellScreen[];
   /**
@@ -50,7 +52,7 @@ export function Shell(props: ShellProps) {
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-function ShellFrame({ api, settingsPanels, barStatus, screens, prStatus }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
@@ -171,6 +173,7 @@ function ShellFrame({ api, settingsPanels, barStatus, screens, prStatus }: Shell
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
+      {...(notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
