@@ -44,11 +44,11 @@ export function identityFailed(result: Exclude<CredentialResultName, 'ok' | 'git
 /** The organisation a platform's single sign-on address names (`/orgs/<org>/sso`), when it names one. */
 export function ssoOrgOf(message: string): string | undefined {
   const org = /\/orgs\/([A-Za-z0-9][A-Za-z0-9_.-]{0,99})\/sso/.exec(message)?.[1];
-  return org === undefined ? undefined : org;
+  return org;
 }
 
 /** A name from the platform (an organisation or repository), kept to plain characters and a sane length before it goes in a sentence. */
-export const safeName = (name: string): string => name.replace(/[^\p{L}\p{N}_.\/ -]/gu, '').trim().slice(0, 80);
+export const safeName = (name: string): string => name.replace(/[^\p{L}\p{N}_./ -]/gu, '').trim().slice(0, 80);
 
 const MOST_NAMED = 3;
 const named = (names: readonly string[]): string => {
