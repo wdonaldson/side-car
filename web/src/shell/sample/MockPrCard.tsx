@@ -1,7 +1,7 @@
-import { Button } from '../Button.js';
-import { Menu } from '../Menu.js';
-import { Tag } from '../Tag.js';
-import { Toggle } from '../Toggle.js';
+import { Button } from '../../ui/index.js';
+import { Menu } from '../../ui/index.js';
+import { Tag } from '../../ui/index.js';
+import { Toggle } from '../../ui/index.js';
 import { useState } from 'react';
 import { ageLabel, changedLines, MOCK_USERS, stateOf, type MockPr } from './mock-prs.js';
 import './sample.css';

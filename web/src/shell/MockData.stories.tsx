@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { CardList } from './CardList.js';
-import { ErrorState } from './states.js';
-import { Button } from './Button.js';
+import { CardList } from '../ui/index.js';
+import { ErrorState } from '../ui/index.js';
+import { Button } from '../ui/index.js';
 import { useState } from 'react';
 import { MockPrActions, MockPrCard } from './sample/MockPrCard.js';
 import { MOCK_PRS, type MockPr } from './sample/mock-prs.js';
