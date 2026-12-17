@@ -48,9 +48,9 @@ A reviewer points the app at a PAT file, a keychain item, a `gh` or `az` login, 
 
 **Acceptance Scenarios**:
 
-1. **AC-F12-1.1** **Given** each method (gh CLI login, PAT file, PAT in keychain, GitHub App; ADO PAT file, keychain, `az login`; SSH key file, ssh-agent, HTTPS with the API PAT), **when** configured, **then** it works against fixture or recorded responses.
-2. **AC-F12-1.2** **Given** the credential form, **when** rendered, **then** there is no field that accepts a pasted secret; keychain entries are created by the OS prompt.
-3. **AC-F12-1.3** **Given** any credential, **when** the database, logs, exports and API responses are scanned, **then** no secret appears (`check:secrets` and a test).
+- **AC-F12-1.1** **Given** each method (gh CLI login, PAT file, PAT in keychain, GitHub App; ADO PAT file, keychain, `az login`; SSH key file, ssh-agent, HTTPS with the API PAT), **when** configured, **then** it works against fixture or recorded responses.
+- **AC-F12-1.2** **Given** the credential form, **when** rendered, **then** there is no field that accepts a pasted secret; keychain entries are created by the OS prompt.
+- **AC-F12-1.3** **Given** any credential, **when** the database, logs, exports and API responses are scanned, **then** no secret appears (`check:secrets` and a test).
 
 ### User Story 2 - Test a source (Priority: P1)
 
@@ -60,7 +60,7 @@ A reviewer tests a source and sees who the credential is, what it can do, whethe
 
 **Acceptance Scenarios**:
 
-1. **AC-F12-2.1** **Given** Test on a source, **when** run, **then** it calls the API (identity, scopes) and does a `git ls-remote`, and shows the result.
+- **AC-F12-2.1** **Given** Test on a source, **when** run, **then** it calls the API (identity, scopes) and does a `git ls-remote`, and shows the result.
 
 ### User Story 3 - Override for a project or a repo (Priority: P2, M4)
 
@@ -70,7 +70,7 @@ A reviewer gives one project its own PAT, or one repository a read-only deploy k
 
 **Acceptance Scenarios**:
 
-1. **AC-F12-3.1** **Given** a project override, **when** that project's repos sync, **then** it is used for them only; a repo override for that repo only.
+- **AC-F12-3.1** **Given** a project override, **when** that project's repos sync, **then** it is used for them only; a repo override for that repo only.
 
 ### User Story 4 - Warnings before it breaks (Priority: P1)
 
@@ -80,8 +80,8 @@ A reviewer is told before a PAT expires and when a key file is readable by other
 
 **Acceptance Scenarios**:
 
-1. **AC-F12-4.1** **Given** a group- or world-readable PAT or key file, **when** loaded, **then** a warning shows on the source.
-2. **AC-F12-4.2** **Given** a known PAT expiry within 14 days, **when** the app runs, **then** a warning shows on the source and as a Critical system item if PRs depend on it.
+- **AC-F12-4.1** **Given** a group- or world-readable PAT or key file, **when** loaded, **then** a warning shows on the source.
+- **AC-F12-4.2** **Given** a known PAT expiry within 14 days, **when** the app runs, **then** a warning shows on the source and as a Critical system item if PRs depend on it.
 
 ### User Story 6 - Posting as yourself (Priority: P1)
 
@@ -91,9 +91,9 @@ Everything the app posts goes out as the user's own account, never a shared or s
 
 **Acceptance Scenarios**:
 
-1. **AC-F12-6.1** **Given** each source, **when** set up, **then** the user's own platform account is recorded separately from the credential used to sync (`platform_account`), and "requested from me", mentions and ownership use the user's account.
-2. **AC-F12-6.2** **Given** a scope whose credential is a service account or a shared token, **when** the user tries to comment, vote, merge or reassign, **then** the app refuses with "Add your personal credential to post here" and offers to add one; it never posts as the service account.
-3. **AC-F12-6.3** **Given** any confirmation dialog for a post, **when** shown, **then** it names the account that will post.
+- **AC-F12-6.1** **Given** each source, **when** set up, **then** the user's own platform account is recorded separately from the credential used to sync (`platform_account`), and "requested from me", mentions and ownership use the user's account.
+- **AC-F12-6.2** **Given** a scope whose credential is a service account or a shared token, **when** the user tries to comment, vote, merge or reassign, **then** the app refuses with "Add your personal credential to post here" and offers to add one; it never posts as the service account.
+- **AC-F12-6.3** **Given** any confirmation dialog for a post, **when** shown, **then** it names the account that will post.
 
 (There is no User Story 5 in the epic; the numbering is kept.)
 
@@ -114,7 +114,7 @@ Everything the app posts goes out as the user's own account, never a shared or s
 ### Functional Requirements
 
 - **FR-001**: A credential MUST be a reference (kind, locator, purpose, holder) and never a secret. The kinds are `file`, `keychain`, `cli-login`, `ssh-key`, `ssh-agent`, `api-token` (HTTPS git with the API credential) and `github-app`.
-- **FR-002**: The secret MUST be read at the moment of use, held in a `Secret` for the length of one call, and handed only to the HTTP client or the child process that needs it. It MUST NOT be cached across calls.
+- **FR-002**: The secret MUST be read at the moment of use, held in a `Secret` for the length of one call, and handed only to the HTTP client or the child process that needs it. It MUST NOT be cached across calls; the one exception is a GitHub App's installation token, which is short-lived, held in memory until a minute before it expires and never written anywhere.
 - **FR-003**: The UI and the API MUST NOT accept, return or display a secret. A locator that looks like a token MUST be refused (`TOKEN_PATTERNS`).
 - **FR-004**: Keychain entries MUST be created by the OS (its own prompt or tool); the app only names an existing item.
 - **FR-005**: Test MUST call the platform's identity route and report the identity, the token's scopes and, where the platform says it, the expiry; MUST run `git ls-remote` with the credential's git access against one repository of the source; and MUST say what failed in words and what to do.
