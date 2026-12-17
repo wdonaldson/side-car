@@ -30,6 +30,8 @@ let stateStore: ReturnType<typeof createSqliteSyncStateStore>;
 /** How a store of this PR number goes wrong: `undefined` is well, a number is how many more times it fails. */
 let failing: Map<number, number>;
 let attempts: Map<number, number>;
+let leftOut: Set<string>;
+let fullEvery: number;
 
 const key = (id: number): any => `ado:${host}/contoso/Billing Platform/billing-api!${id}`;
 const idOf = (prKey: string): number => Number(prKey.split('!')[1]);
@@ -38,6 +40,8 @@ beforeEach(async () => {
   now = T0;
   failing = new Map();
   attempts = new Map();
+  leftOut = new Set();
+  fullEvery = FULL_EVERY;
   const scenario = JSON.parse(JSON.stringify(loadScenario('default'))) as any;
   ado = await createMockAdo({ scenario, flavor: 'services', logDestination: memoryDestination() });
   const url = await ado.listen(0);
@@ -71,7 +75,7 @@ beforeEach(async () => {
   stateStore = createSqliteSyncStateStore({ db });
   cycle = createCycle({
     stores: { sources, identities, state: stateStore }, unitOfWork: registry.unitOfWork(), cache, connectors, credentials,
-    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), fullRefreshEvery: () => Promise.resolve(FULL_EVERY), now: () => now, ulid,
+    excluded: (scope: { key: string }) => Promise.resolve(leftOut.has(scope.key)), reservePercent: () => Promise.resolve(5), fullRefreshEvery: () => Promise.resolve(fullEvery), now: () => now, ulid,
   });
   sourceId = (await service.add({ platform: 'ado', edition: 'ado-services', url: `${url}/contoso` })).source.id;
 });
@@ -128,5 +132,52 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     while (!(await stored(BAD)) && polls < FULL_EVERY + 1) { await next(); polls += 1; }
     expect(await stored(BAD)).toBe(true);
     expect(await status()).toMatchObject({ state: 'synced' });
+  });
+
+  it('is stored by the full refresh when it closed after its tries were used up', async () => {
+    failing.set(BAD, 1_000);
+    await poll();
+    for (let i = 0; i < 3; i += 1) await next();
+    expect(await stored(BAD)).toBe(false);
+    failing.set(BAD, 0);
+    // The PR is completed: the full refresh lists only open PRs, so it asks for the PR it could not store by its key.
+    const pr = ado.world.allPrs().find((x) => x.pr.id === BAD)?.pr as any;
+    pr.status = 'completed';
+    pr.closedDate = new Date(now).toISOString().replace('.000Z', 'Z');
+    let polls = 0;
+    while (!(await stored(BAD)) && polls < FULL_EVERY + 1) { await next(); polls += 1; }
+    expect(await stored(BAD)).toBe(true);
+    expect(((await cache.get(key(BAD)))?.detail as any).state).not.toBe('open');
+    expect(await status()).toMatchObject({ state: 'synced' });
+  });
+
+  it('is dropped, with no request about it, when its repository is excluded; the status clears', async () => {
+    failing.set(BAD, 1_000);
+    await poll();
+    expect((await status()).state).toBe('partial');
+    leftOut.add(String(key(BAD)).replace(/!\d+$/, ''));
+    ado.requestLog.clear();
+    attempts.clear();
+    const after = await next();
+    expect(attempts.get(BAD) ?? 0).toBe(0);
+    expect(ado.requestLog.list().filter((r: any) => /billing-api/.test(String(r.path))).length).toBe(0);
+    expect(after.state).toBe('ok');
+    expect(await status()).toMatchObject({ state: 'synced' });
+  });
+
+  it('earns one more try for a new change on a PR that used its tries, and no more for the same change', async () => {
+    fullEvery = 1_000; // no full refresh here: only what a poll's hints and the retries ask for
+    failing.set(BAD, 1_000);
+    await poll();
+    for (let i = 0; i < 4; i += 1) await next();
+    const used = attempts.get(BAD) as number;
+    await next();
+    expect(attempts.get(BAD)).toBe(used);
+    (ado.world.allPrs().find((x) => x.pr.id === BAD)?.pr as any).labels.push('needs-docs');
+    await next();
+    expect(attempts.get(BAD)).toBe(used + 1);
+    await next();
+    await next();
+    expect(attempts.get(BAD)).toBe(used + 1);
   });
 });

@@ -211,6 +211,12 @@ export function createCycle(deps: CycleDeps): Cycle {
     if (stop === undefined) {
       try {
         const { scopes, excluded } = await includedScopes(sourceId);
+        // A PR whose repository the user left out, or that is no longer in the source's scopes, is forgotten: nothing is asked about it.
+        const inScope = new Set(scopes.map((k) => k.toLowerCase()));
+        for (const k of [...failures.keys()]) {
+          const repo = /^(.+)[#!]\d+$/.exec(k)?.[1];
+          if (repo === undefined || !inScope.has(repo.toLowerCase())) { failures.delete(k); failuresChanged = true; }
+        }
         // The safety net for what the cursor misses: every Nth cycle lists the open PRs without it, and a repo that was excluded and is
         // included again is read in full at once, since what changed while it was left out is behind the cursor.
         const held = parseFullRefresh((await stores.state.getCursor(sourceId, WHOLE_SOURCE, FULL_REFRESH))?.cursorToken);
@@ -218,9 +224,14 @@ export function createCycle(deps: CycleDeps): Cycle {
         const due = since === undefined || held.sinceFull + 1 >= every;
         const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
         fullCycle = due;
-        queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
-        // A PR that has used up its tries waits for a full refresh, whatever a hint says (a change hint repeats until the cursor passes it).
-        queue = queue.filter((f) => fullCycle || (failures.get(f.prKey)?.tries ?? 0) < STORE_TRIES);
+        queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => due || v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
+        // A PR that has used up its tries waits for a full refresh, which asks for it by its key even when it has closed since (a full
+        // refresh lists open PRs only). A hint for the change it failed on repeats until the cursor passes it and does not earn another
+        // try; a later change does, one more.
+        queue = queue.filter((f) => {
+          const held = failures.get(f.prKey);
+          return fullCycle || held === undefined || held.tries < STORE_TRIES || f.at > held.at;
+        });
         // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
         nextFull = { sinceFull: due ? 0 : held.sinceFull + 1, excluded };
       } catch (e) {
@@ -261,8 +272,10 @@ export function createCycle(deps: CycleDeps): Cycle {
           if (failures.delete(f.prKey)) failuresChanged = true;
         } catch (e) {
           // Not stored: the cursor goes on (the others are not held back), and this PR is asked for again at the next polls.
-          const tries = (failures.get(f.prKey)?.tries ?? 0) + 1;
-          failures.set(f.prKey, { tries, at: failures.get(f.prKey)?.at ?? f.at });
+          const held = failures.get(f.prKey);
+          // A new change on a PR that had used its tries earns one more try, no more.
+          const tries = held === undefined ? 1 : held.tries >= STORE_TRIES ? STORE_TRIES : held.tries + 1;
+          failures.set(f.prKey, { tries, at: Math.max(held?.at ?? 0, f.at) });
           failuresChanged = true;
           clog.error('cycle.ingest-failed', { prKey: f.prKey, tries, error: messageOf(e) });
         }
