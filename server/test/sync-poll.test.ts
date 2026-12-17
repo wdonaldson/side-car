@@ -9,7 +9,7 @@ import { createAdoConnector, createGithubConnector } from '../src/sections/conne
 import {
   createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
 } from '../src/sections/storage/index.js';
-import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, type Cycle, type PrCache, type SourcesService } from '../src/sections/sync/index.js';
+import { adoPlatform, createCycle, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, type Cycle, type PrCache, type SourcesService } from '../src/sections/sync/index.js';
 
 // F01 T017: one poll of one source against the mock platforms, with the real connectors. It reads what changed, caches it, derives
 // the change events in the same transaction, records the cycle, and never writes to the platform (FR-010). A source that is out
@@ -31,6 +31,8 @@ let cache: PrCache;
 let cycle: Cycle;
 let makeCycle: (extra?: Partial<Parameters<typeof createCycle>[0]>) => Cycle;
 /** What GitHub says is left, in place of what the mock says: the mock's allowance is 5000, far from the reserve. */
+/** The options each read was handed, so a test sees what the cycle told the connector. */
+let readOptions: { read: string; options: unknown }[] = [];
 let rateOverride: { limit: number; remaining: number; resetAt: number } | undefined;
 let ghId = '';
 let adoId = '';
@@ -43,6 +45,7 @@ beforeEach(async () => {
   now = T0;
   hasCredential = true;
   rateOverride = undefined;
+  readOptions = [];
   excluded = new Set();
   counter = 0;
   activity.length = 0;
@@ -60,7 +63,13 @@ beforeEach(async () => {
     ...c,
     create: (src, tokens) => {
       const made = c.create(src, tokens);
-      return { ...made, reads: { ...made.reads, rateBudget: () => ({ ...made.reads.rateBudget(), ...(rateOverride ?? {}) }) } };
+      const reads = {
+        ...made.reads,
+        rateBudget: () => ({ ...made.reads.rateBudget(), ...(rateOverride ?? {}) }),
+        changeSource: (...a: Parameters<typeof made.reads.changeSource>) => (readOptions.push({ read: 'changeSource', options: a[3] }), made.reads.changeSource(...a)),
+        involvement: (...a: Parameters<typeof made.reads.involvement>) => (readOptions.push({ read: 'involvement', options: a[3] }), made.reads.involvement(...a)),
+      };
+      return { ...made, reads };
     },
   });
   const connectors = { list: () => [withRate(createGithubConnector({ logs })), createAdoConnector({ logs })] };
@@ -157,6 +166,57 @@ describe('a GitHub poll', () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.some((k) => k.includes('/contoso/web-app#'))).toBe(false);
     expect(github.requestLog.list().some((r) => r.path.includes('web-app'))).toBe(false);
+  });
+});
+
+describe('exclusions @AC-F01-4.1', () => {
+  const webApp = (): string => `${ghId}/contoso/web-app`;
+  const visible = () => createVisiblePrs({ cache, excluded: (scope) => Promise.resolve(excluded.has(scope.key)) });
+  /** Whether any request after the first `from` named `text`: in its path, query or GraphQL. */
+  const askedAbout = (text: string, from: number): boolean => github.requestLog.list().slice(from).some((r) => `${r.path}${r.query ?? ''}${r.graphql?.query ?? ''}${JSON.stringify(r.graphql?.variables ?? '')}`.includes(text));
+  const inWebApp = (items: readonly { prKey: string }[]): number => items.filter((p) => p.prKey.includes('/contoso/web-app#')).length;
+
+  it('asks the platform nothing about an excluded repo, and tells the connector what is excluded', async () => {
+    excluded = new Set([webApp()]);
+    await run(ghId);
+    expect(github.requestLog.count({ mentions: 'web-app' })).toBe(0);
+    expect(github.requestLog.count()).toBeGreaterThan(0);
+    expect(readOptions.length).toBeGreaterThan(0);
+    for (const r of readOptions) expect(r.options).toEqual({ excluded: [webApp()] });
+  });
+
+  it('hides the PRs of an excluded repo in every read, keeps their rows, and shows them again without a request', async () => {
+    await run(ghId);
+    const before = (await visible().list()).length;
+    expect(inWebApp(await visible().list())).toBeGreaterThan(0);
+
+    excluded = new Set([webApp()]);
+    const hidden = await visible().list();
+    expect(inWebApp(hidden)).toBe(0);
+    expect(hidden.length).toBeLessThan(before);
+    expect(inWebApp(await cache.list())).toBeGreaterThan(0);
+    const one = (await cache.list()).find((p) => p.prKey.includes('/contoso/web-app#'));
+    expect(await visible().get(one?.prKey as never)).toBeUndefined();
+
+    excluded = new Set();
+    const asked = github.requestLog.count();
+    expect((await visible().list()).length).toBe(before);
+    expect(await visible().get(one?.prKey as never)).toBeDefined();
+    expect(github.requestLog.count()).toBe(asked);
+  });
+
+  it('a repo excluded after it was synced is left alone by the next poll, and read again when included', async () => {
+    await run(ghId);
+    excluded = new Set([webApp()]);
+    now += 5 * 60_000;
+    const from = github.requestLog.count();
+    await run(ghId);
+    expect(askedAbout('web-app', from)).toBe(false);
+    excluded = new Set();
+    now += 5 * 60_000;
+    const again = github.requestLog.count();
+    await run(ghId);
+    expect(askedAbout('web-app', again)).toBe(true);
   });
 });
 

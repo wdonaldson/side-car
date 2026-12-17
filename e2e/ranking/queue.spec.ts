@@ -18,6 +18,18 @@ const open = async (page: Page, hash = '#tab=queue') => {
   await page.goto(`/?token=${token}${hash}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
 };
+// An open PR that is not in the Stale view: a link to it says so (a key the app has never seen opens Focus instead, F18 T007).
+const outsideStale = async (page: Page): Promise<string> => {
+  await page.goto(`/?token=${token}#tab=focus`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Focus' })).toBeVisible();
+  const key = await page.evaluate(async () => {
+    const get = async (view: string) => ((await (await fetch(`/api/v1/queue?view=${view}&limit=500`)).json()) as { items: { prKey: string }[] }).items.map((i) => i.prKey);
+    const stale = new Set(await get('stale'));
+    return (await get('all')).find((k) => !stale.has(k)) ?? '';
+  });
+  expect(key).not.toBe('');
+  return encodeURIComponent(key);
+};
 const list = (page: Page) => page.getByRole('listbox', { name: 'Pull requests' });
 const cards = (page: Page) => list(page).getByRole('option');
 const here = (page: Page) => page.evaluate(() => window.location.hash);
@@ -502,12 +514,12 @@ test.describe('Full queue: the selected PR on every device', () => {
   });
 
   test('a link to a PR that is not in the view says so', async ({ page }) => {
-    await page.goto(`/?token=${token}#tab=queue&sel=gh%3Agone`);
+    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=${await outsideStale(page)}`);
     await expect(page.getByText('That PR is not in this view')).toBeVisible();
   });
 
   test('a PR that left the view offers a way back, and the keyboard returns to the list', async ({ page }) => {
-    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=gh%3Agone`);
+    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=${await outsideStale(page)}`);
     await expect(page.getByText('That PR is not in this view')).toBeVisible();
     // The details pane (a phone's own page, a tablet's drawer) offers the way back and, off All open, Show all open.
     const pane = page.getByRole('complementary', { name: 'Selected pull request' }).or(page.getByRole('region', { name: 'Selected pull request' }));
@@ -527,7 +539,7 @@ test.describe('Full queue: the selected PR on every device', () => {
   });
 
   test('"Show all open" from that message goes to All open', async ({ page }) => {
-    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=gh%3Agone`);
+    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=${await outsideStale(page)}`);
     await page.getByRole('button', { name: 'Show all open' }).click();
     await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
     await expect(page.getByText('That PR is not in this view')).toBeHidden();
