@@ -1,4 +1,4 @@
-import { engines, settingKeys } from '../registrations.js';
+import { connectors, engines, settingKeys } from '../registrations.js';
 import { hostEnvironmentFrom } from '../sections/service/environment.js';
 import { EXIT_ANOTHER_INSTANCE, AnotherInstanceError } from '../sections/service/lock.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
@@ -15,7 +15,7 @@ const rotating = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
 const log = rotating.factory.log('prdash:service:process');
 let worker;
 try {
-  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
+  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, connectors, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
   const wrongVersion = isDatabaseVersionError(e);

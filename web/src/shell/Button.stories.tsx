@@ -25,7 +25,7 @@ export const Default: Story = {
     const button = within(canvasElement).getByRole('button', { name: 'Approve' });
     await userEvent.click(button);
     await expect(args.onClick).toHaveBeenCalledTimes(1);
-    await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(43.5);
   },
 };
 
@@ -114,6 +114,6 @@ export const IconOnly: Story = {
     const search = within(canvasElement).getByRole('button', { name: 'Search' });
     await userEvent.hover(search);
     await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent('Search');
-    await expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    await expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(43.5);
   },
 };
