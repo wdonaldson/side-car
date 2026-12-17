@@ -154,7 +154,7 @@ AC-F02-5.1 is measured by rendering the queue with 500 rows in the existing perf
 
 ### D12. Where the screens live
 
-Decision 13 (PO): each screen lives in its section's web folder (`web/src/sections/ranking`, `…/activity`, `…/directory`) and the shell registers it, because `check:sections` and the dependency rule are about sections, and a screen in the shell can import nothing from its section. Two tasks carry it: T039 gives the shell a registration seam (a table of `{ tab, label, component }` that sections export into, instead of `Screens.tsx` naming them) and T038 moves History from `web/src/shell/app/` onto it. The queue is built in `web/src/sections/ranking` from the start (T011).
+Decision 13 (PO): each screen lives in its section's web folder (`web/src/sections/ranking`, `…/activity`, `…/directory`) and the shell registers it, because `check:sections` and the dependency rule are about sections, and a screen in the shell can import nothing from its section. Two tasks carry it: T039 gives the shell a registration seam (a table of `{ tab, label, component, keys }` that sections export and `main.tsx` passes to `<Shell screens>`, instead of `Screens.tsx` naming them; built in `packages/shared/src/screens.ts`) and T038 moves History from `web/src/shell/app/` onto it. The queue is built in `web/src/sections/ranking` from the start (T011).
 
 ## Phases and order
 
