@@ -25,3 +25,5 @@ export type { KeychainPort } from './adapters/keychain.js';
 export { createRunTool } from './adapters/run-tool.js';
 export type { RunTool } from './adapters/run-tool.js';
 export { installAskpass } from './adapters/askpass/askpass.js';
+export type { GitProbeFailure, GitProbeResult } from './adapters/git-probe.js';
+export type { GitPlatform } from './adapters/git-access.js';

@@ -1,8 +1,10 @@
-import type { ConnectorErrorCode, IdentityDto, ScopeNodeDto, ScopeNodeRow, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, TokenSource, UnitOfWork } from '@prdash/contracts';
+import type { ConnectorErrorCode, CredentialResultName, IdentityDto, ScopeNodeDto, ScopeNodeRow, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, TokenSource, UnitOfWork } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
+import { isCredentialUnavailable, type CredentialsService } from '../../credentials/index.js';
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
 import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
+import { expiryCheck, gitFailed, gitOk, identityFailed, identityOk, resultOf, scopesCheck, type CredentialCheck } from '../domain/credential-checks.js';
 import { identityRow } from '../domain/source-identity.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
@@ -33,10 +35,20 @@ export interface SourcesDeps {
   connectors: { list(): readonly SourceConnector[] };
   platforms: readonly SourcePlatform[];
   credentials: SourceCredentials;
+  /** What Test needs of the credentials section: the credential set up for a scope, where to record what it found, and the git probe. Without it Test is refused (501). */
+  credentialTesting?: Pick<CredentialsService, 'find' | 'recordStatus' | 'probeGit'>;
   /** The person who owns the sources: the one local user in phase 1. */
   ownerId: string;
   now: () => number;
   log?: Logger;
+}
+
+/** What Test found, as the panel shows it: named checks, each ok or failed with a phrase and what to do, and the one result they add up to. */
+export interface CredentialTestResult {
+  credentialId: string;
+  result: CredentialResultName;
+  checks: CredentialCheck[];
+  testedAt: number;
 }
 
 export interface SourceDetails {
@@ -61,6 +73,12 @@ export interface SourcesService {
   rediscover(id: string): Promise<SourceDetails>;
   /** Removes the source and everything cached under it. */
   remove(id: string): Promise<void>;
+  /**
+   * Tests the credential a source reads with (F12 plan D6): signs in, reads what it may do and when it expires, and, when the source
+   * has a git credential, reads one repository with it. The outcome is recorded on the credential (names and fixed phrases only).
+   * Throws `no-credential` when none is set up, `unsupported` when this service cannot record one.
+   */
+  test(id: string): Promise<CredentialTestResult>;
 }
 
 const silent: Logger = {
@@ -230,6 +248,72 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
       const done = (): void => { rediscovering.delete(id); };
       run.then(done, done);
       return run;
+    },
+
+    async test(id) {
+      const testing = deps.credentialTesting;
+      if (testing === undefined) throw new SourceError('unsupported', 'Testing a credential is not available here.');
+      const row = await owned(id);
+      const api = await testing.find(id, 'api');
+      if (api === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
+      const platform = platformOf(row.platform);
+      const src = refOf(row);
+      const checks: CredentialCheck[] = [];
+      let failure: Exclude<CredentialResultName, 'ok' | 'git-failed'> | undefined;
+      let identity: IdentityDto | undefined;
+      try {
+        const connector = deps.connectors.list().find((c) => c.platform === row.platform);
+        if (connector === undefined) throw new SourceError('no-connector', `No connector for ${row.platform} is installed.`);
+        const tokens = await deps.credentials.tokenSource(src);
+        if (tokens === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
+        identity = await connector.create(src, tokens).reads.getIdentity();
+      } catch (error) {
+        if (isCredentialUnavailable(error)) {
+          failure = 'unavailable';
+          checks.push(identityFailed('unavailable', error.message, error.hint));
+        } else {
+          const known = failureOf(error);
+          if (known === undefined || known.code === 'no-credential' || known.code === 'no-connector') throw known ?? error;
+          failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
+          checks.push(identityFailed(failure));
+        }
+      }
+      let expiresAt = api.expiresAt ?? undefined;
+      if (identity !== undefined) {
+        checks.push(identityOk(identity.login), scopesCheck(row.platform, identity.scopes));
+        expiresAt = identity.tokenExpiresAt ?? expiresAt;
+        checks.push(expiryCheck(expiresAt, now()));
+      }
+
+      // Git: one repository the source found, read with the git credential, when there is one.
+      let gitResult: 'ok' | 'failed' | 'not-run' = 'not-run';
+      let gitRepo: string | null = null;
+      const git = identity === undefined ? undefined : await testing.find(id, 'git');
+      if (git !== undefined) {
+        const repo = (await stores.sources.nodes(id)).find((n) => n.level === 'repo' && n.access === 'ok' && !n.archived);
+        const rest = repo?.naturalKey.slice(id.length + 1);
+        const via = git.kind === 'ssh-key' || git.kind === 'ssh-agent' ? 'ssh' : 'https';
+        const url = rest === undefined ? undefined : platform.remoteUrl?.(row.edition, row.baseUrl, rest, via);
+        if (rest === undefined || url === undefined) {
+          checks.push({ id: 'git', ok: true, phrase: rest === undefined ? 'No repository has been found to read with git yet.' : 'Reading this platform over ssh is not tested here.' });
+        } else {
+          gitRepo = rest;
+          const probe = await testing.probeGit(git.id, row.platform === 'ado' ? 'ado' : 'github', url);
+          gitResult = probe.ok ? 'ok' : 'failed';
+          checks.push(probe.ok ? gitOk(rest) : gitFailed(rest, probe.detail));
+        }
+      }
+
+      const result = resultOf(checks, failure);
+      const testedAt = now();
+      const said = checks.find((c) => !c.ok)?.phrase ?? 'It works.';
+      await testing.recordStatus(api.id, {
+        identityLogin: identity?.login ?? null, identityId: identity?.platformUserId ?? null, scopes: identity?.scopes === undefined ? null : [...identity.scopes],
+        expiresAt: identity?.tokenExpiresAt ?? null, lastTestAt: testedAt, lastResult: result, lastResultDetail: said, gitResult, gitRepo,
+      });
+      if (git !== undefined && gitResult !== 'not-run') await testing.recordStatus(git.id, { lastTestAt: testedAt, lastResult: gitResult === 'ok' ? 'ok' : 'git-failed', lastResultDetail: gitResult === 'ok' ? 'It works.' : said, gitResult, gitRepo });
+      log.info('sources.tested', { sourceId: id, result });
+      return { credentialId: api.id, result, checks, testedAt };
     },
 
     async remove(id) {
