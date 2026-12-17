@@ -42,7 +42,7 @@ The app supports these practices directly: risk tiers ([F04](https://github.com/
 
 ## 7. This repository's workflows
 
-`.github/workflows/`, all pinned by full commit SHA with the version in a comment (Dependabot keeps them current), read-only `permissions:`, `pull_request` never `pull_request_target`, no secrets (the mocks need none). `npm run check:workflows` enforces those rules.
+`.github/workflows/`, all pinned by full commit SHA with the version in a comment (Dependabot keeps them current), read-only `permissions:`, `pull_request` never `pull_request_target`, no secrets (the mocks need none). `npm run check:workflows` enforces those rules, and also parses every workflow as YAML, because GitHub refuses to load a file with a YAML error and then none of its checks report.
 
 | Workflow | Runs | What |
 |---|---|---|

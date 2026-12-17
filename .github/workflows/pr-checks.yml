@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Dependabot updates are not feature builds
         if: github.actor == 'dependabot[bot]'
-        run: echo "::notice title=spec-kit task::A Dependabot update is not a feature build: no task needed."
+        run: echo "::notice title=spec-kit task::A Dependabot update is not a feature build, so no task is needed."
       - if: github.actor != 'dependabot[bot]'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
