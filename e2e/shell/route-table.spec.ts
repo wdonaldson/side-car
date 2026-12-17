@@ -30,7 +30,7 @@ const arrive = async (page: Page, tab: string, theme: 'light' | 'dark') => {
 
 test.describe('route table @AC-F18-3.1 @AC-F18-3.2', () => {
   test.beforeEach(() => {
-    test.skip(test.info().project.name !== 'shell-desktop', 'sets its own widths: one project runs it');
+    test.skip(!test.info().project.name.startsWith('shell-desktop'), 'sets its own widths: one project runs it');
   });
 
   test('the route table is the navigation: every place has a name, and the main tabs and the places with a Back are places', () => {
