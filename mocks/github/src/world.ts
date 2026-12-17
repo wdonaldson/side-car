@@ -3,7 +3,7 @@ import { parseScenario, type Scenario, type ScenarioPr } from './scenario.js';
 
 /** The scenario with defaults filled in and ids derived, ready to be served. Writes change it in place. */
 
-export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot' }
+export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot'; email: string | null; emailPublic: boolean }
 export interface WorldTeam { slug: string; id: number; name: string; description: string | null; members: string[] }
 export interface WorldOrg { login: string; id: number; name: string | null; teams: WorldTeam[] }
 export interface WorldToken { value: string; login: string; scopes: string[] }
@@ -46,7 +46,9 @@ export interface WorldPr {
 
 export interface WorldRepo {
   id: number;
+  /** The owner's login: an organisation, or a user for a repo in their own namespace. */
   org: string;
+  collaborators: string[];
   name: string;
   fullName: string;
   description: string | null;
@@ -83,7 +85,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
   let nextId = 90_000_000; // ids for reviews and comments the scenario did not number
 
   const users = new Map<string, WorldUser>(
-    s.users.map((u, i) => [u.login, { login: u.login, id: 1000 + i, name: u.name ?? null, type: u.type ?? (u.login.endsWith('[bot]') ? 'Bot' : 'User') }]),
+    s.users.map((u, i) => [u.login, { login: u.login, id: 1000 + i, name: u.name ?? null, type: u.type ?? (u.login.endsWith('[bot]') ? 'Bot' : 'User'), email: u.email ?? null, emailPublic: u.emailPublic ?? false }]),
   );
   const orgs = new Map<string, WorldOrg>(
     s.orgs.map((o, i) => [
@@ -166,6 +168,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
     return {
       id: 3000 + ri,
       org: r.org,
+      collaborators: [...(r.collaborators ?? [])],
       name: r.name,
       fullName,
       description: r.description ?? null,
