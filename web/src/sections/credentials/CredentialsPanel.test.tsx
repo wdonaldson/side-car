@@ -144,7 +144,7 @@ describe('adding a credential', () => {
 
   it('shows the service\'s reason when it refuses, and keeps what was typed', async () => {
     const user = userEvent.setup();
-    show({ credentials: [], failCreate: new ApiError(409, 'duplicate', 'This place already has a credential for that purpose. Remove it first, or edit it.') });
+    show({ credentials: [], failCreate: new ApiError(409, 'duplicate', 'This place already has a credential for that purpose. Remove it first to set up another.') });
     const form = within(await openAdd(user));
     await user.type(form.getByLabelText('Path to the token file'), '~/token');
     await user.click(form.getByRole('button', { name: /^Add this/ }));

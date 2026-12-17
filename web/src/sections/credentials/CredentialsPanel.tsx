@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ApiError, type ApiClient, type CredentialView, type SourceView, type TestSourceResponse } from '@prdash/shared';
 import { Button, ConfirmDialog, EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
 import { AddCredential } from './AddCredential.js';
+import type { Changes } from './changes.js';
 import { CredentialRow } from './CredentialRow.js';
 import './credentials.css';
 
@@ -15,13 +16,16 @@ const messageOf = (e: unknown, fallback: string): string => (e instanceof ApiErr
 export interface CredentialsPanelProps {
   api: CredentialsApi;
   now?: () => number;
+  /** Tells the Sources panel a credential was added or removed, and hears when a source was connected or removed. */
+  changes?: Changes;
 }
 
 /**
  * Settings → Credentials (F12 US1 and US2): where each token is kept, never the token. Add a reference, Test it (who it signs in
  * as, what it may do, when it expires, whether git can read a repository) and remove it. Nothing here holds, shows or accepts a secret.
  */
-export function CredentialsPanel({ api, now = Date.now }: CredentialsPanelProps) {
+export function CredentialsPanel({ api, now = Date.now, changes }: CredentialsPanelProps) {
+  const me = useRef({}).current;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [adding, setAdding] = useState(false);
   const [testing, setTesting] = useState<string | undefined>();
@@ -43,6 +47,8 @@ export function CredentialsPanel({ api, now = Date.now }: CredentialsPanelProps)
   useEffect(() => {
     void read();
   }, [read]);
+  // A source connected or removed in Sources changes which credentials can be tested.
+  useEffect(() => changes?.subscribe(() => void read(), me), [changes, read, me]);
 
   const test = async (c: CredentialView) => {
     setTesting(c.id);
@@ -66,6 +72,7 @@ export function CredentialsPanel({ api, now = Date.now }: CredentialsPanelProps)
       await api.removeCredential({ id: removing.id });
       setStatus(`Removed ${removing.name}. The token itself was not touched.`);
       setRemoving(undefined);
+      changes?.notify(me);
       await read();
     } catch (e) {
       setProblem(messageOf(e, 'The service did not answer. Nothing was removed.'));
@@ -109,6 +116,7 @@ export function CredentialsPanel({ api, now = Date.now }: CredentialsPanelProps)
           onAdded={(c) => {
             setAdding(false);
             setStatus(`Added ${c.name}.`);
+            changes?.notify(me);
             void read();
           }}
           onCancel={() => setAdding(false)}

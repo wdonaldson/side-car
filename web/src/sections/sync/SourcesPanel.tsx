@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, type ApiClient, type CredentialView, type ScopeNodeView, type SourceView } from '@prdash/shared';
-import { scopeRefFor } from '../credentials/index.js';
+import { scopeRefFor, type Changes } from '../credentials/index.js';
 import { EDITION_NAME, NODE_ACCESS_TEXT, OFFERED, PLATFORM_NAME, SOURCE_ACCESS_TEXT, ago, describeTree, type Tone } from './labels.js';
 import './sources.css';
 
@@ -181,7 +181,7 @@ function SourceCard({ source, now, onRediscover, onRemove, onExclude }: { source
   );
 }
 
-function AddForm({ api, onAdded, onCancel }: { api: SourcesApi; onAdded: (s: SourceView) => void; onCancel: () => void }) {
+function AddForm({ api, changes, panel, onAdded, onCancel }: { api: SourcesApi; changes: Changes | undefined; panel: object; onAdded: (s: SourceView) => void; onCancel: () => void }) {
   const [platform, setPlatform] = useState<SourceView['platform']>('github');
   const [edition, setEdition] = useState('github.com');
   const [url, setUrl] = useState('');
@@ -195,11 +195,15 @@ function AddForm({ api, onAdded, onCancel }: { api: SourcesApi; onAdded: (s: Sou
   // The references the user has set up (Settings → Credentials), to pick from. A failed read leaves none to pick: the add still says what is missing.
   useEffect(() => {
     let live = true;
-    api.credentials().then((r) => live && setReferences(r.credentials), () => undefined);
+    const readReferences = () => void api.credentials().then((r) => live && setReferences(r.credentials), () => undefined);
+    readReferences();
+    // A credential added or removed above, while this form is open, changes what it can offer.
+    const stop = changes?.subscribe(readReferences, panel);
     return () => {
       live = false;
+      stop?.();
     };
-  }, [api]);
+  }, [api, changes, panel]);
 
   const needsAddress = edition !== 'github.com';
   const scopeRef = scopeRefFor(platform, edition, needsAddress ? url : 'github.com');
@@ -291,6 +295,8 @@ export interface SourcesPanelProps {
   api: SourcesApi;
   /** For "discovered 5 minutes ago". Tests and stories pass a fixed clock. */
   now?: () => number;
+  /** Tells the Credentials panel a source was connected or removed, and the add form hears when a credential changes. */
+  changes?: Changes;
 }
 
 /**
@@ -298,7 +304,8 @@ export interface SourcesPanelProps {
  * discovered under each (organisations or projects, then repositories) and what the credential may do there, rediscover and remove.
  * Nothing here holds a secret: adding names a credential and the service reads the token itself.
  */
-export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
+export function SourcesPanel({ api, now = Date.now, changes }: SourcesPanelProps) {
+  const me = useRef({}).current;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState('');
@@ -343,6 +350,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
       await api.removeSource({ id: s.id });
       setLoad((l) => (l.state === 'ready' ? { state: 'ready', sources: l.sources.filter((x) => x.id !== s.id) } : l));
       setStatus(`Removed ${s.displayName}.`);
+      changes?.notify(me);
       requestAnimationFrame(() => addButton.current?.focus());
       return undefined;
     } catch (e) {
@@ -354,6 +362,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
     replace(s);
     setAdding(false);
     setStatus(`Connected ${s.displayName}: ${describeTree(s)}.`);
+    changes?.notify(me);
     requestAnimationFrame(() => addButton.current?.focus());
   };
 
@@ -371,7 +380,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
       <p className="sync-visually-hidden" role="status">
         {status}
       </p>
-      {adding ? <AddForm api={api} onAdded={added} onCancel={() => setAdding(false)} /> : null}
+      {adding ? <AddForm api={api} changes={changes} panel={me} onAdded={added} onCancel={() => setAdding(false)} /> : null}
       {load.state === 'loading' ? (
         <div role="status" aria-busy="true" className="sync-loading">
           <span className="sync-visually-hidden">Loading sources</span>
