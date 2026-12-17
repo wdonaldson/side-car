@@ -90,7 +90,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 - [ ] T026 Retag the existing shell tests `@AC-F18-x.y` (they are titled `[AC-F18-x.y]`) once the spec is merged, and keep `@AC-F00-8.6` where F00 owns the proof. (#282)
 - [ ] T027 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#282)
 - [ ] T028 Retake the walkthrough visuals in `docs/visuals/F18-app-shell/` with `scripts/shoot-visuals.sh`; the extra phone, tablet and About shots are listed in the spec's Visuals; the epic's table still shows four (decision 9). (#282)
-- [ ] T029 Update `docs/architecture.md` for the shell's shortcut table, `ConfirmDialog`, `Toast` and `useDraft`. (#282)
+- [x] T029 Update `docs/architecture.md` for the shell's shortcut table, `ConfirmDialog`, `Toast` and `useDraft`. Done: the subsection "The shell's keys, confirmations, toasts and drafts" under the component view. (#282)
 - [ ] T030 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#282)
 
 ---
