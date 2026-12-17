@@ -383,6 +383,40 @@ test.describe('Full queue: columns and states', () => {
     await fits(page);
   });
 
+  test('@AC-F18-3.5 dragging the views divider to the narrowest hides the labels, size and wait in turn, never the title, status or AI state, and Home brings them back', async ({ page }) => {
+    test.skip(MODE(page) === 'narrow', 'a phone has no dividers: its rows are cards that show everything');
+    await open(page);
+    const card = cards(page).filter({ has: page.locator('.queue-card__labels > *') }).first();
+    await expect(card).toBeVisible();
+    const parts = { labels: card.locator('.queue-card__labels'), size: card.locator('.queue-card__size'), wait: card.locator('.queue-card__wait') };
+    const never = [card.locator('.queue-card__title'), card.locator('.queue-card__status'), card.locator('.queue-card__ai')];
+    const width = async () => (await page.locator('.queue-middle').boundingBox())?.width ?? 0;
+    const handle = page.getByRole('separator', { name: 'Resize Queue views' });
+
+    // Wait is the last cell to go: with room for it, it shows.
+    await expect(parts.wait).toBeVisible();
+    const box = (await handle.boundingBox()) as { x: number; y: number; width: number; height: number };
+    await page.mouse.move(box.x + box.width / 2, box.y + 50);
+    await page.mouse.down();
+    await page.mouse.move(page.viewportSize()?.width ?? 1000, box.y + 50, { steps: 8 });
+    await page.mouse.up();
+
+    // The middle column stops at 360 px, and at that width the three lowest-priority cells are gone.
+    expect((await width()) + 0.5).toBeGreaterThanOrEqual(360);
+    expect(await width()).toBeLessThan(420);
+    await expect(parts.labels).toBeHidden();
+    await expect(parts.size).toBeHidden();
+    await expect(parts.wait).toBeHidden();
+    for (const cell of never) await expect(cell).toBeVisible();
+    await fits(page);
+
+    // Home on the divider resets the width, and the cells come back.
+    await handle.focus();
+    await page.keyboard.press('Home');
+    await expect(parts.wait).toBeVisible();
+    await expect(parts.size).toBeVisible();
+  });
+
   test('@AC-F02-1.3 while it loads, the list shows a busy placeholder and not an empty state', async ({ page }) => {
     await page.route('**/api/v1/queue?*', async (route) => {
       await new Promise((r) => setTimeout(r, 800));
