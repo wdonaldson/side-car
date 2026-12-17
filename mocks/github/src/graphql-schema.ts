@@ -16,6 +16,11 @@ import { buildSchema, parse, validate, type GraphQLError, type GraphQLSchema } f
  * PullRequestReviewComment's fields, the connection types, Issue's other fields, Query.repository and Repository.pullRequest, and the
  * two resolve mutations.
  *
+ * Read from the reference for #52 (F05, PullRequest.reviewDecision, .mergeStateStatus, .mergeable, .autoMergeRequest, and the argument names and
+ * nullability of CheckRun.isRequired and StatusContext.isRequired): the field names and their descriptions only. Their enum values, the
+ * `commits`, `statusCheckRollup` and `contexts` shapes, `CheckRun` and `StatusContext` fields and `AutoMergeRequest` are from memory of the
+ * reference and are NOT CONFIRMED (the F05 research note says what a live check on github.com should compare).
+ *
  * NOT CONFIRMED against the reference (the next live check on github.com should look at each):
  *   - `Query.rateLimit(dryRun: Boolean = false): RateLimit` (nullability and the argument) and every field of `RateLimit`;
  *   - `Query.node(id: ID!): Node` (nullability);
@@ -114,12 +119,19 @@ enum DiffSide {
 type Commit implements Node {
   id: ID!
   oid: GitObjectID!
+  statusCheckRollup: StatusCheckRollup
 }
 
 type PullRequest implements Node {
   id: ID!
   number: Int!
   isDraft: Boolean!
+  headRefOid: GitObjectID!
+  reviewDecision: PullRequestReviewDecision
+  mergeStateStatus: MergeStateStatus!
+  mergeable: MergeableState!
+  autoMergeRequest: AutoMergeRequest
+  commits(after: String, before: String, first: Int, last: Int): PullRequestCommitConnection!
   reviewThreads(after: String, before: String, first: Int, last: Int): PullRequestReviewThreadConnection!
   closingIssuesReferences(
     after: String
@@ -175,6 +187,109 @@ type PullRequestReviewComment implements Node {
   originalCommit: Commit
   path: String!
   line: Int
+}
+
+enum PullRequestReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  REVIEW_REQUIRED
+}
+
+enum MergeStateStatus {
+  BEHIND
+  BLOCKED
+  CLEAN
+  DIRTY
+  DRAFT
+  HAS_HOOKS
+  UNKNOWN
+  UNSTABLE
+}
+
+enum MergeableState {
+  CONFLICTING
+  MERGEABLE
+  UNKNOWN
+}
+
+enum PullRequestMergeMethod {
+  MERGE
+  REBASE
+  SQUASH
+}
+
+type AutoMergeRequest {
+  enabledAt: DateTime
+  mergeMethod: PullRequestMergeMethod!
+}
+
+type PullRequestCommitConnection {
+  nodes: [PullRequestCommit]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PullRequestCommit implements Node {
+  id: ID!
+  commit: Commit!
+}
+
+enum StatusState {
+  ERROR
+  EXPECTED
+  FAILURE
+  PENDING
+  SUCCESS
+}
+
+type StatusCheckRollup implements Node {
+  id: ID!
+  state: StatusState!
+  contexts(after: String, before: String, first: Int, last: Int): StatusCheckRollupContextConnection!
+}
+
+union StatusCheckRollupContext = CheckRun | StatusContext
+
+type StatusCheckRollupContextConnection {
+  nodes: [StatusCheckRollupContext]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum CheckStatusState {
+  COMPLETED
+  IN_PROGRESS
+  PENDING
+  QUEUED
+  REQUESTED
+  WAITING
+}
+
+enum CheckConclusionState {
+  ACTION_REQUIRED
+  CANCELLED
+  FAILURE
+  NEUTRAL
+  SKIPPED
+  STALE
+  STARTUP_FAILURE
+  SUCCESS
+  TIMED_OUT
+}
+
+type CheckRun implements Node {
+  id: ID!
+  name: String!
+  status: CheckStatusState!
+  conclusion: CheckConclusionState
+  isRequired(pullRequestId: ID, pullRequestNumber: Int): Boolean!
+}
+
+type StatusContext implements Node {
+  id: ID!
+  context: String!
+  state: StatusState!
+  isRequired(pullRequestId: ID, pullRequestNumber: Int): Boolean!
 }
 
 enum IssueState {
