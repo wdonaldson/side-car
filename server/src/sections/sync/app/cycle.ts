@@ -272,11 +272,11 @@ export function createCycle(deps: CycleDeps): Cycle {
         // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
         // A PR the cache holds as closed is not fetched again for a hint that says nothing newer than what was stored: a closed PR is
         // read once (F02 AC-F02-7.3), and a hint for the change it closed on repeats until the cursor passes it. A later change
-        // (a reopen moves the update time) is fetched.
+        // (a reopen moves the update time) is fetched, and so is a PR that could not be stored (its retry, T055).
         const fresh: Fetch[] = [];
         for (const f of queue) {
           const cached = await cache.get(f.prKey);
-          if (cached !== undefined && cached.detail.state !== 'open' && f.at <= cached.detail.updatedAt) continue;
+          if (cached !== undefined && cached.detail.state !== 'open' && f.at <= cached.detail.updatedAt && !failures.has(f.prKey)) continue;
           fresh.push(f);
         }
         queue = fresh;
