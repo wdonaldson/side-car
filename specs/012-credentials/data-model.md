@@ -1,6 +1,6 @@
 # Data model: F12 Credentials
 
-The tables F12 adds to schema v1 of [F00's data model](../000-architecture-foundation/data-model.md#entities-by-section), as a design, not migrations. The architecture data model already lists `credential_ref` and `credential_status`; this file fills them in and applies the open gap G13 (the `github-app` kind and the `holder`). **No column holds a secret.** A locator is a path, a keychain item name, a CLI name or an app id; the migration test inserts a token-shaped value into every text column and expects the write to fail the scan.
+The tables F12 adds to schema v1 of [F00's data model](../000-architecture-foundation/data-model.md#entities-by-section), as a design, not migrations. The architecture data model already lists `credential_ref` and `credential_status`; this file fills them in and applies the open gap G13 (the `github-app` kind and the `holder`). **No column holds a secret.** A locator is a path, a keychain item name, a CLI name or an app id; the store refuses a row with a token-shaped value in any text column (in both adapters, through `assertNoSecret`), and a test inserts one into every text column. The port is the `credential-store` contract, and migration 12 makes the tables.
 
 ## Ownership
 
@@ -37,10 +37,10 @@ What the last Test and the last use said, with no secret in it.
 | `identity_login`, `identity_id` | who the platform says the credential is |
 | `scopes` | JSON array of scope names the platform reported (names only) |
 | `expires_at` | what the platform reported, UTC ms, or null |
-| `perms_warning` | null, or `group-readable` or `world-readable` with the mode as an octal string |
+| `perms_warning`, `perms_mode` | null, or `group-readable` or `world-readable`, and the mode as an octal string (`640`) |
 | `last_test_at`, `last_result` | `ok`, `unavailable` (reference unreadable), `rejected` (the platform said no), `sso-required`, `no-access`, `unreachable`, `git-failed` |
 | `last_result_detail` | one short phrase the user can act on; never text from a platform body |
-| `git_result` | `ok`, `failed` or `not-run`, with the repository the probe used |
+| `git_result`, `git_repo` | `ok`, `failed` or `not-run`, and the repository the probe used |
 
 ## The posting identity (read, not stored)
 
