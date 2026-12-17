@@ -16,8 +16,12 @@ const WORDS: Record<UnavailableReason, string> = {
 };
 
 export class CredentialUnavailable extends Error {
-  constructor(readonly reason: UnavailableReason, readonly credentialName: string) {
-    super(`The credential "${credentialName}" is unavailable: ${WORDS[reason]}.`);
+  /**
+   * `hint` is what the user can do about it, in fixed words the section wrote (a command to run, never output from a tool):
+   * it ends the message, and the panel can show it on its own.
+   */
+  constructor(readonly reason: UnavailableReason, readonly credentialName: string, readonly hint?: string) {
+    super(`The credential "${credentialName}" is unavailable: ${WORDS[reason]}.${hint === undefined ? '' : ` ${hint}`}`);
     this.name = 'CredentialUnavailable';
   }
 }

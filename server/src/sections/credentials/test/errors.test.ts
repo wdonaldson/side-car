@@ -13,6 +13,13 @@ describe('CredentialUnavailable', () => {
     }
   });
 
+  it('ends with a hint the user can act on, kept apart for the panel', () => {
+    const e = new CredentialUnavailable('cli-not-logged-in', 'Contoso gh login', 'Run "gh auth login" in a terminal.');
+    expect(e.hint).toBe('Run "gh auth login" in a terminal.');
+    expect(e.message).toBe('The credential "Contoso gh login" is unavailable: the command-line tool is not signed in. Run "gh auth login" in a terminal.');
+    expect(new CredentialUnavailable('empty', 'x').hint).toBeUndefined();
+  });
+
   it('is recognised by type, not by its text', () => {
     expect(isCredentialUnavailable(new CredentialUnavailable('empty', 'x'))).toBe(true);
     expect(isCredentialUnavailable(new Error('The credential "x" is unavailable'))).toBe(false);
