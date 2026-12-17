@@ -102,7 +102,7 @@ A credential applies to a scope key (`gh:github.com`, `gh:github.com/contoso`, `
 
 ### D7. Git access
 
-Three builders, each returning `{ env, args }` for one `git` call and never touching the user's own git config:
+Three builders, each returning `{ env, args }` for one `git` call and never reading the user's own git or ssh configuration: `GIT_CONFIG_GLOBAL` is the null device, `GIT_CONFIG_NOSYSTEM=1`, and ssh is given `-F` with the null device, so a `url.*.insteadOf`, an `http.extraHeader` or an ssh `Host` block cannot redirect or alter an authenticated call (#607). What is kept is environment, not configuration: the proxy variables and `SSH_AUTH_SOCK`. What is lost: `http.proxy` and an ssh `ProxyCommand` or `IdentityAgent` set only in a config file; a host that needs one waits for a setting that names it. `GIT_CONFIG_GLOBAL` needs git 2.32 or later.
 
 - **ssh-key**: `GIT_SSH_COMMAND='ssh -i <path> -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new'`. If the key file is encrypted (its header says so) and the agent does not hold it, the result says "This key has a passphrase. Add it to ssh-agent with ssh-add" and nothing prompts (`BatchMode`).
 - **ssh-agent**: `SSH_AUTH_SOCK` from the environment, `IdentitiesOnly=no`; Test also runs `ssh-add -l` to say whether the agent has any key.
