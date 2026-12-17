@@ -6,7 +6,7 @@ import type { Extension, Explanation } from './extension.js';
 import type { ScopeRef } from './settings.js';
 import type { PrKey, Principal } from './storage.js';
 
-export const CRITERIA_SCHEMA_VERSION = '1.1.0';   // the criteria language
+export const CRITERIA_SCHEMA_VERSION = '1.2.0';   // the criteria language
 export const FACT_CATALOG_VERSION = '1.0.0';      // facts are deprecated, never silently removed
 
 export type Tri = true | false | 'unknown';
@@ -33,11 +33,26 @@ export interface FactSnapshot {
   get(fact: string): unknown | 'unknown';
 }
 
+/** What the providers of the strata below a provider's own filled: read-only, and `'unknown'` for a fact nobody filled (F04). */
+export interface LowerFacts {
+  get(fact: string): unknown | 'unknown';
+}
+
 export interface FactProvider extends Extension {
   readonly contract: 'fact-provider';
   readonly facts: readonly FactDefinition[];
+  /**
+   * The stratum the provider runs in (F04): providers run stratum by stratum, lowest first, and those of one stratum together. Absent
+   * is 0, so a provider written before strata run as before.
+   */
+  readonly stratum?: 0 | 1 | 2 | 3 | 4;
   /** Pure over already-loaded data; providers in higher sections are wired in registrations.ts. */
   provide(pr: PrKey, principal: Principal, into: Map<string, unknown>): Promise<void>;
+  /**
+   * The same as `provide`, given what the strata below this provider's own filled (F04). When a provider has it, the engine calls it
+   * in place of `provide`, which such a provider leaves as a no-op. A provider that reads nothing below it implements only `provide`.
+   */
+  provideAbove?(pr: PrKey, principal: Principal, into: Map<string, unknown>, lower: LowerFacts): Promise<void>;
 }
 
 export interface CriteriaOperator extends Extension {
