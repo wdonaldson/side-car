@@ -97,6 +97,21 @@ export interface ApiClient {
   criteriaFacts(): Promise<ResponseOf<typeof routes.criteriaFacts>>;
   criteriaFloors(): Promise<ResponseOf<typeof routes.criteriaFloors>>;
   criteriaViews(query?: QueryOf<typeof routes.criteriaViews>): Promise<ResponseOf<typeof routes.criteriaViews>>;
+  /** Focus: Critical, the five reasons and Other, with the count (F03 AC-F03-1.1). Read-only. */
+  focus(query?: QueryOf<typeof routes.focus>): Promise<ResponseOf<typeof routes.focus>>;
+  /** The number on the Focus tab. */
+  focusCount(): Promise<ResponseOf<typeof routes.focusCount>>;
+  /** "Why is this here?" for one PR. */
+  focusWhy(query: QueryOf<typeof routes.focusWhy>): Promise<ResponseOf<typeof routes.focusWhy>>;
+  focusSnooze(body: BodyOf<typeof routes.focusSnooze>): Promise<ResponseOf<typeof routes.focusSnooze>>;
+  focusUnsnooze(body: BodyOf<typeof routes.focusUnsnooze>): Promise<ResponseOf<typeof routes.focusUnsnooze>>;
+  focusHide(body: BodyOf<typeof routes.focusHide>): Promise<ResponseOf<typeof routes.focusHide>>;
+  focusUnhide(body: BodyOf<typeof routes.focusUnhide>): Promise<ResponseOf<typeof routes.focusUnhide>>;
+  focusAddFollowUp(body: BodyOf<typeof routes.focusAddFollowUp>): Promise<ResponseOf<typeof routes.focusAddFollowUp>>;
+  focusDoneFollowUp(body: BodyOf<typeof routes.focusDoneFollowUp>): Promise<ResponseOf<typeof routes.focusDoneFollowUp>>;
+  focusAway(body: BodyOf<typeof routes.focusAway>): Promise<ResponseOf<typeof routes.focusAway>>;
+  focusAwayBackup(body: BodyOf<typeof routes.focusAwayBackup>): Promise<ResponseOf<typeof routes.focusAwayBackup>>;
+  focusBack(body?: BodyOf<typeof routes.focusBack>): Promise<ResponseOf<typeof routes.focusBack>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
@@ -163,5 +178,17 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     criteriaFacts: () => call(routes.criteriaFacts),
     criteriaFloors: () => call(routes.criteriaFloors),
     criteriaViews: (query = {}) => call(routes.criteriaViews, undefined, query),
+    focus: (query = {}) => call(routes.focus, undefined, query),
+    focusCount: () => call(routes.focusCount),
+    focusWhy: (query) => call(routes.focusWhy, undefined, query),
+    focusSnooze: (body) => call(routes.focusSnooze, body),
+    focusUnsnooze: (body) => call(routes.focusUnsnooze, body),
+    focusHide: (body) => call(routes.focusHide, body),
+    focusUnhide: (body) => call(routes.focusUnhide, body),
+    focusAddFollowUp: (body) => call(routes.focusAddFollowUp, body),
+    focusDoneFollowUp: (body) => call(routes.focusDoneFollowUp, body),
+    focusAway: (body) => call(routes.focusAway, body),
+    focusAwayBackup: (body) => call(routes.focusAwayBackup, body),
+    focusBack: (body = {}) => call(routes.focusBack, body),
   };
 }

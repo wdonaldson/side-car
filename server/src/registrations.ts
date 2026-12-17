@@ -17,6 +17,7 @@ import { registerActivitySettings, registerHistorySettings } from './sections/ac
 import { loadBuiltinPack, registerCriteriaSettings } from './sections/criteria/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
+import { registerFocusSettings } from './sections/focus/index.js';
 import { registerRankingSettings } from './sections/ranking/index.js';
 import { registerSyncSettings, type PrCache } from './sections/sync/index.js';
 import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
@@ -76,6 +77,7 @@ export async function createRegistrations(env: Env, logs?: LoggerFactory) {
   registerServiceSettings(settingKeys);
   registerSyncSettings(settingKeys);
   registerRankingSettings(settingKeys);
+  registerFocusSettings(settingKeys);
   // The built-in criteria are the default of the `criteria.items` setting; an invalid built-in pack stops the start, listing why.
   registerCriteriaSettings(settingKeys, loadBuiltinPack());
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
