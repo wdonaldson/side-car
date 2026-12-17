@@ -155,6 +155,8 @@ const Pr = Type.Object(
     reviewers: Type.Optional(Type.Array(Reviewer)),
     /** None given: one empty iteration at the creation date. */
     iterations: Type.Optional(Type.Array(Iteration)),
+    /** The full message of each commit of the PR, oldest first, as `GET pullRequests/:id/commits` lists them (cut at 255 characters, as the real list does). Defaults to one plain message per iteration. */
+    commitMessages: Type.Optional(Type.Array(Type.String())),
     /** Files as they are at the PR's source commit, by path (no leading slash): read for the source branch or a source commit, over the repo's files (which are the target). */
     headFiles: Type.Optional(Type.Record(Type.String(), Type.String())),
     threads: Type.Optional(Type.Array(Thread)),

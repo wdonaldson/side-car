@@ -16,9 +16,10 @@ import type {
 } from '@prdash/contracts';
 import type { Static } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
+import { TRAILER_MEMORY_MAX, extractTrailers, type TrailerMemory } from '../../domain/trailers.js';
 import type { AdoClient } from './client.js';
 import { isName } from './names.js';
-import { ChangeList, EvaluationList, IterationList, PrSummary, StatusList, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
+import { ChangeList, CommitList, EvaluationList, IterationList, PrSummary, StatusList, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
 
 /**
  * One Azure DevOps pull request, read and mapped to the platform-neutral detail (F01 T011). A PR is the PR itself, its
@@ -338,7 +339,35 @@ async function readWorkItems(client: AdoClient, ref: PrRef, web: { base: string;
 
 export interface Log { warn(msg: string, f?: Record<string, unknown>): void }
 
-export async function readPullRequest(client: AdoClient, o: { prefix: string; webBase: string; prKey: PrKey; log: Log }): Promise<PullRequestDetail> {
+const COMMITS_PAGE = 100;
+
+/**
+ * The trailer lines of a PR's commits (F04): the first 100 commits, one request, read again only when the head moved (the memory is the
+ * connector's own, so a restart reads once more). `undefined` is not read: a token that cannot see the commits; a commit whose message
+ * the list cut, since trailers are at the end of a message; or more than 100 commits and none of the first 100 carries a trailer.
+ * Azure DevOps has no PR assignee, so `assignees` is never set here.
+ */
+async function readTrailers(client: AdoClient, ref: PrRef, head: string, what: string, memory: TrailerMemory | undefined): Promise<string[] | undefined> {
+  const key = `${ref.project}/${ref.repo}!${ref.id}`;
+  const known = memory?.get(key);
+  if (known !== undefined && known.sha === head) return known.lines;
+  const lines = await optional(async (): Promise<string[] | undefined> => {
+    const res = await client.get(`${base(ref.id, ref.repo)}/commits`, { project: ref.project, what: `the commits of ${what}`, query: { $top: String(COMMITS_PAGE) } });
+    const commits = parseResponse(CommitList, `the commits of ${what}`, await res.json()).value;
+    // A message the list cut has lost its trailers: the whole read is unknown unless the commits that were whole carry some.
+    const cut = commits.some((c) => c.commentTruncated === true);
+    const found = extractTrailers(commits.filter((c) => c.commentTruncated !== true).map((c) => c.comment ?? ''));
+    const more = (res.headers.get('x-ms-continuationtoken') ?? '') !== '';
+    return found.length === 0 && (cut || more) ? undefined : found;
+  }, undefined);
+  if (memory !== undefined) {
+    if (memory.size >= TRAILER_MEMORY_MAX) memory.delete(memory.keys().next().value as string);
+    memory.set(key, { sha: head, lines });
+  }
+  return lines;
+}
+
+export async function readPullRequest(client: AdoClient, o: { prefix: string; webBase: string; prKey: PrKey; log: Log; trailerMemory?: TrailerMemory }): Promise<PullRequestDetail> {
   const ref = parsePrKey(o.prefix, o.prKey);
   if (ref === undefined) throw new ConnectorFailure('not-found', `${o.prKey} is not a pull request of this Azure DevOps source.`);
   const what = `pull request ${ref.project}/${ref.repo}!${ref.id}`;
@@ -372,6 +401,7 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
   const state = pr.status === 'completed' ? 'merged' : pr.status === 'abandoned' ? 'closed' : 'open';
   const headSha = pr.lastMergeSourceCommit?.commitId ?? last?.sourceRefCommit?.commitId;
   if (headSha === undefined) throw new ConnectorFailure('unsupported', `Azure DevOps did not say which commit ${what} is at.`);
+  const commitTrailers = await readTrailers(client, { ...at2, project: pr.repository.project.id }, headSha, what, o.trailerMemory);
   const revisions: Iteration[] = iterations.map((it) => ({
     revisionId: String(it.id),
     kind: 'iteration',
@@ -407,5 +437,6 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
     revisions,
     files,
     workItems,
+    ...(commitTrailers === undefined ? {} : { commitTrailers }),
   };
 }
