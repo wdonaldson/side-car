@@ -60,9 +60,16 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
  */
 function contentFacts(r: ViewRecord): [string, Value | typeof UNKNOWN][] {
   if (r.files === undefined) return [['content.ciConfigChanged', UNKNOWN], ['content.newInstallScripts', UNKNOWN]];
-  const c = checkContent(r.files.map((f) => ({ path: f.path, status: f.status, revisionId: '' })), { prKey: r.prKey as never, headSha: '', complete: false, files: [] });
-  return [['content.ciConfigChanged', c.ciConfigChanged], ['content.newInstallScripts', c.newInstallScripts]];
+  // Worked out once for a PR's file list (the cache queue keeps the list between reads), not on every read of the queue.
+  let kept = CONTENT.get(r.files);
+  if (kept === undefined) {
+    const c = checkContent(r.files.map((f) => ({ path: f.path, status: f.status, revisionId: '' })), { prKey: r.prKey as never, headSha: '', complete: false, files: [] });
+    kept = [['content.ciConfigChanged', c.ciConfigChanged], ['content.newInstallScripts', c.newInstallScripts]];
+    CONTENT.set(r.files, kept);
+  }
+  return kept;
 }
+const CONTENT = new WeakMap<readonly object[], [string, Value | typeof UNKNOWN][]>();
 
 /** The ids the bridge fills, for the provider's declaration and the test that ties each to the catalogue. */
 export const BRIDGE_FACTS = [

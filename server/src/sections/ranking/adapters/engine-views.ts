@@ -44,6 +44,8 @@ export interface ViewSetFactoryDeps {
 export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal, criteria: readonly Criterion[]) => ViewSet {
   const scope = deps.scope ?? GLOBAL_SCOPE;
   const compiled = new Map<string, CompiledCriterion | null>();
+  // The tier of a PR's file list, kept while the list is (the cache queue keeps it between reads) and the tier criteria are as they were.
+  const tierKept = new WeakMap<readonly object[], Map<string, string>>();
   const compileOnce = (c: Criterion): CompiledCriterion | undefined => {
     const key = `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
     if (!compiled.has(key)) {
@@ -80,8 +82,11 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       .filter((c) => c.kind === 'risk-tier' && c.enabled && typeof c.then?.['tier'] === 'string')
       .flatMap((c) => {
         const criterion = compileOnce(c);
-        return criterion === undefined ? [] : [{ tier: String(c.then?.['tier']), criterion }];
+        return criterion === undefined ? [] : [{ tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
       });
+    // Only a tier that reads nothing but the file list and what the paths give can be kept by the list.
+    const keepable = tiers.every((t) => [...t.criterion.factsUsed].every((f) => f === 'files' || f.startsWith('file.') || f.startsWith('content.')));
+    const tierKey = tiers.map((t) => t.key).join('|');
     const views: ViewSpec[] = chosen.map(({ c, criterion }) => {
       const id = viewIdOf(c.id);
       const words = BUILTIN_HINTS[id];
@@ -102,7 +107,13 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
         const facts = new Map(queueFacts(record));
         const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
-        facts.set('risk.tier', resolveTier(tiers.map((t) => ({ tier: t.tier, result: t.criterion.eval(base) }))));
+        const list = keepable ? record.files : undefined;
+        let tier = list === undefined ? undefined : tierKept.get(list)?.get(tierKey);
+        if (tier === undefined) {
+          tier = resolveTier(tiers.map((t) => ({ tier: t.tier, result: t.criterion.eval(base) })));
+          if (list !== undefined) tierKept.set(list, (tierKept.get(list) ?? new Map<string, string>()).set(tierKey, tier));
+        }
+        facts.set('risk.tier', tier);
         const verdicts = fast.map((f) => f.eval(base));
         facts.set('fastPath.eligible', verdicts.includes(true) ? true : verdicts.includes('unknown') ? 'unknown' : false);
         const snapshot = base;

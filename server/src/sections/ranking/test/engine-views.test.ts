@@ -63,6 +63,19 @@ describe('the risk tier the risk-tier criteria give (F17 T044)', () => {
     expect(resolveTier([])).toBe('unknown');
   });
 
+  it('keeps the tier of a file list but follows a change to the criteria that give it', async () => {
+    const all = await rows();
+    const make = createViewSetFactory({ engine: createCriteriaEngine(), now: () => NOW });
+    const files = [{ path: 'docs/a.md', kind: 'docs', status: 'modified' as const }];
+    const one = { ...all.find((r) => r.draft !== true) as QueueRecord, files, checks: 'pass' as const, conflict: false as const, size: { added: 5, deleted: 1, files: 1, budget: 400 } };
+    const fastOf = (criteria: Criterion[]): boolean => make(who, criteria).verdicts(one).get('fast') === true;
+    expect(fastOf(pack.criteria)).toBe(true);
+    expect(fastOf(pack.criteria)).toBe(true);
+    // The same list, with the low tier turned off: the kept tier is not served for it.
+    expect(fastOf(pack.criteria.map((c) => (c.id === 'risk.low' ? { ...c, enabled: false } : c)))).toBe(false);
+    expect(fastOf(pack.criteria)).toBe(true);
+  });
+
   it('is unknown, so the fast path is off, when the risk-tier criteria are turned off', async () => {
     const all = await rows();
     const off = pack.criteria.map((c) => (c.kind === 'risk-tier' ? { ...c, enabled: false } : c));
