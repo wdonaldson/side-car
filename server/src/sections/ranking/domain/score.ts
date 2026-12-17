@@ -22,18 +22,19 @@ export interface ScoreInputs {
   /** The user is a required reviewer or a code owner of something it changes. */
   requiredReviewer: boolean;
   /** Threads waiting on the user. */
-  repliesWaiting: number;
-  checks: 'pass' | 'fail' | 'running';
+  repliesWaiting: number | 'unknown';
+  checks: 'pass' | 'fail' | 'running' | 'none';
   size: { added: number; deleted: number; budget: number };
   author: QueueAuthor;
   ai: QueueAi;
   /** Commits pushed since the user last reviewed. */
-  newCommits: number;
+  newCommits: number | 'unknown';
 }
 
 /** One line of the breakdown. */
 export interface ScoreFactor {
-  signal: keyof RankingWeights;
+  /** `unknown` is the one row that says which inputs were not known and so not scored. */
+  signal: keyof RankingWeights | 'unknown';
   label: string;
   points: number;
 }
@@ -66,11 +67,11 @@ const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
   },
   blocking: (i, w) => (i.stackedBehind > 0 ? { label: `Blocks ${plural(i.stackedBehind, 'stacked PR', 'stacked PRs')}`, points: w * Math.min(i.stackedBehind, BLOCKING_CAP) } : undefined),
   requiredReviewer: (i, w) => (i.requiredReviewer ? { label: 'You are a required reviewer or code owner', points: w } : undefined),
-  repliesWaiting: (i, w) => (i.repliesWaiting > 0 ? { label: `${plural(i.repliesWaiting, 'reply', 'replies')} waiting on you`, points: w * Math.min(i.repliesWaiting, REPLIES_CAP) } : undefined),
+  repliesWaiting: (i, w) => (typeof i.repliesWaiting === 'number' && i.repliesWaiting > 0 ? { label: `${plural(i.repliesWaiting, 'reply', 'replies')} waiting on you`, points: w * Math.min(i.repliesWaiting, REPLIES_CAP) } : undefined),
   checks: (i, w) =>
-    i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
+    i.checks === 'none' ? undefined : i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
   sizePenalty: (i, w) => (lines(i.size) > i.size.budget ? { label: `Over the size budget (${lines(i.size).toLocaleString('en-US')} lines)`, points: -w } : undefined),
-  unownedAgent: (i, w) => (i.author.kind === 'agent' && i.author.directedBy === undefined ? { label: 'Unowned agent PR: assign or close', points: w } : undefined),
+  unownedAgent: (i, w) => (i.author.kind === 'agent' && i.author.ownerUnknown !== true && i.author.directedBy === undefined ? { label: 'Unowned agent PR: assign or close', points: w } : undefined),
   ai: (i, w) => {
     if (i.ai.state !== 'findings') return undefined;
     const { high, medium, low } = i.ai;
@@ -79,8 +80,18 @@ const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
     if (low > 0) return { label: `AI: ${plural(low, 'low-severity finding', 'low-severity findings')}`, points: w * SEVERITY.low };
     return undefined;
   },
-  newCommits: (i, w) => (i.newCommits > 0 ? { label: 'New commits since you reviewed', points: w } : undefined),
+  newCommits: (i, w) => (typeof i.newCommits === 'number' && i.newCommits > 0 ? { label: 'New commits since you reviewed', points: w } : undefined),
 };
+
+/** What the scorer was not told, in words: an input that is unknown adds nothing, and the breakdown says so (F02 plan D5a). */
+export function unknownInputs(i: ScoreInputs): string[] {
+  const out: string[] = [];
+  if (i.repliesWaiting === 'unknown') out.push('replies waiting on you');
+  if (i.newCommits === 'unknown') out.push('commits since you reviewed');
+  if (i.checks === 'none') out.push('checks (none reported)');
+  if (i.author.kind === 'agent' && i.author.ownerUnknown === true) out.push('who directs the agent');
+  return out;
+}
 
 /** The score of a PR and the factors that make it up. */
 export function score(inputs: ScoreInputs, weights: RankingWeights): Scored {
@@ -90,6 +101,8 @@ export function score(inputs: ScoreInputs, weights: RankingWeights): Scored {
     const points = got === undefined ? 0 : Math.round(got.points);
     if (got !== undefined && points !== 0) factors.push({ signal, label: got.label, points });
   }
+  const unknown = unknownInputs(inputs);
+  if (unknown.length > 0) factors.push({ signal: 'unknown', label: `Not scored, unknown: ${unknown.join(', ')}`, points: 0 });
   return { score: factors.reduce((sum, f) => sum + f.points, 0), factors };
 }
 

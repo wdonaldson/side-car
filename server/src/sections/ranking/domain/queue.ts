@@ -63,9 +63,17 @@ export function toItem(record: QueueRecord): QueueItem {
   return item;
 }
 
+/** The view's hint, with how many PRs it left out and why when a fact it needs is unknown for some (F02 plan D5a). */
+function hintOf(id: QueueViewId, records: readonly QueueRecord[]): string {
+  const { hint, unjudged } = VIEWS[id];
+  if (unjudged === undefined) return hint;
+  const left = records.filter((r) => !VIEWS[id].matches(r) && unjudged.test(r)).length;
+  return left === 0 ? hint : `${hint} ${left} open ${left === 1 ? 'PR is' : 'PRs are'} not judged: ${unjudged.why}.`;
+}
+
 export function selectQueue(records: readonly QueueRecord[], q: QueueQuery): QueueResponse {
   const view = q.view ?? DEFAULT_VIEW;
-  const views: QueueViewInfo[] = QUEUE_VIEW_IDS.map((id) => ({ id, label: VIEWS[id].label, group: VIEWS[id].group, hint: VIEWS[id].hint, count: records.filter(VIEWS[id].matches).length }));
+  const views: QueueViewInfo[] = QUEUE_VIEW_IDS.map((id) => ({ id, label: VIEWS[id].label, group: VIEWS[id].group, hint: hintOf(id, records), count: records.filter(VIEWS[id].matches).length }));
   // A search covers every open PR, not only the current view (decision 7); the filters still apply.
   const searching = words(q.q).length > 0;
   const matches = records

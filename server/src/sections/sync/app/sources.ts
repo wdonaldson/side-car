@@ -4,7 +4,7 @@ import { isCredentialUnavailable, type CredentialsService } from '../../credenti
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
 import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
-import { expiryCheck, gitFailed, gitOk, identityFailed, identityInconclusive, identityOk, identityRateLimited, resultOf, scopesCheck, type CredentialCheck, type TestResultName } from '../domain/credential-checks.js';
+import { expiryCheck, gitFailed, gitOk, gitSkipped, identityFailed, identityInconclusive, identityOk, identityRateLimited, resultOf, scopesCheck, type CredentialCheck, type TestResultName } from '../domain/credential-checks.js';
 import { identityRow } from '../domain/source-identity.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
@@ -309,7 +309,7 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
         const via = git.kind === 'ssh-key' || git.kind === 'ssh-agent' ? 'ssh' : 'https';
         const url = rest === undefined ? undefined : platform.remoteUrl?.(row.edition, row.baseUrl, rest, via);
         if (rest === undefined || url === undefined) {
-          checks.push({ id: 'git', ok: true, phrase: rest === undefined ? 'No repository has been found to read with git yet.' : 'Reading this platform over ssh is not tested here.' });
+          checks.push(gitSkipped(rest === undefined ? 'No repository has been found to read with git yet.' : 'Reading this platform over ssh is not tested here.'));
         } else {
           gitRepo = rest;
           const probe = await testing.probeGit(git.id, row.platform === 'ado' ? 'ado' : 'github', url);

@@ -79,9 +79,9 @@ description: "Tasks for F02 Full queue and ranking"
 
 ## Phase 5: Real data (needs F01, F04, F07, F14)
 
-- [ ] T020 [US1] The cache adapter for `QueueReadPort`: rows from the PR cache and change events (F01), facts (F04), whose turn (F07) and p75 (F14) through their `index.ts`, for the signed-in person; the contract tests that run on the fixture adapter run on it too. Blocked by those sections. (#324)
-- [ ] T021 [US2] The p75 per team from `metrics` with the Global default when there is none, flagged `p75From` in the item. Blocked by F14. (#324)
-- [ ] T022 [US1] "Waiting on me" and the other view predicates over real facts, as the spec's table "The views" defines them (owner decision 2), on both platforms' concepts (requested reviewer, required reviewer, team and group requests). Proof `@AC-F02-1.1` with the 50-PR fixture through the mocks and the real sync. Blocked by F01, F04, F07. (#324)
+- [ ] T020 [US1] The cache adapter for `QueueReadPort` (`server/src/sections/ranking/adapters/cache-queue.ts`): rows from the PR cache through `createVisiblePrs` (F01) for the signed-in person, mounted in the real service (`server/src/service-handlers.ts`, passed through by `startService` in `server/src/sections/service`) with History over the real closed-PR, Activity and interaction stores (empty state when they hold nothing, never the fixture). What F04, F07 and F14 will supply is marked unknown until then (plan D5a); the contract tests that run on the fixture adapter run on it too. The queue item schema gains explicit `unknown` for risk, replies waiting, new commits, approvals needed and conflict, and checks gain `none` (`packages/shared`, `web/src/sections/ranking`); `ranking` gains `sync` as a dependency (`sections.json`, `docs/architecture.md`). Proof `@AC-F02-1.1` in `e2e/ranking/real-queue.spec.ts` (the stack is `server/test/support/real-stack.ts`) and `server/test/ranking-cache-queue.test.ts` and `server/test/real-queue.test.ts`: a real service and worker over the mocks, a source added, a sync, the PRs in the queue. (#324)
+- [ ] T021 [US2] The p75 per team from `metrics` with the Global default when there is none, flagged `p75From` in the item. **Partial**: until F14 every PR is held to the Global default with `p75From: default` (AC-F02-2.4); the per-team half is blocked by F14. The size budget is the setting `ranking.sizeBudget` (Global default 400 changed lines, overridable per scope), resolved for the PR's repo in `server/src/sections/ranking`. (#324)
+- [ ] T022 [US1] "Waiting on me" and the other view predicates over real facts, as the spec's table "The views" defines them (owner decision 2), on both platforms' concepts (requested reviewer, required reviewer, team and group requests) in `server/src/sections/ranking/domain/views.ts`. A view that needs a fact that is unknown leaves those PRs out and its hint says how many and why (plan D5a). Proof `@AC-F02-1.1` in `e2e/ranking/real-queue.spec.ts` through the mocks and the real sync; the full 50-PR fixture proof stays on the fixture adapter. The views over F04, F07 facts are blocked by those sections. (#324)
 
 **Checkpoint**: the queue is real.
 
@@ -121,7 +121,7 @@ description: "Tasks for F02 Full queue and ranking"
 - T001 to T003 block T006 to T015 (the screen needs the contract); T004 and T005 are done.
 - T006 blocks T013's real breakdown; T007 needs F11's settings UI; T008 and T009 follow T006.
 - T016 and T017 follow T002; T018 and T019 follow T011.
-- T020 to T022 are blocked by F01, F04, F07 and F14.
+- T020 to T022 are partly unblocked: F01's cache is read now and what F04, F07 and F14 will supply is marked unknown (plan D5a); the rest is blocked by F04, F07 and F14.
 - T023 follows F05 and F06 for most interaction kinds; T025 follows F01.
 - US6 (T028 to T032) needs F01's directory (and F11's Settings screen for T031); it can run beside everything after Phase 1.
 - T039 (the shell's registration seam) comes before T011 and T038.

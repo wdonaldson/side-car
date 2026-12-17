@@ -117,6 +117,17 @@ describe('the details', () => {
     expect(ready.readiness.every((r) => r.ok)).toBe(true);
   });
 
+  it('@AC-F02-1.3 says "unknown" for what the app does not know, and never calls it met', () => {
+    const m = detailModel(item({ checks: 'none', approvals: { have: 1, need: 'unknown' }, conflict: 'unknown', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true }, risk: 'unknown', riskFrom: 'not assessed yet' }));
+    expect(m.readiness.map((r) => [r.label, r.ok, r.text])).toEqual([
+      ['Required checks', false, 'none reported'],
+      ['Approvals', false, '1, how many are needed is unknown'],
+      ['Threads', false, '2 unresolved'],
+      ['Conflicts', false, 'the platform has not said'],
+      ['Accountable human', false, 'not known yet'],
+    ]);
+  });
+
   it('@AC-F02-2.4 says the wait against p75 and notes the Global default when the team has none', () => {
     const w = detailModel(item()).wait;
     expect(w).toContain('Waiting 30h');

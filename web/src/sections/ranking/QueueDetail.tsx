@@ -3,8 +3,8 @@ import type { QueueItem } from '@prdash/shared';
 import { Button, EmptyState, Icon, OpenInPlatform, Tag, type LayoutMode } from '../../ui/index.js';
 import { aiSentence, authorLabel, detailModel, hoursAgo, platformName, safeHref } from './queue-model.js';
 
-const RISK_NAME = { high: 'High', medium: 'Medium', low: 'Low' } as const;
-const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral' } as const;
+const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
+const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
 
 export interface QueueDetailProps {
   item: QueueItem | undefined;
@@ -72,7 +72,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
         </p>
       )}
       <p>
-        <Tag tone={RISK_TONE[item.risk]}>{RISK_NAME[item.risk]} risk</Tag> <span className="queue-muted">from {item.riskFrom}</span>
+        <Tag tone={RISK_TONE[item.risk]}>{RISK_NAME[item.risk]}</Tag> <span className="queue-muted">{item.risk === 'unknown' ? item.riskFrom : `from ${item.riskFrom}`}</span>
       </p>
       <p>
         {m.sizeLine}
