@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/sync/app/sources.ts",
+   "line": 456,
+   "severity": "medium",
+   "title": "Rediscover drops the credential the user picked when adding the source",
+   "why": "`add` passes `input.credentialRef` to `credentials.tokenSource`. Nothing stores that reference. `rediscoverNow` calls `read(row.platform, refOf(row), undefined)`, so rediscovery always asks for the default credential. If the source was added with a non-default credential, rediscover will either use the wrong token or fail with `no-credential` or `credential-rejected`. On a rejection it also marks the source `no-access`, although the credential that worked at add time is still valid.",
+   "evidence": "In `add`, `read(input.platform, src, input.credentialRef)` is called. In `rediscoverNow`, line 456 is `read(row.platform, refOf(row), undefined)`. `SourceRow`, as built at lines 501-504, has no field for the credential reference."
+  },
+  {
+   "file": "server/src/sections/sync/app/sources.ts",
+   "line": 502,
+   "severity": "low",
+   "title": "`displayName` can throw a non-SourceError during add",
+   "why": "`platform.displayName` is called outside the try/catch that wraps `normaliseUrl`. The ADO implementation calls `decodeURIComponent` on the URL path, which throws `URIError` on a malformed escape such as `%E0%A4%A`. That error is not a `SourceError`, so `translate` rethrows it and the client gets a 500 instead of a 400 `bad-url`. This happens only after the identity read and discovery have already run.",
+   "evidence": "`adoPlatform.displayName` in `domain/platforms.ts` line 587 uses `decodeURIComponent(new URL(baseUrl).pathname...)`. The call in `add` at line 502 is not guarded."
+  }
+ ],
+ "summary": "The change is mostly sound, with good tests. Rediscover loses the credential reference chosen at add time, and an unguarded `decodeURIComponent` in the ADO display name can turn a bad address into a 500."
+}

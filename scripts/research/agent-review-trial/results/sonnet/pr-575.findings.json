@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/credentials/app/source-credentials.ts",
+   "line": 50,
+   "severity": "medium",
+   "title": "T013 is marked done, but the token source is not resolved up the scope chain",
+   "why": "tasks.md describes T013 as resolving the credential up the scope chain. data-model.md says a scope with no row inherits its parent's. The code only looks up the exact `sourceId` scope with `find(sourceId, 'api')`. A test asserts that a host-level credential is not used for a source below it. A user with one organisation-level or host-level credential still gets 'no credential' for every source below it. The scope-chain work belongs to T026, so ticking T013 `[x]` overstates what is done.",
+   "evidence": "`service.find` calls `store.forScope(ownerId, scopeRef, purpose)`, which matches one scope exactly. The test 'does not borrow the host\u2019s credential for a source on a path below it' expects `undefined`. tasks.md line 39 still says 'resolved up the scope chain'."
+  },
+  {
+   "file": "server/src/sections/sync/app/sources.ts",
+   "line": 117,
+   "severity": "low",
+   "title": "A CredentialUnavailable thrown during add or rediscover is not mapped to a SourceError",
+   "why": "The new `getToken` of a picked or set-up credential can throw `CredentialUnavailable` (file missing, keychain refused) inside `read`. The catch block rethrows anything that `failureOf` does not recognise. Nothing converts `CredentialUnavailable` to a `SourceError`, so adding a source whose credential is unreadable probably surfaces as an unhandled error instead of a 'credential unavailable' answer. Only the poll path gets the new wait mapping, and no test covers the add path.",
+   "evidence": "In `read`, `if (failure === undefined) throw error;` is the only handling. The diff touches `credentialWait` only in `poll-handler.ts` and `cycle.ts`. I did not read `failureOf`, so whether it handles `CredentialUnavailable` is unchecked."
+  }
+ ],
+ "summary": "The change wires credentials into sync and the poll waits are tested, but T013 is ticked done without the scope-chain resolution it describes, and an unreadable credential during source add is left unhandled."
+}

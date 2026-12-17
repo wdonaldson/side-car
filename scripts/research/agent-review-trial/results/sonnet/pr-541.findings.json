@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 75,
+   "severity": "medium",
+   "title": "auto-review floor lets a run start when event.backfill is unknown",
+   "why": "The check is `!is(s,'event.backfill',true)`, so a missing or 'unknown' value counts as 'not a backfill' and the floor holds. The file's own header says a missing fact must never make a PR eligible, and only AI facts may be absent. A backfill event whose provider can't fill the fact can start a run even though backfill is off. The auto-review test covers only true and false, not unknown.",
+   "evidence": "Line 75: `ok: o.backfillOptIn === true || !is(s, 'event.backfill', true)`. The header comment on the bulk-prefilter floor says 'An unknown among these refuses'. The fixture explanations.json:129 shows event.backfill can be \"unknown\"."
+  },
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 152,
+   "severity": "low",
+   "title": "floorTier is a no-op, and its test proves nothing",
+   "why": "`aiSuggested.length >= 0` is always true, so both branches return ruleTier. Nothing enforces the risk-tier floor. The function ignores its AI arguments by construction, so the 'AI never sets a tier' test passes for any implementation that returns the first argument. The task also lists risk-tier as a floor applied as `user AND floor`, but checkFloor returns holds=true for it with no trace.",
+   "evidence": "`export const floorTier = ... => (aiSuggested.length >= 0 ? ruleTier : ruleTier);` The test only asserts `floorTier('high','low')==='high'`."
+  },
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 139,
+   "severity": "low",
+   "title": "Floor text is appended even when the user's answer was already false",
+   "why": "When the user trace is already false and the floor also fails, the text becomes `<user text>. Left out: ...` and the node is tagged with `floor`. The explanation then says a code floor decided a result that the user criterion had already made false. The doc comment on withFloor says the floor is shown 'when the floor decided or the answer was reached'.",
+   "evidence": "Lines 134-141: `result` is false whenever userTrace.result is false, but `text` and `floor` depend only on `f.holds`."
+  }
+ ],
+ "summary": "The floors work for the bulk and fast-path kinds and the tests are thorough there. The auto-review floor treats an unknown backfill fact as eligible, floorTier is a vacuous no-op, and withFloor tags the node with a floor even when the user's answer was already false."
+}
