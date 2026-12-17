@@ -2,3 +2,7 @@
 export { SourcesPanel } from './SourcesPanel.js';
 export type { SourcesApi, SourcesPanelProps } from './SourcesPanel.js';
 export { ADO_SOURCE, GITHUB_SOURCE, NOW as FIXTURE_NOW, UNREACHABLE_SOURCE, fakeSourcesApi } from './sources-fixtures.js';
+export { SyncChip } from './SyncChip.js';
+export type { SyncApi, SyncChipProps } from './SyncChip.js';
+export { chipView } from './chip-state.js';
+export type { LiveSubscribe } from './live.js';
