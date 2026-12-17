@@ -207,9 +207,8 @@ On boot, the worker takes each `leased` or `running` job owned by another proces
 
 ### Power and sleep
 
-A `PowerProbe` port has one implementation per OS (`pmset`, `/sys/class/power_supply`, `Win32_Battery`) and is polled every 60 s.
+The machine's power and network are not read, and they hold no job (#652; this note once proposed a `PowerProbe` that stopped leasing on battery).
 
-- **On battery:** stop leasing new jobs. Running jobs finish unless the battery is under 15%.
 - **After sleep:** a heartbeat gap of more than 3× means the machine slept. Extend leases rather than expiring them.
 - **"Only when idle":** off by default.
 
