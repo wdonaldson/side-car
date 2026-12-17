@@ -42,6 +42,8 @@ export interface Engine extends CriteriaEngine {
   unavailable(): ReadonlySet<string>;
   catalogue(): ReadonlyMap<string, FactDefinition>;
   buildSnapshot(pr: PrKey, principal: Principal, scope: ScopeRef, now: number): Promise<FactSnapshot>;
+  /** Every enabled, valid criterion at a scope, compiled once and in strata order: evaluate it over many snapshots without paying for validation again. */
+  prepare(scope: ScopeRef, kind?: CriterionKind): { id: string; version: number; kind: CriterionKind; criterion: CompiledCriterion }[];
   /** Evaluation without the contract's async shape, for a snapshot already built. */
   evaluateSync(kind: CriterionKind, s: FactSnapshot): { id: string; version: number; result: Tri }[];
   /** The facts whose provider threw while building the last snapshots, for the Activity log. */
@@ -76,7 +78,16 @@ export function createCriteriaEngine(deps: CriteriaEngineDeps = {}): Engine {
 
   const ctxFor = (scope: ScopeRef): CompileContext => deps.context?.(scope) ?? {};
 
+  // A criterion object is immutable once stored (a save makes a new one), so what validating it found is remembered by identity.
+  const validated = new WeakMap<Criterion, ValidationIssue[]>();
   const validate = (c: Criterion): ValidationIssue[] => {
+    const hit = validated.get(c);
+    if (hit !== undefined) return hit;
+    const issues = validateUncached(c);
+    validated.set(c, issues);
+    return issues;
+  };
+  const validateUncached = (c: Criterion): ValidationIssue[] => {
     const found = validateCriterion(c, known);
     if (found.length > 0) return found;
     const out: ValidationIssue[] = [];
@@ -158,11 +169,13 @@ export function createCriteriaEngine(deps: CriteriaEngineDeps = {}): Engine {
     };
   };
 
-  const active = (kind: CriterionKind, scope: ScopeRef): Criterion[] =>
-    evaluationOrder((deps.criteria?.(scope) ?? []).filter((c) => c.kind === kind && c.enabled && validate(c).length === 0), defs);
+  const prepare: Engine['prepare'] = (scope, kind) => {
+    const all = (deps.criteria?.(scope) ?? []).filter((c) => (kind === undefined || c.kind === kind) && c.enabled && validate(c).length === 0);
+    return evaluationOrder(all, defs).map((c) => ({ id: c.id, version: c.version, kind: c.kind, criterion: compile(c, scope) }));
+  };
 
   const evaluateSync = (kind: CriterionKind, s: FactSnapshot): { id: string; version: number; result: Tri }[] =>
-    active(kind, s.scope).map((c) => ({ id: c.id, version: c.version, result: compile(c, s.scope).eval(s) }));
+    prepare(s.scope, kind).map((p) => ({ id: p.id, version: p.version, result: p.criterion.eval(s) }));
 
   const explain = async (criterionId: string, s: FactSnapshot): Promise<Trace & Explanation> => {
     const c = (deps.criteria?.(s.scope) ?? []).find((x) => x.id === criterionId);
@@ -188,6 +201,7 @@ export function createCriteriaEngine(deps: CriteriaEngineDeps = {}): Engine {
     validate,
     compile,
     evaluate: async (kind, s) => evaluateSync(kind, s),
+    prepare,
     evaluateSync,
     explain,
     importPack,

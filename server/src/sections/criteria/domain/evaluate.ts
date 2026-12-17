@@ -7,40 +7,67 @@
 //   noFile: not anyFile.
 //
 // A fact that is `unknown` or absent makes its leaf `unknown`. The `files` fact is a list of per-file records keyed by the
-// per-file fact ids (`file.path`, `file.kind`, ...); inside a quantifier a fact is read from the current file, outside from the snapshot.
+// per-file fact ids (`file.path`, `file.kind`, ...); inside a quantifier a fact is read from the current file, outside from the
+// snapshot. This is the hot path (500 PRs by every criterion in under 50 ms, AC-F17-5.3): plain loops, no allocation per node.
 
 import type { FactSnapshot, Tri } from '@prdash/contracts';
 import type { Compiled, Node } from './compile.js';
 
-type Lookup = (fact: string) => unknown;
+type Facts = Pick<FactSnapshot, 'get'>;
+type FileRecord = Record<string, unknown>;
 
-const and = (xs: readonly Tri[]): Tri => (xs.includes(false) ? false : xs.every((x) => x === true) ? true : 'unknown');
-const or = (xs: readonly Tri[]): Tri => (xs.includes(true) ? true : xs.every((x) => x === false) ? false : 'unknown');
-const flip = (x: Tri): Tri => (x === 'unknown' ? 'unknown' : !x);
-
-export function evalNode(n: Node, fact: Lookup, files: unknown): Tri {
+export function evalNode(n: Node, s: Facts, file: FileRecord | undefined): Tri {
   switch (n.kind) {
-    case 'all':
-      return and(n.children.map((c) => evalNode(c, fact, files)));
-    case 'any':
-      return or(n.children.map((c) => evalNode(c, fact, files)));
-    case 'not':
-      return flip(evalNode(n.child, fact, files));
-    case 'file': {
-      if (files === 'unknown' || files === undefined || !Array.isArray(files)) return 'unknown';
-      const each = files.map((f) => evalNode(n.child, (id) => (typeof f === 'object' && f !== null ? (f as Record<string, unknown>)[id] : undefined), undefined));
-      if (n.q === 'anyFile') return or(each);
-      if (n.q === 'noFile') return flip(or(each));
-      return each.length === 0 ? false : and(each);
+    case 'fact': {
+      const v = file !== undefined ? file[n.fact] : s.get(n.fact);
+      return n.test(v);
     }
-    case 'fact':
-      return n.test(fact(n.fact));
+    case 'all': {
+      let unknown = false;
+      for (const c of n.children) {
+        const r = evalNode(c, s, file);
+        if (r === false) return false;
+        if (r === 'unknown') unknown = true;
+      }
+      return unknown ? 'unknown' : true;
+    }
+    case 'any': {
+      let unknown = false;
+      for (const c of n.children) {
+        const r = evalNode(c, s, file);
+        if (r === true) return true;
+        if (r === 'unknown') unknown = true;
+      }
+      return unknown ? 'unknown' : false;
+    }
+    case 'not': {
+      const r = evalNode(n.child, s, file);
+      return r === 'unknown' ? 'unknown' : !r;
+    }
+    case 'file': {
+      const files = s.get('files');
+      if (!Array.isArray(files)) return 'unknown';
+      let sawTrue = false;
+      let sawFalse = false;
+      let sawUnknown = false;
+      for (const f of files as unknown[]) {
+        const r = evalNode(n.child, s, typeof f === 'object' && f !== null ? (f as FileRecord) : {});
+        if (r === true) sawTrue = true;
+        else if (r === false) sawFalse = true;
+        else sawUnknown = true;
+        // A quantifier is settled as soon as one file decides it.
+        if (n.q === 'allFiles' && sawFalse) return false;
+        if (n.q !== 'allFiles' && sawTrue) return n.q === 'anyFile';
+      }
+      if (n.q === 'allFiles') return files.length === 0 ? false : sawUnknown ? 'unknown' : true;
+      // anyFile / noFile with no file true:
+      const any: Tri = sawUnknown ? 'unknown' : false;
+      return n.q === 'anyFile' ? any : any === 'unknown' ? 'unknown' : true;
+    }
   }
 }
 
 /** The criterion's answer for one PR snapshot. */
-export function evaluate(c: Compiled, s: Pick<FactSnapshot, 'get'>): Tri {
-  return evalNode(c.root, (id) => s.get(id), s.get('files'));
-}
+export const evaluate = (c: Compiled, s: Facts): Tri => evalNode(c.root, s, undefined);
 
 export const matches = (answer: Tri): boolean => answer === true;
