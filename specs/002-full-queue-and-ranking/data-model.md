@@ -29,19 +29,19 @@ FTS5 lives in SQLite, so the dependency rule is kept by owning the migration in 
 
 ### Settings keys (registered by `ranking` through the registry)
 
-Read only through the resolver (hard rule). All Global in v0.1 (decision 6; a per-scope cascade comes later); none is a column.
+Read only through the resolver (hard rule). The registry names a key `<section>.<name>` with one dot, so a weight is `ranking.weightAge` and not `ranking.weight.age`. All Global in v0.1 (decision 6; a per-scope cascade comes later); none is a column.
 
 | Key | Default | Note |
 |---|---|---|
-| `ranking.weight.age` | from the prototype's numbers (owner decision 1: the prototype's numbers on an unbounded points scale) | age relative to the team's p75 |
-| `ranking.weight.blocking` | | blocks other PRs |
-| `ranking.weight.requiredReviewer` | | required reviewer or code owner |
-| `ranking.weight.repliesWaiting` | | replies waiting on me |
-| `ranking.weight.checks` | | checks state |
-| `ranking.weight.sizePenalty` | | penalty above the size budget |
-| `ranking.weight.unownedAgent` | | agent-authored with no owner |
-| `ranking.weight.ai` | | AI risk or raised (raise only) |
-| `ranking.weight.newCommits` | | new commits since my review |
+| `ranking.weightAge` | from the prototype's numbers (owner decision 1: the prototype's numbers on an unbounded points scale) | age relative to the team's p75 |
+| `ranking.weightBlocking` | | blocks other PRs |
+| `ranking.weightRequiredReviewer` | | required reviewer or code owner |
+| `ranking.weightRepliesWaiting` | | replies waiting on me |
+| `ranking.weightChecks` | | checks state |
+| `ranking.weightSizePenalty` | | penalty above the size budget |
+| `ranking.weightUnownedAgent` | | agent-authored with no owner |
+| `ranking.weightAi` | | AI risk or raised (raise only) |
+| `ranking.weightNewCommits` | | new commits since my review |
 | `ranking.defaultP75Hours` | 24 (working hours as the active-hours setting defines them, AC-F00-9.5; decision 5) | used when a team, or no team, has a p75; the breakdown says so (AC-F02-2.4) |
 | `history.retentionDays` (registered by `activity`) | 180 (Global; decision 11) | how long History keeps closed PRs (AC-F02-7.3); pruned by a recurring job, which writes one Activity entry per run |
 
