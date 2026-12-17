@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { rootCertificates } from 'node:tls';
 import { EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
 
 /**
@@ -20,7 +21,7 @@ export interface NetworkConfig {
   httpProxy?: string;
   /** Hosts that go direct: comma-separated names, `.suffix` or `*.suffix`, with an optional `:port`; `*` for all. */
   noProxy?: string;
-  /** A PEM file of the authorities to trust, in addition to the platform's own. */
+  /** A PEM file of the authorities to trust, in addition to the usual ones (github.com and the rest keep working). */
   caBundlePath?: string;
 }
 
@@ -86,7 +87,7 @@ export interface NetworkFetch {
  * The `fetch` for a network config. A CA bundle that cannot be read is an error at once, naming the path, not a failure on
  * the first request. Pass `readFile` in tests.
  */
-export function createNetworkFetch(config: NetworkConfig, deps: { readFile?: (path: string) => string; direct?: typeof fetch } = {}): NetworkFetch {
+export function createNetworkFetch(config: NetworkConfig, deps: { readFile?: (path: string) => string; direct?: typeof fetch; defaultRoots?: readonly string[] } = {}): NetworkFetch {
   if (isDirect(config)) return { fetch: deps.direct ?? fetch, close: () => Promise.resolve() };
   let ca: string | undefined;
   if (config.caBundlePath !== undefined) {
@@ -102,7 +103,9 @@ export function createNetworkFetch(config: NetworkConfig, deps: { readFile?: (pa
     httpProxy: config.httpProxy ?? '',
     httpsProxy: config.httpsProxy ?? '',
     noProxy: config.noProxy ?? '',
-    ...(ca === undefined ? {} : { connect: { ca } }),
+    // `ca` replaces Node's authorities, it does not add to them: pass the usual ones and the bundle, so one private CA for an
+    // Enterprise Server does not break github.com.
+    ...(ca === undefined ? {} : { connect: { ca: [...(deps.defaultRoots ?? rootCertificates), ca] } }),
   });
   return {
     fetch: ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>

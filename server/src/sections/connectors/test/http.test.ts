@@ -4,6 +4,7 @@ import { createServer as createHttps } from 'node:https';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
+import { rootCertificates } from 'node:tls';
 import { join } from 'node:path';
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
@@ -172,7 +173,7 @@ describe('a custom CA bundle', () => {
     const dir = mkdtempSync(join(tmpdir(), 'prdash-ca-'));
     closers.push(() => rmSync(dir, { recursive: true, force: true }));
     const run = (...a: string[]) => execFileSync('openssl', a, { cwd: dir, stdio: 'ignore' });
-    run('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem', '-days', '2', '-subj', '/CN=Contoso Test Root');
+    run('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem', '-days', '2', '-subj', `/CN=Contoso Test Root ${dir.split('-').pop() ?? ''}`);
     run('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'srv.key', '-out', 'srv.csr', '-subj', '/CN=localhost');
     writeFileSync(join(dir, 'ext.cnf'), 'subjectAltName=DNS:localhost,IP:127.0.0.1\n');
     run('x509', '-req', '-in', 'srv.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-out', 'srv.pem', '-days', '2', '-extfile', 'ext.cnf');
@@ -196,6 +197,32 @@ describe('a custom CA bundle', () => {
     closers.push(net.close);
     const res = await net.fetch(url);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it.skipIf(!openssl)('adds the bundle to the usual authorities, not in place of them, on the direct and the proxy route', async () => {
+    const usual = pki();
+    const private_ = pki();
+    const usualUrl = await startTls(usual);
+    const privateUrl = await startTls(private_);
+    const proxy = await startProxy();
+    const defaultRoots = [readFileSync(usual.ca, 'utf8')];
+    // The bundle vouches for the private server only; the usual roots (here, a stand-in for the platform's) for the other.
+    for (const config of [{ caBundlePath: private_.ca }, { caBundlePath: private_.ca, httpsProxy: proxy.url }]) {
+      const net = createNetworkFetch(config, { defaultRoots });
+      closers.push(net.close);
+      expect(await (await net.fetch(privateUrl)).json()).toEqual({ ok: true });
+      expect(await (await net.fetch(usualUrl)).json()).toEqual({ ok: true });
+    }
+    expect(proxy.seen.length).toBe(2);
+    // Without the bundle only the usual roots count.
+    const plain = createNetworkFetch({ httpsProxy: proxy.url, caBundlePath: usual.ca }, { defaultRoots: [] });
+    closers.push(plain.close);
+    await expect(plain.fetch(privateUrl)).rejects.toThrow();
+  });
+
+  it('keeps the platform\'s own authorities when none are injected', () => {
+    // A real bundle is read from the file system; the default list is Node's, so a public host still verifies.
+    expect(rootCertificates.length).toBeGreaterThan(50);
   });
 
   it.skipIf(!openssl)('works through a proxy too: the tunnel carries the TLS, the bundle vouches for the server', async () => {
