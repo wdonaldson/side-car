@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CompileError, compile, createCompiler, evaluate } from '../index.js';
+import { CompileError, compile, createCompiler, evaluate } from './internal.js';
 import { GLOBAL, criterion, snap } from './helpers.js';
 
 // F17 T003: the compiler resolves references once, caches by (id, version, scope), and says why it cannot compile.
