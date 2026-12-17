@@ -9,6 +9,8 @@ import { ConnectorFailure, asConnectorFailure, unauthorized, unreachable } from 
 export interface AdoClientOptions {
   /** The collection URL: every path goes under it (`https://dev.azure.com/contoso`). */
   root: string;
+  /** Where the Graph API is, for requests that ask for it; none for an edition without one. */
+  graphRoot?: string;
   apiVersion: string;
   tokens: TokenSource;
   fetch: typeof fetch;
@@ -28,6 +30,8 @@ export interface AdoRequest {
   /** `stable` (default) sends the edition's version, `preview` adds `-preview`, `none` sends no version. */
   version?: 'stable' | 'preview' | 'none';
   accept?: string;
+  /** Send this to the Graph API's host (`graphRoot`) instead of the collection. */
+  graph?: boolean;
 }
 
 export interface AdoResponse {
@@ -74,8 +78,11 @@ export function createAdoClient(o: AdoClientOptions): AdoClient {
     budget = { remaining: left, resetAt, ...(limit === undefined ? {} : { limit, used: Math.max(0, limit - left) }) };
   };
 
+  const graph = o.graphRoot === undefined ? undefined : new URL(o.graphRoot);
   const urlFor = (path: string, r: AdoRequest, extra: Record<string, string> = {}): URL => {
-    const u = new URL(`${root.pathname.replace(/\/$/, '')}${r.project === undefined ? '' : `/${encodeURIComponent(r.project)}`}/_apis${path}`, root.origin);
+    if (r.graph === true && graph === undefined) throw new ConnectorFailure('unsupported', 'This Azure DevOps edition has no Graph API.');
+    const at = r.graph === true && graph !== undefined ? graph : root;
+    const u = new URL(`${at.pathname.replace(/\/$/, '')}${r.project === undefined ? '' : `/${encodeURIComponent(r.project)}`}/_apis${path}`, at.origin);
     const v = r.version ?? 'stable';
     const params: [string, string][] = [...Object.entries(r.query ?? {}), ...Object.entries(extra)];
     if (v !== 'none') params.push(['api-version', v === 'preview' ? `${o.apiVersion}-preview` : o.apiVersion]);

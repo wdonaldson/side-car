@@ -20,6 +20,11 @@ export interface AdoEdition {
   rest(baseUrl: string): string;
   /** What keys this source's scopes: `ado:<host>/<org or collection>`, as `host` plus the path. */
   host(baseUrl: string): string;
+  /**
+   * Where the Graph API lives (security groups and who is in them), or undefined when the edition has none. The hosted service
+   * keeps it on its own host (`vssps.dev.azure.com`); a vanity address or a test double serves it under the collection URL.
+   */
+  graph(baseUrl: string): string | undefined;
   /** Whether the platform vouches for the sign-in name as an email address (Entra and Microsoft accounts, not a Windows `DOMAIN\user`). */
   vouchesForEmail: boolean;
 }
@@ -40,9 +45,14 @@ const hostKey = (baseUrl: string): string => {
   return `${u.host}${u.pathname}`;
 };
 
+const graphRoot = (baseUrl: string): string => {
+  const u = trimmed(baseUrl);
+  return u.host.toLowerCase() === 'dev.azure.com' ? `https://vssps.dev.azure.com${u.pathname}` : `${u.origin}${u.pathname}`;
+};
+
 const PROFILES: Record<AdoEditionId, AdoEdition> = {
-  'ado-services': { id: 'ado-services', apiVersion: '7.1', rest: root, host: hostKey, vouchesForEmail: true },
-  'ado-server': { id: 'ado-server', apiVersion: '7.0', rest: root, host: hostKey, vouchesForEmail: false },
+  'ado-services': { id: 'ado-services', apiVersion: '7.1', rest: root, host: hostKey, graph: graphRoot, vouchesForEmail: true },
+  'ado-server': { id: 'ado-server', apiVersion: '7.0', rest: root, host: hostKey, graph: () => undefined, vouchesForEmail: false },
 };
 
 /** The profile for an edition id; none means Azure DevOps Services. Throws for an id this connector does not speak. */
