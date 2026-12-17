@@ -6,7 +6,7 @@ import type { ActionContext } from './actions.js';
 import type { ChangeSource } from './change-events.js';
 import type { PrKey } from './storage.js';
 
-export const SOURCE_CONNECTOR_CONTRACT_VERSION = '2.0.0';
+export const SOURCE_CONNECTOR_CONTRACT_VERSION = '2.1.0';
 
 /** Short-lived token for one call. Connectors never see a credential reference or read a secret file. */
 export interface TokenSource { getToken(): Promise<{ reveal(): string; expiresAt?: number }> }
@@ -19,8 +19,22 @@ export interface ConnectorCapabilities {
   ownershipSource: 'codeowners' | 'path-policy' | 'none';
 }
 
-export interface SourceRef { sourceId: string; baseUrl: string }
-export interface ScopeNodeDto { level: 'org' | 'repo'; platformId: string; naturalKey: string; name: string; parent?: string }
+export interface SourceRef {
+  sourceId: string;
+  /** The host as the user knows it, normalised: `https://github.com`, `https://ghe.contoso.test`, `https://dev.azure.com/contoso`. */
+  baseUrl: string;
+  /** Which API layout the host speaks (`github.com`, `ghec`, `ghes`, `ado-services`, `ado-server`); the connector derives its URLs from it, never from the host name. Absent means the platform's cloud edition. */
+  edition?: string;
+}
+export interface ScopeNodeDto {
+  level: 'org' | 'repo';
+  platformId: string;
+  naturalKey: string;
+  name: string;
+  parent?: string;
+  /** What the credential can do here: absent or `ok`, `no-access`, or `sso-required` (the token must be authorised for the organisation). A node that is not `ok` has no children. */
+  access?: 'ok' | 'no-access' | 'sso-required';
+}
 
 // The platform-neutral PR model (F01 T001). Both connectors map to these and nothing else; feature code never sees a
 // platform shape. Times are UTC milliseconds, taken from the platform, never from the poll. Optional fields are things one
@@ -179,6 +193,7 @@ export interface IdentityDto {
 
 export interface TeamDto {
   platformId: string;
+  /** The handle people write: `org/slug` on GitHub (the form CODEOWNERS uses after the `@`), the group's display name on Azure DevOps. */
   name: string;
   kind: 'team' | 'group';
   parent?: string;

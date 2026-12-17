@@ -4,3 +4,7 @@
 export { InvolvementHitSchema, ModelError, OwnershipRuleSchema, PullRequestDetailSchema, TeamSchema, parseInvolvementHit, parseOwnershipRule, parsePullRequestDetail, parseTeam } from './domain/model.js';
 export { ConnectorFailure, asConnectorFailure, noAccess, notFound, rateLimited, ssoRequired, unauthorized, unreachable } from './domain/errors.js';
 export const CONNECTORS_NAMESPACE = 'prdash:connectors';
+export { GITHUB_EDITIONS, githubEdition, normaliseGithubUrl } from './domain/editions.js';
+export type { GithubEdition, GithubEditionId } from './domain/editions.js';
+export { createGithubConnector } from './adapters/github/connector.js';
+export type { GithubConnectorOptions } from './adapters/github/connector.js';
