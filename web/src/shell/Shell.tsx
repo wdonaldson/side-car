@@ -5,6 +5,8 @@ import { ToastProvider, useLayoutMode } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
+import { PlaceNoteContext } from './app/PlaceNote.js';
+import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
 import { ScreenHeader } from './app/ScreenHeader.js';
@@ -13,6 +15,7 @@ import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
+import { usePlaceResolver } from './app/usePlaceResolver.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 
@@ -25,6 +28,11 @@ export interface ShellProps {
   barStatus?: (api: ApiClient) => ReactNode;
   /** The screens sections register (F02 decision 13), composed in `main.tsx`. A tab without one shows the shell's own screen. */
   screens?: readonly ShellScreen[];
+  /**
+   * What is known about the pull request a place names, so a link to one that closed or that the user cannot see lands
+   * somewhere useful with a note. Defaults to the stand-in over the queue and History reads (F18 T007); tests pass a fake.
+   */
+  prStatus?: PrStatusSource;
 }
 
 /**
@@ -42,7 +50,7 @@ export function Shell(props: ShellProps) {
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, screens, prStatus }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
@@ -50,6 +58,8 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { place, backTo, moves, go, back } = useRoute(main);
+  const status = useMemo(() => prStatus ?? standInPrStatus(client), [prStatus, client]);
+  const placeNote = usePlaceResolver(place, go, status);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
   // The keys of the registered screen join the table while it is shown.
@@ -157,6 +167,7 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
   const goTo = useCallback((next: Place) => go(next), [go]);
   const screen = { titleRef: title, place, go: goTo, back, backTo };
   return (
+    <PlaceNoteContext.Provider value={placeNote}>
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
@@ -183,5 +194,6 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
         {said}
       </p>
     </AppFrame>
+    </PlaceNoteContext.Provider>
   );
 }
