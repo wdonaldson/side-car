@@ -27,6 +27,6 @@ One file per decision. A decision is `Proposed` until the owner accepts it, then
 | [0021](0021-no-telemetry.md) | No telemetry; data stays on the machine; network-destination allowlist test | Accepted |
 | [0022](0022-mock-platforms-engine-and-storybook.md) | Mock GitHub and Azure DevOps servers, a mock engine and Storybook as the build harness | Accepted |
 | [0023](0023-ui-primitives-section.md) | The interface primitives are a web section, `ui`, that sections and the shell import | Accepted |
-| [0024](0024-sample-data-world.md) | Sample data is a served in-memory world, seeded from a pack made from the mocks | Proposed |
+| [0024](0024-sample-data-world.md) | Sample data is a served in-memory world, seeded from a pack made from the mocks | Accepted |
 
 Template: copy [0000-template.md](0000-template.md). Open questions on these ADRs: [F00 owner decisions](../../specs/000-architecture-foundation/owner-decisions.md).

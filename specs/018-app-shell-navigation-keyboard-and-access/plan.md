@@ -4,7 +4,7 @@
 
 **Input**: [spec.md](spec.md), the F00 foundation as built on `main` (tokens, primitives, mock platforms, Storybook), the UX review ([docs/reviews/2026-12-ux-walkthrough.md](../../docs/reviews/2026-12-ux-walkthrough.md)), ADRs [0007](../../docs/adr/0007-sections-and-dependency-rule.md), [0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md), [0022](../../docs/adr/0022-mock-platforms-engine-and-storybook.md) and the constitution's principle XII.
 
-**Status**: the PO's answers to the ten open questions (PR #248) are applied. Most of the shell is already built; the plan records it, and plans what is left. **User story 8 (#679: empty and no-data states, sample data, a lost session) was planned on 2026-12-17; decisions D13 to D16 below are its design, and the owner's open decisions D17 to D21 are in the spec. Nothing of story 8 is built.**
+**Status**: the PO's answers to the ten open questions (PR #248) are applied. Most of the shell is already built; the plan records it, and plans what is left. **User story 8 (#679: empty and no-data states, sample data, a lost session) was planned on 2026-12-17; decisions D13 to D16 below are its design, and the PO's decisions D17 to D21 (all as recommended) are in the spec. Nothing of story 8 is built.**
 
 ## Summary
 
@@ -266,7 +266,7 @@ Most of Phases 1, 3 and 4 are blocked on other features' screens (F02 queue, F03
 | Safari behaves differently on focus and Tab | PR #214; the browser matrix (#205) runs the shell's specs on three engines |
 | Each screen proves its own axe, so a screen that forgets goes unnoticed | the shell-level run over the route table (D11) |
 | A placeholder screen's copy is tested as if final (the empty Full queue) | those tests change with the screen that replaces them (F02) |
-| The read services cannot take a database handle, so the sample world needs more than a seed | T035 is a spike that proves it on the Full queue and Focus first; the answer goes back to the owner (D21) before T043 to T045 start |
+| The read services cannot take a database handle, so the sample world needs more than a seed | T035 is a spike that proves it on the Full queue and Focus first; the answer goes back to the PO before T043 to T045 start and before any read service is ported |
 | The sample pack drifts from the schema | `check:sample` rebuilds it from the mocks and fails on a difference; the migrations run on it in a test |
 | Sample rows leak into real data, or real data into sample | the two clients and the 409 `sample-ended` rule (D15 point 4); the never-real integration test |
 | The empty-state copy grows wordy again | one wording table, reviewed once; constitution VIII (title, one line, one step) |

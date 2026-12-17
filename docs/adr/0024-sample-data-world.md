@@ -1,6 +1,6 @@
 # 0024: Sample data is a served in-memory world, seeded from a pack made from the mocks
 
-- Status: **Proposed**, to be settled by the owner's decisions D17 to D21 on [#679](https://github.com/wdonaldson/side-car/issues/679) (F18 story 8)
+- Status: **Accepted** (product owner, 2026-12-17, decision D21 on [#679](https://github.com/wdonaldson/side-car/issues/679), F18 story 8)
 - Date: 2026-12-17
 - Deciders: product owner
 - Extends [ADR-0022](0022-mock-platforms-engine-and-storybook.md); adds a section to [ADR-0007](0007-sections-and-dependency-rule.md)

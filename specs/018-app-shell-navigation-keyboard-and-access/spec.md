@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Specified (planned; much of the shell is built and merged). The PO answered the ten open questions on PR #248 (2026-12-16); they are recorded under Decisions. **User story 8 (empty and no-data states, sample data, a lost session) was added on 2026-12-17 from issue #679 and is planned only: its acceptance criteria are proposed here, and the epic gets them before any task is synced (principle III).**
+**Status**: Specified (planned; much of the shell is built and merged). The PO answered the ten open questions on PR #248 (2026-12-16); they are recorded under Decisions. **User story 8 (empty and no-data states, sample data, a lost session) was added on 2026-12-17 from issue #679 and is planned only, not built. Its acceptance criteria are now in epic #123 (added 2026-12-17); the PO decided D17 to D21 as recommended (see Decisions).**
 
 **Input**: Epic #123, pulled with `/speckit-github-pull 123`
 
@@ -189,7 +189,7 @@ Every screen that shows data says why it has none and what to do next, from the 
 
 **Independent Test**: start with a clean data folder and walk Focus, Full queue, History and Team health; add a source and watch each screen change; force each state through the mocks; stop and restart the app under an open page.
 
-**Acceptance Scenarios** (**proposed**: ids and wording are written here from #679, #677, #678 and D16; they are not in epic #123 until the owner adds them, and nothing is synced to sub-issues before that; once in the epic they are never renumbered):
+**Acceptance Scenarios** (ids and wording are the epic's, added 2026-12-17 from #679, #677, #678 and D16; never renumbered; the `github/` snapshot shows them at the next `/speckit-github-pull 123`):
 
 *Why is it empty (#679)*
 
@@ -268,7 +268,7 @@ Client state only, no server table: see [data-model.md](data-model.md): the plac
 - **SC-F18-2** Zero axe AA violations on every screen in both themes.
 - **SC-F18-3** The shell's proof suites pass on Chromium, and on Firefox and WebKit at the cross-browser pass, #442 (the epic's, with AC-F18-7.1).
 
-- **SC-F18-4** (proposed with story 8) After a source is added, no screen says "no source is connected" at any moment of the first-run path (AC-F18-8.8), and in sample data mode a check of the data folder and the mock request logs shows nothing written and nothing called (AC-F18-8.11).
+- **SC-F18-4** (added with story 8) After a source is added, no screen says "no source is connected" at any moment of the first-run path (AC-F18-8.8), and in sample data mode a check of the data folder and the mock request logs shows nothing written and nothing called (AC-F18-8.11).
 
 ## Platform notes *(when GitHub and Azure DevOps differ)*
 
@@ -286,7 +286,7 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 | #127 | Fluid, responsive layout from 360 px phones to wide monitors | M2 | AC-F18-3.2 | partial: the three layout modes, the primitives and the shell are merged; the checks at six widths run on the shell's screens |
 | #128 | System states and real top-bar controls: loading, error, offline, rate limit, sync now, search, account | M1 | AC-F18-3.3, 3.4 | partial: loading, empty and error primitives and search are merged; offline, rate-limited, partial, expired and the Synced chip are not |
 | #129 | Consistent names for the same action and the same place | M2 | AC-F18-2.3 | not started |
-| #679 | Empty and no-data states, sample data, a lost session (story 8) | M1 | AC-F18-8.1 to 8.15 (proposed) | not started; planned in this PR |
+| #679 | Empty and no-data states, sample data, a lost session (story 8) | M1 | AC-F18-8.1 to 8.15 | not started; planned in this PR |
 | #677 | Bug: Focus and Team health say no source is connected when one is | M1 | AC-F18-8.2 | folded into #679 |
 | #678 | Bug: a lost session shows "the reply is not JSON"; the cookie name is per port | M1 | AC-F18-8.14, 8.15 | folded into #679 |
 
@@ -308,7 +308,7 @@ No sub-issue covers AC-F18-3.5 (resizable columns), AC-F18-5.1 to 5.3 (phones), 
 - A screen's place is its tab plus parameters in the address; per-entry state (scroll) is held in memory for the session, and drafts are held by the screen that owns the composer (data-model).
 - The browsers supported are Chromium now, and Firefox and WebKit after the cross-browser pass (owner, 2026-12-17, amending the decision on #205); the shell's specs avoid assumptions that hold in one only.
 
-## Decisions *(the PO's answers to the ten open questions, PR #248, 2026-12-16)*
+## Decisions *(the PO's answers to the ten open questions, PR #248, 2026-12-16; story 8's at the end)*
 
 Engineering and process decisions, taken by the PO. None waits for the owner.
 
@@ -323,15 +323,13 @@ Engineering and process decisions, taken by the PO. None waits for the owner.
 9. **Visuals**: the extra phone, tablet and About shots are listed in the epic. The epic's table still showed four at the latest pull, so the spec's Visuals section lists them until it does.
 10. **Consistent names (#129)**: settle the names in the issue against the walkthrough's labels; no separate list exists.
 
-## Open decisions for the owner (story 8, 2026-12-17)
+### Story 8 decisions (PO review of PR #681, 2026-12-17; all as recommended)
 
-Numbered so they can be answered by number; each has a recommendation. Story 8 is not built until these are answered and the epic has its ACs.
-
-- **D17. Epic first.** The story's ACs (8.1 to 8.15) are proposed here; per principle III the epic #123 must carry them before tasks are synced. Recommend: add them to the epic as written (the PO or owner edits the epic; ids 8.1 to 8.15 are then permanent). Also: the first comment on #679 ("no sample data") is superseded by the second (D16: yes); recommend deleting or striking it so the issue reads one way.
-- **D18. Where the sample choice lives.** Recommend: in the browser tab's session storage, not in the address, so a copied link never opens in sample data, a reload keeps it, and closing the tab drops it. The alternative is a `sample=1` place parameter (bookmarkable, but every link and Back entry then carries it).
-- **D19. Read-only or play-with-it.** Recommend read-only: every write answers that it is sample data. The alternative lets snooze and hide work in memory; it is more convincing but needs every write route to have a memory path and invites "did that save?". Not recommended for v0.1.
-- **D20. Size of the sample.** Recommend one scenario (`default`, both platforms), trimmed to about a dozen open PRs plus a few closed ones and two weeks of history so Focus (each reason and Critical), the Full queue, History and Team health all have something real-looking; the pack is under 150 KB and `check:budgets` holds it.
-- **D21. A new section.** Recommend a server section `sample` (tier 7, below `service`) with ADR-0024, because it must build the read services over an in-memory database and no existing section may depend on ranking, focus, activity and metrics together. The alternative, putting it in `service`, makes the composition root own a feature.
+- **D17**: the ACs AC-F18-8.1 to 8.15 are in epic #123 as written; the first comment on #679 ("no sample data") is struck.
+- **D18**: the sample-data choice is held in the browser tab's session storage, not in the address.
+- **D19**: sample data is read-only; every write answers that it is sample data.
+- **D20**: one scenario (`default`, both platforms), about a dozen open PRs, a few closed and two weeks of history; the pack is under 150 KB.
+- **D21**: a new server section `sample` at tier 7, with [ADR-0024](../../docs/adr/0024-sample-data-world.md) accepted. T035 (the spike) still runs first and reports before any read service is ported to take an in-memory handle.
 
 ## Open questions
 

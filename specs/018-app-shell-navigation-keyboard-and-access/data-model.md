@@ -58,7 +58,7 @@ A view adds its own server-side facts to its response (additive fields): `total`
 
 | What | Where | Lifetime |
 |---|---|---|
-| "sample data is on" | the browser tab's session storage, one key (owner decision D18; not in the address) | the tab; ends when the user leaves, when a source exists, or on a 409 `sample-ended` |
+| "sample data is on" | the browser tab's session storage, one key (D18; not in the address) | the tab; ends when the user leaves, when a source exists, or on a 409 `sample-ended` |
 | the sample world | an in-memory SQLite database inside the service, seeded from `server/src/sections/sample/pack/sample-pack.json` with its times moved to now | built on the first sample request, dropped after ten idle minutes; never a file, never the data folder |
 | the sample pack | the committed JSON (made-up PRs from the mock scenarios, timestamps as offsets) | rebuilt by `scripts/build-sample-pack.ts`, checked by `check:sample` |
 
