@@ -93,7 +93,7 @@ description: "Tasks for F02 Full queue and ranking"
 - [x] T024 [P] [US7] The SQLite `ClosedPrStore` adapter (`server/src/sections/storage/adapters/sqlite-closed-pr-store.ts`) and its migration 7 (`server/src/sections/storage/migrations/index.ts`, the `activity` section's `CLOSED_PR_SCHEMA`), passing the store's contract suite (`server/src/sections/activity/test/closed-pr-suite.ts`) that the in-memory adapter passes too. Per data-model.md "History": `closed_pr.snapshot`, `closed_pr.fetched_at`. (#192)
 - [ ] T025 [US7] Close and reopen: when sync sees a tracked PR close, write `closed_pr` once with the final state fetched once and remove it from the queue; when it is reopened, remove the row and return it to the queue. No polling of closed PRs (checked against the mock request log). Proof `@AC-F02-7.3`. Blocked by F01. **Not started**. (#192)
 - [ ] T026 [P] [US7] Retention: `history.retentionDays` (Global setting, default 180, decision 11) registered through the registry, a recurring prune job, and pruning goes to the Activity log (one entry per run). Proof `@AC-F02-7.3`. **Not started**. Per data-model.md "Settings keys": `history.retentionDays`. (#192)
-- [ ] T027 [US7] Retag `e2e/shell/history.spec.ts` `@AC-F02-7.2` and `@AC-F02-7.4` (moving it to `e2e/activity/` is T038). **Partial**: delivered under `[AC-F02-7.x]` titles in #210. (#192)
+- [x] T027 [US7] Retag `e2e/shell/history.spec.ts` `@AC-F02-7.2` and `@AC-F02-7.4` (and the `7.1` and `7.3` tests beside them): the 13 tests now carry the trailing `@AC-F02-7.x` tag `check:ac` reads (moving the file to `e2e/activity/` is T038). Delivered first under `[AC-F02-7.x]` titles in #210. (#192)
 
 ---
 
