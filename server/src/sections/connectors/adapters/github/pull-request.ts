@@ -5,7 +5,7 @@ import { extractTrailers } from '../../domain/trailers.js';
 import type { GithubClient } from './client.js';
 import { isName } from './names.js';
 import {
-  CheckRunsPage, CommitList, FileList, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
+  CheckRunsPage, CommitList, FileList, GqlMergeState, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
 } from './schema.js';
 
 /**
@@ -17,11 +17,33 @@ import {
 
 const PER_PAGE = 100;
 
-export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, $number: Int!, $after: String) {
+/**
+ * GitHub's own answer to what a PR needs before it can merge (F05 T004, #52): the decision on its reviews, the merge state, whether auto-merge is on,
+ * and each check on the head commit with the platform's flag for "required for this PR". Readable by anyone who can read the repository, unlike the
+ * branch protection REST reads. `isRequired` takes the PR's own number: given another number, or none, every check reads as not required, which
+ * would look like a PR with nothing to wait for. A commit status needs the same argument.
+ */
+const CHECK_CONTEXTS = `{
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  __typename
+                  ... on CheckRun { name isRequired(pullRequestNumber: $number) }
+                  ... on StatusContext { context isRequired(pullRequestNumber: $number) }
+                }
+              }`;
+const MERGE_STATE_FIELDS = `      reviewDecision @include(if: $withState)
+      mergeStateStatus @include(if: $withState)
+      autoMergeRequest @include(if: $withState) { enabledAt }
+      commits(last: 1) @include(if: $withState) {
+        nodes { commit { oid statusCheckRollup { contexts(first: 100) ${CHECK_CONTEXTS} } } }
+      }
+`;
+
+const detailQuery = (state: boolean): string => `query PrDetail($owner: String!, $name: String!, $number: Int!, $after: String${state ? ', $withState: Boolean!' : ''}) {
   rateLimit { cost limit remaining resetAt }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      reviewThreads(first: 50, after: $after) {
+${state ? MERGE_STATE_FIELDS : ''}      reviewThreads(first: 50, after: $after) {
         totalCount
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -44,6 +66,25 @@ export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, 
       }
       timelineItems(first: 100, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
         nodes { __typename ... on HeadRefForcePushedEvent { createdAt afterCommit { oid } } }
+      }
+    }
+  }
+}`;
+
+/**
+ * The PR's threads, closing issues and force pushes, and (F05 T004) GitHub's own merge state on the first page: one query per PR. A server that
+ * does not know the merge state's fields (an older GitHub Enterprise Server) is asked again without them.
+ */
+export const PR_DETAIL_QUERY = detailQuery(true);
+export const PR_DETAIL_QUERY_BASIC = detailQuery(false);
+
+/** The checks of a PR's head commit past the first hundred, one page at a time (rare: a PR with over a hundred checks). */
+export const PR_MERGE_STATE_QUERY = `query PrMergeState($owner: String!, $name: String!, $number: Int!, $checksAfter: String) {
+  rateLimit { cost limit remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      commits(last: 1) {
+        nodes { commit { oid statusCheckRollup { contexts(first: 100, after: $checksAfter) ${CHECK_CONTEXTS} } } }
       }
     }
   }
@@ -188,6 +229,72 @@ async function readTrailers(client: GithubClient, base: string, number: number, 
   return lines;
 }
 
+
+export interface MergeState {
+  /** GitHub's decision on the reviews: absent when the branch does not require a review. */
+  reviewDecision: string | null;
+  mergeStateStatus: string;
+  autoMerge: boolean;
+  /** The head commit the answer is about. */
+  headSha: string;
+  /** Each check or status that has reported on the head commit, by name: is it required for this PR. */
+  required: Map<string, boolean>;
+  /** Every reported check was read (not cut off by paging). */
+  complete: boolean;
+  /** No check has reported on the head commit: GitHub gives no rollup (not "the rules are not known"). */
+  noChecks: boolean;
+}
+
+const MAX_CHECK_PAGES = 5;
+
+type RollupNodes = { __typename: string; name?: string | undefined; context?: string | undefined; isRequired: boolean }[];
+
+/** The merge state from the first page of the detail query, with the rest of the checks when the head commit has more than a hundred. */
+async function mergeStateOf(
+  client: GithubClient, owner: string, name: string, number: number, what: string, log: { warn(msg: string, f?: Record<string, unknown>): void },
+  pr: NonNullable<NonNullable<Static<typeof GqlPrDetail>['repository']>['pullRequest']>,
+): Promise<MergeState | undefined> {
+  if (pr.mergeStateStatus === undefined || pr.commits === undefined) return undefined;
+  const commit = pr.commits.nodes[0]?.commit;
+  if (commit === undefined) return undefined;
+  const required = new Map<string, boolean>();
+  const take = (nodes: RollupNodes): void => {
+    for (const n of nodes) {
+      const key = n.__typename === 'StatusContext' ? n.context : n.name;
+      if (key !== undefined) required.set(key, n.isRequired);
+    }
+  };
+  let rollup = commit.statusCheckRollup;
+  take(rollup?.contexts.nodes ?? []);
+  let more = rollup?.contexts.pageInfo.hasNextPage === true;
+  let after = rollup?.contexts.pageInfo.endCursor ?? null;
+  for (let page = 1; more && page < MAX_CHECK_PAGES; page++) {
+    const data = await client.graphql(PR_MERGE_STATE_QUERY, { owner, name, number, checksAfter: after }, { what });
+    const next = parseResponse(GqlMergeState, `the checks of ${what}`, data).repository?.pullRequest?.commits.nodes[0]?.commit;
+    if (next === undefined || next.oid !== commit.oid) break;
+    rollup = next.statusCheckRollup;
+    take(rollup?.contexts.nodes ?? []);
+    more = rollup?.contexts.pageInfo.hasNextPage === true;
+    after = rollup?.contexts.pageInfo.endCursor ?? null;
+  }
+  if (more) log.warn('github.checks.truncated', { pages: MAX_CHECK_PAGES });
+  return {
+    reviewDecision: pr.reviewDecision ?? null, mergeStateStatus: pr.mergeStateStatus, autoMerge: pr.autoMergeRequest !== null && pr.autoMergeRequest !== undefined,
+    headSha: commit.oid, required, complete: !more, noChecks: commit.statusCheckRollup === null,
+  };
+}
+
+/**
+ * The requirements REST read, corrected by the platform's own flags. A check GitHub says is required for this PR is, whatever the protection
+ * read could see; one it says is not, is not. A required check that has not reported has no flag: only the protection or ruleset names it.
+ */
+export function withFlags(req: Requirements, merge: MergeState | undefined, head: string): Requirements {
+  if (merge === undefined || merge.headSha !== head) return req;
+  const checks = new Set([...req.checks].filter((n) => merge.required.get(n) !== false));
+  for (const [n, isRequired] of merge.required) if (isRequired) checks.add(n);
+  return { ...req, checks };
+}
+
 export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }, trailerMemory?: TrailerMemory): Promise<PullRequestDetail> {
   const ref = parsePrKey(host, prKey);
   if (ref === undefined) throw new ConnectorFailure('not-found', `${prKey} is not a pull request of this GitHub source.`);
@@ -197,7 +304,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
 
   const pull = parseResponse(PullResponse, what, await (await client.get(`${base}/pulls/${number}`, { what })).json());
   const head = pull.head.sha;
-  const [reviews, files, issueComments, runs, statuses, requirements, graph, commitTrailers] = await Promise.all([
+  const [reviews, files, issueComments, runs, statuses, restRequirements, graph, commitTrailers] = await Promise.all([
     all(client, `${base}/pulls/${number}/reviews`, ReviewList, `the reviews of ${what}`),
     all(client, `${base}/pulls/${number}/files`, FileList, `the files of ${what}`),
     all(client, `${base}/issues/${number}/comments`, IssueCommentList, `the comments of ${what}`),
@@ -207,6 +314,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
     readGraph(client, owner, repo, number, what, log),
     readTrailers(client, base, number, head, what, trailerMemory),
   ]);
+  const requirements = withFlags(restRequirements, graph.merge, head);
 
   const votes = mapVotes(reviews, head);
   const checks = mapChecks(runs, statuses, requirements.checks, head);
@@ -359,7 +467,7 @@ function mapRevisions(head: string, createdAt: number, pushes: readonly { sha: s
   return out;
 }
 
-interface Graph { threads: Thread[]; issues: WorkItemLink[]; forcePushes: { sha: string; at: number }[] }
+interface Graph { threads: Thread[]; issues: WorkItemLink[]; forcePushes: { sha: string; at: number }[]; merge?: MergeState }
 
 /** The comments of a thread after its first 100, read page by page; a thread that fits in one page costs nothing more. */
 async function moreComments(
@@ -381,8 +489,21 @@ async function moreComments(
 async function readGraph(client: GithubClient, owner: string, name: string, number: number, what: string, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<Graph> {
   const out: Graph = { threads: [], issues: [], forcePushes: [] };
   let after: string | null = null;
+  let withState = true;
   for (let page = 0; page < MAX_THREAD_PAGES; page++) {
-    const data = await client.graphql(PR_DETAIL_QUERY, { owner, name, number, after }, { what });
+    let data: Record<string, unknown>;
+    try {
+      data = await client.graphql(withState ? PR_DETAIL_QUERY : PR_DETAIL_QUERY_BASIC, { owner, name, number, after, ...(withState ? { withState: page === 0 } : {}) }, { what });
+    } catch (e) {
+      // A server that does not know the merge state's fields refuses the whole query: ask again without them, and let the REST reads say what they can.
+      if (withState && page === 0 && e instanceof ConnectorFailure && e.code === 'unsupported') {
+        log.warn('github.mergestate.unavailable', { code: e.code });
+        withState = false;
+        page--;
+        continue;
+      }
+      throw e;
+    }
     const pr = parseResponse(GqlPrDetail, `the threads of ${what}`, data).repository?.pullRequest;
     if (pr === null || pr === undefined) throw new ConnectorFailure('not-found', `${what} was not found. It may have been deleted, renamed or moved.`);
     for (const t of pr.reviewThreads.nodes) {
@@ -406,6 +527,8 @@ async function readGraph(client: GithubClient, owner: string, name: string, numb
       });
     }
     if (page === 0) {
+      const merge = withState ? await mergeStateOf(client, owner, name, number, what, log, pr) : undefined;
+      if (merge !== undefined) out.merge = merge;
       out.issues = pr.closingIssuesReferences.nodes.map((i): WorkItemLink => ({
         ref: `${i.repository.nameWithOwner}#${i.number}`, title: i.title, state: i.state.toLowerCase(), type: 'issue', tags: (i.labels?.nodes ?? []).map((l) => l.name), ...(i.url === undefined ? {} : { url: i.url }),
       }));

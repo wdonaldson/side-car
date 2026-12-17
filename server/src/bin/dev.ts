@@ -6,6 +6,7 @@ import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
 import { connectors, engines } from '../registrations.js';
 import { createDevHistory } from '../sections/activity/index.js';
+import { createFocusService, createMemoryFocusStateStore, readFocusSettings } from '../sections/focus/index.js';
 import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, createQueue } from '../sections/ranking/index.js';
 import { createDevSources } from './dev-sources.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
@@ -36,7 +37,19 @@ const sources = await createDevSources(process.env, port);
 // "Show draft PRs" is held in memory here (off at every start); the real service keeps it as the ranking.showDrafts setting.
 let showDrafts = false;
 const drafts = { get: () => Promise.resolve(showDrafts), set: (_who: unknown, show: boolean) => { showDrafts = show; return Promise.resolve(); } };
-const app = await buildApp({ token, webRoot, queue: { queue: createQueue({ port: createFixtureQueuePort(), showDrafts: drafts.get }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+// Focus on the same fixture queue and draft switch, with the criteria of the in-memory database and its own local state in memory.
+const queuePort = createFixtureQueuePort();
+const focus = createFocusService({
+  candidates: queuePort,
+  showDrafts: drafts.get,
+  criteria: sources.criteriaParts.service,
+  engine: sources.criteriaParts.engine,
+  scopeOf: (prKey) => ({ level: 'repo', key: prKey.replace(/[#!]\d+$/, '') }),
+  state: createMemoryFocusStateStore(),
+  settings: (who) => readFocusSettings(sources.settings, who),
+  now: Date.now,
+});
+const app = await buildApp({ token, webRoot, focus: { service: focus, principal: DEV_QUEUE_PRINCIPAL }, queue: { queue: createQueue({ port: queuePort, showDrafts: drafts.get }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;
