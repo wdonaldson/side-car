@@ -27,7 +27,14 @@ const Token = Type.Object(
 );
 
 const User = Type.Object(
-  { login: Login, name: Type.Optional(Type.String()), type: Type.Optional(Type.Union([Type.Literal('User'), Type.Literal('Bot')])) },
+  {
+    login: Login,
+    name: Type.Optional(Type.String()),
+    type: Type.Optional(Type.Union([Type.Literal('User'), Type.Literal('Bot')])),
+    /** The user's primary email. `/user` shows it only when `emailPublic`; `/user/emails` (scope `user:email`) always lists it, verified. */
+    email: Type.Optional(Type.String({ pattern: '^[^@\\s]+@[^@\\s]+$' })),
+    emailPublic: Type.Optional(Type.Boolean()),
+  },
   strict,
 );
 
