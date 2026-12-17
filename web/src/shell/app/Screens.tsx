@@ -3,6 +3,7 @@ import type { ApiClient } from '@prdash/shared';
 import { Button } from '../Button.js';
 import { EmptyState, ErrorState, LoadingRows } from '../states.js';
 import { DatabaseRows, MigrationList, useVersion } from './InstallInfo.js';
+import { SourcesPanel } from '../../sections/sync/index.js';
 import { ScreenHeader } from './ScreenHeader.js';
 import { TAB_LABEL, type Place } from './routes.js';
 
@@ -68,11 +69,16 @@ export function SettingsScreen({ api, titleRef, go, back, backTo }: ScreenProps 
   return (
     <section className="app-screen">
       <ScreenHeader title={TAB_LABEL.settings} titleRef={titleRef} backTo={backTo} onBack={back} />
-      <EmptyState title="Nothing to configure yet" hint="Settings appear here as the features they configure arrive.">
+      <div className="app-about">
+        <section className="app-card app-card--wide" aria-label="Sources">
+          <SourcesPanel api={api} />
+        </section>
+      </div>
+      <div className="app-screen__actions">
         <Button onClick={() => go({ tab: 'about', params: {} })} icon="info">
           About this tool
         </Button>
-      </EmptyState>
+      </div>
       <div className="app-about">
         <section className="app-card" aria-labelledby="settings-install">
           <h2 id="settings-install">This install</h2>

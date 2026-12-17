@@ -15,7 +15,7 @@ const info: VersionResponse = {
   sources: [{ id: 'github' }, { id: 'ado' }],
   engines: [{ id: 'claude-cli' }],
 };
-const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version }) as ApiClient;
+const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version, sources: () => Promise.resolve({ sources: [] }) }) as unknown as ApiClient;
 
 const startAt = (hash: string) => window.history.replaceState(null, '', `/${hash}`);
 const setWidth = (w: number) => {
