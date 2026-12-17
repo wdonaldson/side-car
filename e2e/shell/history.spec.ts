@@ -35,7 +35,7 @@ const fits = (page: Page) => expect(() => noSidewaysScroll(page)).toPass({ timeo
 const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name);
 
 test.describe('History: the list, filters and search', () => {
-  test('[AC-F02-7.2] closed PRs I took part in, newest first, on both platforms, with what I did', async ({ page }, testInfo) => {
+  test('closed PRs I took part in, newest first, on both platforms, with what I did @AC-F02-7.2', async ({ page }, testInfo) => {
     await open(page);
     await expect(cards(page)).toHaveCount(SHOWN);
     await expect(page.getByRole('status').filter({ hasText: 'closed PRs' })).toHaveText(`${SHOWN} closed PRs`);
@@ -53,7 +53,7 @@ test.describe('History: the list, filters and search', () => {
     await shot(page, testInfo, 'history-list');
   });
 
-  test('[AC-F02-7.2] filters by outcome, source, repo and date; they combine and clear', async ({ page }) => {
+  test('filters by outcome, source, repo and date; they combine and clear @AC-F02-7.2', async ({ page }) => {
     await open(page);
     await filter(page, 'Outcome').selectOption('merged');
     await expect(cards(page)).toHaveCount(6);
@@ -126,7 +126,7 @@ test.describe('History: the list, filters and search', () => {
     }
   });
 
-  test('[AC-F02-7.2] searches titles, and a search with no match says so and offers a way out', async ({ page }) => {
+  test('searches titles, and a search with no match says so and offers a way out @AC-F02-7.2', async ({ page }) => {
     await open(page);
     await page.getByRole('searchbox', { name: 'Search titles' }).fill('logging library');
     await expect(cards(page)).toHaveCount(1);
@@ -139,7 +139,7 @@ test.describe('History: the list, filters and search', () => {
     await expect(cards(page)).toHaveCount(SHOWN);
   });
 
-  test('[AC-F02-7.2] a reload and a copied link open the same filtered History', async ({ page }) => {
+  test('a reload and a copied link open the same filtered History @AC-F02-7.2', async ({ page }) => {
     await open(page, '#tab=history&source=ado&outcome=closed');
     await expect(cards(page)).toHaveCount(2);
     await expect(filter(page, 'Source')).toHaveValue('ado');
@@ -148,7 +148,7 @@ test.describe('History: the list, filters and search', () => {
     await expect(filter(page, 'Outcome')).toHaveValue('closed');
   });
 
-  test('[AC-F02-7.1] an empty History says it fills as I work on PRs', async ({ page }, testInfo) => {
+  test('an empty History says it fills as I work on PRs', async ({ page }, testInfo) => {
     await page.route('**/api/v1/history?*', (route) => route.fulfill({ json: { entries: [], total: 0, repos: [], all: 0 } }));
     await open(page);
     await expect(page.getByText('History is empty so far')).toBeVisible();
@@ -157,7 +157,7 @@ test.describe('History: the list, filters and search', () => {
     await shot(page, testInfo, 'history-empty');
   });
 
-  test('[AC-F02-7.2] a failed load says so, changes nothing, and tries again', async ({ page }) => {
+  test('a failed load says so, changes nothing, and tries again', async ({ page }) => {
     let calls = 0;
     await page.route('**/api/v1/history?*', (route) => (++calls === 1 ? route.fulfill({ status: 500, json: { error: 'internal', message: 'The service had a problem.' } }) : route.continue()));
     await open(page);
@@ -168,7 +168,7 @@ test.describe('History: the list, filters and search', () => {
 });
 
 test.describe('History: a closed PR, read-only', () => {
-  test('[AC-F02-7.2] opens the PR as it was: what I did, my comments and votes, and the AI findings', async ({ page }, testInfo) => {
+  test('opens the PR as it was: what I did, my comments and votes, and the AI findings @AC-F02-7.2', async ({ page }, testInfo) => {
     await open(page);
     await cards(page).first().click();
     const detail = page.getByRole('article');
@@ -188,7 +188,7 @@ test.describe('History: a closed PR, read-only', () => {
     await shot(page, testInfo, 'history-detail');
   });
 
-  test('[AC-F02-7.2] the AI state is always shown: findings, none, not run, skipped with the reason', async ({ page }) => {
+  test('the AI state is always shown: findings, none, not run, skipped with the reason @AC-F02-7.2', async ({ page }) => {
     await open(page);
     const detail = page.getByRole('article');
     const expectations: [string, string][] = [
@@ -204,7 +204,7 @@ test.describe('History: a closed PR, read-only', () => {
     }
   });
 
-  test('[AC-F02-7.4] the detail follows the layout: beside the list on a desktop, over it on a tablet, a page on a phone', async ({ page }) => {
+  test('the detail follows the layout: beside the list on a desktop, over it on a tablet, a page on a phone @AC-F02-7.4', async ({ page }) => {
     await open(page);
     const mode = modeOf(page);
     const title = 'Replace the hand-rolled date parser';
@@ -227,7 +227,7 @@ test.describe('History: a closed PR, read-only', () => {
     await fits(page);
   });
 
-  test('[AC-F02-7.4] on a phone, browser Back from a closed PR returns to the list with its filters', async ({ page }) => {
+  test('on a phone, browser Back from a closed PR returns to the list with its filters', async ({ page }) => {
     test.skip(modeOf(page) !== 'narrow', 'a phone-only flow');
     await open(page, '#tab=history&outcome=closed');
     await expect(cards(page)).toHaveCount(4);
@@ -239,7 +239,7 @@ test.describe('History: a closed PR, read-only', () => {
     expect(await here(page)).toBe('#tab=history&outcome=closed');
   });
 
-  test('[AC-F02-7.3] a PR that left History (reopened or past retention) says so instead of failing', async ({ page }) => {
+  test('a PR that left History (reopened or past retention) says so instead of failing', async ({ page }) => {
     await page.goto(`/?token=${token}#tab=history&sel=gh%3Agone%2F1%231`);
     await expect(page.getByText('This PR is no longer in History')).toBeVisible();
     await expect(page.getByText('reopened on the platform')).toBeVisible();
@@ -247,7 +247,7 @@ test.describe('History: a closed PR, read-only', () => {
 });
 
 test.describe('History: every screen, every device', () => {
-  test('[AC-F02-7.4] the list and the detail fit this width and pass the accessibility checks in both themes', async ({ page }, testInfo) => {
+  test('the list and the detail fit this width and pass the accessibility checks in both themes @AC-F02-7.4', async ({ page }, testInfo) => {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page);
@@ -262,7 +262,7 @@ test.describe('History: every screen, every device', () => {
     }
   });
 
-  test('[AC-F02-7.4] touch targets of the filters and the cards are at least 44 px', async ({ page }) => {
+  test('touch targets of the filters and the cards are at least 44 px @AC-F02-7.4', async ({ page }) => {
     await open(page);
     for (const name of ['Outcome', 'Source', 'Repo', 'Closed']) expect((await filter(page, name).boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect((await page.getByRole('searchbox', { name: 'Search titles' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
