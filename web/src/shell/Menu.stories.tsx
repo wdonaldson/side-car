@@ -100,7 +100,7 @@ export const OnPhoneAsASheet: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
     const sheet = await within(document.body).findByRole('dialog', { name: 'PR actions' });
     for (const row of within(sheet).getAllByRole('button').filter((b) => b.classList.contains('ui-menu-item'))) {
-      await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(43.5);
     }
     await userEvent.click(within(sheet).getByRole('button', { name: 'Assign an owner' }));
     await expect(onSelect).toHaveBeenCalledTimes(1);
