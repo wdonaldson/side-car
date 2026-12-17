@@ -56,7 +56,7 @@ describe('what the release holds', () => {
 
   it('packs the built web, the compiled server, the PM2 file and the licence, and no source, tests or node_modules', () => {
     const files = built.files;
-    expect(files).toEqual(expect.arrayContaining(['package.json', 'LICENSE', 'sections.json', 'ecosystem.config.cjs', 'web/dist/index.html', 'web/dist/assets/app.js', 'server/src/bin/prdash.js', 'server/src/bin/service.js', 'server/src/bin/worker.js']));
+    expect(files).toEqual(expect.arrayContaining(['package.json', 'LICENSE', 'sections.json', 'packs/builtin.json', 'ecosystem.config.cjs', 'web/dist/index.html', 'web/dist/assets/app.js', 'server/src/bin/prdash.js', 'server/src/bin/service.js', 'server/src/bin/worker.js']));
     expect(files.filter((f) => /\.tsx?$/.test(f) || f.includes('node_modules') || f.includes('/test/'))).toEqual([]);
   });
 

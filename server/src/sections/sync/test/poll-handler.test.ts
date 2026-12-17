@@ -1,5 +1,6 @@
 import type { JobRecord, Lease } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
+import { CredentialUnavailable } from '../../credentials/index.js';
 import { JobWaitError } from '../../storage/index.js';
 import { CycleError, type Cycle, type CycleResult } from '../app/cycle.js';
 import { createPollHandler, parsePollPayload, POLL_KIND, type PollPayload } from '../app/poll-handler.js';
@@ -62,6 +63,15 @@ describe('the poll job', () => {
     const again: Seen = { completed: [], deferred: [] };
     await handlerFor(() => Promise.resolve(soon)).handle(lease({ sourceId: SRC }, again), new AbortController().signal);
     expect(again.deferred[0]?.notBefore).toBe(T0 + INTERVAL);
+  });
+
+  it('waits for a credential that cannot be read, and says which and why', async () => {
+    const seen: Seen = { completed: [], deferred: [] };
+    const thrown = handlerFor(() => Promise.reject(new CredentialUnavailable('missing', 'Contoso token file')));
+    await expect(thrown.handle(lease({ sourceId: SRC }, seen), new AbortController().signal)).rejects.toMatchObject({ reason: 'credential', message: 'The credential "Contoso token file" is unavailable: the file is missing.' });
+    const reported = handlerFor(() => Promise.resolve({ state: 'failed', cycleId: 'C1', prsChanged: 0, events: 0, apiCalls: 0, reason: 'The credential "Contoso token file" is unavailable: the file is missing.', waitFor: 'credential' } as CycleResult));
+    await expect(reported.handle(lease({ sourceId: SRC }, seen), new AbortController().signal)).rejects.toMatchObject({ reason: 'credential', message: expect.stringContaining('the file is missing') });
+    expect(seen).toEqual({ completed: [], deferred: [] });
   });
 
   it('waits for a credential when there is none, and when the platform refuses the one it has', async () => {

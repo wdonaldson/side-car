@@ -4,6 +4,7 @@ import type {
   SyncStateStore, SyncTrigger, TxHandles, UnitOfWork, Ulid,
 } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
+import { isCredentialUnavailable } from '../../credentials/index.js';
 import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index.js';
 import { SYNC_DEFAULTS } from '../domain/settings.js';
 import { UNREACHABLE_REASON } from '../domain/status.js';
@@ -120,7 +121,7 @@ export function createCycle(deps: CycleDeps): Cycle {
   async function readsFor(source: SourceRow, ref: SourceRef): Promise<ConnectorReads> {
     const connector = deps.connectors.list().find((c) => c.platform === source.platform);
     if (connector === undefined) throw new CycleError('no-connector', `No connector is registered for ${source.platform}.`);
-    const tokens = deps.credentials.tokenSource(ref);
+    const tokens = await deps.credentials.tokenSource(ref);
     if (tokens === undefined) throw new CycleError('no-credential', `No credential is set up for ${source.displayName}.`);
     return connector.create(ref, tokens).reads;
   }
@@ -292,6 +293,8 @@ export function createCycle(deps: CycleDeps): Cycle {
 
   /** Why a cycle stopped: a limit waits for its reset, a rejected credential waits for a new one, anything else is a failed cycle the next tick retries. */
   function stopFor(e: unknown, what: string): { state: 'partial' | 'failed'; reason: string; resumeAt?: number; waitFor?: 'credential' } {
+    // A credential that cannot be read (its file is gone, the keychain says no, the CLI is signed out) waits for the user; its message names the credential and never a value.
+    if (isCredentialUnavailable(e)) return { state: 'failed', reason: e.message, waitFor: 'credential' };
     switch (codeOf(e)) {
       case 'rate-limited': return { state: 'partial', reason: 'rate-limited', resumeAt: retryAtOf(e) ?? now() + 60_000 };
       case 'unauthorized': return { state: 'failed', reason: 'credential rejected', waitFor: 'credential' };

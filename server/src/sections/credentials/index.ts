@@ -17,3 +17,10 @@ export { credentialHandlers, credentialView, statusView } from './api/handlers.j
 export type { CredentialHandlerDeps } from './api/handlers.js';
 export { CredentialUnavailable, isCredentialUnavailable } from './domain/errors.js';
 export type { UnavailableReason } from './domain/errors.js';
+export { createSourceCredentials } from './app/source-credentials.js';
+export type { SourceTokenSources } from './app/source-credentials.js';
+export { credentialWait } from './app/wait.js';
+export { createFakeKeychain, createKeychain } from './adapters/keychain.js';
+export type { KeychainPort } from './adapters/keychain.js';
+export { createRunTool } from './adapters/run-tool.js';
+export type { RunTool } from './adapters/run-tool.js';

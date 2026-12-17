@@ -19,8 +19,11 @@ export class SourceError extends Error {
 
 /** The credential a source reads with. The binding of a credential to a source belongs to `credentials` (F12); this is the one question sync asks it. */
 export interface SourceCredentials {
-  /** The token source for a source, or undefined when no credential is set up for it. `credentialRef` is what the user picked in the add flow; it is a reference, never a token. */
-  tokenSource(src: SourceRef, credentialRef?: string): TokenSource | undefined;
+  /**
+   * The token source for a source, or undefined when no credential is set up for it. `credentialRef` is what the user picked in the
+   * add flow; it is a reference, never a token. It may answer later: looking up a reference reads the database.
+   */
+  tokenSource(src: SourceRef, credentialRef?: string): TokenSource | undefined | Promise<TokenSource | undefined>;
 }
 
 export interface SourcesDeps {
@@ -111,7 +114,7 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
   async function read(platform: string, src: SourceRef, credentialRef: string | undefined): Promise<{ identity: IdentityDto; nodes: ScopeNodeDto[] }> {
     const connector = deps.connectors.list().find((c) => c.platform === platform);
     if (connector === undefined) throw new SourceError('no-connector', `No connector for ${platform} is installed.`);
-    const tokens = deps.credentials.tokenSource(src, credentialRef);
+    const tokens = await deps.credentials.tokenSource(src, credentialRef);
     if (tokens === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
     try {
       const { reads } = connector.create(src, tokens);
