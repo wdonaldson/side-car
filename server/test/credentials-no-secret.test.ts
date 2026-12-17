@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { TOKEN_PATTERNS, createLoggerFactory } from '@prdash/core';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
@@ -8,6 +9,8 @@ import { loadScenario } from '@prdash/mock-shared';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mountRoutes } from '../src/api.js';
+import { writeDiagnostics } from '../src/diag.js';
+import { createRegistrations } from '../src/registrations.js';
 import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
 import {
   createCredentialsService, createFakeKeychain, createRunTool, createSourceCredentials, credentialHandlers, createKeychain, installAskpass, type CredentialsService,
@@ -16,6 +19,7 @@ import {
   MIGRATIONS, createSqliteCredentialStore, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork,
   openStorage, registerStorageRepositories,
 } from '../src/sections/storage/index.js';
+import { logsDir } from '../src/sections/service/data-dir.js';
 import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, sourceHandlers } from '../src/sections/sync/index.js';
 
 // F12 T015 (AC-F12-1.3, SC-F12-1): a canary. A recognisable fake token, token-shaped so the scanner knows it, is seeded into each
@@ -23,8 +27,10 @@ import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPl
 // and sources route called. The database file bytes, every log line, every response and every file the app wrote are scanned for
 // the canary (as it is and base64-encoded, as a Basic header would carry it) and for anything that matches `TOKEN_PATTERNS`. A
 // second assertion proves the mock saw the canary on an authenticated request, so the scan cannot pass by never using it.
-// Test (T016) is exercised through its route, `POST /sources/test`, the route that handles the token most directly. Not yet here, because
-// it does not exist yet: an export; it adds its call to `exercise`.
+// Test (T016) is exercised through its route, `POST /sources/test`, the route that handles the token most directly. The export is the
+// diagnostics bundle (`prdash diag`, F13): it is built from the data folder after the run, and its files and archive are scanned too.
+// Kinds: the three of v0.1 that name a place for the token (a file, a keychain item, a command-line login). `env` is out of v0.1
+// (the owner's decision, spec.md), the GitHub App is deferred (T011), and the git kinds keep a key, not a token.
 
 const T0 = Date.UTC(2026, 2, 2, 10);
 /**
@@ -205,8 +211,16 @@ async function exercise(c: Case): Promise<{ artifacts: Artifacts; canary: string
   await call('POST', '/credentials/remove', { id: spare?.id ?? 'none' });
   await call('POST', '/credentials/remove', { id: 'none' });
 
+  // The export: the log the app wrote goes where `prdash diag` reads it, and the bundle is built from the data folder. A token-shaped
+  // value in it would abort the build, so a bundle that exists is already scanned once by the app; it is scanned again here.
+  mkdirSync(logsDir(dataDir), { recursive: true });
+  writeFileSync(join(logsDir(dataDir), 'prdash-service.2026-03-02.1.log'), `${written.join('\n')}\n`);
   db.pragma('wal_checkpoint(TRUNCATE)');
-  const artifacts: Artifacts = { ...filesUnder(dataDir), responses: responses.join('\n'), logs: written.join('\n') };
+  const { settingKeys } = await createRegistrations({});
+  const bundle = await writeDiagnostics({ dataDir, repoRoot: tmp(), outDir: tmp(), now: T0, homeDir: home, settingKeys, appVersion: '0.0.1', includeNames: true });
+  const exported: Artifacts = { 'export archive': gunzipSync(readFileSync(bundle.archive)).toString('latin1') };
+  for (const file of bundle.files) exported[`export ${file}`] = readFileSync(join(bundle.dir, file), 'utf8');
+  const artifacts: Artifacts = { ...filesUnder(dataDir), ...exported, responses: responses.join('\n'), logs: written.join('\n') };
   return { artifacts, canary, mock, ok: result.state === 'ok' };
 }
 
@@ -215,6 +229,7 @@ const CASES: Case[] = [
   { label: 'keychain item', platform: 'github', kind: 'keychain' },
   { label: 'gh login', platform: 'github', kind: 'cli-login' },
   { label: 'token file on Azure DevOps', platform: 'ado', kind: 'file' },
+  { label: 'keychain item on Azure DevOps', platform: 'ado', kind: 'keychain' },
 ];
 
 describe('the canary never leaves the credential it is kept in @AC-F12-1.3', () => {
@@ -235,6 +250,8 @@ describe('the canary never leaves the credential it is kept in @AC-F12-1.3', () 
     expect(artifacts['responses']).toContain('/credentials');
     expect(artifacts['logs']).toContain('credential.created');
     expect(artifacts['file review-queue.db']?.length).toBeGreaterThan(10_000);
+    expect(Object.keys(artifacts)).toEqual(expect.arrayContaining(['export archive', 'export logs/app.log', 'export settings.json', 'export versions.json']));
+    expect(artifacts['export logs/app.log']).toContain('credential.created');
 
     expect(scanArtifacts(artifacts, [canary, PASTED])).toEqual([]);
   });

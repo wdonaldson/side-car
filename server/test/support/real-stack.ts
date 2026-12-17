@@ -8,6 +8,7 @@ import { createMockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { TOKEN_COOKIE, createApiClient } from '@prdash/shared';
 import { createRegistrations } from '../../src/registrations.js';
+import type { Engine } from '../../src/sections/criteria/index.js';
 import { createGithubConnector } from '../../src/sections/connectors/index.js';
 import { startService, startWorker } from '../../src/sections/service/process.js';
 import { MIGRATIONS, openStorage } from '../../src/sections/storage/index.js';
@@ -24,19 +25,25 @@ import { workerCompose } from '../../src/worker-handlers.js';
 export const MOCK_TOKEN = 'mock-token-priya';
 
 export interface RealStack {
+  /** The criteria engine the service composed (fact providers included): what T015's views will read. */
+  engine: Engine;
+  /** The queue read through the API, for a test that needs a PR's key. */
+  api: ReturnType<typeof createApiClient>;
+  /** Replaces the source's credential in the running service, through the app's own routes: the old reference is removed and a new one points at a file holding `token`. */
+  replaceCredential(token: string): Promise<void>;
   /** The service's address with the launch token, as `prdash open` would open it. */
   url: string;
   stop(): Promise<void>;
 }
 
-export async function startRealStack(opts: { launchToken: string; now?: number }): Promise<RealStack> {
+export async function startRealStack(opts: { launchToken: string; now?: number; scenario?: string }): Promise<RealStack> {
   const now = opts.now ?? Date.parse('2026-03-07T15:00:00Z');
   const dir = mkdtempSync(join(tmpdir(), 'prdash-real-stack-'));
   const closers: (() => Promise<unknown>)[] = [];
   try {
     const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => now });
     migrated.db.close();
-    const mock = await createMockGithub({ scenario: JSON.parse(JSON.stringify(loadScenario('default'))), logDestination: memoryDestination() });
+    const mock = await createMockGithub({ scenario: JSON.parse(JSON.stringify(loadScenario(opts.scenario ?? 'default'))), logDestination: memoryDestination() });
     closers.push(() => mock.close());
     const mockUrl = await mock.listen(0);
     const tokenFile = join(dir, 'contoso.token');
@@ -51,9 +58,15 @@ export async function startRealStack(opts: { launchToken: string; now?: number }
       compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, now: () => now }),
     });
     closers.push(() => worker.stop({ graceMs: 0 }));
+    let engine: Engine | undefined;
+    const compose = serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => now });
     const service = await startService({
       dataDir: dir, token: opts.launchToken, port: 0, webRoot: fileURLToPath(new URL('../../../web/dist', import.meta.url)), now: () => now, appVersion: '0.0.1', logs,
-      compose: serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => now }),
+      compose: (ctx) => {
+        const parts = compose(ctx);
+        engine = parts.engine;
+        return parts;
+      },
     });
     closers.push(() => service.stop());
 
@@ -69,7 +82,20 @@ export async function startRealStack(opts: { launchToken: string; now?: number }
       await worker.poll();
       await worker.idle();
     }
+    if (engine === undefined) throw new Error('the service composed no criteria engine');
+    let serial = 0;
+    const replaceCredential = async (token: string): Promise<void> => {
+      const listed = (await (await fetch(`${base}/api/v1/credentials`, { headers: { cookie } })).json()) as { credentials: { id: string }[] };
+      for (const c of listed.credentials) if ((await post('/credentials/remove', { id: c.id })).status !== 200) throw new Error('the credential was not removed');
+      serial += 1;
+      const file = join(dir, `replacement-${String(serial)}.token`);
+      writeFileSync(file, `${token}\n`, { mode: 0o600 });
+      if ((await post('/credentials', { name: `Replacement ${String(serial)}`, scopeRef: sourceId, purpose: 'api', kind: 'file', locator: file })).status !== 200) throw new Error('the replacement credential was refused');
+    };
     return {
+      engine,
+      api,
+      replaceCredential,
       url: service.url,
       async stop() {
         while (closers.length > 0) await closers.pop()?.();

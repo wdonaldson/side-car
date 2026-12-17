@@ -96,10 +96,4 @@ The request deltas are the whole account's allowance, read with `gh api rate_lim
 
 ## Azure DevOps (not run: no account has been approved yet)
 
-Written steps for when one is. Services first, then Server; both read-only with a personal access token that has only "Code (Read)" and "Identity (Read)" scopes, kept as a credential reference (`file` or `cli-login az`), never typed.
-
-1. Setup as above with `platform: ado`, `edition: ado-services` and the organisation URL (or `ado-server` and the collection URL). Exclude all projects and repositories but one.
-2. A steady poll: Sync now twice, five minutes apart, with nothing changed. Expect the second to cost roughly the lists and searches of the repository, not a thread read for each pull request (T053; the bound is 8 requests a repository plus the pull requests whose turn it is).
-3. A comment on a pull request that did not otherwise move: expect it in the cache within 15 minutes plus one poll interval (20 minutes at the default); a push, a vote, a label or a title change at the next poll.
-4. Votes and iterations: the time shown for a vote stays a documented lower bound.
-5. The proxy and `PRDASH_CA_BUNDLE` for a server behind a private authority.
+The written steps, the PAT scopes, the test data and the table are in [ado-live-check.md](ado-live-check.md).
