@@ -13,7 +13,7 @@
 
 - The primitives move, with their stories and unit tests and no behaviour change, to **`web/src/ui`**, a web section owned by F00 (the component library, #148). Its public surface is `web/src/ui/index.ts`.
 - `ui` imports nothing from the shell, the theme or any section. It takes colours, spacing and type from the theme's CSS custom properties only; the tokens stay in `web/src/theme` (F16).
-- Sections and the shell import `ui` through its `index.ts`. A section may list `ui` in `dependsOn` only if it has a web folder; the sections that will have screens do: `ranking`, `focus`, `review`, `conversations` and `shell`.
+- Sections and the shell import `ui` through its `index.ts`. A section may list `ui` in `dependsOn` only if it has a web folder; the sections that will have screens do: `activity` (History, F02 T038), `ranking`, `focus`, `review`, `conversations` and `shell`.
 - `scripts/check-sections.ts` allows that one edge (a section with a web folder depending on the web library `ui`). `scripts/gen-depcruise.ts` gains `server-never-imports-web`, so listing `ui` in a section's `dependsOn` never lets its server code import web code.
 - The frame (`AppFrame`, `Shell`, the places, the keyboard model, the Esc ladder, `useDraft`, `Toast`) and the dev harness stay in `shell`.
 

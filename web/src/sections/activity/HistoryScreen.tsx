@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
-import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse } from '@prdash/shared';
-import { Button } from '../../ui/index.js';
-import { CardList } from '../../ui/index.js';
-import { EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
-import { useLayoutMode } from '../../ui/index.js';
-import { SplitView } from '../../ui/index.js';
-import { Tag } from '../../ui/index.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
+import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
 import { ago, formatDay, safeHref, SOURCE_NAME, stateName } from './format.js';
 import { closedRange } from './history-range.js';
-import type { Place } from './routes.js';
+import './history.css';
 
 
 /**
@@ -24,7 +19,7 @@ interface Filters {
   to: string;
   q: string;
 }
-const readFilters = (p: Place): Filters => ({ outcome: p.params['outcome'] ?? '', source: p.params['source'] ?? '', repo: p.params['repo'] ?? '', days: p.params['days'] ?? '', from: p.params['from'] ?? '', to: p.params['to'] ?? '', q: p.params['q'] ?? '' });
+const readFilters = (p: ScreenPlace): Filters => ({ outcome: p.params['outcome'] ?? '', source: p.params['source'] ?? '', repo: p.params['repo'] ?? '', days: p.params['days'] ?? '', from: p.params['from'] ?? '', to: p.params['to'] ?? '', q: p.params['q'] ?? '' });
 const isActive = (f: Filters): boolean => Object.values(f).some((v) => v !== '');
 
 function toQuery(f: Filters, now: number): HistoryQuery {
@@ -61,21 +56,12 @@ function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]): [Load<T>,
 
 const NOTHING: HistoryResponse = { entries: [], total: 0, repos: [], all: 0 };
 
-export interface HistoryScreenProps {
-  api: ApiClient;
-  place: Place;
-  go: (place: Place, options?: { replace?: boolean }) => void;
-  back: () => void;
-  backTo: string | null;
-  titleRef: Ref<HTMLHeadingElement>;
-}
-
 /**
  * History (F02 US7): closed PRs the user took part in through the app. A list with filters (outcome, source, repo, date,
  * title search) in the middle pane and the chosen PR, read-only, in the right pane: side by side on a desktop, a drawer
  * on a tablet, a page of its own on a phone. The data is read from `GET /history`; History never touches a platform.
  */
-export function HistoryScreen({ api, place, go, back, backTo, titleRef }: HistoryScreenProps) {
+export function HistoryScreen({ api, place, go, replace, back, backTo }: ScreenProps) {
   const mode = useLayoutMode();
   const filters = readFilters(place);
   const sel = place.params['sel'] ?? '';
@@ -93,17 +79,17 @@ export function HistoryScreen({ api, place, go, back, backTo, titleRef }: Histor
   const repos = lastRepos.current;
 
   const withParams = useCallback(
-    (next: Partial<Filters> & { sel?: string }): Place => {
+    (next: Partial<Filters> & { sel?: string }): ScreenPlace => {
       const merged = { ...filters, sel, ...next };
       return { tab: 'history', params: Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== '')) };
     },
     [key, sel],
   );
   // A preset and a custom range are one choice: picking a preset drops the dates, picking the range starts it empty.
-  const setFilter = (name: keyof Filters, value: string) => go(withParams({ [name]: value, ...(name === 'days' && value !== 'range' ? { from: '', to: '' } : {}), sel: '' }), { replace: true });
-  const clear = () => go({ tab: 'history', params: {} }, { replace: true });
-  const open = (prKey: string) => go(withParams({ sel: prKey }), { replace: mode !== 'narrow' });
-  const closeDetail = () => (backTo === 'History' ? back() : go(withParams({ sel: '' }), { replace: true }));
+  const setFilter = (name: keyof Filters, value: string) => replace(withParams({ [name]: value, ...(name === 'days' && value !== 'range' ? { from: '', to: '' } : {}), sel: '' }));
+  const clear = () => replace({ tab: 'history', params: {} });
+  const open = (prKey: string) => (mode === 'narrow' ? go(withParams({ sel: prKey })) : replace(withParams({ sel: prKey })));
+  const closeDetail = () => (backTo === 'History' && back !== undefined ? back() : replace(withParams({ sel: '' })));
 
   const [text, setText] = useState(filters.q);
   useEffect(() => setText(filters.q), [filters.q]);
@@ -115,11 +101,6 @@ export function HistoryScreen({ api, place, go, back, backTo, titleRef }: Histor
 
   const middle = (
     <div className="app-history">
-      <div className="app-screen__head">
-        <h1 className="app-screen__title" tabIndex={-1} ref={titleRef}>
-          History
-        </h1>
-      </div>
       <form
         className="app-filters"
         role="search"
