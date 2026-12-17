@@ -7,12 +7,12 @@ import { createMockEngine } from '@prdash/mock-engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
-import { ACTIVITY_RETENTION_KEY, createActivity } from '../src/sections/activity/index.js';
+import { ACTIVITY_RETENTION_KEY, HISTORY_RETENTION_KEY, createActivity } from '../src/sections/activity/index.js';
 import { CAP_SETTING_KEYS, BREAKER_FAILURES_KEY } from '../src/sections/agent-runner/index.js';
 import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/sections/settings/index.js';
 import { SYNC_KEYS } from '../src/sections/sync/index.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
-import { MIGRATIONS, createSqliteActivityStore, createSqliteEventLog, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
+import { MIGRATIONS, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
 import { createFakeEnvironment } from '../src/sections/service/environment.js';
 import { SERVICE_KEYS } from '../src/sections/service/settings.js';
 import { workerCompose } from '../src/worker-handlers.js';
@@ -187,6 +187,36 @@ describe('the daily Activity prune (AC-F13-4.4)', () => {
     expect(left.filter((id) => !/^[0-9A-Z]{26}$/.test(id)).sort()).toEqual(['new-sync', 'old-post']); // and the pause entry the test itself caused
     expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
     expect((await r.worker.queue.list({ kind: 'activity.prune' }))).toHaveLength(1);
+  });
+});
+
+describe('the daily History prune (F02 T026, AC-F02-7.3)', () => {
+  it('is one recurring job that survives while paused, removes closed PRs past the retention setting (180 days by default), writes one Activity entry per run, and re-arms itself', async () => {
+    const r = await rig(WED_10_ET);
+    const [job] = await r.worker.queue.list({ kind: 'history.prune' });
+    expect(job).toMatchObject({ state: 'queued', notBefore: WED_10_ET + DAY });
+
+    await r.settings.set(HISTORY_RETENTION_KEY, GLOBAL, 90, r.principal); // the default is 180 days
+    const closed = createSqliteClosedPrStore(r.db);
+    const owner = r.principal.id as string;
+    const pr = (prKey: string, ageDays: number) => ({
+      ownerId: owner, prKey, platform: 'github' as const, repo: 'acme/api', number: 1, title: prKey, author: 'Riley Quinn', finalState: 'merged' as const,
+      closedAt: WED_10_ET - ageDays * DAY, url: 'https://github.com/acme/api/pull/1', fetchedAt: WED_10_ET - ageDays * DAY,
+      snapshot: { comments: [], votes: [], ai: { state: 'not-run' as const }, findings: [] },
+    });
+    for (const x of [pr('old', 120), pr('older', 400), pr('new', 10)]) await closed.put(x);
+
+    const { setPaused } = await import('../src/sections/service/pause.js');
+    setPaused(r.dir, true);
+    r.clock.now = WED_10_ET + DAY;
+    await r.settle();
+    expect((await closed.list(owner)).map((x) => x.prKey)).toEqual(['new']);
+    const entries = await createSqliteActivityStore(r.db).query({ ownerId: owner, kinds: ['system'], limit: 50 });
+    const pruned = entries.filter((e) => e.data.includes('history-pruned'));
+    expect(pruned).toHaveLength(1);
+    expect(pruned[0]?.summary).toMatch(/removed 2 closed PRs closed more than 90 days ago/);
+    expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
+    expect(await r.worker.queue.list({ kind: 'history.prune' })).toHaveLength(1);
   });
 });
 

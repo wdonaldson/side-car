@@ -1,14 +1,14 @@
-import { Button, IconButton } from '../Button.js';
-import { Icon, ICON_NAMES } from '../Icon.js';
-import { Menu } from '../Menu.js';
-import { Popover } from '../Popover.js';
-import { ErrorState } from '../states.js';
-import { Toggle } from '../Toggle.js';
+import { Button, IconButton } from '../../ui/index.js';
+import { Icon, ICON_NAMES } from '../../ui/index.js';
+import { Menu } from '../../ui/index.js';
+import { Popover } from '../../ui/index.js';
+import { ErrorState } from '../../ui/index.js';
+import { Toggle } from '../../ui/index.js';
 import { ScreenHeader } from '../app/ScreenHeader.js';
 import '../app/app.css';
 import { useState } from 'react';
-import { Tag } from '../Tag.js';
-import { Tooltip } from '../Tooltip.js';
+import { Tag } from '../../ui/index.js';
+import { Tooltip } from '../../ui/index.js';
 import './sample.css';
 
 function Switches() {

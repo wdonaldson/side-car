@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AppFrame } from './AppFrame.js';
 import { QueueScreen } from './sample/QueueScreen.js';
 import { LONG_PRS, MANY_PRS, RTL_PRS, SampleTopBar } from './sample/sample.js';
-import { SplitView } from './SplitView.js';
+import { SplitView } from '../ui/index.js';
 
 // Stories keep widths for the visit only (storage null) so one story never sets another's panes.
 const meta = {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { AppFrame } from './AppFrame.js';
-import { EmptyState } from './states.js';
+import { EmptyState } from '../ui/index.js';
 import { Panel, SampleTopBar } from './sample/sample.js';
 
 const meta = {
