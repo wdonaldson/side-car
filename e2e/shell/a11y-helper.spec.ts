@@ -32,9 +32,11 @@ test.describe('the accessibility helper', () => {
     expect((await axeViolations(page)).length).toBeGreaterThan(0);
   });
 
+  // WebKit, like Safari, does not Tab to a bare <button>. The app gives its controls a managed tab order (F18 T031); these
+  // fixtures say `tabindex="0"` on the controls Tab is meant to reach, so the helper is tested on what it judges, not on the browser's default.
   test('says which control Tab never reaches, and which one only a mouse can use', async ({ page }) => {
     await page.setContent(`<html lang="en"><head><title>t</title></head><body><main>
-      <button id="ok">Fine</button>
+      <button id="ok" tabindex="0">Fine</button>
       <div id="fake" style="cursor:pointer" role="presentation">Click me, mouse only</div>
       <button id="hidden-from-tab" tabindex="-1">Reach me another way</button>
     </main></body></html>`);
@@ -44,7 +46,7 @@ test.describe('the accessibility helper', () => {
 
   test('finds a control that Tab skips because a script hands focus away, and says it is trapped', async ({ page }) => {
     await page.setContent(`<html lang="en"><head><title>t</title></head><body><main>
-      <button id="a">First</button><button id="b">Second</button><button id="c">Third</button>
+      <button id="a" tabindex="0">First</button><button id="b" tabindex="0">Second</button><button id="c" tabindex="0">Third</button>
     </main><script>document.getElementById('b').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); } });</script></body></html>`);
     const problems = await keyboardProblems(page);
     expect(problems.join('\n')).toMatch(/Tab is trapped on button#b "Second"/);
