@@ -184,6 +184,23 @@ describe('waiting on me, from the cache (T022)', () => {
   });
 });
 
+describe('a PR whose platform gives no line counts (#651)', () => {
+  it('has an unknown size, with its file count, and a PR with counts on one file only is unknown too, never a partial sum', async () => {
+    const file = (path: string, counts?: { additions: number; deletions: number }) => ({ path, status: 'modified' as const, revisionId: sha('a'), ...(counts ?? {}) });
+    await put(detail(60, { files: [file('a.ts'), file('b.ts')] }));
+    await put(detail(61, { files: [file('a.ts', { additions: 5, deletions: 1 }), file('b.ts')] }));
+    await put(detail(62, { files: [file('a.ts', { additions: 5, deletions: 1 }), file('b.ts', { additions: 2, deletions: 0 })] }));
+    expect((await row(60)).size).toMatchObject({ added: 'unknown', deleted: 'unknown', files: 2 });
+    expect((await row(61)).size).toMatchObject({ added: 'unknown', deleted: 'unknown', files: 2 });
+    expect((await row(62)).size).toMatchObject({ added: 7, deleted: 1, files: 2 });
+    const item = await row(60);
+    const { facts, searchText, ...clientItem } = item;
+    void facts;
+    void searchText;
+    expect(Value.Check(QueueItem, clientItem)).toBe(true);
+  });
+});
+
 describe('what a PR works out to is kept between reads (T045, #611)', () => {
   it('reads a PR in full only when it, who I am, or its size budget changed, and the wait still moves with the clock', async () => {
     const visible = createVisiblePrs({ cache, excluded: () => Promise.resolve(false) });
