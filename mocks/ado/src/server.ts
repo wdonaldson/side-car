@@ -11,7 +11,7 @@ import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
   applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
-  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
+  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, graphGroupJson, groupDescriptor, idOfDescriptor, identityRef, projectDescriptor, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
 } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
 import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
@@ -350,14 +350,46 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   }, { noVersion: true, orgOnly: true });
 
   route('/identities', ({ ctx, q, reply }) => {
-    const ids = q['identityIds']?.split(',').filter((x) => x !== '');
+    const ids = (q['identityIds']?.split(',') ?? (q['descriptors'] === undefined ? undefined : q['descriptors'].split(',').map(idOfDescriptor)))?.filter((x) => x !== '');
     const text = q['filterValue']?.toLowerCase();
     if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds or searchFilter and filterValue.', 'ArgumentException');
     const people = [...cur.world.identities.values()]
       .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
       .map((i) => identityJson(ctx, i.key));
-    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => p.teams.filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
+    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => [...p.teams, ...p.groups].filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
     return list([...people, ...groups]);
+  }, { preview: true, orgOnly: true });
+
+  // --- the Graph API (hosted service only; a PAT without the identity scope is refused)
+  const graphRefused = (req: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
+    if (flavor !== 'services') return notFound(reply, 'The Graph API');
+    const me = st(req).login;
+    return [...cur.world.tokens.values()].some((t) => t.identity === me && t.noGraph)
+      ? fail(reply, 403, 'VS403283: The personal access token does not have the Graph (Identity) read scope needed for this request.', 'UnauthorizedRequestException')
+      : undefined;
+  };
+  route('/graph/descriptors/:storageKey', ({ params, req, reply }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    const key = params['storageKey'] ?? '';
+    const known = cur.world.projects.some((p) => p.id === key || [...p.teams, ...p.groups].some((g) => g.id === key)) || [...cur.world.identities.values()].some((i) => i.id === key);
+    return known ? { value: projectDescriptor(key) } : notFound(reply, `The storage key "${key}"`);
+  }, { preview: true, orgOnly: true });
+  route('/graph/groups', ({ q, req, reply, ctx }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    const scope = q['scopeDescriptor'];
+    const inScope = cur.world.projects.filter((p) => scope === undefined || projectDescriptor(p.id) === scope);
+    return list(inScope.flatMap((p) => [...p.teams, ...p.groups].map((g) => graphGroupJson(ctx, p, g))));
+  }, { preview: true, orgOnly: true });
+  route('/graph/memberships/:descriptor', ({ params, q, req, reply }) => {
+    const refused = graphRefused(req, reply);
+    if (refused) return refused;
+    if (q['direction'] !== 'down') return fail(reply, 400, 'The mock answers direction=down only.', 'ArgumentException');
+    const id = idOfDescriptor(params['descriptor'] ?? '');
+    const g = cur.world.projects.flatMap((p) => [...p.teams, ...p.groups]).find((x) => x.id === id);
+    if (!g) return notFound(reply, `The group "${params['descriptor']}"`);
+    return list(g.members.map((m) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: identityRef(ctxOf(req), m)['descriptor'] })));
   }, { preview: true, orgOnly: true });
 
   // --- projects and teams
@@ -502,6 +534,10 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const r = f.pr.reviewers.find((x) => x.id === c.params['reviewerId']);
     return r ? reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo) : notFound(c.reply, `The reviewer "${c.params['reviewerId']}"`);
   });
+  pr('/statuses', (c, f) => list(f.pr.statuses.map((x, i) => ({
+    id: i + 1, state: x.state, description: x.name, context: { name: x.name, genre: x.genre }, creationDate: x.createdDate, updatedDate: x.createdDate,
+    createdBy: identityJson(c.ctx, f.pr.createdBy), targetUrl: `https://mock.invalid/status/${i + 1}`,
+  }))));
   pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${cur.world.org}/_apis/wit/workItems/${id}` }))));
 
   pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
@@ -518,8 +554,13 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const it = iterationOf(c, f);
     if (!it) return notFound(c.reply, `The iteration ${c.params['iterId']}`);
     const { top, skip } = topSkipWindow(c.req, c.cap);
-    const more = skip + top < it.changes.length;
-    return { changeEntries: it.changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
+    // `$compareTo=k` (k between 1 and this iteration): what iterations k+1 to this one changed, each path once. Without it, this iteration's own list.
+    const compareTo = Number((c.req.query as Record<string, string | undefined>)['$compareTo'] ?? 0);
+    const changes = compareTo > 0 && compareTo < it.id
+      ? [...new Map(f.pr.iterations.filter((x) => x.id > compareTo && x.id <= it.id).flatMap((x) => x.changes).map((ch) => [ch.path, ch])).values()]
+      : it.changes;
+    const more = skip + top < changes.length;
+    return { changeEntries: changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
   });
 
   pr('/threads', (c, f) => list(f.pr.threads.map((t) => threadJson(c.ctx, f.repo, f.pr, t))));

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from 'vitest';
-import { JOBS, ORG, P, REPO, start, type Started } from './helpers.js';
+import { JOBS, ORG, P, REPO, defaultScenarioJson, start, type Started } from './helpers.js';
 
 const PRS = `${REPO}/pullrequests`;
 
@@ -187,6 +187,37 @@ describe('iterations and changes', () => {
     expect((await get(`${PRS}/2001/iterations/1/changes`)).json<any>().changeEntries).toHaveLength(2);
   });
 
+  it('answers $compareTo with what the iterations after it changed, each path once', async () => {
+    const scenario = defaultScenarioJson();
+    const pr = scenario.ado.projects[0].repos[0].prs.find((x: any) => x.id === 2001);
+    pr.iterations = [
+      { createdDate: '2026-02-20T10:00:00Z', changes: [{ path: '/a.cs' }, { path: '/b.cs' }] },
+      { createdDate: '2026-02-21T10:00:00Z', changes: [{ path: '/a.cs' }] },
+      { createdDate: '2026-02-22T10:00:00Z', changes: [{ path: '/a.cs' }, { path: '/c.cs' }] },
+    ];
+    const { get } = await start({ scenario });
+    const paths = async (q: string) => (await get(`${PRS}/2001/iterations/3/changes${q}`)).json<any>().changeEntries.map((e: any) => e.item.path);
+    expect(await paths('')).toEqual(['/a.cs', '/c.cs']);
+    expect(await paths('?$compareTo=1')).toEqual(['/a.cs', '/c.cs']);
+    expect(await paths('?$compareTo=2')).toEqual(['/a.cs', '/c.cs']);
+    expect((await get(`${PRS}/2001/iterations/2/changes?$compareTo=1`)).json<any>().changeEntries.map((e: any) => e.item.path)).toEqual(['/a.cs']);
+  });
+
+  it('reports a file thread\'s iteration context, and lists the statuses outside services posted', async () => {
+    const scenario = defaultScenarioJson();
+    const pr = scenario.ado.projects[0].repos[0].prs.find((x: any) => x.id === 2001);
+    pr.threads[0].iteration = 1;
+    pr.statuses = [{ name: 'scan', genre: 'security', state: 'failed' }];
+    const { get } = await start({ scenario });
+    const threads = (await get(`${PRS}/2001/threads`)).json<any>().value;
+    expect(threads[0].pullRequestThreadContext.iterationContext).toEqual({ firstComparingIteration: 1, secondComparingIteration: 1 });
+    expect(threads.find((t: any) => t.threadContext === null).pullRequestThreadContext).toBeNull();
+    const statuses = (await get(`${PRS}/2001/statuses`)).json<any>().value;
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toMatchObject({ state: 'failed', context: { name: 'scan', genre: 'security' } });
+    expect((await get(`${PRS}/2003/statuses`)).json<any>().value).toEqual([]);
+  });
+
   it('pages changes with $top and $skip and says where the next page starts', async () => {
     const { get } = await start();
     const first = (await get(`${PRS}/2001/iterations/2/changes?$top=2`)).json<any>();
@@ -356,5 +387,40 @@ describe('file content', () => {
     expect(String(res.headers['content-type'])).toContain('application/octet-stream');
     expect(res.body).toBe('# billing-api\n\nSynthetic sample repository.\n');
     expect((await get(`${REPO}/items?path=/README.md&$format=octetStream`)).body).toContain('# billing-api');
+  });
+});
+
+describe('the Graph API', () => {
+  const V = { version: '7.1-preview.1' };
+  const scenario = (tweak: (s: any) => void = () => undefined) => {
+    const s = defaultScenarioJson();
+    s.ado.projects[0].groups = [{ name: 'Contributors', description: 'Can contribute', members: ['tomas-berg', 'priya-raman'] }];
+    tweak(s);
+    return s;
+  };
+
+  it('lists a project\'s groups (security groups and teams) from its descriptor, and their members as descriptors the identities read back', async () => {
+    const { get } = await start({ scenario: scenario() });
+    const project = (await get(`${ORG}/projects/Billing%20Platform`)).json<any>();
+    const scope = (await get(`${ORG}/graph/descriptors/${project.id}`, V)).json<any>().value;
+    expect(scope).toMatch(/^scp\./);
+    const groups = (await get(`${ORG}/graph/groups?scopeDescriptor=${scope}`, V)).json<any>().value;
+    expect(groups.map((g: any) => g.principalName)).toContain('[Billing Platform]\\Contributors');
+    const contributors = groups.find((g: any) => g.displayName === 'Contributors');
+    expect(contributors.descriptor).toMatch(/^vssgp\./);
+    const members = (await get(`${ORG}/graph/memberships/${contributors.descriptor}?direction=down`, V)).json<any>().value;
+    expect(members).toHaveLength(2);
+    const ids = (await get(`${ORG}/identities?descriptors=${members.map((m: any) => m.memberDescriptor).join(',')}`, { version: '7.1-preview.1' })).json<any>().value;
+    expect(ids.map((i: any) => i.properties.Account.$value).sort()).toEqual(['priya.raman@contoso.example', 'tomas.berg@contoso.example']);
+    // Without a scope: every group of the organisation.
+    expect((await get(`${ORG}/graph/groups`, V)).json<any>().count).toBeGreaterThanOrEqual(groups.length);
+  });
+
+  it('refuses a PAT without the identity scope with 403, and does not exist on the Server flavour', async () => {
+    const limited = await start({ scenario: scenario((s) => (s.ado.tokens[0].noGraph = true)) });
+    expect((await limited.get(`${ORG}/graph/groups`, V)).status).toBe(403);
+    expect((await limited.get(`${ORG}/connectionData`)).status).toBe(200);
+    const server = await start({ scenario: scenario(), flavor: 'server' });
+    expect((await server.get(`${ORG}/graph/groups`, { version: '7.0-preview.1' })).status).toBe(404);
   });
 });
