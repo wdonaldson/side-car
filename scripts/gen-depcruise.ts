@@ -3,7 +3,7 @@
  * is checked by the machine, not remembered:
  *   - each section may import only the sections it lists in `dependsOn` (tiers point down; same-tier edges are listed);
  *   - cross-section imports go through the other section's index.ts;
- *   - web imports only @prdash/shared;
+ *   - web imports only @prdash/shared (and, through `dependsOn`, the web `ui` section); server code never imports web;
  *   - capabilities are confined: pino to core, SQLite to storage, child processes to workspace, agent-runner and
  *     service, pm2 to the launcher;
  *   - no import cycles.
@@ -62,6 +62,13 @@ export function buildConfig(manifest: Manifest): Config {
       severity: 'error',
       from: { path: '^((?:server|web)/src/sections)/([^/]+)/' },
       to: { path: '^((?:server|web)/src/sections)/[^/]+/.+', pathNot: ['^$1/$2/', '^(?:server|web)/src/sections/[^/]+/index\\.tsx?$'] },
+    },
+    {
+      name: 'server-never-imports-web',
+      comment: 'Server code never imports the web (ADR-0007, ADR-0023): a section that lists the web `ui` section in dependsOn does so for its web folder only. Fix: put what both need in packages/shared.',
+      severity: 'error',
+      from: { path: '^server/' },
+      to: { path: '^web/' },
     },
     {
       name: 'web-imports-shared-only',

@@ -65,7 +65,7 @@ describe('no test reads the host’s power or network', () => {
     expect(probes).toContain('pmset');
   });
 
-  it('builds the real reader only in the worker launcher: no section, composition or test helper can reach the host by default', () => {
+  it('builds the real reader only in the worker launchers (the worker, and foreground mode that runs it): no section, composition or test helper can reach the host by default', () => {
     const callers = sources(join(repo, 'server/src'))
       .filter((f) => !/\/test\/|\.test\.ts$/.test(f) && !f.endsWith('/service/environment.ts'))
       .filter((f) => {
@@ -75,6 +75,6 @@ describe('no test reads the host’s power or network', () => {
         return /\b(?:hostEnvironmentFrom|createMacEnvironment)\(/.test(text) || (fromEnvironment && /\bdetectEnvironment\(/.test(text));
       })
       .map((f) => slash(relative(repo, f)));
-    expect(callers).toEqual(['server/src/bin/worker.ts']);
+    expect(callers).toEqual(['server/src/bin/foreground.ts', 'server/src/bin/worker.ts']);
   });
 });

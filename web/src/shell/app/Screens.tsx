@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { ApiClient } from '@prdash/shared';
-import { Button } from '../Button.js';
-import { EmptyState, ErrorState, LoadingRows } from '../states.js';
+import { Button } from '../../ui/index.js';
+import { EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
 import { DatabaseRows, MigrationList, useVersion } from './InstallInfo.js';
 import { ScreenHeader } from './ScreenHeader.js';
 import { TAB_LABEL, type Place } from './routes.js';
