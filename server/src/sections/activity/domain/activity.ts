@@ -55,6 +55,8 @@ export function summarize(data: ActivityData): string {
       return `Criterion ${data.criterionId} saved, version ${data.fromVersion} to ${data.toVersion}, at ${data.scope}`;
     case 'credentials':
       return `Credential ${data.ref}: ${data.event}`;
+    case 'focus':
+      return `Focus: ${data.event.replace('-', ' ')}, ${data.detail}`;
     case 'notify':
       return `Notified through ${data.channel}: ${data.what}`;
     case 'system':
@@ -81,6 +83,7 @@ function subjectOf(data: ActivityData): string | undefined {
   if (data.kind === 'sync') return data.source;
   if (data.kind === 'settings') return data.scope;
   if (data.kind === 'criteria') return data.scope;
+  if (data.kind === 'focus') return data.prKey;
   return undefined;
 }
 

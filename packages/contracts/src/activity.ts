@@ -5,7 +5,7 @@ import type { CorrelationIds } from './logger.js';
 
 export const ACTIVITY_CONTRACT_VERSION = '3.0.0';
 
-export type ActivityKind = 'sync' | 'agent-run' | 'post' | 'settings' | 'criteria' | 'credentials' | 'notify' | 'system';
+export type ActivityKind = 'sync' | 'agent-run' | 'post' | 'settings' | 'criteria' | 'credentials' | 'focus' | 'notify' | 'system';
 
 export type ActivityData =
   | { kind: 'sync'; source: string; durationMs: number; prsChanged: number; events: number; apiCalls: number; rateRemaining: number; partial?: string }
@@ -16,6 +16,7 @@ export type ActivityData =
   | { kind: 'post'; actionId: string; actionKind: string; surface: string; key?: string; confirmation?: string; platformUrl?: string; result: 'succeeded' | 'failed' }
   | { kind: 'settings'; key: string; scope: string; from: unknown; to: unknown }
   | { kind: 'criteria'; criterionId: string; fromVersion: number; toVersion: number; scope: string }
+  | { kind: 'focus'; event: 'snoozed' | 'unsnoozed' | 'hidden' | 'unhidden' | 'away-started' | 'away-ended' | 'routed' | 'follow-up'; prKey?: string; detail: string }
   | { kind: 'credentials'; ref: string; event: 'tested' | 'expiring' | 'failed' | 'unavailable' }
   | { kind: 'notify'; channel: string; what: string; why: string }
   | { kind: 'system'; event: 'paused' | 'resumed' | 'breaker-tripped' | 'upgraded' | 'worker-recovered' | 'canary-failed' | 'quota-trimmed' | 'history-pruned'; detail: string };

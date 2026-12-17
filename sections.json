@@ -231,7 +231,7 @@
       "id": "focus",
       "tier": 6,
       "paths": ["server/src/sections/focus", "web/src/sections/focus", "e2e/focus"],
-      "dependsOn": ["ranking", "review", "conversations", "facts", "credentials", "criteria", "settings", "ui"],
+      "dependsOn": ["ranking", "review", "conversations", "facts", "credentials", "criteria", "settings", "storage", "ui"],
       "epics": ["F03"],
       "namespace": "prdash:focus",
       "suites": {
