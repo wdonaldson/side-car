@@ -35,6 +35,20 @@ describe('the neutral model as schemas', () => {
     expect(parsePullRequestDetail(d)).toEqual(d);
   });
 
+  it('accepts the assignees and the commit trailers when the platform gave them, and when it did not (F04)', () => {
+    const none = good();
+    expect(parsePullRequestDetail(none)).toEqual(none);
+    const given = { ...good(), assignees: [me, { platformUserId: 'b1', login: 'acme-bot[bot]', kind: 'bot' as const }], commitTrailers: ['Co-Authored-By: Claude'] };
+    expect(parsePullRequestDetail(given)).toEqual(given);
+    expect(parsePullRequestDetail({ ...good(), assignees: [], commitTrailers: [] })).toMatchObject({ assignees: [], commitTrailers: [] });
+  });
+
+  it('refuses trailers past the bounds, and an assignee that is not an account (F04)', () => {
+    expect(() => parsePullRequestDetail({ ...good(), commitTrailers: ['x'.repeat(201)] })).toThrow(/commitTrailers/);
+    expect(() => parsePullRequestDetail({ ...good(), commitTrailers: Array.from({ length: 51 }, (_, i) => `a: ${i}`) })).toThrow(/commitTrailers/);
+    expect(() => parsePullRequestDetail({ ...good(), assignees: [{ login: 'x' }] })).toThrow(/assignees/);
+  });
+
   it('says which field is wrong, by path, when a mapped detail is bad', () => {
     const d = good() as unknown as Record<string, unknown>;
     d['votes'] = [{ reviewerRef: 'u2', value: 'APPROVED', platformValue: 'APPROVED', votedAt: 1, stale: false }];
