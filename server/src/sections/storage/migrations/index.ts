@@ -645,6 +645,10 @@ CREATE TABLE away_route (
   PRIMARY KEY (away_id, pr_key)
 );`;
 
+/** F04 T003: who the platform lists as assigned and the trailer lines of the commits. NULL is not known; an empty JSON list is none. */
+export const SYNC_V15 = `ALTER TABLE pull_request ADD COLUMN assignees TEXT;
+ALTER TABLE pull_request ADD COLUMN commit_trailers TEXT;`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
@@ -660,4 +664,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 12, section: 'credentials', up: CREDENTIALS_V12 },
   { version: 13, section: 'criteria', up: CRITERIA_V13 },
   { version: 14, section: 'focus', up: FOCUS_V14 },
+  { version: 15, section: 'sync', up: SYNC_V15 },
 ];
