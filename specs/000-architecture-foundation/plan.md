@@ -114,7 +114,7 @@ server/                      @prdash/server
   src/registrations.ts       the one place built-in extensions are registered
   src/bin/service.ts         composition root: HTTP/WS + user writes
   src/bin/worker.ts          composition root: scheduler, sync, consumers, agent runs, housekeeping
-  src/bin/dev.ts             both roots in one process (tests, `prdash run`, `npm run dev`)
+  src/bin/dev.ts             development and e2e server: the app on fixtures in one process, no database, no worker (`npm run dev`, `dev:mock`, Playwright)
   src/bin/prdash.ts          launcher CLI: start, stop, open, pause, resume, logs, diag, autostart
 web/                         @prdash/web
   src/shell/                 frame, navigation stack, keyboard, system states (F18)
