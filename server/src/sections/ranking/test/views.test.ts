@@ -1,9 +1,10 @@
 import type { QueueItem, QueueViewId } from '@prdash/shared';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { FAST_PATH_MAX_LINES, waitingOnMe, type QueueRecord, type ReviewFacts } from '../index.js';
+import { FAST_PATH_MAX_LINES, waitingOnMe, type QueueRecord, type RecordFile, type ReviewFacts } from '../index.js';
 import { VIEWS, membership, selectQueue } from './views-support.js';
 import { createFixtureQueuePort } from '../index.js';
+import { fileKind } from '../../facts/index.js';
 
 // The views as data (F02 T010, US3): each is a label, a group and one predicate; its count is the length of the rows the same
 // predicate selects. The predicates are the spec's table "The views".
@@ -17,9 +18,11 @@ function record(over: Partial<QueueRecord> & { prKey: string }): QueueRecord {
     source: 'github', org: 'contoso', repo: 'contoso/docs-site', number: 1, title: 'A title', url: 'https://github.example/contoso/docs-site/pull/1',
     author: { kind: 'human', name: 'Riley Quinn' }, waitHours: 5, p75Hours: 24, p75From: 'team', size: { added: 10, deleted: 2, files: 1, budget: 1000 },
     risk: 'medium', riskFrom: 'src/**', ai: { state: 'not-run' }, checks: 'running', approvals: { have: 0, need: 1 }, openThreads: 0, conflict: false,
-    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs' }], facts: facts(), ...over,
+    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs', status: 'modified' }], facts: facts(), ...over,
   };
 }
+
+const file = (path: string): RecordFile => ({ path, kind: fileKind(path), status: 'modified' });
 
 const ids = (rows: readonly QueueRecord[], view: QueueViewId): string[] => selectQueue(rows, { view, limit: '500' }).items.map((i) => i.prKey).sort();
 
@@ -86,26 +89,27 @@ describe('every other predicate, as the spec\'s table says', () => {
   });
 
   it('@AC-F02-3.1 the low-risk fast path is low risk with green checks, small, and never lowered by AI', () => {
-    const low = { risk: 'low' as const, checks: 'pass' as const };
+    const low = { checks: 'pass' as const };
     expect(at('fast', record({ prKey: 'a', ...low }))).toBe(true);
-    expect(at('fast', record({ prKey: 'a', ...low, risk: 'medium' }))).toBe(false);
+    // The tier is the risk-tier criteria's over the changed files: a source file makes it medium, and a docs file under a sensitive path high.
+    expect(at('fast', record({ prKey: 'a', ...low, files: [file('src/a.ts')] }))).toBe(false);
+    expect(at('fast', record({ prKey: 'a', ...low, files: [file('auth/README.md')] }))).toBe(false);
     expect(at('fast', record({ prKey: 'a', ...low, checks: 'fail' }))).toBe(false);
     expect(at('fast', record({ prKey: 'a', ...low, conflict: true }))).toBe(false);
     expect(at('fast', record({ prKey: 'a', ...low, size: { added: FAST_PATH_MAX_LINES, deleted: 0, files: 2, budget: 1000 } }))).toBe(false);
-    // A clean AI review does not make a medium-risk PR low risk.
-    expect(at('fast', record({ prKey: 'a', checks: 'pass', ai: { state: 'none' } }))).toBe(false);
+    // A clean AI review does not make a source change low risk.
+    expect(at('fast', record({ prKey: 'a', checks: 'pass', ai: { state: 'none' }, files: [file('src/a.ts')] }))).toBe(false);
   });
 
   it('@AC-F17-1.1 the fast path reads the kinds of the changed files: docs, test and lockfile only, and a PR whose files are not known is not judged, never put on it', () => {
-    const low = { risk: 'low' as const, checks: 'pass' as const };
-    const kinds = (...k: string[]) => k.map((kind, i) => ({ path: `f${String(i)}`, kind }));
-    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('docs', 'test', 'lockfile') }))).toBe(true);
-    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('docs', 'source') }))).toBe(false);
-    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('lockfile', 'manifest') }))).toBe(false);
+    const low = { checks: 'pass' as const };
+    expect(at('fast', record({ prKey: 'a', ...low, files: [file('docs/a.md'), file('tests/a.test.ts'), file('package-lock.json')] }))).toBe(true);
+    expect(at('fast', record({ prKey: 'a', ...low, files: [file('docs/a.md'), file('src/a.ts')] }))).toBe(false);
+    expect(at('fast', record({ prKey: 'a', ...low, files: [file('package-lock.json'), file('package.json')] }))).toBe(false);
     const { files: _none, ...unknownFiles } = record({ prKey: 'a', ...low });
     void _none;
     expect(at('fast', unknownFiles as QueueRecord)).toBe(false);
-    expect(selectQueue([unknownFiles as QueueRecord], { view: 'fast' }).views.find((v) => v.id === 'fast')?.hint).toContain('1 open PR is not judged: their risk is not assessed yet, which files they change is not known');
+    expect(selectQueue([unknownFiles as QueueRecord], { view: 'fast' }).views.find((v) => v.id === 'fast')?.hint).toContain('1 open PR is not judged: their risk could not be worked out from the files they change, which files they change is not known');
   });
 
   it('@AC-F02-3.1 Attention: past p75, unowned agent, over size budget, ready to merge', () => {

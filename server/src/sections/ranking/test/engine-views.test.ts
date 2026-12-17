@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Criterion, PrKey, Principal } from '@prdash/contracts';
 import { QUEUE_VIEW_ALIASES, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { createCriteriaEngine, FACT_CATALOGUE, loadBuiltinPack } from '../../criteria/index.js';
-import { UnknownViewError, builtinViewSet, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, viewIdOf, type QueueRecord } from '../index.js';
+import { UnknownViewError, builtinViewSet, resolveTier, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, viewIdOf, type QueueRecord } from '../index.js';
 import { selectQueue } from './views-support.js';
 
 // F17 T015, AC-F17-1.1: the queue's views are `view` criteria the engine decides. The rows of a view, and the count beside it, are
@@ -25,14 +25,12 @@ describe('the queue views are the engine\'s verdicts', () => {
     });
     const page = selectQueue(all, { limit: '500' });
     expect(page.views.map((v) => v.id)).toEqual([...QUEUE_VIEW_IDS]);
-    for (const id of QUEUE_VIEW_IDS) {
+    // The fast path's membership is the parity lists' (`views.test.ts`): the engine does not compose the facts the risk-tier and fast-path criteria define yet.
+    for (const id of QUEUE_VIEW_IDS.filter((v) => v !== 'fast')) {
       const wanted: string[] = [];
       for (const r of all) {
         const snapshot = await engine.buildSnapshot(r.prKey as PrKey, who, GLOBAL, NOW);
-        // The fast-path view reads the fact the fast-path criteria define: a PR is on it when one of them says so.
-        const verdict = id === 'fast'
-          ? (await engine.evaluate('fast-path', snapshot)).some((v) => v.result === true)
-          : (await engine.evaluate('view', snapshot)).find((v) => v.id === QUEUE_VIEW_ALIASES[id])?.result === true;
+        const verdict = (await engine.evaluate('view', snapshot)).find((v) => v.id === QUEUE_VIEW_ALIASES[id])?.result === true;
         if (verdict) wanted.push(r.prKey);
       }
       const listed = selectQueue(all, { view: id, limit: '500' }).items.map((i) => i.prKey);
@@ -49,6 +47,40 @@ describe('the queue views are the engine\'s verdicts', () => {
 
   it('the bridge fills only catalogue facts, each of the type the catalogue says, and no other provider owns them', () => {
     expect(() => createCriteriaEngine({ providers: [createQueueFactProvider({ facts: FACT_CATALOGUE, lookup: () => undefined })] })).not.toThrow();
+  });
+});
+
+describe('the risk tier the risk-tier criteria give (F17 T045)', () => {
+  const r = (tier: string, result: boolean | 'unknown') => ({ tier, result });
+
+  it('is the highest tier that holds, and unknown while a higher tier could not be judged or none holds', () => {
+    expect(resolveTier([r('high', false), r('medium', false), r('low', true)])).toBe('low');
+    expect(resolveTier([r('high', false), r('medium', true), r('low', true)])).toBe('medium');
+    expect(resolveTier([r('high', true), r('medium', true), r('low', false)])).toBe('high');
+    expect(resolveTier([r('high', 'unknown'), r('medium', false), r('low', true)])).toBe('unknown');
+    expect(resolveTier([r('high', false), r('medium', 'unknown'), r('low', true)])).toBe('unknown');
+    expect(resolveTier([r('high', false), r('medium', false), r('low', false)])).toBe('unknown');
+    expect(resolveTier([])).toBe('unknown');
+  });
+
+  it('keeps the tier of a file list but follows a change to the criteria that give it', async () => {
+    const all = await rows();
+    const make = createViewSetFactory({ engine: createCriteriaEngine(), now: () => NOW });
+    const files = [{ path: 'docs/a.md', kind: 'docs', status: 'modified' as const }];
+    const one = { ...all.find((r) => r.draft !== true) as QueueRecord, files, checks: 'pass' as const, conflict: false as const, size: { added: 5, deleted: 1, files: 1, budget: 400 } };
+    const fastOf = (criteria: Criterion[]): boolean => make(who, criteria).verdicts(one).get('fast') === true;
+    expect(fastOf(pack.criteria)).toBe(true);
+    expect(fastOf(pack.criteria)).toBe(true);
+    // The same list, with the low tier turned off: the kept tier is not served for it.
+    expect(fastOf(pack.criteria.map((c) => (c.id === 'risk.low' ? { ...c, enabled: false } : c)))).toBe(false);
+    expect(fastOf(pack.criteria)).toBe(true);
+  });
+
+  it('is unknown, so the fast path is off, when the risk-tier criteria are turned off', async () => {
+    const all = await rows();
+    const off = pack.criteria.map((c) => (c.kind === 'risk-tier' ? { ...c, enabled: false } : c));
+    const set = createViewSetFactory({ engine: createCriteriaEngine(), now: () => NOW })(who, off);
+    expect(selectQueue(all, { view: 'fast' }, { views: set }).items).toEqual([]);
   });
 });
 

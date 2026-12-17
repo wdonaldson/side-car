@@ -31,6 +31,8 @@ export interface ReviewFacts {
 export interface RecordFile {
   path: string;
   kind: string;
+  /** What the PR does to the file, as the platform said; the content check reads it (a removed file is not a new install script). */
+  status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
 }
 
 /** A PR the queue holds: the row and the facts the views need. `files` is absent where the kinds are not known (the PR cache has none yet): the fast path then cannot judge it. */
@@ -80,7 +82,7 @@ export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string
   authored: { hint: 'Your PRs with unresolved threads, failing checks or conflicts.' },
   fast: {
     hint: 'Docs, test and lockfile PRs under 300 changed lines with green checks and no conflict, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
-    why: 'their risk is not assessed yet, which files they change is not known, the platform has not said whether they merge, or it gives no line counts to size them by',
+    why: 'their risk could not be worked out from the files they change, which files they change is not known, the platform has not said whether they merge, or it gives no line counts to size them by',
   },
   stale: { hint: "Waiting longer than the team's p75 pickup time." },
   unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
