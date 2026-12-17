@@ -79,7 +79,7 @@ packs/builtin.json                                       version 2: locked platf
 docs/criteria-facts.md                                   generated from the catalogue
 ```
 
-`sections.json` has `criteria` with `dependsOn: ["settings"]`; the web half needs `ui` (the one-word change F01 made for `sync`), recorded in `sections.json` and the section table of `docs/architecture.md` by T019, with `npm run gen:depcruise`. `facts` is already declared (tier 4); T012 creates only its directories.
+`sections.json` has `criteria` with `dependsOn: ["settings", "storage"]` (storage joined with T009: the history tables are a migration and the store suite runs over the SQLite adapter; the section table in `docs/architecture.md` says so); the web half needs `ui` (the one-word change F01 made for `sync`), recorded in `sections.json` and the section table of `docs/architecture.md` by T019, with `npm run gen:depcruise`. `facts` is already declared (tier 4); T012 creates only its directories.
 
 ## Design decisions
 

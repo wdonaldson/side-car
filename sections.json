@@ -51,7 +51,7 @@
       "id": "criteria",
       "tier": 1,
       "paths": ["server/src/sections/criteria", "web/src/sections/criteria", "e2e/criteria"],
-      "dependsOn": ["settings"],
+      "dependsOn": ["settings", "storage"],
       "epics": ["F17"],
       "namespace": "prdash:criteria",
       "suites": {
