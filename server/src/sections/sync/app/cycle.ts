@@ -73,6 +73,12 @@ const WHOLE_SOURCE = '';
 const FULL_REFRESH = 'full-refresh';
 /** The cursor row that holds the PRs that could not be stored: how many cycles tried each, and the time of the change that was fetched. */
 const STORE_FAILURES = 'store-failures';
+/**
+ * The cursor row that says the open PRs were read once since the assignees and commit trailers were kept (F04). A PR cached before then
+ * holds NULL for both, which reads as not known; a source without the row is read in full once so the app does not wait for each PR to
+ * change. The row has no content: its presence is the record.
+ */
+const PROVENANCE = 'provenance';
 /** A PR that cannot be stored is asked for at each poll this many times; after that it waits for the next full refresh. */
 const STORE_TRIES = 3;
 
@@ -216,6 +222,7 @@ export function createCycle(deps: CycleDeps): Cycle {
 
     // The PRs that could not be stored in an earlier cycle: asked for again at this poll (a few times), whatever the cursor says.
     const failuresRow = await stores.state.getCursor(sourceId, WHOLE_SOURCE, STORE_FAILURES);
+    const provenanceRow = await stores.state.getCursor(sourceId, WHOLE_SOURCE, PROVENANCE);
     const failures = parseStoreFailures(failuresRow?.cursorToken);
     let failuresChanged = false;
     /** One more try for a PR that could not be read or stored, up to STORE_TRIES; a new change on one that used them earns one more. */
@@ -248,7 +255,7 @@ export function createCycle(deps: CycleDeps): Cycle {
         const every = Math.max(1, (await deps.fullRefreshEvery?.()) ?? SYNC_DEFAULTS.fullRefreshEvery);
         // A source this version has not kept the record for yet (an older version skipped PRs it could not read and moved the cursor past
         // them, and left no trace) is read in full once, so those PRs come back without the user asking.
-        const due = since === undefined || held.sinceFull + 1 >= every || failuresRow === undefined || held.unfinished === true;
+        const due = since === undefined || held.sinceFull + 1 >= every || failuresRow === undefined || provenanceRow === undefined || held.unfinished === true;
         const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
         fullCycle = due;
         queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => due || v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
@@ -385,6 +392,10 @@ export function createCycle(deps: CycleDeps): Cycle {
       }
       if (failuresChanged || (failuresRow === undefined && stop === undefined)) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: STORE_FAILURES, cursorAt: null, cursorToken: JSON.stringify(Object.fromEntries(failures)), lastFullAt: null, overlapMs: overlap });
+      }
+      // Written when the read that was due for it finished (a cycle that stopped early leaves it due): the open PRs now hold what the platform said.
+      if (provenanceRow === undefined && stop === undefined && fullCycle) {
+        s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: PROVENANCE, cursorAt: null, cursorToken: null, lastFullAt: null, overlapMs: overlap });
       }
       if (cursorAt !== undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: CHANGES, cursorAt, cursorToken: null, lastFullAt: stop === undefined ? finishedAt : row?.lastFullAt ?? null, overlapMs: overlap });
