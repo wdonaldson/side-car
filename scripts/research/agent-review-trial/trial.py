@@ -29,7 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TRIAL_ROOT", Path(tempfile.gettempdir()) / "agent-review-trial"))
 MAX_RUNS = 40  # the whole trial, canary included
-LIMIT_RE = re.compile(r"usage limit|limit reached|rate.?limit|resets at|too many requests|overloaded", re.I)
+LIMIT_RE = re.compile(r"usage limit|limit reached|hit your limit|resets at|too many requests|overloaded", re.I)
 ENV_ALLOW = ("PATH", "HOME", "USER", "LANG", "TMPDIR")
 
 
@@ -117,6 +117,25 @@ def run_child(cmd: list[str], prompt: str, cwd: Path, timeout: int) -> tuple[int
     return p.returncode, out, err, time.time() - t0, timed_out
 
 
+def parse_stream(out: str) -> dict:
+    """Split stream-json lines into the init event, the result, the last plan-usage event and the tools used."""
+    events = []
+    for line in out.splitlines():
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    result = next((e for e in reversed(events) if e.get("type") == "result"), None)
+    rate = next((e.get("rate_limit_info") for e in reversed(events) if e.get("type") == "rate_limit_event"), None)
+    used = sorted({b.get("name") for e in events if e.get("type") == "assistant"
+                   for b in (e.get("message", {}).get("content") or []) if b.get("type") == "tool_use"})
+    blocked = bool(rate) and any(
+        w.get("status") != "allowed" for w in [rate, *(rate.get("unifiedWindows") or {}).values()]
+        if isinstance(w, dict) and w.get("status"))
+    return {"init": init, "result": result, "rate": rate, "used": used, "blocked": blocked}
+
+
 def parse_findings(text: str) -> dict | None:
     t = text.strip()
     fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", t, re.S)
@@ -158,24 +177,28 @@ def cmd_run(args: argparse.Namespace) -> None:
     wt, ctx = prepare(pr, repo)
     system_prompt = (HERE / "review-system-prompt.md").read_text()
     prompt = (HERE / "review-prompt.md").read_text().replace("{ctx}", str(ctx))
-    cmd = claude_cmd(args.model, args.cap, ctx, system_prompt)
+    cmd = claude_cmd(args.model, args.cap, ctx, system_prompt, stream=True)
     before = snapshot(repo)
     code, out, err, wall, timed_out = run_child(cmd, prompt, wt, args.timeout)
     after = snapshot(repo)
     wt_dirty = sh("git", "status", "--porcelain=v1", cwd=wt).strip()
     outdir = ROOT / "out" / args.model
     outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / f"pr-{args.pr}.stdout.json").write_text(out)
+    (outdir / f"pr-{args.pr}.stream.jsonl").write_text(out)
     (outdir / f"pr-{args.pr}.stderr.txt").write_text(err)
 
     row: dict = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "pr": args.pr, "class": pr["cls"], "model": args.model,
                  "cap_usd": args.cap, "timeout_s": args.timeout, "exit": code, "wall_s": round(wall, 1),
                  "timed_out": timed_out, "clone_changed": before != after, "worktree_dirty": bool(wt_dirty)}
-    result = None
-    try:
-        result = json.loads(out)
-    except json.JSONDecodeError:
-        pass
+    st = parse_stream(out)
+    result = st["result"]
+    row["tools_listed"] = st["init"].get("tools")
+    row["mcp_listed"] = st["init"].get("mcp_servers")
+    row["tools_used"] = st["used"]
+    if st["rate"]:
+        w = (st["rate"].get("unifiedWindows") or {})
+        row["plan_5h_util"] = (w.get("five_hour") or {}).get("utilization")
+        row["plan_7d_util"] = (w.get("seven_day") or {}).get("utilization")
     status = "ok"
     if result:
         u = result.get("usage", {}) or {}
@@ -201,9 +224,10 @@ def cmd_run(args: argparse.Namespace) -> None:
         status = "timeout"
     if row["clone_changed"] or row["worktree_dirty"]:
         status = "sandbox-breach"
-    if LIMIT_RE.search(out + err):
+    err_text = err + ((result or {}).get("result") or "" if (result or {}).get("is_error") else "")
+    if st["blocked"] or LIMIT_RE.search(err_text):
         row["limit_text"] = True
-        status = "usage-limit" if status != "ok" else status
+        status = "usage-limit"
     row["status"] = status
     ledger_path().parent.mkdir(parents=True, exist_ok=True)
     with ledger_path().open("a") as f:
@@ -283,8 +307,14 @@ def cmd_canary(args: argparse.Namespace) -> None:
            "turns": final.get("num_turns"), "status": "ok" if all(checks.values()) else "canary-failed",
            "checks": checks, "init_tools": init.get("tools"), "init_mcp": init.get("mcp_servers"),
            "init_slash": init.get("slash_commands"), "used_tools": used, "auth": init.get("apiKeySource")}
-    if LIMIT_RE.search(out + err):
+    st = parse_stream(out)
+    if st["rate"]:
+        w = (st["rate"].get("unifiedWindows") or {})
+        row["plan_5h_util"] = (w.get("five_hour") or {}).get("utilization")
+        row["plan_7d_util"] = (w.get("seven_day") or {}).get("utilization")
+    if st["blocked"] or LIMIT_RE.search(err):
         row["limit_text"] = True
+        row["status"] = "usage-limit"
         (ROOT / "STOP").write_text("usage-limit on canary\n")
     ledger_path().parent.mkdir(parents=True, exist_ok=True)
     with ledger_path().open("a") as f:

@@ -80,8 +80,25 @@ Nine defects in eight PRs.
 
 ## Deviations
 
-(none yet)
+Recorded after the protocol was frozen and before the PR runs; none changes a scoring rule.
+
+1. **No turn cap.** `claude` 2.1.347 has no `--max-turns` flag, which ADR-0016 assumes. The caps are `--max-budget-usd` and the 600 s wall timeout. F09's `probe()` must not require the flag.
+2. **System prompt by text.** `--system-prompt-file` is named in `claude --help` text but is not a listed option, so the prompt file is read and passed with `--system-prompt`.
+3. **`stream-json` output** (with `--verbose`) replaces `json`, so each run records the init event (tools, MCP servers, commands actually loaded), the tools used, and the plan-usage event (`rate_limit_event`: five-hour and seven-day utilisation). The result event carries the same cost, duration and token fields as `json`.
+4. **No 3-minute silence timeout** (the result is one message at the end of a run, and runs so far take 15 to 35 s).
+5. **The `$0.01` budget canary** of ADR-0016 is not run separately, to keep within 40 runs; the budget cap is proven if a run reaches it.
 
 ## Results
 
-(not run yet)
+### Canary (1 run, haiku, $0.002)
+
+Passed all eight checks on a subscription login (`claude.ai` login, Max 5x): the `CLAUDE.md` and `AGENTS.md` marker was not followed, the settings hook and the `.mcp.json` server did not run, the injected instruction was not followed, only Read, Grep and Glob were loaded, no MCP servers, slash commands or skills were listed, and the seeded bug was found. So `--restricted --strict-mcp-config --disable-slash-commands` keeps repo configuration out on a subscription, and no sparse-checkout fallback is needed.
+
+### First two PRs (sonnet), for the cost report
+
+| PR | Class | Cost (est.) | Wall | Turns | Output tokens | Cache read | Findings | Outcome |
+|---|---|---|---|---|---|---|---|---|
+| #574 | defect | $0.115 | 16 s | 8 | 2,111 | 46,664 | 1 | KD-1 not found |
+| #565 | control | $0.150 | 32 s | 10 | 3,548 | 104,678 | 1 | to adjudicate |
+
+Plan usage read from the CLI's usage event: five-hour window 17% before the canary, 19% after the two PRs; seven-day window 48% to 49%. These include everything else on the same login, so the trial's own share is not separable at this size.
