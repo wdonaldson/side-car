@@ -5,6 +5,7 @@ import type {
 } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
 import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index.js';
+import { SYNC_DEFAULTS } from '../domain/settings.js';
 import { UNREACHABLE_REASON } from '../domain/status.js';
 import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
 import type { PrCache } from './pr-cache.js';
@@ -39,6 +40,8 @@ export interface CycleDeps {
   excluded(scope: ScopeRef): Promise<boolean>;
   /** The resolved `sync.rateReservePercent`. */
   reservePercent(): Promise<number>;
+  /** The resolved `sync.fullRefreshEvery`: every this many cycles one lists the open PRs without the cursor. Default 30. */
+  fullRefreshEvery?: () => Promise<number>;
   now: () => number;
   ulid: () => Ulid;
   /** The Activity writer: one `sync` entry per cycle. */
@@ -64,6 +67,21 @@ export type CycleResult =
 export const DEFAULT_OVERLAP_MS = 5 * 60_000;
 const CHANGES = 'changes';
 const WHOLE_SOURCE = '';
+/** The cursor row that holds the full-refresh bookkeeping: cycles since the last full one, and what was excluded when it last listed. */
+const FULL_REFRESH = 'full-refresh';
+
+interface FullRefreshState { sinceFull: number; excluded: string[] }
+
+const parseFullRefresh = (token: string | null | undefined): FullRefreshState => {
+  try {
+    const v = JSON.parse(token ?? '') as Partial<FullRefreshState>;
+    return { sinceFull: typeof v.sinceFull === 'number' ? v.sinceFull : 0, excluded: Array.isArray(v.excluded) ? v.excluded.filter((k): k is string => typeof k === 'string') : [] };
+  } catch {
+    return { sinceFull: 0, excluded: [] };
+  }
+};
+
+const under = (key: string, ancestor: string): boolean => key === ancestor || key.startsWith(`${ancestor}/`);
 const DEFAULT_CONCURRENCY = 4;
 
 const silent: Logger = {
@@ -166,10 +184,19 @@ export function createCycle(deps: CycleDeps): Cycle {
     const since = row?.cursorAt == null ? undefined : Math.max(0, row.cursorAt - overlap);
 
     let queue: Fetch[] = [];
+    let nextFull: FullRefreshState | undefined;
     if (stop === undefined) {
       try {
         const { scopes, excluded } = await includedScopes(sourceId);
-        queue = await listFetches(reads, ref, scopes, { excluded }, since, options.signal, identity?.platformUserId);
+        // The safety net for what the cursor misses: every Nth cycle lists the open PRs without it, and a repo that was excluded and is
+        // included again is read in full at once, since what changed while it was left out is behind the cursor.
+        const held = parseFullRefresh((await stores.state.getCursor(sourceId, WHOLE_SOURCE, FULL_REFRESH))?.cursorToken);
+        const every = Math.max(1, (await deps.fullRefreshEvery?.()) ?? SYNC_DEFAULTS.fullRefreshEvery);
+        const due = since === undefined || held.sinceFull + 1 >= every;
+        const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
+        queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted);
+        // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
+        nextFull = { sinceFull: due ? 0 : held.sinceFull + 1, excluded };
       } catch (e) {
         stop = stopFor(e, 'listing changes');
         clog.warn('cycle.list-failed', { code: codeOf(e) ?? 'unknown', reason: stop.reason });
@@ -244,6 +271,9 @@ export function createCycle(deps: CycleDeps): Cycle {
       } else if (budget?.resumeAt != null && stop === undefined) {
         s.putBudget({ ...budget, resumeAt: null, observedAt: finishedAt });
       }
+      if (nextFull !== undefined) {
+        s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: FULL_REFRESH, cursorAt: null, cursorToken: JSON.stringify(nextFull), lastFullAt: null, overlapMs: overlap });
+      }
       if (cursorAt !== undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: CHANGES, cursorAt, cursorToken: null, lastFullAt: stop === undefined ? finishedAt : row?.lastFullAt ?? null, overlapMs: overlap });
       }
@@ -284,15 +314,20 @@ export function createCycle(deps: CycleDeps): Cycle {
   }
 
   /** What to fetch: every PR that changed since the cursor, and every PR a search finds that is not cached yet, oldest change first. */
-  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], readOptions: ReadOptions, since: number | undefined, signal: AbortSignal, accountId: string | undefined): Promise<Fetch[]> {
+  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], readOptions: ReadOptions, since: number | undefined, signal: AbortSignal, accountId: string | undefined, readInFull: readonly string[] = []): Promise<Fetch[]> {
     const wanted = new Map<PrKey, Fetch>();
     if (scopes.length === 0) return [];
-    for await (const hint of reads.changeSource(ref, scopes, since, readOptions).poll(signal)) {
-      if (hint.prKey === undefined) continue;
-      const at = hint.platformAt ?? 0;
-      const known = wanted.get(hint.prKey);
-      wanted.set(hint.prKey, { prKey: hint.prKey, at: Math.max(at, known?.at ?? 0), reasons: [] });
-    }
+    const hints = async (from: readonly string[], cursor: number | undefined): Promise<void> => {
+      for await (const hint of reads.changeSource(ref, from, cursor, readOptions).poll(signal)) {
+        if (hint.prKey === undefined) continue;
+        const at = hint.platformAt ?? 0;
+        const known = wanted.get(hint.prKey);
+        wanted.set(hint.prKey, { prKey: hint.prKey, at: Math.max(at, known?.at ?? 0), reasons: [] });
+      }
+    };
+    await hints(scopes, since);
+    // Repos included again: their open PRs without the cursor, whatever the cursor says.
+    if (readInFull.length > 0 && since !== undefined) await hints(readInFull, undefined);
     if (accountId !== undefined) {
       const found = new Map<PrKey, { reasons: Set<InvolvementReason>; at: number }>();
       for await (const hit of reads.involvement(ref, scopes, signal, readOptions)) {

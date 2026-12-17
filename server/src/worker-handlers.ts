@@ -196,6 +196,7 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       credentials: wiring.credentials ?? noCredentials,
       excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
       reservePercent: async () => (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value,
+      fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value,
       now, ulid, activity: record, log: logs.log('prdash:sync:cycle'),
       identity: createIdentityCapture({ stores: { identities: identityStore }, now, log: logs.log('prdash:sync:identity') }),
     });
