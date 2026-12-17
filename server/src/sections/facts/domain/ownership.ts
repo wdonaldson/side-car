@@ -8,7 +8,7 @@ import type { OwnershipRule } from '@prdash/contracts';
  *
  * GitHub CODEOWNERS follows gitignore: a pattern with no slash except a trailing one matches at any depth; a leading or middle
  * slash anchors it to the repository root; `*` and `?` stay inside one path part; `**` crosses parts; a pattern that names a
- * directory owns everything under it; the last matching rule in file order decides, and a deciding rule with no owners leaves the
+ * directory (a trailing slash, a literal name or `**`) owns everything under it, but `docs/*` covers only the files directly in docs; the last matching rule in file order decides, and a deciding rule with no owners leaves the
  * file owned by nobody. Azure DevOps path policies are independent: each required policy owns the paths its filter matches
  * (`/folder/*`, `*.cs`, several joined with `;`, `!` to exclude), case-insensitively, and `*` there crosses `/`.
  */
@@ -110,8 +110,12 @@ function matchesCodeowners(c: CompiledOwners, path: readonly string[]): boolean 
     }
     prev = cur;
   }
-  // A match that ends at the last part names the file; one that ends earlier names a directory, which owns what is inside it.
-  for (let k = 1; k <= n; k++) if (prev[k] && (!c.dirOnly || k < n)) return true;
+  // A match that ends at the last part names the file. One that ends earlier names a directory, which owns what is inside it only
+  // when the pattern says a directory: a trailing slash, a literal name, or `**`. A wildcard last part such as `docs/*` covers the
+  // files directly in the directory and not the ones nested under it (GitHub's rule, unlike gitignore).
+  const last = c.parts[c.parts.length - 1] as string;
+  const ownsDirectory = c.dirOnly || last === '**' || !/[*?]/.test(last);
+  for (let k = 1; k <= n; k++) if (prev[k] && (k === n ? !c.dirOnly : ownsDirectory)) return true;
   return false;
 }
 

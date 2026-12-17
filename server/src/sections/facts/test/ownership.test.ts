@@ -48,12 +48,22 @@ describe('CODEOWNERS patterns (gitignore style)', () => {
 
   it('anchors a pattern that starts with a slash or has one in the middle', () => {
     expect(only('/docs/', ['docs/a.md', 'x/docs/b.md'])).toEqual(['docs/a.md']);
-    expect(only('docs/*', ['docs/a.md', 'x/docs/b.md', 'docs/sub/c.md'])).toEqual(['docs/a.md', 'docs/sub/c.md']);
+    expect(only('docs/*', ['docs/a.md', 'x/docs/b.md', 'docs/sub/c.md'])).toEqual(['docs/a.md']);
+    expect(only('/docs/*', ['docs/a.md', 'docs/sub/c.md'])).toEqual(['docs/a.md']);
     expect(only('/src/app', ['src/app/main.ts', 'other/src/app/main.ts'])).toEqual(['src/app/main.ts']);
   });
 
   it('lets a trailing slash name a directory only, and a directory owns what is inside it', () => {
     expect(only('build/', ['build/out.js', 'src/build/out.js', 'build'])).toEqual(['build/out.js', 'src/build/out.js']);
+  });
+
+  it('lets `docs/*` cover only the files directly in docs, while `docs/`, `docs` and `docs/**` cover everything under it', () => {
+    const paths = ['docs/a.md', 'docs/sub/b.md', 'docs/sub/deep/c.md'];
+    expect(only('docs/*', paths)).toEqual(['docs/a.md']);
+    expect(only('/docs/', paths)).toEqual(paths);
+    expect(only('/docs', paths)).toEqual(paths);
+    expect(only('/docs/**', paths)).toEqual(paths);
+    expect(only('/docs/*/', paths)).toEqual(['docs/sub/b.md', 'docs/sub/deep/c.md']);
   });
 
   it('handles `**` in the middle, at the start and at the end', () => {
