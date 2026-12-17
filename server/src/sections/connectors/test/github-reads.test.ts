@@ -6,7 +6,7 @@ import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGithubConnector } from '../adapters/github/connector.js';
 import { THREAD_COMMENTS_QUERY } from '../adapters/github/pull-request.js';
-import { scopeQualifiers } from '../adapters/github/search.js';
+import { planScopes, scopeQualifiers } from '../adapters/github/search.js';
 
 // F01 T010: PR detail, change hints and involvement from GitHub, mapped to the neutral model, against the mock GitHub
 // (ADR-0022) in both layouts. Real requests over loopback; the mock's request log shows what was asked.
@@ -274,7 +274,7 @@ describe('change hints', () => {
     const { reads, src, mock } = await start('ghes');
     expect(await all(reads.changeSource(src, ['gh:elsewhere.example/acme/api', 'gh:x/a b/c', 'ado:dev.azure.com/org']).poll(live))).toEqual([]);
     expect(mock.requestLog.list()).toEqual([]);
-    expect(scopeQualifiers('h', ['gh:h/acme', 'gh:h/acme/api', 'gh:h/a/b/c', 'gh:h/acme/ap i', 'gh:h/../x', 'gh:h/acme/..', 'gh:other/acme'])).toEqual(['user:acme', 'repo:acme/api']);
+    expect(scopeQualifiers('h', ['gh:h/acme', 'gh:h/acme/api', 'gh:h/a/b/c', 'gh:h/acme/ap i', 'gh:h/../x', 'gh:h/acme/..', 'gh:other/acme'])).toEqual(['user:acme']);
   });
 
   it('stops when aborted, between requests', async () => {
@@ -285,13 +285,26 @@ describe('change hints', () => {
     expect(mock.requestLog.list()).toEqual([]);
   });
 
-  it('chunks many scopes into several searches and does not repeat a PR', async () => {
+  it('puts every repo that fits into one search, and does not repeat a PR', async () => {
     const { reads, src, scope, mock } = await start('ghes');
     mock.requestLog.clear();
     const scopes = ['web-app', 'billing-api', 'jobs', 'web-app', 'jobs', 'billing-api'].map(scope);
     const hints = await all(reads.changeSource(src, scopes).poll(live));
     expect(new Set(hints.map((h) => h.eventKey)).size).toBe(hints.length);
-    expect(mock.requestLog.list().length).toBe(2);
+    expect(mock.requestLog.list().length).toBe(1);
+  });
+
+  it('asks about a whole owner in one search when it is given many of its repos, and keeps only the repos it was given @AC-F01-3.1', async () => {
+    const { reads, src, scope, mock } = await start('ghes');
+    mock.requestLog.clear();
+    // Four repos of one owner: the owner is searched, and what comes back from any other repo of it is dropped.
+    const scopes = ['billing-api', 'jobs', 'ghost-1', 'ghost-2'].map(scope);
+    const hints = await all(reads.changeSource(src, scopes, Date.parse('2026-03-01T09:00:00Z')).poll(live));
+    const qs = mock.requestLog.list().map((r) => new URLSearchParams(r.query ?? '').get('q'));
+    expect(qs).toHaveLength(1);
+    expect(qs[0]).toContain('user:contoso');
+    expect(qs[0]).not.toContain('repo:');
+    expect(hints.map((h) => h.prKey?.split('/').slice(-2, -1)[0] === undefined ? '' : h.prKey?.split('/').pop()?.split('#')[0])).toEqual(['billing-api']);
   });
 });
 
@@ -413,3 +426,43 @@ describe('what leaves no trace', () => {
   });
 });
 
+
+describe('which searches a set of scopes needs @AC-F01-3.1', () => {
+  const H = 'git.example.test';
+  const repos = (n: number, owner = 'acme') => Array.from({ length: n }, (_, i) => `gh:${H}/${owner}/service-${String(i + 1).padStart(2, '0')}`);
+
+  it('names a few repos one by one', () => {
+    expect(planScopes(H, repos(3)).queries).toEqual([repos(3).map((r) => `repo:${r.slice(`gh:${H}/`.length)}`)]);
+  });
+
+  it('searches the owner instead of four or more of its repos, and keeps only those repos', () => {
+    const plan = planScopes(H, repos(50));
+    expect(plan.queries).toEqual([['user:acme']]);
+    expect(plan.keep('acme/service-07')).toBe(true);
+    expect(plan.keep('acme/other')).toBe(false);
+    expect(plan.keep('someone/service-07')).toBe(false);
+  });
+
+  it('keeps every repo of an owner that is given whole, and lets repos of it ride along', () => {
+    const plan = planScopes(H, [`gh:${H}/acme`, `gh:${H}/acme/api`]);
+    expect(plan.queries).toEqual([['user:acme']]);
+    expect(plan.keep('acme/anything')).toBe(true);
+  });
+
+  it('puts several owners in one search while the query stays short', () => {
+    const owners = Array.from({ length: 5 }, (_, i) => `gh:${H}/org-${i + 1}`);
+    expect(planScopes(H, owners).queries).toEqual([owners.map((o) => `user:${o.slice(`gh:${H}/`.length)}`)]);
+  });
+
+  it('starts another search when one would pass the length GitHub accepts', () => {
+    const many = Array.from({ length: 60 }, (_, i) => `gh:${H}/owner-with-a-long-name-${String(i + 1).padStart(3, '0')}`);
+    const { queries } = planScopes(H, many);
+    expect(queries.length).toBeGreaterThan(1);
+    for (const q of queries) expect(q.join(' ').length).toBeLessThanOrEqual(160);
+    expect(queries.flat()).toHaveLength(60);
+  });
+
+  it('drops scopes that are not this host\'s or not plain names, as before', () => {
+    expect(planScopes(H, ['gh:other.example/acme', 'gh:x/a b/c', `gh:${H}/a/b/c`]).queries).toEqual([]);
+  });
+});
