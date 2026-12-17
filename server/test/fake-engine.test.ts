@@ -2,11 +2,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type CostEstimate, type Principal, type ReviewEngine, type Ulid } from '@prdash/contracts';
-import { criterionProblems } from '@prdash/contracts/kits/extension-shapes';
 import { reviewEngineContract } from '@prdash/contracts/kits/review-engine';
 import { createRegistry } from '@prdash/core';
 import { describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
+import { validatePack } from '../src/sections/criteria/index.js';
 import { createCostLedger, createReviewRunHandler, type ReviewRunPayload } from '../src/sections/agent-runner/index.js';
 import { createJobQueue, createSqliteJobStore, createSqliteLedgerStore, createUlids, dispatchLease, openMemoryStorage } from '../src/sections/storage/index.js';
 import { FAKE_ENGINE_ID, FAKE_MODEL, MICROS_PER_TURN, TURNS, fakeEngineUnderTest } from './fakes/fake-engine/fake-engine.js';
@@ -95,16 +95,11 @@ describe('the fake engine registered from a test registration', () => {
 });
 
 describe('the sample urgency criterion (fixtures/packs/sample.json)', () => {
-  const pack = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/packs/sample.json', import.meta.url)), 'utf8')) as { packVersion: string; schemaVersion: string; criteria: unknown[] };
+  const raw: unknown = JSON.parse(readFileSync(fileURLToPath(new URL('../../fixtures/packs/sample.json', import.meta.url)), 'utf8'));
 
-  it('is an urgency criterion that meets the rules every criterion in every pack must', () => {
-    expect(pack.criteria.map((c) => (c as { kind: string }).kind)).toContain('urgency');
-    for (const c of pack.criteria) expect(criterionProblems(c), (c as { id: string }).id).toEqual([]);
-  });
-
-  it('declares the pack and criteria schema versions it was written against', () => {
-    expect(pack.packVersion).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(pack.schemaVersion).toBe('1.0.0');
+  it('is accepted by the same pack validator as the built-in pack, and is an urgency criterion', () => {
+    const report = validatePack(raw);
+    expect(report).toMatchObject({ ok: true, rejected: [] });
+    expect(report.ok && report.accepted.map((c) => c.kind)).toEqual(['urgency']);
   });
 });
-

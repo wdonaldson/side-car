@@ -1,7 +1,7 @@
 {
   "packVersion": "1.0.0",
   "schemaVersion": "1.0.0",
-  "facts": "1.0.0",
+  "facts": ">=1.0 <2",
   "criteria": [
     {
       "schemaVersion": "1.0.0",
@@ -13,12 +13,28 @@
       "enabled": true,
       "when": {
         "all": [
-          { "fact": "review.requestedOfMe", "op": "eq", "value": true },
-          { "fact": "wait.hours", "op": "gte", "value": 24 },
-          { "fact": "pr.labels", "op": "containsAny", "value": ["security"] }
+          {
+            "fact": "review.requestedOfMe",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "wait.hours",
+            "op": "gte",
+            "value": 24
+          },
+          {
+            "fact": "pr.labels",
+            "op": "containsAny",
+            "value": [
+              "security"
+            ]
+          }
         ]
       },
-      "then": { "urgency": "now" }
+      "then": {
+        "urgency": "now"
+      }
     }
   ]
 }
