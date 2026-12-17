@@ -122,6 +122,11 @@ export const StatusList = list(
   }),
 );
 
+/** The Graph API: a descriptor, a project's security groups, and who is directly in one. */
+export const GraphDescriptor = Type.Object({ value: Str });
+export const GraphGroupList = list(Type.Object({ descriptor: Str, displayName: Str, principalName: Opt(Type.String()), originId: Opt(Type.String()) }));
+export const GraphMembershipList = list(Type.Object({ memberDescriptor: Str }));
+
 export const EvaluationList = list(
   Type.Object({
     status: Type.String(),

@@ -135,7 +135,10 @@ describe.each<Flavor>(['services', 'server'])('identity, %s flavour', (flavor) =
     expect(id.platformUserId).toMatch(/^[0-9a-f-]{36}$/);
     // A sign-in name is only vouched for as an address where the platform's identity provider owns it.
     expect(id.emailVerified).toBe(flavor === 'services');
-    expect(mock.requestLog.list().map((r) => r.path)).toEqual(['/contoso/_apis/connectionData']);
+    // The hosted service also says whether groups can be read, with one read of the Graph API; the Server flavour has none.
+    const paths = mock.requestLog.list().map((r) => r.path);
+    expect(paths).toEqual(flavor === 'services' ? ['/contoso/_apis/connectionData', expect.stringMatching(/^\/contoso\/_apis\/graph\/descriptors\//)] : ['/contoso/_apis/connectionData']);
+    expect(id.groupsReadable).toBe(flavor === 'services' ? true : undefined);
   });
 
   it('knows a service account', async () => {
@@ -209,6 +212,64 @@ describe.each<Flavor>(['services', 'server'])('teams, %s flavour', (flavor) => {
     const { reads, host } = await start(flavor, scenario(), { fetch: wrapped });
     const team = (await all(reads.listTeams(`ado:${host}`)))[1];
     expect(team?.memberLogins).toEqual(['sofia.alvarez@contoso.example']);
+  });
+});
+
+describe('security groups through the Graph API, services flavour', () => {
+  const withGroups = (ado: any) => {
+    ado.projects[0].groups = [
+      { name: 'Contributors', description: 'Can contribute', members: ['tomas-berg', 'priya-raman'] },
+      { name: 'Readers', members: ['jun-takeda'] },
+    ];
+  };
+
+  it('lists a project\'s security groups after its teams as [Project]\\Group with their members, and does not repeat a team', async () => {
+    const { reads, host } = await start('services', scenario(withGroups));
+    const found = await all(reads.listTeams(`ado:${host}/Billing Platform`));
+    expect(found.map((t) => [t.name, t.kind])).toEqual([
+      ['[Billing Platform]\\Billing Platform Team', 'team'], ['[Billing Platform]\\Data Team', 'team'], ['[Billing Platform]\\Contributors', 'group'], ['[Billing Platform]\\Readers', 'group'],
+    ]);
+    const contributors = found.find((t) => t.name.endsWith('Contributors'));
+    expect([...(contributors?.memberLogins ?? [])].sort()).toEqual(['priya.raman@contoso.example', 'tomas.berg@contoso.example']);
+    expect(contributors?.parent).toBe(found[0]?.parent);
+    expect(contributors?.platformId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('reads the Graph with the same credential and never asks the Server flavour for it', async () => {
+    const hosted = await start('services', scenario(withGroups));
+    await all(hosted.reads.listTeams(`ado:${hosted.host}`));
+    expect(hosted.mock.requestLog.list().some((r) => r.path.includes('/graph/'))).toBe(true);
+    const server = await start('server', scenario());
+    await all(server.reads.listTeams(`ado:${server.host}`));
+    expect(server.mock.requestLog.list().some((r) => r.path.includes('/graph/'))).toBe(false);
+  });
+
+  it('says what is missing when the PAT has no Graph scope: the teams stay, the groups are left out, and the identity says groups are not readable', async () => {
+    const s = scenario((ado) => { withGroups(ado); ado.tokens[0].noGraph = true; });
+    const { reads, host } = await start('services', s);
+    const found = await all(reads.listTeams(`ado:${host}`));
+    expect(found.every((t) => t.kind === 'team')).toBe(true);
+    expect(found.length).toBeGreaterThan(0);
+    expect((await reads.getIdentity()).groupsReadable).toBe(false);
+    const ok = await start('services', scenario(withGroups));
+    expect((await ok.reads.getIdentity()).groupsReadable).toBe(true);
+    const server = await start('server', scenario());
+    expect((await server.reads.getIdentity()).groupsReadable).toBeUndefined(); // there is no Graph to ask
+  });
+
+  it('does not list a nested group as a person among a group\'s members', async () => {
+    const real = globalThis.fetch;
+    const wrapped: typeof fetch = async (input, init) => {
+      const res = await real(input, init);
+      const url = new URL(String(input));
+      if (!url.pathname.endsWith('/identities') || url.searchParams.get('descriptors') === null) return res;
+      const body = (await res.json()) as any;
+      body.value[0].isContainer = true;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const { reads, host } = await start('services', scenario(withGroups), { fetch: wrapped });
+    const readers = (await all(reads.listTeams(`ado:${host}`))).find((t) => t.name.endsWith('Readers'));
+    expect(readers?.memberLogins).toEqual([]);
   });
 });
 
