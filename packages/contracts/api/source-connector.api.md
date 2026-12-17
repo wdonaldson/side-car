@@ -57,6 +57,7 @@ export interface PullRequest {
     mergedAt?: number;
     mergeable?: 'mergeable' | 'conflicting' | 'unknown';
     labels: readonly string[];
+    assignees?: readonly AccountRef[];
 }
 export interface Comment {
     platformId: string;
@@ -144,6 +145,7 @@ export interface PullRequestDetail extends PullRequest {
     revisions: readonly Iteration[];
     files: readonly ChangedPath[];
     workItems: readonly WorkItemLink[];
+    commitTrailers?: readonly string[];
 }
 export type InvolvementReason = 'review-requested' | 'team-review-requested' | 'author' | 'mentioned' | 'code-owner' | 'involved';
 export interface InvolvementHit {

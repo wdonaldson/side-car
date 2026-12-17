@@ -66,6 +66,11 @@ export interface PullRequest {
   mergedAt?: number;
   mergeable?: 'mergeable' | 'conflicting' | 'unknown';
   labels: readonly string[];
+  /**
+   * The accounts the platform lists as assigned (F04). Absent means the platform cannot say (Azure DevOps has no PR assignee, and an old
+   * cached row); an empty list means it says there are none.
+   */
+  assignees?: readonly AccountRef[];
 }
 
 export interface Comment {
@@ -177,6 +182,12 @@ export interface PullRequestDetail extends PullRequest {
   revisions: readonly Iteration[];
   files: readonly ChangedPath[];
   workItems: readonly WorkItemLink[];
+  /**
+   * The trailer and signature lines of the PR's commits (F04): one per line, at most 200 characters, at most 50 lines, without repeats,
+   * in commit order. Untrusted text: stored as data, never logged. Absent means the commits could not be read (a truncated message, a
+   * rate stop); an empty list means they were read and carry none.
+   */
+  commitTrailers?: readonly string[];
 }
 
 /** Why a PR is in the user's world: the involvement searches of the Platform notes. */
