@@ -323,13 +323,10 @@ describe('failures', () => {
 });
 
 describe('what is not built yet', () => {
-  it('says unsupported for PR reads, change hints, involvement and ownership, and sends nothing', async () => {
+  it('says unsupported for the required-reviewer rules, and sends nothing', async () => {
     const t = await start('services');
     t.mock.requestLog.clear();
-    await expect(t.reads.getPrDetail('ado:x/p/r!1' as never)).rejects.toMatchObject({ code: 'unsupported' });
     await expect(t.reads.getOwnershipRules('Billing Platform/billing-api', 'main')).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(t.reads.changeSource(t.src, ['x']).poll(new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
-    await expect(all(t.reads.involvement(t.src, ['x'], new AbortController().signal))).rejects.toMatchObject({ code: 'unsupported' });
     expect(t.mock.requestLog.list()).toEqual([]);
   });
 

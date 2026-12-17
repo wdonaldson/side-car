@@ -104,6 +104,8 @@ const Thread = Type.Object(
     filePath: Type.Optional(Type.String({ pattern: '^/' })),
     line: Type.Optional(Type.Integer({ minimum: 1 })),
     comments: Type.Array(Comment, { minItems: 1 }),
+    /** Thread properties, as the service keeps them: a vote's system thread carries `CodeReviewThreadType: VoteUpdate` and `CodeReviewVoteResult`. */
+    properties: Type.Optional(Type.Record(Type.String(), Type.String())),
   },
   strict,
 );
@@ -155,6 +157,18 @@ const Repo = Type.Object(
   strict,
 );
 
+const WorkItem = Type.Object(
+  {
+    id: Id,
+    title: Type.String(),
+    state: Type.String(),
+    type: Type.Optional(Type.String()),
+    priority: Type.Optional(Type.Integer({ minimum: 1, maximum: 4 })),
+    tags: Type.Optional(Type.Array(Type.String())),
+  },
+  strict,
+);
+
 const Project = Type.Object(
   {
     name: Type.String(),
@@ -162,6 +176,8 @@ const Project = Type.Object(
     teams: Type.Array(Team),
     policies: Type.Array(Policy),
     repos: Type.Array(Repo),
+    /** The work items PRs link to; one a PR links to but the project does not list is `not found`, as a deleted one is. */
+    workItems: Type.Optional(Type.Array(WorkItem)),
   },
   strict,
 );
@@ -183,6 +199,7 @@ export const AdoScenarioSchema = Type.Object({ name: Type.String(), now: Time, a
 export type AdoScenario = Static<typeof AdoScenarioSchema>;
 export type AdoPr = Static<typeof Pr>;
 export type AdoPolicy = Static<typeof Policy>;
+export type AdoWorkItem = Static<typeof WorkItem>;
 export type PolicyType = (typeof POLICY_TYPES)[number];
 
 /** Validates the file against the schema, then checks every reference. Reports all problems at once. */

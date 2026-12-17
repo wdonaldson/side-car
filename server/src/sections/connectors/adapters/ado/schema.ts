@@ -32,6 +32,103 @@ export const ConnectionData = Type.Object({
   }),
 });
 
+// ---- pull requests ----------------------------------------------------------------------------------
+
+const Opt = <T extends TSchema>(t: T) => Type.Optional(t);
+const Account = Type.Object({
+  id: Str,
+  displayName: Opt(Type.String()),
+  uniqueName: Opt(Type.String()),
+  descriptor: Opt(Type.String()),
+  isContainer: Opt(Type.Boolean()),
+});
+const Reviewer = Type.Object({
+  id: Str,
+  displayName: Opt(Type.String()),
+  uniqueName: Opt(Type.String()),
+  vote: Type.Integer(),
+  isRequired: Opt(Type.Boolean()),
+  hasDeclined: Opt(Type.Boolean()),
+  isContainer: Opt(Type.Boolean()),
+});
+const Repository = Type.Object({ id: Str, name: Str, project: Type.Object({ id: Str, name: Str }) });
+const Commit = Type.Object({ commitId: Str });
+
+/** A PR as the single read and the list both give it. */
+export const PrSummary = Type.Object({
+  pullRequestId: Type.Integer({ minimum: 1 }),
+  status: Type.String(),
+  createdBy: Account,
+  creationDate: Str,
+  closedDate: Opt(Type.String()),
+  title: Type.String(),
+  description: Opt(Type.Union([Type.String(), Type.Null()])),
+  sourceRefName: Str,
+  targetRefName: Str,
+  mergeStatus: Opt(Type.String()),
+  isDraft: Opt(Type.Boolean()),
+  lastMergeSourceCommit: Opt(Commit),
+  reviewers: Opt(Type.Array(Reviewer)),
+  labels: Opt(Type.Array(Type.Object({ name: Str, active: Opt(Type.Boolean()) }))),
+  artifactId: Opt(Type.String()),
+  repository: Repository,
+});
+export const PrList = list(PrSummary);
+
+export const IterationList = list(
+  Type.Object({ id: Type.Integer({ minimum: 1 }), createdDate: Str, updatedDate: Opt(Type.String()), reason: Opt(Type.String()), sourceRefCommit: Opt(Commit) }),
+);
+export const ChangeList = Type.Object({
+  changeEntries: Type.Array(Type.Object({ item: Opt(Type.Object({ path: Opt(Type.String()) })), changeType: Type.Union([Type.String(), Type.Integer()]), originalPath: Opt(Type.String()) })),
+  nextSkip: Opt(Type.Integer()),
+  nextTop: Opt(Type.Integer()),
+});
+
+const Line = Type.Union([Type.Null(), Type.Object({ line: Type.Integer() })]);
+export const ThreadList = list(
+  Type.Object({
+    id: Type.Integer(),
+    status: Opt(Type.Union([Type.String(), Type.Integer()])),
+    publishedDate: Opt(Type.String()),
+    lastUpdatedDate: Opt(Type.String()),
+    isDeleted: Opt(Type.Boolean()),
+    threadContext: Opt(Type.Union([Type.Null(), Type.Object({ filePath: Opt(Type.String()), rightFileStart: Opt(Line), leftFileStart: Opt(Line) })])),
+    pullRequestThreadContext: Opt(Type.Union([Type.Null(), Type.Object({ iterationContext: Opt(Type.Object({ secondComparingIteration: Opt(Type.Integer()) })) })])),
+    properties: Opt(Type.Union([Type.Null(), Type.Record(Type.String(), Type.Object({ $value: Opt(Type.Unknown()) }))])),
+    comments: Opt(
+      Type.Array(
+        Type.Object({
+          id: Type.Integer(),
+          parentCommentId: Opt(Type.Integer()),
+          author: Opt(Account),
+          content: Opt(Type.Union([Type.String(), Type.Null()])),
+          publishedDate: Opt(Type.String()),
+          lastContentUpdatedDate: Opt(Type.String()),
+          commentType: Opt(Type.Union([Type.String(), Type.Integer()])),
+          isDeleted: Opt(Type.Boolean()),
+        }),
+      ),
+    ),
+  }),
+);
+
+export const EvaluationList = list(
+  Type.Object({
+    status: Type.String(),
+    startedDate: Opt(Type.String()),
+    completedDate: Opt(Type.Union([Type.String(), Type.Null()])),
+    configuration: Type.Object({
+      isBlocking: Opt(Type.Boolean()),
+      isEnabled: Opt(Type.Boolean()),
+      type: Type.Object({ id: Str, displayName: Opt(Type.String()) }),
+      settings: Opt(Type.Record(Type.String(), Type.Unknown())),
+    }),
+    context: Opt(Type.Union([Type.Null(), Type.Object({ buildId: Opt(Type.Integer()) })])),
+  }),
+);
+export const WorkItemRefs = list(Type.Object({ id: Type.Union([Type.String({ pattern: '^\\d+$' }), Type.Integer()]) }));
+export const WorkItemBatch = list(Type.Union([Type.Null(), Type.Object({ id: Type.Integer(), fields: Type.Record(Type.String(), Type.Unknown()) })]));
+
 /** Returns `value` as its schema's type, or throws `unsupported` naming the paths that do not fit (never the values). */
 export function parseResponse<S extends TSchema>(schema: S, what: string, value: unknown): Static<S> {
   if (Value.Check(schema, value)) return value;
