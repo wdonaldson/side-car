@@ -1,7 +1,7 @@
 // The tables the criteria section owns (F17 T009, data-model.md): the history of every saved criterion and what the editor needs
 // to say "matches nothing for 30 days". The port types are in @prdash/contracts (criteria-history-store.ts) so the SQLite adapter
 // in `storage` can implement them; this section ships the table text and the in-memory adapter. A test keeps the text equal to
-// migration 12. No column holds a credential, a locator or PR text: `value` is a criterion, which is rules, never PR content.
+// migration 13. No column holds a credential, a locator or PR text: `value` is a criterion, which is rules, never PR content.
 
 export const CRITERIA_TABLES = ['criterion_version', 'criterion_seen'] as const;
 

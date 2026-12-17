@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRITERIA_V12, MIGRATIONS, createSqliteCriteriaHistoryStore, openMemoryStorage } from '../../storage/index.js';
+import { CRITERIA_V13, MIGRATIONS, createSqliteCriteriaHistoryStore, openMemoryStorage } from '../../storage/index.js';
 import { createMemoryCriteriaHistoryStore } from '../adapters/memory-history-store.js';
 import { CRITERIA_SCHEMA, CRITERIA_TABLES } from '../domain/history-schema.js';
 import { criteriaHistoryStoreSuite, row } from './history-store-suite.js';
@@ -9,9 +9,9 @@ criteriaHistoryStoreSuite('in memory', createMemoryCriteriaHistoryStore);
 criteriaHistoryStoreSuite('SQLite', () => createSqliteCriteriaHistoryStore(openMemoryStorage()));
 
 describe('the tables the SQLite adapter implements', () => {
-  it('are migration 12, owned by criteria, and the criteria section’s CRITERIA_SCHEMA says so', () => {
-    expect(MIGRATIONS.find((m) => m.version === 12)).toMatchObject({ section: 'criteria', up: CRITERIA_V12 });
-    expect(CRITERIA_V12).toBe(CRITERIA_SCHEMA);
+  it('are migration 13, owned by criteria, and the criteria section’s CRITERIA_SCHEMA says so', () => {
+    expect(MIGRATIONS.find((m) => m.version === 13)).toMatchObject({ section: 'criteria', up: CRITERIA_V13 });
+    expect(CRITERIA_V13).toBe(CRITERIA_SCHEMA);
   });
 
   it('are the tables CRITERIA_TABLES lists, and no other', () => {

@@ -521,7 +521,7 @@ DROP TABLE repo_access;`;
  * `criterion_version` and `criterion_seen` (criteria, F17 T009): the append-only history of saved criteria and the one fact
  * the editor needs about use. The criteria section's CRITERIA_SCHEMA is this text; a test keeps the two equal.
  */
-export const CRITERIA_V12 = `CREATE TABLE criterion_version (
+export const CRITERIA_V13 = `CREATE TABLE criterion_version (
   id            TEXT PRIMARY KEY,
   owner_id      TEXT NOT NULL,
   scope_key     TEXT NOT NULL,
@@ -561,5 +561,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, section: 'ranking', up: RANKING_V9 },
   { version: 10, section: 'directory', up: DIRECTORY_V10 },
   { version: 11, section: 'directory', up: DIRECTORY_V11 },
-  { version: 12, section: 'criteria', up: CRITERIA_V12 },
+  { version: 13, section: 'criteria', up: CRITERIA_V13 },
 ];
