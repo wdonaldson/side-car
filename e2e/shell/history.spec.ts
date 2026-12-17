@@ -98,7 +98,7 @@ test.describe('History: the list, filters and search', () => {
     await expect(filter(page, 'Outcome')).toHaveValue('closed');
   });
 
-  test('an empty History says it fills as I work on PRs @AC-F02-7.1', async ({ page }, testInfo) => {
+  test('an empty History says it fills as I work on PRs', async ({ page }, testInfo) => {
     await page.route('**/api/v1/history?*', (route) => route.fulfill({ json: { entries: [], total: 0, repos: [], all: 0 } }));
     await open(page);
     await expect(page.getByText('History is empty so far')).toBeVisible();
@@ -107,7 +107,7 @@ test.describe('History: the list, filters and search', () => {
     await shot(page, testInfo, 'history-empty');
   });
 
-  test('a failed load says so, changes nothing, and tries again @AC-F02-7.2', async ({ page }) => {
+  test('a failed load says so, changes nothing, and tries again', async ({ page }) => {
     let calls = 0;
     await page.route('**/api/v1/history?*', (route) => (++calls === 1 ? route.fulfill({ status: 500, json: { error: 'internal', message: 'The service had a problem.' } }) : route.continue()));
     await open(page);
@@ -177,7 +177,7 @@ test.describe('History: a closed PR, read-only', () => {
     await fits(page);
   });
 
-  test('on a phone, browser Back from a closed PR returns to the list with its filters @AC-F02-7.4', async ({ page }) => {
+  test('on a phone, browser Back from a closed PR returns to the list with its filters', async ({ page }) => {
     test.skip(modeOf(page) !== 'narrow', 'a phone-only flow');
     await open(page, '#tab=history&outcome=closed');
     await expect(cards(page)).toHaveCount(4);
@@ -189,7 +189,7 @@ test.describe('History: a closed PR, read-only', () => {
     expect(await here(page)).toBe('#tab=history&outcome=closed');
   });
 
-  test('a PR that left History (reopened or past retention) says so instead of failing @AC-F02-7.3', async ({ page }) => {
+  test('a PR that left History (reopened or past retention) says so instead of failing', async ({ page }) => {
     await page.goto(`/?token=${token}#tab=history&sel=gh%3Agone%2F1%231`);
     await expect(page.getByText('This PR is no longer in History')).toBeVisible();
     await expect(page.getByText('reopened on the platform')).toBeVisible();
