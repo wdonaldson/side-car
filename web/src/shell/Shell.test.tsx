@@ -63,7 +63,7 @@ describe('top navigation (US4)', () => {
   });
 });
 
-describe('addresses, Back and Forward (AC-F18-4.1, 4.2)', () => {
+describe('addresses, Back and Forward @AC-F18-4.1 @AC-F18-4.2', () => {
   it('opens the place named by the address, with its parameters', () => {
     startAt('#tab=queue&q=billing');
     render(<Shell api={fakeApi()} />);
@@ -118,7 +118,7 @@ describe('addresses, Back and Forward (AC-F18-4.1, 4.2)', () => {
   });
 });
 
-describe('a way back (AC-F18-1.1)', () => {
+describe('a way back @AC-F18-1.1', () => {
   it('Settings says where Back goes, and Back and Esc return there', async () => {
     const user = userEvent.setup();
     render(<Shell api={fakeApi()} />);
@@ -164,7 +164,7 @@ describe('a way back (AC-F18-1.1)', () => {
 });
 
 describe('keyboard (US2)', () => {
-  it('Enter on a focused button activates it and fires no global shortcut (AC-F18-2.1)', async () => {
+  it('Enter on a focused button activates it and fires no global shortcut @AC-F18-2.1', async () => {
     const user = userEvent.setup();
     render(<Shell api={fakeApi()} />);
     screen.getByRole('button', { name: 'Open Settings' }).focus();
@@ -212,7 +212,7 @@ describe('keyboard (US2)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Focus' })).toBeInTheDocument());
   });
 
-  it('Esc goes to an open composer first, and the page stays where it is (AC-F18-2.4)', async () => {
+  it('Esc goes to an open composer first, and the page stays where it is @AC-F18-2.4', async () => {
     const user = userEvent.setup();
     const onEscape = vi.fn();
     render(<Shell api={fakeApi()} />);
@@ -305,7 +305,7 @@ describe('theme', () => {
   });
 });
 
-describe('About (AC-F18-6.1, 6.2)', () => {
+describe('About @AC-F18-6.1 @AC-F18-6.2', () => {
   it('is reachable from the bar and from Settings', async () => {
     const user = userEvent.setup();
     render(<Shell api={fakeApi()} />);

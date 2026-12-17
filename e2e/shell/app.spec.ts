@@ -28,7 +28,7 @@ const hidePath = async (page: Page) => {
 const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name, { prepare: hidePath });
 
 test.describe('app shell: navigation and addresses', () => {
-  test('[AC-F18-4.1] the top navigation, search, theme, About and Settings are there and reachable at this width', async ({ page }, testInfo) => {
+  test('@AC-F18-4.1 the top navigation, search, theme, About and Settings are there and reachable at this width', async ({ page }, testInfo) => {
     await open(page);
     for (const name of ['Focus', 'Full queue', 'Team health']) await expect(main(page).getByRole('link', { name })).toBeVisible();
     await expect(page.getByRole('searchbox', { name: 'Search pull requests' })).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('app shell: navigation and addresses', () => {
     await shot(page, testInfo, 'shell-focus');
   });
 
-  test('[AC-F18-4.1] a reload and a copied link open the same place, parameters included', async ({ page }) => {
+  test('@AC-F18-4.1 a reload and a copied link open the same place, parameters included', async ({ page }) => {
     await open(page, '#tab=queue&q=billing');
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
     await expect(page.getByRole('searchbox')).toHaveValue('billing');
@@ -54,7 +54,7 @@ test.describe('app shell: navigation and addresses', () => {
     expect(await here(page)).toBe('#tab=settings&scope=global&stab=agent');
   });
 
-  test('[AC-F18-4.2] browser Back and Forward walk the navigations without leaving the app', async ({ page }) => {
+  test('@AC-F18-4.2 browser Back and Forward walk the navigations without leaving the app', async ({ page }) => {
     await open(page);
     await main(page).getByRole('link', { name: 'Full queue' }).click();
     await main(page).getByRole('link', { name: 'Team health' }).click();
@@ -70,7 +70,7 @@ test.describe('app shell: navigation and addresses', () => {
     expect(page.url()).toContain('127.0.0.1');
   });
 
-  test('[AC-F18-1.1] Back and Esc from Settings, About and Team health return to the same tab, search and scroll', async ({ page }, testInfo) => {
+  test('@AC-F18-1.1 Back and Esc from Settings, About and Team health return to the same tab, search and scroll', async ({ page }, testInfo) => {
     await open(page, '#tab=queue&q=billing');
     const scroller = page.getByRole('main');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -105,7 +105,7 @@ test.describe('app shell: navigation and addresses', () => {
     if (modeOf(page) === 'narrow') expect(left).toBeGreaterThan(0);
   });
 
-  test('[AC-F18-5.3] resizing reflows without a reload and keeps the place', async ({ page }) => {
+  test('@AC-F18-5.3 resizing reflows without a reload and keeps the place', async ({ page }) => {
     await open(page, '#tab=queue&q=billing');
     for (const [w, h] of [[1440, 900], [768, 1024], [390, 844], [1280, 800]] as const) {
       await page.setViewportSize({ width: w, height: h });
@@ -121,7 +121,7 @@ test.describe('app shell: navigation and addresses', () => {
     }
   });
 
-  test('[AC-F18-3.2] nothing overlaps or scrolls sideways at 1920, 1440, 1024, 768, 390 and 360, and every action is reachable', async ({ page }) => {
+  test('@AC-F18-3.2 nothing overlaps or scrolls sideways at 1920, 1440, 1024, 768, 390 and 360, and every action is reachable', async ({ page }) => {
     await open(page);
     for (const w of [1920, 1440, 1024, 768, 390, 360]) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -157,7 +157,7 @@ test.describe('app shell: navigation and addresses', () => {
 });
 
 test.describe('app shell: keyboard', () => {
-  test('[AC-F18-2.1] Enter on a focused button or link activates it and no global shortcut fires', async ({ page }) => {
+  test('@AC-F18-2.1 Enter on a focused button or link activates it and no global shortcut fires', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Open Settings' }).focus();
     await page.keyboard.press('Enter');
@@ -238,7 +238,7 @@ test.describe('app shell: keyboard', () => {
 });
 
 test.describe('app shell: empty states and About', () => {
-  test('[AC-F18-3.4] an empty view names what it is and offers a way out', async ({ page }) => {
+  test('@AC-F18-3.4 an empty view names what it is and offers a way out', async ({ page }) => {
     // Nothing is connected: the service answers with an empty queue (the Full queue screen, not the shell's own).
     await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0 } }));
     await open(page, '#tab=queue');
@@ -247,7 +247,7 @@ test.describe('app shell: empty states and About', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
 
-  test('[AC-F18-6.1] About says the app is a helper tool and the platforms are the systems of record, from the menu and from Settings', async ({ page }, testInfo) => {
+  test('@AC-F18-6.1 About says the app is a helper tool and the platforms are the systems of record, from the menu and from Settings', async ({ page }, testInfo) => {
     await open(page);
     await page.getByRole('button', { name: 'About', exact: true }).click();
     const what = page.getByRole('article');
@@ -267,7 +267,7 @@ test.describe('app shell: empty states and About', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'About PR Review Dash' })).toBeVisible();
   });
 
-  test('[AC-F18-6.2] About lists the version and data folder from the service, the sources and engines, the licence and the README and onboarding links', async ({ page }) => {
+  test('@AC-F18-6.2 About lists the version and data folder from the service, the sources and engines, the licence and the README and onboarding links', async ({ page }) => {
     await open(page, '#tab=about');
     const info = (await (await page.request.get('/api/v1/version')).json()) as { version: string; dataDir: string; licence: string };
     const install = page.getByRole('region', { name: 'This install' });
@@ -283,7 +283,7 @@ test.describe('app shell: empty states and About', () => {
     await noSidewaysScroll(page);
   });
 
-  test('[AC-F18-6.2] About says what failed when the service does not answer, and tries again', async ({ page }) => {
+  test('@AC-F18-6.2 About says what failed when the service does not answer, and tries again', async ({ page }) => {
     let calls = 0;
     await page.route('**/api/v1/version', (route) => {
       calls += 1;
@@ -297,7 +297,7 @@ test.describe('app shell: empty states and About', () => {
   });
 });
 
-test.describe('app shell: accessibility [AC-F18-3.1]', () => {
+test.describe('app shell: accessibility @AC-F18-3.1', () => {
   for (const theme of ['light', 'dark'] as const) {
     for (const screen of SCREENS) {
       test(`no axe violations on ${screen}, ${theme}`, async ({ page }) => {
