@@ -134,7 +134,7 @@ Per ADR-0011: current state lives in the cache tables; the log feeds consumers (
 `credentials` (tier 1) and `sync` (tier 3) cannot import `directory` (tier 4), so identity flows upward by reading, not calling:
 
 - Each cycle, sync stores what the connector says in sync-owned `source_identity` (the credential's identity: login, platform id, email, kind, `groups_readable`) and `source_group` (teams and groups the account belongs to; the full team list is `listTeams`).
-- `directory` reads them through `sync`'s `index.ts` and maintains `platform_account`, `person`, `team`, `membership`, `repo_access` and `is_me_for`. It links two accounts when a **verified** email matches, or when the user confirms in Settings; it never links by display name. Unlink is a first-class action.
+- `directory` reads them through `sync`'s `index.ts` and maintains `platform_account`, `person`, `team`, `membership` and `is_me_for`. It links two accounts when a **verified** email matches, or when the user confirms in Settings; it never links by display name. Unlink is a first-class action.
 - Where a credential cannot read groups (`groups_readable = false`), `directory/degrade.ts` returns the list of features that degrade and how (team review requests are not recognised as mine; CODEOWNERS team rules do not match; load by team is blank) and the Sources panel shows it (AC-F01-6.3).
 - A service-account credential is recorded as its own account (`kind = 'service'`) and never as "me". Who "me" is comes from the user-confirmed personal account (F12 US6), which F12 records as the authenticated identity per source (AC-F12-6.1). `directory` reads it and does not own it (owner decision, 2026-12-16).
 
