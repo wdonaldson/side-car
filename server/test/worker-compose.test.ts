@@ -73,7 +73,7 @@ async function rig(start: number, environment = createFakeEnvironment()) {
   const activity = createActivity({ store: createSqliteActivityStore(db), clock: { now: () => clock.now, localDay: () => '' }, ids: { ulid: createUlids({ now: () => clock.now }) } });
   const enqueue = (over: object = {}) => worker.queue.enqueue('review.run', 1, payload(over), principal);
   // A pass leases up to the concurrency (1): a few passes let every due job, housekeeping and the sync reconcile included, run.
-  const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) { await worker.poll(); await worker.idle(); } };
+  const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) { await worker.poll(); await worker.idle(); } };
   const entries = () => activity.query.list(principal, { limit: 50 });
   return { environment, parts, dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
 }
@@ -217,6 +217,22 @@ describe('the daily History prune (F02 T026, AC-F02-7.3)', () => {
     expect(pruned[0]?.summary).toMatch(/removed 2 closed PRs closed more than 90 days ago/);
     expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
     expect(await r.worker.queue.list({ kind: 'history.prune' })).toHaveLength(1);
+  });
+});
+
+describe('the search index job (F02 T016, AC-F02-4.1)', () => {
+  it('is one recurring job that runs while paused, builds the index from the cache the first time, and re-arms itself', async () => {
+    const r = await rig(WED_10_ET);
+    const [job] = await r.worker.queue.list({ kind: 'search.index' });
+    expect(job).toMatchObject({ state: 'queued', notBefore: WED_10_ET + 30_000 });
+    r.db.exec("INSERT INTO search_doc (pr_key, title) VALUES ('stale', 'ghost')"); // the first run starts from the cache, so this goes
+    const { setPaused } = await import('../src/sections/service/pause.js');
+    setPaused(r.dir, true);
+    r.clock.now = WED_10_ET + 60_000;
+    await r.settle();
+    expect((r.db.prepare('SELECT count(*) AS n FROM search_doc').get() as { n: number }).n).toBe(0);
+    expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred' });
+    expect(await r.worker.queue.list({ kind: 'search.index' })).toHaveLength(1);
   });
 });
 

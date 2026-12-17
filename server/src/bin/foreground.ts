@@ -12,6 +12,7 @@ import { readStatus } from '../sections/service/status.js';
 import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage } from '../sections/storage/index.js';
 import { EXIT_DATABASE_VERSION, assertNotNewer, checkDatabaseVersion, isDatabaseVersionError } from '../sections/service/version-guard.js';
 import { APP_VERSION } from '../version.js';
+import { serviceCompose } from '../service-handlers.js';
 import { workerCompose } from '../worker-handlers.js';
 
 /**
@@ -63,6 +64,7 @@ try {
     logs: serviceLogs.factory,
     about: { sources: connectors.list(), engines: engines.list() },
     appVersion: APP_VERSION,
+    compose: serviceCompose({ settingKeys, now: Date.now }),
   });
   worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: workerLogs.factory, compose: workerCompose({ engines, settingKeys, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
 } catch (e) {

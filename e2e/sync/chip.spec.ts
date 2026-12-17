@@ -119,26 +119,34 @@ test.describe('Sync now against the mock platform', () => {
     await barFits(page);
     await shot(page, testInfo, 'chip-after-sync');
   });
-  test('[AC-F01-2.2] the browser opens the live channel with its cookie, and the chip updates from it, not from its timer', async ({ page }, testInfo) => {
+  test('[AC-F01-2.2] the browser opens the live channel with its cookie, and the chip reads again because the channel said so, not because of its timer', async ({ page }, testInfo) => {
     await onlyMine(page);
-    // The chip re-reads on its own only every 30 s; a poll that another client starts must show within seconds, so it came over the socket.
-    const opened = page.waitForEvent('websocket', (ws) => ws.url().endsWith('/api/v1/live'));
+    // Everything is collected from the moment the socket opens (a frame can arrive before a later listener is added), and no step
+    // waits on timing: each waits for the thing it needs. The chip's own timer is 30 s, far beyond every wait here, so a status read
+    // that follows the `invalidate` frame came over the socket. The source's state is not assumed (a removed source of the same
+    // address can leave one behind in the shared service), so the proof is the frame and the read, not "never" turning into "synced".
+    const frames: { type: string; keys?: string[] }[] = [];
+    let socketUrl = '';
+    page.on('websocket', (ws) => {
+      if (!ws.url().endsWith('/api/v1/live')) return;
+      socketUrl = ws.url();
+      ws.on('framereceived', (f) => frames.push(JSON.parse(String(f.payload)) as { type: string; keys?: string[] }));
+    });
+    let statusReads = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/v1/sync/status')) statusReads += 1;
+    });
     await page.reload();
-    const socket = await opened;
-    expect(new URL(socket.url()).search, 'the token is not in the socket address: the cookie carries it').toBe('');
-    const hello = await socket.waitForEvent('framereceived');
-    expect(JSON.parse(String(hello.payload))).toMatchObject({ type: 'hello' });
-    await expect(chip(page)).toHaveAttribute('data-state', 'never');
-    const frames: string[] = [];
-    socket.on('framereceived', (f) => frames.push(String(f.payload)));
+    await expect(chip(page)).toBeVisible();
+    await expect.poll(() => frames.some((m) => m.type === 'hello'), { message: 'the channel says hello', timeout: 20_000 }).toBe(true);
+    expect(new URL(socketUrl).search, 'the token is not in the socket address: the cookie carries it').toBe('');
 
-    const began = Date.now();
+    const readsBefore = statusReads;
     const started = await page.request.post('/api/v1/sync/now', { data: { sourceId } });
     expect(started.ok()).toBe(true);
-    await expect(chip(page)).toHaveAttribute('data-state', 'synced', { timeout: 30_000 });
-    // The chip's own timer is 30 s; the channel says so within seconds even on a slow runner.
-    expect(Date.now() - began).toBeLessThan(10_000);
-    expect(frames.map((f) => JSON.parse(f) as { type: string; keys?: string[] }).some((m) => m.type === 'invalidate' && m.keys?.includes('sync.status') === true)).toBe(true);
+    await expect.poll(() => frames.some((m) => m.type === 'invalidate' && m.keys?.includes('sync.status') === true), { message: 'the channel says the status changed', timeout: 25_000 }).toBe(true);
+    await expect.poll(() => statusReads, { message: 'the chip read the status again after the frame', timeout: 10_000 }).toBeGreaterThan(readsBefore);
+    await expect(chip(page)).toHaveAttribute('data-state', 'synced', { timeout: 20_000 });
     await barFits(page);
     await shot(page, testInfo, 'chip-live-update');
   });
