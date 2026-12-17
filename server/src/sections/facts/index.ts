@@ -16,3 +16,5 @@ export { MAX_PATH_LENGTH, MAX_PATTERN_LENGTH, matchOwnership } from './domain/ow
 export type { OwnedFile, OwnershipMe, OwnershipResult } from './domain/ownership.js';
 export { readinessOf, UNKNOWN_CAUSE_TEXT } from './domain/readiness.js';
 export type { LineId, LineState, Readiness, ReadinessCheck, ReadinessContext, ReadinessLine, ReadinessReviewer, UnknownCause } from './domain/readiness.js';
+export { RISK_TIERS, firstPath, resolveRisk } from './domain/risk.js';
+export type { RiskResult, RiskRuleResult, RiskTier } from './domain/risk.js';
