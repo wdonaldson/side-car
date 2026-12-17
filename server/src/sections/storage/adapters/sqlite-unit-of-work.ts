@@ -5,7 +5,10 @@ import { createSqliteActivityTx } from './sqlite-activity-store.js';
 import { createSqliteEventLogTx } from './sqlite-event-log.js';
 import { createSqliteJobStore } from './sqlite-job-store.js';
 import { createSqliteLedgerStore } from './sqlite-ledger-store.js';
+import { createSqlitePullRequestTx, createSqliteInvolvementTx } from './sqlite-pull-request-store.js';
 import { createSqliteSettingsTx } from './sqlite-settings-store.js';
+import { createSqliteSourceIdentityTx, createSqliteSourceTx } from './sqlite-source-store.js';
+import { createSqliteSyncStateTx } from './sqlite-sync-state-store.js';
 
 /**
  * The UnitOfWork of ADR-0010 over one SQLite connection: `run` is a transaction, `runImmediate` is `BEGIN IMMEDIATE` (leases
@@ -71,7 +74,10 @@ export function createUnitOfWork(db: Database.Database): UnitOfWorkRegistry {
 }
 
 /** The names the storage repositories are registered under. */
-export const REPOSITORIES = { jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity' } as const;
+export const REPOSITORIES = {
+  jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity',
+  sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement',
+} as const;
 
 export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
   now: () => number;
@@ -80,8 +86,9 @@ export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
 
 /**
  * Registers the repositories that exist as SQLite tables today: the job queue and the event log (storage), the cost ledger
- * (agent-runner), settings overrides (settings) and the Activity log (activity). The sync repositories and the closed-PR
- * history register the same way when their tables do.
+ * (agent-runner), settings overrides (settings), the Activity log (activity) and the sync tables: sources and identities,
+ * cursors and budgets, cached pull requests and involvement (sync). The closed-PR history registers the same way when its
+ * table exists (it has only an in-memory store today).
  */
 export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: StorageRepositoryDeps): void {
   registry.register('storage', REPOSITORIES.jobs, (db) => createSqliteJobStore(db).read((t) => t));
@@ -89,4 +96,9 @@ export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: 
   registry.register('agent-runner', REPOSITORIES.ledger, (db) => createSqliteLedgerStore({ db, ulid: deps.ulid, localDay: deps.localDay }).atomically((t) => t));
   registry.register('settings', REPOSITORIES.settings, (db) => createSqliteSettingsTx(db));
   registry.register('activity', REPOSITORIES.activity, (db) => createSqliteActivityTx(db));
+  registry.register('sync', REPOSITORIES.sources, (db) => createSqliteSourceTx({ db }));
+  registry.register('sync', REPOSITORIES.sourceIdentities, (db) => createSqliteSourceIdentityTx({ db }));
+  registry.register('sync', REPOSITORIES.syncState, (db) => createSqliteSyncStateTx({ db }));
+  registry.register('sync', REPOSITORIES.pullRequests, (db) => createSqlitePullRequestTx({ db, now: deps.now }));
+  registry.register('sync', REPOSITORIES.involvement, (db) => createSqliteInvolvementTx({ db }));
 }

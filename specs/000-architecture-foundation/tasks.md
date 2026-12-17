@@ -222,4 +222,4 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial) (#224)
 - [X] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)
 - [ ] T073 [US2] AC-F00-2.2 queue and Focus proof: `e2e/ranking/fake-platform.spec.ts` `@AC-F00-2.2` shows the fake platform's PRs in Full queue and Focus; blocked by the F02 Full queue screen (#40) and the F03 Focus screen (#42) (#264)
-- [ ] T074 [US6] UnitOfWork implementation, every section's repositories registered (#271)
+- [X] T074 [US6] UnitOfWork implementation, every section's repositories registered (#271)

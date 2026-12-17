@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ActivityRow, ActivityStore, LedgerTx, OverrideRow, SettingsStore, Ulid } from '@prdash/contracts';
+import type { ActivityRow, ActivityStore, LedgerTx, OverrideRow, SettingsStore, SourceRow, SourceStore, SyncCycleRow, SyncStateStore, Ulid } from '@prdash/contracts';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Sync } from '../adapters/as-promise.js';
@@ -9,6 +9,8 @@ import { openMemoryStorage } from '../adapters/memory-storage.js';
 import { REPOSITORIES, createUnitOfWork, registerStorageRepositories, type UnitOfWorkRegistry } from '../adapters/sqlite-unit-of-work.js';
 import type { EventLogStore } from '../domain/event-log.js';
 import type { JobRow, JobTx } from '../domain/job-store.js';
+import { createSqliteSourceStore } from '../adapters/sqlite-source-store.js';
+import { createSqliteSyncStateStore } from '../adapters/sqlite-sync-state-store.js';
 import { createUlids } from '../domain/ulid.js';
 import { MIGRATIONS } from '../migrations/index.js';
 
@@ -47,10 +49,12 @@ const writeEverywhere = (tx: { repo<R>(name: string): R }): void => {
 };
 
 describe('the storage repositories in the unit of work', () => {
-  it('registers the job queue, event log, ledger, settings and activity, each under its own section', () => {
+  it('registers the job queue, event log, ledger, settings, activity and the five sync repositories, each under its own section', () => {
     expect(rig().uow.registered()).toEqual([
       { section: 'storage', name: 'jobs' }, { section: 'storage', name: 'event-log' }, { section: 'agent-runner', name: 'cost-ledger' },
       { section: 'settings', name: 'settings' }, { section: 'activity', name: 'activity' },
+      { section: 'sync', name: 'sources' }, { section: 'sync', name: 'source-identities' }, { section: 'sync', name: 'sync-state' },
+      { section: 'sync', name: 'pull-requests' }, { section: 'sync', name: 'involvement' },
     ]);
   });
 
@@ -125,6 +129,30 @@ describe('the storage repositories in the unit of work', () => {
   });
 });
 
+describe('the sync repositories in the same unit', () => {
+  const src: SourceRow = { id: 'gh:github.com', ownerId: OWNER, platform: 'github', baseUrl: 'https://github.com', edition: 'github.com', displayName: 'GitHub', addedAt: T0, lastDiscoveredAt: null, access: 'ok' };
+  const cycle: SyncCycleRow = { id: 'c1', sourceId: src.id, startedAt: T0, finishedAt: null, state: 'running', partialReason: null, resumeAt: null, prsChanged: 0, events: 0, apiCalls: 0, rateRemaining: null, trigger: 'scheduled', correlationId: 'x' };
+  const syncWrites = (tx: { repo<R>(name: string): R }): void => {
+    tx.repo<Sync<SourceStore>>(REPOSITORIES.sources).put(src);
+    tx.repo<Sync<SyncStateStore>>(REPOSITORIES.syncState).startCycle(cycle);
+  };
+
+  it('commit with a job, an event and a ledger row, so one unit is a whole sync step', async () => {
+    const { db, uow } = rig();
+    await uow.unitOfWork().run((tx) => { writeEverywhere(tx); syncWrites(tx); });
+    expect(await createSqliteSyncStateStore({ db }).cycle('c1')).toMatchObject({ id: 'c1', sourceId: src.id });
+    expect(counts(db)).toMatchObject({ job: 1, change_event: 1, cost_ledger: 1 });
+  });
+
+  it('roll back with them: a failure after the cycle row leaves no source, no cycle and no job', async () => {
+    const { db, uow } = rig();
+    await expect(uow.unitOfWork().run((tx) => { syncWrites(tx); writeEverywhere(tx); throw new Error('late'); })).rejects.toThrow('late');
+    expect(await createSqliteSourceStore({ db }).get(src.id)).toBeUndefined();
+    expect(await createSqliteSyncStateStore({ db }).cycle('c1')).toBeUndefined();
+    expect(counts(db).job).toBe(0);
+  });
+});
+
 describe('a section reaches only its own repositories', () => {
   it('lets settings use its repository and refuses the Activity log’s, naming both sections', async () => {
     const { uow } = rig();
@@ -135,16 +163,16 @@ describe('a section reaches only its own repositories', () => {
 
   it('names what is registered when a repository is not, and refuses a second registration of a name', async () => {
     const { uow } = rig();
-    await expect(uow.unitOfWork().run((tx) => tx.repo('sync-state'))).rejects.toThrow(/No repository "sync-state" is registered. Registered: jobs, event-log, cost-ledger, settings, activity/);
+    await expect(uow.unitOfWork().run((tx) => tx.repo('graph-cache'))).rejects.toThrow(/No repository "graph-cache" is registered. Registered: jobs, event-log, cost-ledger, settings, activity, sources/);
     expect(() => uow.register('sync', 'jobs', () => ({}))).toThrow('already registered by the storage section');
   });
 
   it('builds a repository once, on first use, and hands the same one to every unit', async () => {
     const { uow } = rig();
     let built = 0;
-    uow.register('sync', 'sync-state', () => ({ n: ++built }));
-    const first = await uow.forSection('sync').run((tx) => tx.repo('sync-state'));
-    const second = await uow.unitOfWork().run((tx) => tx.repo('sync-state'));
+    uow.register('sync', 'graph-cache', () => ({ n: ++built }));
+    const first = await uow.forSection('sync').run((tx) => tx.repo('graph-cache'));
+    const second = await uow.unitOfWork().run((tx) => tx.repo('graph-cache'));
     expect([built, first === second]).toEqual([1, true]);
   });
 });
