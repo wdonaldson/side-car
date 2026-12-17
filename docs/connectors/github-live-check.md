@@ -74,7 +74,25 @@ GitHub gives no push time for a pull request's commits. A head named by a force 
 | 4 Push times | | | | | |
 | 5 Long thread | | | | | |
 
-Put the filled table below this line with the date, in a commit of its own. File each difference from the mock as a `type:bug` issue under #2 (title says what differs; the body has the steps and the counts, no payloads) and link it from the table.
+File each difference from the mock as a `type:bug` issue under #2 (title says what differs; the body has the steps and the counts, no payloads) and link it from the table.
+
+## Record: 2026-12-17, github.com, one repository
+
+Run with the app's own service and worker, a command-line login (`gh`) as the credential, a temporary data folder (deleted after; no token-shaped text in any of its 8 files before it went), reads only. The service ran first on its own; the source was added, every node but one repository was excluded, and the list read back from the service showed exactly one included repository (of 24 nodes: 4 owners and 20 repositories) before the worker was started and before the first Sync now. Adding the source lists names and access levels of everything the account can see, before any exclusion can be set (as the rules above say); only counts are recorded here. All 5 cached PRs afterwards belonged to the one included repository.
+
+| Part | Run? | Requests (allowance delta: core / graphql points / search) | Cycle duration | PRs / events | Differs from the mock? |
+| --- | --- | --- | --- | --- | --- |
+| Setup and first sync | yes | 9 / 4 / 5 (the add's own discovery was not measured) | 4.3 s | 0 / 0 | **Yes**: every PR detail read was refused by github.com (#612, fixed in #616); the cycle still finished `ok` (#615) |
+| Steady poll (second Sync now) | yes | 6 / 1 / 5 | 3.9 s | 0 / 0 | Same cause as above |
+| Sync after the fix (4th cycle) | yes | 8 / 2 / 5 | 5.6 s | 5 / 5 | None seen |
+| 1 Teams | not run | | | | The account is in no team |
+| 2 SAML SSO | not run | | | | The account has no SSO-enforced organisation |
+| 3 Enterprise Server | not run | | | | No server and no approved account |
+| 4 Push times | partly | | | | 5 of 5 revisions carry the PR's creation time (one head each, no force push in the repository). 3 are earlier than the head commit's own time and 2 are later (the branch was pushed before the PR was opened), so for those two the stored time is not a lower bound of the push. This is what the documented rule gives (the later of creation and the last force push); not filed, but the wording "lower bound" should say "not earlier than the PR's creation" |
+| 5 Long thread | not run | | | | The repository has no review thread in its open PRs (0 threads, 0 comments cached) |
+
+The request deltas are the whole account's allowance, read with `gh api rate_limit` before and after, so another tool using the account at the same time adds to them; the GraphQL figure is points, not requests. Found and filed: #612 (the detail query refused), #615 (a cycle where every PR read is refused finishes `ok`).
+
 
 ## Azure DevOps (not run: no account has been approved yet)
 

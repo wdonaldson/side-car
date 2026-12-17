@@ -224,11 +224,13 @@ test.describe('Settings → Sources', () => {
   });
 
   test('says it could not load, then tries again', async ({ page }, testInfo) => {
-    let calls = 0;
-    await page.route('**/api/v1/sources', (route) => (route.request().method() === 'GET' && ++calls === 1 ? route.fulfill({ status: 500, json: { error: 'internal', detail: 'The service had a problem.' } }) : route.continue()));
+    // The Credentials panel reads the sources too, so the list fails for every reader until the test lets it through.
+    let failing = true;
+    await page.route('**/api/v1/sources', (route) => (route.request().method() === 'GET' && failing ? route.fulfill({ status: 500, json: { error: 'internal', detail: 'The service had a problem.' } }) : route.continue()));
     await page.goto(`/?token=${process.env.PRDASH_TOKEN ?? 'e2e-launch-token'}#tab=settings`);
     await expect(panel(page).getByRole('alert')).toContainText('Could not load your sources');
     await shot(page, testInfo, 'sources-load-failed');
+    failing = false;
     await panel(page).getByRole('button', { name: 'Try again' }).click();
     await expect(panel(page).getByRole('heading', { level: 2, name: 'Sources' })).toBeVisible();
     await expect(panel(page).getByRole('alert')).toHaveCount(0);

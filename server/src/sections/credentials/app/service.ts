@@ -181,7 +181,7 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
         id: deps.ulid(), ownerId, name, scopeRef, purpose: input.purpose, kind: input.kind, locator: parsed.value.locator, holder,
         expiresAt: input.expiresAt ?? null, createdAt: at, updatedAt: at,
       };
-      if (!(await store.put(created))) throw new CredentialError('duplicate', 'This place already has a credential for that purpose. Remove it first, or edit it.');
+      if (!(await store.put(created))) throw new CredentialError('duplicate', 'This place already has a credential for that purpose. Remove it first to set up another.');
       log.info('credential.created', { id: created.id, kind: created.kind, purpose: created.purpose });
       return { credential: created, status: undefined };
     },

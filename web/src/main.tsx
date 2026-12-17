@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
+import { CredentialsPanel, createChanges } from './sections/credentials/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { QueuePanel, queueScreen } from './sections/ranking/index.js';
@@ -10,13 +11,17 @@ import { Shell } from './shell/Shell.js';
 // The screens the sections give the shell (F02 decision 13): the composition root is the one place that knows them all.
 const SCREENS = [queueScreen, historyScreen];
 
+// The Credentials and Sources panels tell each other when a credential or a source changes, so neither shows a stale row.
+const changes = createChanges();
+
 const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
     <Shell screens={SCREENS} settingsPanels={(api) => (
       <>
-        <SourcesPanel api={api} />
+        <CredentialsPanel api={api} changes={changes} />
+        <SourcesPanel api={api} changes={changes} />
         <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
       </>

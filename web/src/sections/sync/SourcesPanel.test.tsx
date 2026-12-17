@@ -89,15 +89,27 @@ describe('adding a source', () => {
     await waitFor(() => expect(add()).toHaveFocus());
   });
 
-  it('asks for the address of an Enterprise Server and sends it with the credential name', async () => {
+  it('asks for the address of an Enterprise Server and offers the credential set up for it', async () => {
     const user = userEvent.setup();
-    const api = show({ sources: [] });
+    const api = show({ sources: [], credentials: [{ id: 'CRED1', name: 'Contoso token file', scopeRef: 'gh:ghe.contoso.test', purpose: 'api', kind: 'file', locator: '/keep/token', holder: 'personal', createdAt: 1 }, { id: 'CRED2', name: 'Elsewhere', scopeRef: 'gh:other.test', purpose: 'api', kind: 'file', locator: '/keep/other', holder: 'personal', createdAt: 1 }] });
     await user.click(await screen.findByRole('button', { name: 'Add a source' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Edition' }), 'ghes');
+    expect(screen.getByText(/No credential is set up for this address yet/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Host address'), 'ghe.contoso.test');
-    await user.type(screen.getByLabelText('Credential (optional)'), 'work-token');
+    const picker = await screen.findByRole('combobox', { name: 'Credential' });
+    expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['The one set up for this address', 'Contoso token file']);
+    await user.selectOptions(picker, 'CRED1');
     await user.click(screen.getByRole('button', { name: 'Connect' }));
-    expect(api.added).toEqual([{ platform: 'github', edition: 'ghes', url: 'ghe.contoso.test', credentialRef: 'work-token' }]);
+    expect(api.added).toEqual([{ platform: 'github', edition: 'ghes', url: 'ghe.contoso.test', credentialRef: 'CRED1' }]);
+  });
+
+  it('has no field that takes a token: only a picker over references', async () => {
+    const user = userEvent.setup();
+    show({ sources: [] });
+    await user.click(await screen.findByRole('button', { name: 'Add a source' }));
+    const form = screen.getByRole('form', { name: 'Add a source' });
+    expect(within(form).queryByLabelText(/token|credential \(optional\)/i)).toBeNull();
+    expect(within(form).getByText(/Never paste a token here/)).toBeInTheDocument();
   });
 
   it('offers Azure DevOps Services and asks for the organisation address', async () => {

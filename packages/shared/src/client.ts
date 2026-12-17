@@ -66,6 +66,13 @@ export interface ApiClient {
   rediscoverSource(body: BodyOf<typeof routes.rediscoverSource>): Promise<ResponseOf<typeof routes.rediscoverSource>>;
   /** Removes the source and everything cached under it. */
   removeSource(body: BodyOf<typeof routes.removeSource>): Promise<ResponseOf<typeof routes.removeSource>>;
+  /** Tests the credential a source reads with: named checks (sign-in, what it may do, expiry, git), each with a phrase and what to do. */
+  testSource(body: BodyOf<typeof routes.testSource>): Promise<ResponseOf<typeof routes.testSource>>;
+  /** The credential references: where each token is kept (a path, a keychain item, a tool), with what the last test said. Never a token. */
+  credentials(): Promise<ResponseOf<typeof routes.credentials>>;
+  /** Adds a reference. No field takes a secret: a value that looks like one is refused, in words that do not repeat it. */
+  createCredential(body: BodyOf<typeof routes.createCredential>): Promise<ResponseOf<typeof routes.createCredential>>;
+  removeCredential(body: BodyOf<typeof routes.removeCredential>): Promise<ResponseOf<typeof routes.removeCredential>>;
   /** Excludes or includes one organisation, project or repository: nothing excluded is asked about, and its PRs leave every view. */
   setExclusion(body: BodyOf<typeof routes.setExclusion>): Promise<ResponseOf<typeof routes.setExclusion>>;
   /** Where each source's sync stands: what the Synced chip shows. */
@@ -139,6 +146,10 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     addSource: (body) => call(routes.addSource, body),
     rediscoverSource: (body) => call(routes.rediscoverSource, body),
     removeSource: (body) => call(routes.removeSource, body),
+    testSource: (body) => call(routes.testSource, body),
+    credentials: () => call(routes.credentials),
+    createCredential: (body) => call(routes.createCredential, body),
+    removeCredential: (body) => call(routes.removeCredential, body),
     setExclusion: (body) => call(routes.setExclusion, body),
     syncStatus: () => call(routes.syncStatus),
     syncNow: (body = {}) => call(routes.syncNow, body),
