@@ -88,7 +88,7 @@ description: "Tasks for F00 Architecture foundation"
 ### Implementation
 
 - [X] T029 [US2] Test first, then `Registry<T>` in packages/core/src/registry.ts and the single wiring file server/src/registrations.ts (#103)
-- [ ] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration; proof e2e/ranking/fake-platform.spec.ts `@AC-F00-2.2` shows its PRs in Full queue and Focus (#226)
+- [X] T030 [US2] Fake platform connector in server/test/fakes/fake-connector/ registered from a test registration, held to the contract kit, with no code outside it and its registration changed; the queue and Focus proof is T073 (#226)
 - [x] T031 [US2] API Extractor reports in packages/contracts/api/ and scripts/check-contracts.ts that fails on an incompatible change without a `VERSION` bump; `check` proof `@AC-F00-2.4` (#103)
 - [ ] T032 [US2] Fake engine in server/test/fakes/fake-engine/ and a sample urgency criterion in fixtures/packs/sample.json; proof e2e/agent-runner/fake-engine.spec.ts `@AC-F00-2.3` (#104)
 - [ ] T033 [US2] Built-in pack packs/builtin.json (views, urgency criteria, auto-review rules, risk tiers, agent detectors) validated by the criteria schema; `unit` proof `@AC-F00-2.5` (#104)
@@ -217,7 +217,8 @@ description: "Tasks for F00 Architecture foundation"
 
 ## Phase 12: Convergence
 
-**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T027, T028, T030, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
+**Purpose**: work `/speckit-converge` found still unbuilt, partial or contradicting after the first implementation pass. Gaps already carried by an open task above (T015, T027, T028, T032, T033, T034, T035, T051, T052, T057, T069, T070) are not repeated here.
 
 - [ ] T071 [US3] Declare AC-F00-3.2 as a `check` proof in specs/000-architecture-foundation/ac-proof.json: `check:adrs` (ADR-0001 Accepted) and the scaffold's `npm run ci`, so `check:ac` stops listing it as unproven per AC-F00-3.2 (partial) (#224)
 - [ ] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)
+- [ ] T073 [US2] AC-F00-2.2 queue and Focus proof: `e2e/ranking/fake-platform.spec.ts` `@AC-F00-2.2` shows the fake platform's PRs in Full queue and Focus; blocked by the F02 Full queue screen (#40) and the F03 Focus screen (#42) (#264)
