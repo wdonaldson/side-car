@@ -1,7 +1,7 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
 import {
   LoopbackListener, SCENARIO_DIR, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  ScenarioError, type GitStore, type ListenOptions,
+  ScenarioError, sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
 } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
@@ -36,6 +36,12 @@ export interface MockGithubOptions {
    * does not need a clone does not pay for one.
    */
   git?: boolean;
+  /**
+   * Also serve those repos over SSH (needs `git: true` and an OpenSSH `sshd` on the machine): `git clone` with
+   * `mock.ssh.url('/org/repo.git')` and `mock.ssh.env()` runs the real `ssh` client against a real server, read-only.
+   * Throws `SshUnavailableError` where there is no `sshd`. Default off.
+   */
+  ssh?: boolean;
   /** Where `/__mock/scenario` finds named scenarios. Default: `mocks/scenarios`. */
   scenarioDir?: string;
 }
@@ -52,6 +58,8 @@ export interface MockGithub {
   requestLog: RequestLog;
   /** The git repos, when started with `git: true`. */
   readonly git: GitStore | undefined;
+  /** The SSH server for those repos, when started with `ssh: true`. Its routes follow the scenario when it is switched. */
+  readonly ssh: SshGit | undefined;
   /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
   loadScenario(scenario: unknown): void;
   /** Stops listening so a connect is refused, until `restore()` (or `forMs` passes). */
@@ -95,6 +103,10 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     return { world: buildWorld(parsed, git), git, faults };
   };
   let cur = load(options.scenario);
+  if (options.ssh === true && cur.git === undefined) throw new Error('ssh: true needs git: true: the SSH server serves the git repos.');
+  /** What a client may ask for a repo by: `ssh://host/org/repo.git`, `git@host:org/repo.git` (no leading slash), with or without `.git`. */
+  const sshAliases = (id: string): string[] => [`/${id}.git`, `${id}.git`, `/${id}`, id];
+  const ssh = options.ssh === true && cur.git !== undefined ? await startSshGit({ routes: sshRoutes(cur.git, sshAliases) }) : undefined;
   const clock = options.clock ?? createFixedClock(cur.world.now);
   const faults = new FaultSet([...cur.faults, ...(options.faults ?? [])]);
   const writes = new WriteLog(clock);
@@ -563,6 +575,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   const apply = (next: Loaded): void => {
     const old = cur;
     cur = next;
+    if (ssh !== undefined && next.git !== undefined) ssh.setRoutes(sshRoutes(next.git, sshAliases));
     old.git?.dispose();
     faults.clear();
     for (const f of next.faults) faults.add(f);
@@ -600,6 +613,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     app,
     get world() { return cur.world; },
     get git() { return cur.git; },
+    ssh,
     faults,
     clock,
     writeLog: writes,
@@ -615,6 +629,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     async close() {
       listener.dispose();
       await app.close();
+      await ssh?.close();
       cur.git?.dispose();
     },
   };
