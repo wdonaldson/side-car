@@ -218,7 +218,7 @@ Work that runs with no UI open has its own lifecycle ([ADR-0009](../../docs/adr/
 - **Pause all**: one kill switch (`$PRDASH_HOME/PAUSE`) set from the UI header, `prdash pause`, and later the tray. The worker checks it before every lease.
 - **Upgrades**: drain, back up, migrate, resume; job payloads are versioned.
 - **Start-up cleanup**: stale leases, orphan engine process groups, orphan worktrees and temp files.
-- **Resource limits**: concurrency, `nice` for engine processes, worktree disk quota, pause on battery and on metered networks.
+- **Resource limits**: concurrency, `nice` for engine processes, worktree disk quota. Power and network never hold a job (#652).
 - **Results for a user who isn't looking**: Focus and Activity on next open; OS notification only if opted in.
 - **Health**: worker heartbeat every 15 s; the UI shows "Background worker not running" after 45 s.
 - **Logs**: one folder per run, kept 30 days or 500 MB.

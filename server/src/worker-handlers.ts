@@ -5,9 +5,7 @@ import { ACTIVITY_RETENTION_KEY, HISTORY_RETENTION_KEY, createActivity, pruneAct
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
 import { describeAgeTrim, describeTrim, enforceAge, enforceQuota, type ItemKind, type QuotaResult } from './sections/service/quota.js';
 import { recurringHandler, recurringKey, type RecurringSpec } from './sections/service/recurring.js';
-import { notDetectedEnvironment, type HostEnvironment } from './sections/service/environment.js';
-import { createResourceGuard } from './sections/service/resource-guard.js';
-import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
+import { SERVICE_DEFAULTS, SERVICE_KEYS, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
 import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createIdentityCapture, createIdentityReader, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
@@ -36,8 +34,6 @@ export interface WorkerWiring {
   credentials?: SourceCredentials;
   /** The app's own environment, for the tools the credentials section starts (`gh`, `az`, the keychain). Default: empty. Only `bin/worker.ts` and `bin/foreground.ts` pass the real one. */
   env?: NodeJS.ProcessEnv;
-  /** What the machine says about power and network. Default: not detected, so nothing here reads the host; only `bin/worker.ts` passes the real reader (#212). */
-  environment?: HostEnvironment;
 }
 
 /** The user's local day as [midnight, next midnight) in epoch ms (time zone and DST are the system's). */
@@ -261,16 +257,11 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
+    // Engine priority: the nice level is read from settings at the start of every pass. The kind of power or network the machine is on holds nothing (#652).
     let nice: number = SERVICE_DEFAULTS.engineNice;
-    const guard = createResourceGuard({
-      environment: wiring.environment ?? notDetectedEnvironment, // only the worker's launcher passes the real reader (#212)
-      policy: async () => {
-        nice = await readServiceSetting<number>(settings.resolver, principal, SERVICE_KEYS.engineNice);
-        return readResourcePolicy(settings.resolver, principal);
-      },
-      now,
-    });
+    const beforePass = async (): Promise<void> => {
+      nice = await readServiceSetting<number>(settings.resolver, principal, SERVICE_KEYS.engineNice);
+    };
 
     // Disk quota for worktrees and logs, oldest idle first, with an Activity entry when it bites (ADR-0009). Hourly; runs while paused.
     const stuck = new Set<string>();
@@ -310,6 +301,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, searchJob, quotaJob, pollJob, reconcileJob, directoryJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, searchSpec, quota, reconcile, directorySpec], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, searchJob, quotaJob, pollJob, reconcileJob, directoryJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, searchSpec, quota, reconcile, directorySpec], beforePass, niceLevel: () => nice };
   };
 }

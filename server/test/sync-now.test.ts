@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
+import { isPaused, setPaused } from '../src/sections/service/pause.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
 import {
   MIGRATIONS, createSqliteEventLog, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openStorage, readPrincipalId, registerStorageRepositories, type Db,
@@ -72,7 +73,7 @@ async function rig(start = SAT_10_ET) {
   const state = createSqliteSyncStateStore({ db });
   const app: FastifyInstance = await buildApp({
     token: TOKEN, webRoot: '/nonexistent-web-root',
-    sync: { stores: { sources: sourceStore, state }, queue: worker.queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now: () => clock.now },
+    sync: { stores: { sources: sourceStore, state }, queue: worker.queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now: () => clock.now, paused: () => isPaused(dir) },
     live: { events: createSqliteEventLog({ db, now: () => clock.now, ulid: () => `E${Math.random().toString(36).slice(2)}` as never }), keysFor: liveKeysFor, pollMs: 20 },
   });
   closers.push(() => app.close());
@@ -83,7 +84,7 @@ async function rig(start = SAT_10_ET) {
     }) as typeof fetch,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) { await worker.poll(); await worker.idle(); } };
-  return { app, api, worker, clock, state, sourceId, mock, db, settle, principal, url };
+  return { dir, app, api, worker, clock, state, sourceId, mock, db, settle, principal, url };
 }
 
 describe('Sync now', () => {
@@ -97,6 +98,18 @@ describe('Sync now', () => {
     const [status] = (await r.api.syncStatus()).sources;
     expect(status).toMatchObject({ sourceId: r.sourceId, state: 'synced', lastGoodSyncAt: r.clock.now, staleAgeMs: 0 });
     expect(r.mock.writeLog.list()).toEqual([]);
+  });
+
+  it('says why when Pause all stops it, queues nothing, and runs as soon as it is resumed (#652)', async () => {
+    const r = await rig();
+    setPaused(r.dir, true, r.clock.now);
+    await expect(r.api.syncNow({ sourceId: r.sourceId })).rejects.toMatchObject({ status: 409, code: 'paused', message: expect.stringContaining('Pause all') });
+    await r.settle();
+    expect((await r.api.syncStatus()).sources[0]).toMatchObject({ state: 'never' });
+    setPaused(r.dir, false);
+    expect(await r.api.syncNow({ sourceId: r.sourceId })).toEqual({ sources: [{ sourceId: r.sourceId, outcome: 'started' }] });
+    await r.settle();
+    expect((await r.api.syncStatus()).sources[0]).toMatchObject({ state: 'synced' });
   });
 
   it('with no source named, polls every source; a name that is not one is a 404', async () => {
