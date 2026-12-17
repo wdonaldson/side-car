@@ -46,6 +46,12 @@ export interface ApiClient {
   syncStatus(): Promise<ResponseOf<typeof routes.syncStatus>>;
   /** Polls a source now, past active hours (every source when none is named). Joins a poll that is already running. */
   syncNow(body?: BodyOf<typeof routes.syncNow>): Promise<ResponseOf<typeof routes.syncNow>>;
+  /** Who I am on each source, who is one person, the links the app suggests, and what each credential cannot do (F01 US6). */
+  directory(): Promise<ResponseOf<typeof routes.directory>>;
+  /** Says two accounts are one person. */
+  linkAccounts(body: BodyOf<typeof routes.linkAccounts>): Promise<ResponseOf<typeof routes.linkAccounts>>;
+  /** Says an account is not that person: it leaves them, and the app does not link them again by itself. */
+  unlinkAccount(body: BodyOf<typeof routes.unlinkAccount>): Promise<ResponseOf<typeof routes.unlinkAccount>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
@@ -92,5 +98,8 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     removeSource: (body) => call(routes.removeSource, body),
     syncStatus: () => call(routes.syncStatus),
     syncNow: (body = {}) => call(routes.syncNow, body),
+    directory: () => call(routes.directory),
+    linkAccounts: (body) => call(routes.linkAccounts, body),
+    unlinkAccount: (body) => call(routes.unlinkAccount, body),
   };
 }
