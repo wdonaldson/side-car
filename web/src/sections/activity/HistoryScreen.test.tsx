@@ -192,7 +192,7 @@ describe('a closed PR, read-only', () => {
     expect(within(detail).getByText('Filter names are not trimmed')).toBeInTheDocument();
     expect(within(detail).queryByRole('textbox')).toBeNull();
     expect(within(detail).queryByRole('button')).toBeNull();
-    expect(within(detail).getByRole('link', { name: /Open on GitHub/ })).toHaveAttribute('href', 'https://github.com/contoso/web-app/pull/96');
+    expect(within(detail).getByRole('link', { name: 'Open in GitHub' })).toHaveAttribute('href', 'https://github.com/contoso/web-app/pull/96');
   });
 
   it('always says what the AI did: none is not approval, not run, skipped with its reason @AC-F02-7.2', async () => {

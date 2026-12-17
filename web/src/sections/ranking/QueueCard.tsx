@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import type { QueueItem } from '@prdash/shared';
-import { count, openInPlatform } from '@prdash/shared';
+import { count, openInPlatform, safeHref } from '@prdash/shared';
 import { Icon, Tag } from '../../ui/index.js';
-import { aiLine, authorLabel, changedLines, hours, platformName, safeHref, sizeText } from './queue-model.js';
+import { aiLine, authorLabel, changedLines, hours, platformName, sizeText } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
 const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
