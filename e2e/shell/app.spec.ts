@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible, expectNoAxeViolations } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 import { modeOf, noSidewaysScroll, token } from './helpers.js';
 
@@ -8,7 +8,6 @@ import { modeOf, noSidewaysScroll, token } from './helpers.js';
 // they become tags when the spec lands. Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/123';
 const SCREENS = ['focus', 'queue', 'history', 'health', 'settings', 'about'] as const;
 const HEADING: Record<(typeof SCREENS)[number], string> = { focus: 'Focus', queue: 'Full queue', history: 'History', health: 'Team health', settings: 'Settings', about: 'About PR Review Dash' };
@@ -205,6 +204,25 @@ test.describe('app shell: keyboard', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
+  test('the ? list and the footer hints come from one table, and phones show no hints @AC-F18-2.1', async ({ page }) => {
+    await open(page);
+    const hints = page.getByRole('contentinfo', { name: 'Keyboard hints' });
+    if (modeOf(page) === 'narrow') {
+      await expect(hints).toHaveCount(0);
+    } else {
+      await expect(hints).toBeVisible();
+      await expect(hints).toContainText('Search the queue');
+      await expect(hints).toContainText('Show this list');
+      await noSidewaysScroll(page);
+    }
+    await page.getByRole('heading', { level: 1 }).focus();
+    await page.keyboard.press('?');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    for (const label of ['Search the queue', 'Show this list', 'Activate the focused button or link']) await expect(dialog).toContainText(label);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
   test('the theme menu changes the theme and the choice survives a reload', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: /^Theme/ }).click();
@@ -286,8 +304,7 @@ test.describe('app shell: accessibility [AC-F18-3.1]', () => {
         await open(page, `#tab=${screen}`);
         if (screen === 'about') await expect(page.getByRole('region', { name: 'This install' })).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-        expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+        await expectAccessible(page, `${screen}, ${theme}`);
       });
     }
   }
@@ -297,12 +314,10 @@ test.describe('app shell: accessibility [AC-F18-3.1]', () => {
     await page.getByRole('heading', { level: 1 }).focus();
     await page.keyboard.press('?');
     await expect(page.getByRole('dialog')).toBeVisible();
-    let results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    expect(results.violations.map((v) => v.id)).toEqual([]);
+    await expectAccessible(page, 'keys list', { within: '[role="dialog"]' });
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^Theme/ }).click();
     await expect(menuItem(page, 'Theme', 'Dark')).toBeVisible();
-    results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    expect(results.violations.map((v) => v.id)).toEqual([]);
+    await expectNoAxeViolations(page, 'theme menu');
   });
 });

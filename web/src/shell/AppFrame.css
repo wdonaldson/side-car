@@ -58,6 +58,10 @@
   transform: none;
 }
 
+.app-foot-slot {
+  flex: none;
+}
+
 .app-bottom {
   position: relative;
   z-index: var(--z-bar);
