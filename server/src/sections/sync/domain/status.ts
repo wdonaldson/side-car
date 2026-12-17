@@ -10,6 +10,8 @@ import type { SyncSourceStatus } from '@prdash/shared';
 export const RUNNING_STALE_MS = 15 * 60_000;
 /** The last good sync is stale after this many polls were due and none finished well. */
 export const STALE_AFTER_INTERVALS = 3;
+/** Why a poll failed when the platform could not be reached (the network is down, the host is away): what the app shows is the cache. */
+export const UNREACHABLE_REASON = 'platform unreachable';
 
 export interface StatusInput {
   sourceId: string;
@@ -36,6 +38,8 @@ export function syncSourceStatus(input: StatusInput): SyncSourceStatus {
   if (latest?.state === 'partial') {
     return { ...base, state: 'partial', ...(latest.partialReason === null ? {} : { reason: latest.partialReason }), ...(latest.resumeAt === null ? {} : { resumeAt: latest.resumeAt }) };
   }
+  // The platform cannot be reached: the cache is all there is, so say how old it is (AC-F01-3.2). With nothing cached it is a failure.
+  if (latest?.state === 'failed' && latest.partialReason === UNREACHABLE_REASON && staleAgeMs !== null) return { ...base, state: 'stale', reason: UNREACHABLE_REASON };
   if (latest?.state === 'failed') return { ...base, state: 'failed', ...(latest.partialReason === null ? {} : { reason: latest.partialReason }) };
   if (staleAgeMs === null) return { ...base, state: 'never' };
   return { ...base, state: staleAgeMs > input.staleAfterMs ? 'stale' : 'synced' };

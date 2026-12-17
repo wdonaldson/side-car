@@ -83,6 +83,12 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
     } else replace(withParams({ sel: '' }));
   };
 
+  // From the "not in this view" message: drop the selection and put the keyboard back on the list.
+  const backToList = () => {
+    closeDetail();
+    setTimeout(() => document.querySelector<HTMLElement>('[role="listbox"][aria-label="Pull requests"] [role="option"]')?.focus({ preventScroll: true }), 0);
+  };
+
   // `n`: the top PR of Waiting on me, from any view (AC-F02-1.2).
   const next = useCallback(() => {
     api
@@ -228,7 +234,7 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
     </div>
   );
 
-  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} />;
+  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} onBackToList={backToList} onShowAll={f.view === 'all' ? undefined : () => chooseView('all')} />;
   return (
     <SplitView
       layoutId="queue"

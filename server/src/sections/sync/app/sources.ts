@@ -3,6 +3,7 @@ import type { Logger } from '@prdash/core';
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
 import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
+import { identityRow } from '../domain/source-identity.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
 export type SourceErrorCode =
@@ -85,11 +86,6 @@ function accessAfter(code: SourceErrorCode): SourceRow['access'] | undefined {
   if (code === 'unreachable') return 'unreachable';
   return undefined;
 }
-
-const identityRow = (sourceId: string, d: IdentityDto, observedAt: number): SourceIdentityRow => ({
-  sourceId, login: d.login, platformUserId: d.platformUserId, email: d.email ?? null, emailVerified: d.emailVerified ?? null,
-  displayName: d.displayName ?? null, kind: d.kind, groupsReadable: d.groupsReadable ?? null, scopesSeen: [], observedAt,
-});
 
 async function collect(nodes: AsyncIterable<ScopeNodeDto>): Promise<ScopeNodeDto[]> {
   const out: ScopeNodeDto[] = [];
