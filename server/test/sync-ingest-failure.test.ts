@@ -35,6 +35,9 @@ let fullEvery: number;
 let unreachable: boolean;
 /** PRs whose detail the platform answers in a form the app does not understand. */
 let refused: Set<number>;
+/** How many PR details the platform lets a cycle read before the rate reserve is reached (a window's budget); undefined is no limit. */
+let budget: number | undefined;
+let readsThisCycle = 0;
 
 const key = (id: number): any => `ado:${host}/contoso/Billing Platform/billing-api!${id}`;
 const idOf = (prKey: string): number => Number(prKey.split('!')[1]);
@@ -47,6 +50,8 @@ beforeEach(async () => {
   fullEvery = FULL_EVERY;
   unreachable = false;
   refused = new Set();
+  budget = undefined;
+  readsThisCycle = 0;
   const scenario = JSON.parse(JSON.stringify(loadScenario('default'))) as any;
   ado = await createMockAdo({ scenario, flavor: 'services', logDestination: memoryDestination() });
   const url = await ado.listen(0);
@@ -66,9 +71,12 @@ beforeEach(async () => {
       const getPrDetail = (...a: Parameters<typeof made.reads.getPrDetail>) => {
         if (unreachable) return Promise.reject(Object.assign(new Error('the platform is unreachable'), { code: 'unreachable' }));
         if (refused.has(idOf(a[0]))) return Promise.reject(Object.assign(new Error('the answer is not understood'), { code: 'unsupported' }));
+        readsThisCycle += 1;
         return made.reads.getPrDetail(...a);
       };
-      return { ...made, reads: { ...made.reads, getPrDetail } };
+      // Reaching the reserve (5% of 100) is `budget` reads in: what a window allows.
+      const rateBudget = (): any => (budget === undefined ? made.reads.rateBudget() : { limit: 100, remaining: 4 + budget - readsThisCycle, used: readsThisCycle, resetAt: now + 3_600_000 });
+      return { ...made, reads: { ...made.reads, getPrDetail, rateBudget } };
     },
   };
   const connectors = { list: () => [connector] };
@@ -93,7 +101,7 @@ beforeEach(async () => {
   stateStore = createSqliteSyncStateStore({ db });
   cycle = createCycle({
     stores: { sources, identities, state: stateStore }, unitOfWork: registry.unitOfWork(), cache, connectors, credentials,
-    excluded: (scope: { key: string }) => Promise.resolve(leftOut.has(scope.key)), reservePercent: () => Promise.resolve(5), fullRefreshEvery: () => Promise.resolve(fullEvery), now: () => now, ulid,
+    excluded: (scope: { key: string }) => Promise.resolve(leftOut.has(scope.key)), reservePercent: () => Promise.resolve(5), concurrency: 1, fullRefreshEvery: () => Promise.resolve(fullEvery), now: () => now, ulid,
   });
   sourceId = (await service.add({ platform: 'ado', edition: 'ado-services', url: `${url}/contoso` })).source.id;
 });
@@ -102,7 +110,7 @@ afterEach(async () => {
   db.close();
 });
 
-const poll = async (): Promise<any> => cycle.run(sourceId, { trigger: 'scheduled', signal: new AbortController().signal } as any);
+const poll = async (): Promise<any> => { readsThisCycle = 0; return cycle.run(sourceId, { trigger: 'scheduled', signal: new AbortController().signal } as any); };
 const next = async (): Promise<any> => { now += POLL; return poll(); };
 const status = async (): Promise<any> => syncSourceStatus({ sourceId, displayName: 'x', latest: await stateStore.latestCycle(sourceId), latestOk: await stateStore.latestOkCycle(sourceId), now, staleAfterMs: 3 * POLL });
 const stored = async (id: number): Promise<boolean> => (await cache.get(key(id))) !== undefined;
@@ -255,5 +263,64 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     const after = OTHERS.map(asked);
     await next();
     expect(OTHERS.map(asked)).toEqual(after);
+  });
+
+  // #606 follow-up: a full refresh that does not fit one window goes on where it stopped; it does not start again at the oldest PR.
+  describe('a full refresh that does not fit in one rate window', () => {
+    // Every open PR of the scenario: more than one window's budget (1) allows.
+    const openIds = (): number[] => ado.world.allPrs().filter((x: any) => x.pr.status === 'active').map((x: any) => x.pr.id as number);
+    /** The next cycle once the window has reset (a stopped cycle waits for it). */
+    const reset = async (): Promise<any> => { now += 3_600_000; return next(); };
+    const cachedIds = async (): Promise<number[]> => (await cache.list({ state: 'open' })).map((p: any) => idOf(p.prKey)).sort();
+    const detailReads = (id: number): number => ado.requestLog.list().filter((r: any) => new RegExp(`/pullrequests/${id}(\\?|$)`, 'i').test(String(r.path))).length;
+
+    it('finishes over several cycles and reads no unchanged PR twice', async () => {
+      budget = 1;
+      const states: string[] = [];
+      for (let i = 0; i < 5 && !(states.at(-1) === 'ok' || states.at(-1) === 'synced'); i += 1) {
+        const r = states.length === 0 ? await next() : await reset();
+        states.push(r.state);
+        if (r.state === 'ok') break;
+      }
+      expect(states.at(-1)).toBe('ok');
+      expect(states.length).toBeGreaterThan(1);
+      expect(await cachedIds()).toEqual(openIds().sort());
+      for (const id of openIds()) expect(detailReads(id), `PR ${id}`).toBe(1);
+    });
+
+    it('reads a PR that changes while it is unfinished in the next cycle, not after the whole refresh', async () => {
+      budget = 1;
+      const first = await next();
+      expect(first.state).toBe('partial');
+      const readFirst = openIds().filter((id) => detailReads(id) === 1);
+      expect(readFirst).toHaveLength(1);
+      // The PR it read changes (a new comment, after the time it was read at).
+      const pr = ado.world.allPrs().find((x: any) => x.pr.id === readFirst[0])?.pr as any;
+      pr.threads.push({ id: 900, status: 'active', filePath: null, line: null, iteration: null, properties: {}, comments: [{ id: 1, parentCommentId: 0, author: pr.createdBy, commentType: 'text', content: 'one more thing', publishedDate: new Date(now + 60_000).toISOString() }] });
+      now += 60_000;
+      budget = 1;
+      await reset();
+      await reset();
+      expect(detailReads(readFirst[0] as number), 'the changed PR is read again').toBeGreaterThan(1);
+      for (const id of openIds().filter((x) => x !== readFirst[0])) expect(detailReads(id), `PR ${id} (unchanged)`).toBeLessThanOrEqual(1);
+      // And the refresh still finishes, with each unchanged PR read once.
+      budget = undefined;
+      expect((await reset()).state).toBe('ok');
+      expect(await cachedIds()).toEqual(openIds().sort());
+      for (const id of openIds().filter((x) => x !== readFirst[0])) expect(detailReads(id), `PR ${id} (unchanged)`).toBe(1);
+    });
+
+    it('does the same for the first read of a source with no store-failures record', async () => {
+      budget = 1;
+      await next();
+      db.prepare("DELETE FROM sync_cursor WHERE kind = 'store-failures'").run(); // an older version's source
+      const done = openIds().filter((id) => detailReads(id) === 1);
+      expect(done).toHaveLength(1);
+      budget = undefined;
+      const r = await reset();
+      expect(r.state).toBe('ok');
+      expect(await cachedIds()).toEqual(openIds().sort());
+      expect(detailReads(done[0] as number), 'not read twice').toBe(1);
+    });
   });
 });

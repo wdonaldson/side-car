@@ -89,12 +89,22 @@ const parseStoreFailures = (token: string | null | undefined): StoreFailures => 
   return out;
 };
 
-interface FullRefreshState { sinceFull: number; excluded: string[] }
+/**
+ * `unfinished` says a full refresh stopped before it read everything (the rate reserve, a limit): it stays due, and `read` is where it
+ * got to, the time of the change of each PR it read, so the next cycle goes on from there and skips what it read unless it changed since.
+ */
+interface FullRefreshState { sinceFull: number; excluded: string[]; unfinished?: boolean; read?: Record<string, number> }
 
 const parseFullRefresh = (token: string | null | undefined): FullRefreshState => {
   try {
     const v = JSON.parse(token ?? '') as Partial<FullRefreshState>;
-    return { sinceFull: typeof v.sinceFull === 'number' ? v.sinceFull : 0, excluded: Array.isArray(v.excluded) ? v.excluded.filter((k): k is string => typeof k === 'string') : [] };
+    const read = v.read !== null && typeof v.read === 'object' ? Object.fromEntries(Object.entries(v.read).filter(([, at]) => typeof at === 'number')) : undefined;
+    return {
+      sinceFull: typeof v.sinceFull === 'number' ? v.sinceFull : 0,
+      excluded: Array.isArray(v.excluded) ? v.excluded.filter((k): k is string => typeof k === 'string') : [],
+      ...(v.unfinished === true ? { unfinished: true } : {}),
+      ...(read === undefined ? {} : { read }),
+    };
   } catch {
     return { sinceFull: 0, excluded: [] };
   }
@@ -217,6 +227,9 @@ export function createCycle(deps: CycleDeps): Cycle {
     let fullCycle = false;
     let queue: Fetch[] = [];
     let nextFull: FullRefreshState | undefined;
+    let heldFull: FullRefreshState = { sinceFull: 0, excluded: [] };
+    /** What a full refresh read in this cycle (and in the unfinished ones before it): the time of the change each was read at. */
+    const readNow: Record<string, number> = {};
     if (stop === undefined) {
       try {
         const { scopes, excluded } = await includedScopes(sourceId);
@@ -229,10 +242,11 @@ export function createCycle(deps: CycleDeps): Cycle {
         // The safety net for what the cursor misses: every Nth cycle lists the open PRs without it, and a repo that was excluded and is
         // included again is read in full at once, since what changed while it was left out is behind the cursor.
         const held = parseFullRefresh((await stores.state.getCursor(sourceId, WHOLE_SOURCE, FULL_REFRESH))?.cursorToken);
+        heldFull = held;
         const every = Math.max(1, (await deps.fullRefreshEvery?.()) ?? SYNC_DEFAULTS.fullRefreshEvery);
         // A source this version has not kept the record for yet (an older version skipped PRs it could not read and moved the cursor past
         // them, and left no trace) is read in full once, so those PRs come back without the user asking.
-        const due = since === undefined || held.sinceFull + 1 >= every || failuresRow === undefined;
+        const due = since === undefined || held.sinceFull + 1 >= every || failuresRow === undefined || held.unfinished === true;
         const lifted = scopes.filter((k) => held.excluded.some((x) => under(k, x)) && !excluded.some((x) => under(k, x)));
         fullCycle = due;
         queue = await listFetches(reads, ref, scopes, { excluded }, due ? undefined : since, options.signal, identity?.platformUserId, due ? [] : lifted, [...failures].filter(([, v]) => due || v.tries < STORE_TRIES).map(([prKey, v]) => ({ prKey, at: v.at, reasons: [] })));
@@ -243,6 +257,16 @@ export function createCycle(deps: CycleDeps): Cycle {
           const held = failures.get(f.prKey);
           return fullCycle || held === undefined || held.tries < STORE_TRIES || f.at > held.at;
         });
+        // A full refresh that stopped goes on where it stopped: what it read is not read again, unless it changed since (or it is a PR
+        // that could not be stored, which has its own tries).
+        if (due && held.unfinished === true && held.read !== undefined) {
+          Object.assign(readNow, held.read);
+          const was = held.read;
+          const changed = (f: Fetch): boolean => was[f.prKey] !== undefined && f.at > (was[f.prKey] as number);
+          queue = queue.filter((f) => failures.has(f.prKey) || was[f.prKey] === undefined || changed(f));
+          // What changed since it was read comes first (it is the freshest news, and a refresh too big for a window must not leave it to the end).
+          queue = [...queue.filter(changed), ...queue.filter((f) => !changed(f))];
+        }
         // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
         nextFull = { sinceFull: due ? 0 : held.sinceFull + 1, excluded };
       } catch (e) {
@@ -275,13 +299,16 @@ export function createCycle(deps: CycleDeps): Cycle {
             // A PR that is gone, or that this credential may not read, does not stop the others and is not asked for again.
             clog.warn('cycle.pr-skipped', { prKey: f.prKey, code });
             if (failures.delete(f.prKey)) failuresChanged = true;
+            if (fullCycle) readNow[f.prKey] = f.at;
             continue;
           }
           // Anything else (the platform's answer was not understood, or the error is not known): the PR is not up to date. The cursor goes on,
           // the others are read, this one is asked for again at the next polls, and the status says so.
           clog.warn('cycle.pr-unread', { prKey: f.prKey, code: code ?? 'unknown', tries: miss(f.prKey, f.at) });
+          if (fullCycle) readNow[f.prKey] = f.at;
           continue;
         }
+        if (fullCycle) readNow[f.prKey] = f.at;
         try {
           const result = await ingest(sourceId, f, r.value, me, identity?.platformUserId, backfill);
           prsChanged += 1;
@@ -337,6 +364,12 @@ export function createCycle(deps: CycleDeps): Cycle {
       // again after an exclusion was lifted) due.
       if (nextFull !== undefined && stop === undefined) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: FULL_REFRESH, cursorAt: null, cursorToken: JSON.stringify(nextFull), lastFullAt: null, overlapMs: overlap });
+      } else if (nextFull !== undefined && fullCycle) {
+        // A full refresh that stopped (the rate reserve, a limit, an unreachable platform) stays due and goes on where it stopped.
+        s.putCursor({
+          sourceId, scopeKey: WHOLE_SOURCE, kind: FULL_REFRESH, cursorAt: null, lastFullAt: null, overlapMs: overlap,
+          cursorToken: JSON.stringify({ ...heldFull, unfinished: true, read: readNow } satisfies FullRefreshState),
+        });
       }
       if (failuresChanged || (failuresRow === undefined && stop === undefined)) {
         s.putCursor({ sourceId, scopeKey: WHOLE_SOURCE, kind: STORE_FAILURES, cursorAt: null, cursorToken: JSON.stringify(Object.fromEntries(failures)), lastFullAt: null, overlapMs: overlap });
