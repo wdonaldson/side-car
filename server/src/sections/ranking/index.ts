@@ -3,8 +3,10 @@ export { DEFAULT_P75_HOURS, DEFAULT_SHOW_DRAFTS, DEFAULT_SIZE_BUDGET, DEFAULT_WE
 export type { RankingSettings, RankingWeights } from './domain/weights.js';
 export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, byRank, createQueue, matchesText, selectQueue, toItem } from './domain/queue.js';
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
-export { FAST_PATH_MAX_LINES, VIEWS, membership, waitingOnMe } from './domain/views.js';
-export type { ReviewFacts, ViewDef, ViewRecord } from './domain/views.js';
+export { BUILTIN_HINTS, FAST_PATH_MAX_LINES, GROUPS, UnknownViewError, viewIdOf, waitingOnMe } from './domain/views.js';
+export type { RecordFile, ReviewFacts, ViewRecord, ViewSet, ViewSpec } from './domain/views.js';
+export { BRIDGE_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
+export { builtinViewSet, createViewSetFactory, resolveTier } from './adapters/engine-views.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
 export { SIGNALS, inputsOf, rescore, score, toQueueFactors } from './domain/score.js';

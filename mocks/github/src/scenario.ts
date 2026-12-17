@@ -152,6 +152,10 @@ const Pr = Type.Object(
     closedAt: Type.Optional(Time),
     labels: Type.Optional(Type.Array(Type.String())),
     requestedReviewers: Type.Optional(Type.Array(Login)),
+    /** The accounts assigned to the PR (`assignees` on the PR payload). */
+    assignees: Type.Optional(Type.Array(Login)),
+    /** The full message of each commit, oldest first, as `GET pulls/:n/commits` returns them. Defaults to one plain message per commit. */
+    commitMessages: Type.Optional(Type.Array(Type.String())),
     requestedTeams: Type.Optional(Type.Array(Slug)),
     /** `false`: a conflict. `null`: GitHub has not worked it out yet (REST `mergeable: null`, GraphQL `UNKNOWN`). Default `true`. */
     mergeable: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
@@ -282,6 +286,7 @@ export function parseScenario(json: unknown): Scenario {
       const at = `${full}#${pr.number}`;
       need(pr.author, `${at} author`);
       pr.requestedReviewers?.forEach((l) => need(l, `${at} requestedReviewers`));
+      pr.assignees?.forEach((l) => need(l, `${at} assignees`));
       for (const slug of pr.requestedTeams ?? []) {
         if (teams && !teams.has(slug)) problems.push(`${at} requestedTeams: unknown team "${slug}"`);
       }
