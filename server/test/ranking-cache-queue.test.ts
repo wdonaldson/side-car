@@ -4,7 +4,7 @@ import { Value } from '@sinclair/typebox/value';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
-import { createCacheQueuePort, prUrl } from '../src/sections/ranking/adapters/cache-queue.js';
+import { createCacheQueuePort } from '../src/sections/ranking/adapters/cache-queue.js';
 import { createQueue, selectQueue } from '../src/sections/ranking/test/views-support.js';
 import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
 
@@ -126,9 +126,9 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await row(11)).author).toEqual({ kind: 'agent', agent: 'build-bot[bot]', ownerUnknown: true });
   });
 
-  it('builds the address of an Azure DevOps PR from its project and repository', () => {
-    expect(prUrl({ platform: 'ado', baseUrl: 'https://dev.azure.com/contoso' }, 'Payments/ledger', 7)).toBe('https://dev.azure.com/contoso/Payments/_git/ledger/pullrequest/7');
-    expect(prUrl({ platform: 'github', baseUrl: 'https://ghe.contoso.test/' }, 'acme/api', 3)).toBe('https://ghe.contoso.test/acme/api/pull/3');
+  it('gives each row the address of the PR on its platform, from the one builder', async () => {
+    await put(detail(13));
+    expect((await row(13)).url).toBe('https://github.com/acme/api/pull/13');
   });
 
   it('uses the size budget in force for the PR\'s repo', async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
+import { ApiError, safeHref, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
 import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
-import { ago, formatDay, safeHref, SOURCE_NAME, stateName } from './format.js';
+import { ago, formatDay, SOURCE_NAME, stateName } from './format.js';
 import { closedRange } from './history-range.js';
 import './history.css';
 
