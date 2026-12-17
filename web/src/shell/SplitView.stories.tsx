@@ -90,11 +90,21 @@ export const TabletDrawerClosed: Story = {
   globals: { viewport: { value: 'tablet', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The test is of the drawer's state (open, then closed and out of the way), not of how long the slide takes: with the
+    // transition off, "closed" is `visibility: hidden` as soon as `data-open` says so. On a loaded CI runner WebKit can
+    // hold a 160 ms transition well past a second, which made a wait on the slide-out flaky.
+    const still = canvasElement.ownerDocument.createElement('style');
+    still.textContent = '.split-right, .split-right[data-open] { transition: none !important; }';
+    canvasElement.ownerDocument.head.append(still);
     await expect(canvas.getAllByRole('separator')).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
-    await expect(await canvas.findByRole('complementary', { name: 'Actions' })).toBeVisible(); // after the slide-in
+    await expect(await canvas.findByRole('complementary', { name: 'Actions' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvas.getByLabelText('Actions', { selector: 'aside' })).not.toBeVisible());
+    const drawer = canvas.getByLabelText('Actions', { selector: 'aside' });
+    await waitFor(() => expect(drawer).toHaveAttribute('data-open', 'false'));
+    await expect(drawer).not.toBeVisible();
+    await expect(drawer).toHaveAttribute('inert');
+    still.remove();
   },
 };
 
