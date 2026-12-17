@@ -34,4 +34,4 @@ export { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, def
 export type { ChildProcessRecord, DispatchOptions, JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
 export type { JobPatch, JobRow, JobStore, JobTx } from './domain/job-store.js';
 export { createUlids } from './domain/ulid.js';
-export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, CRITERIA_V13, DIRECTORY_V10, DIRECTORY_V11, FOCUS_V14, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';
+export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, CRITERIA_V13, DIRECTORY_V10, DIRECTORY_V11, FOCUS_V14, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V15, SYNC_V6 } from './migrations/index.js';
