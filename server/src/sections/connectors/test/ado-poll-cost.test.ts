@@ -87,7 +87,11 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
     // Only the PR that moved was read, once: the hints and the involvement share the read.
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2001/threads' })).toBe(1);
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2002/threads' })).toBe(0);
-    expect(pushed).toEqual(await t.fresh(scopes, since));
+    // Involvement says the same as a connector that remembers nothing; the hints hold everything that one has, and the PR that moved is owed one
+    // whatever its times say (the sync cycle tests, `server/test/sync-ado-late-reads.test.ts`, follow it to the cache).
+    const same = await t.fresh(scopes, since);
+    expect(pushed.involved).toEqual(same.involved);
+    expect(pushed.hints.filter((h) => same.hints.includes(h))).toEqual(same.hints);
 
     prOf(t.mock, 2002).reviewers.push({ identity: 'sofia-alvarez', vote: 10, isRequired: false });
     prOf(t.mock, 2003).labels.push('needs-docs');
@@ -97,7 +101,8 @@ describe('a steady Azure DevOps poll @AC-F01-3.1', () => {
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2002/threads' })).toBe(1);
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2003/threads' })).toBe(1);
     expect(t.mock.requestLog.count({ mentions: '/pullRequests/2001/threads' })).toBe(0);
-    expect(moved).toEqual(await t.fresh(scopes, since));
+    expect(moved.involved).toEqual((await t.fresh(scopes, since)).involved);
+    for (const id of [2002, 2003]) expect(moved.hints.some((h) => h.includes(`!${id}@`)), `a hint for ${id}`).toBe(true);
   });
 
   it('sees a comment within THREAD_MAX_AGE_MS, which is the longest a comment can wait', async () => {

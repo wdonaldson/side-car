@@ -30,6 +30,12 @@ export interface SearchDeps {
  */
 export const THREAD_MAX_AGE_MS = 15 * 60_000;
 
+/**
+ * How far behind its cursor sync polls (`since` is the cursor minus this): sync's `DEFAULT_OVERLAP_MS`, which a test through the
+ * real cycle holds this equal to. A poll's `since` plus this is therefore the cursor, which says what sync has stored.
+ */
+export const SYNC_OVERLAP_MS = 5 * 60_000;
+
 /** What one read of a PR's threads (and, on a push, its iterations) said, kept until the PR moves or its turn comes. */
 interface PrFacts {
   /** The PR list's own fields that change when the PR moves. */
@@ -42,6 +48,15 @@ interface PrFacts {
   iterationAt: number;
   mentioned: boolean;
   wrote: boolean;
+  /** A read found this PR changed (or new to this memory) and no hint carries that yet: the next poll gives it a time. */
+  owed: boolean;
+  /**
+   * The time of the hint that carries the change, strictly after the cursor of the poll that found it. The hint is sent at every
+   * poll until a poll's cursor has reached it: that is sync saying it stored the PR (sync moves the cursor to the newest hint when a
+   * cycle reads them all, and stops one millisecond short of the first it did not read; a cycle that fails or stops early leaves the
+   * cursor behind, so the hint comes again).
+   */
+  pendingAt: number | undefined;
 }
 
 export interface PollMemory {
@@ -70,13 +85,13 @@ function spread(key: string): number {
   return (h % 1000) / 1000;
 }
 
-interface Facts { activityAt: number; mentioned: boolean; wrote: boolean }
+type Facts = PrFacts;
 
 /**
  * What the threads of a PR say, read when the PR moved or its turn has come and otherwise remembered. One read serves the change
  * hints and the involvement of the same cycle. A push (a new head commit) also reads the iterations, whose times the hint carries.
  */
-async function factsOf(d: SearchDeps, key: PrKey, pr: Pr, me: string, mention: RegExp, signal: AbortSignal): Promise<Facts> {
+async function factsOf(d: SearchDeps, key: PrKey, pr: Pr, me: string, mention: RegExp, signal: AbortSignal, since?: number): Promise<Facts> {
   const fingerprint = fingerprintOf(pr);
   const head = pr.lastMergeSourceCommit?.commitId ?? '';
   const held = d.memory.prs.get(key);
@@ -95,7 +110,15 @@ async function factsOf(d: SearchDeps, key: PrKey, pr: Pr, me: string, mention: R
     activityAt: Math.max(lastActivity(pr, [], threads), iterationAt),
     mentioned: comments.some((c) => mention.test(c.content ?? '')),
     wrote: comments.some((c) => c.author?.id.toLowerCase() === me.toLowerCase()),
+    owed: false,
+    pendingAt: held?.pendingAt,
   };
+  // What the read found that the memory did not have. The hint cannot rest on a time the cursor may already be past: a thread
+  // read late shows a comment older than the cursor, and a label, a vote or a title leaves no time at all. A PR this memory has
+  // never read (a restart, a new PR) is owed one if it was active within the window a lost memory could have missed (older than
+  // that, an earlier poll saw it, or the poll has no cursor and hints every open PR).
+  const news = held === undefined ? since !== undefined && facts.activityAt >= since - THREAD_MAX_AGE_MS : held.fingerprint !== fingerprint || held.head !== head || held.activityAt !== facts.activityAt || held.mentioned !== facts.mentioned || held.wrote !== facts.wrote;
+  facts.owed = (held?.owed ?? false) || (news && held?.pendingAt === undefined);
   if (signal.aborted) return facts;
   d.memory.prs.set(key, facts);
   return facts;
@@ -312,10 +335,26 @@ export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly s
       const me = await d.me();
       const mention = new RegExp(`@<${escape(me)}>`, 'i');
       rememberMe(d, me);
-      const found = await mapLimit(keys, signal, async (key) => ({ prKey: key, updatedAt: (await factsOf(d, key, candidates.get(key) as Pr, me, mention, signal)).activityAt }));
+      // A PR whose hint sync has stored (the cursor is past it) is owed nothing more.
+      if (since !== undefined) for (const f of d.memory.prs.values()) if (f.pendingAt !== undefined && since + SYNC_OVERLAP_MS >= f.pendingAt) f.pendingAt = undefined;
+      const found = await mapLimit(keys, signal, async (key) => ({ prKey: key, facts: await factsOf(d, key, candidates.get(key) as Pr, me, mention, signal, since) }));
       if (!signal.aborted) keepOnly(d, new Set(keys));
       if (signal.aborted) return;
-      const changed = found.filter((f): f is { prKey: PrKey; updatedAt: number } => f !== undefined && (since === undefined || f.updatedAt >= since));
+      const read = found.filter((f): f is { prKey: PrKey; facts: Facts } => f !== undefined);
+      // What the reads found gets a time after the cursor, in an order that tells, from the cursor of a later poll, which of them
+      // sync stored: a cycle that stopped part way leaves the cursor at the first it did not reach.
+      const base = Math.max(d.now(), since === undefined ? 0 : since + SYNC_OVERLAP_MS, ...read.map((f) => f.facts.activityAt));
+      let n = 0;
+      for (const f of read.filter((x) => x.facts.owed).sort((a, b) => (a.prKey < b.prKey ? -1 : 1))) {
+        n += 1;
+        // A time of its own that is after the cursor, so sync's cursor says whether it stored it. A comment that is newer than the
+        // cursor already has one: its own time.
+        f.facts.pendingAt = since !== undefined && f.facts.activityAt > since + SYNC_OVERLAP_MS ? f.facts.activityAt : base + n;
+        f.facts.owed = false;
+      }
+      const changed = read
+        .filter((f) => since === undefined || f.facts.pendingAt !== undefined || f.facts.activityAt >= since)
+        .map((f) => ({ prKey: f.prKey, updatedAt: Math.max(f.facts.activityAt, f.facts.pendingAt ?? 0) }));
       changed.sort((a, b) => a.updatedAt - b.updatedAt || (a.prKey < b.prKey ? -1 : 1));
       const emitted = new Set<string>();
       for (const f of changed) {
