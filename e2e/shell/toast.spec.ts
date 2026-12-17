@@ -26,6 +26,9 @@ test.describe('undo toast @AC-F18-3.6', () => {
     const viewport = page.viewportSize() as { width: number; height: number };
     expect(frame?.x).toBeGreaterThanOrEqual(-0.5);
     expect((frame?.x ?? 0) + (frame?.width ?? 0)).toBeLessThanOrEqual(viewport.width + 0.5);
+    // Styled and placed: fixed at the bottom edge, inside the window, not flowing under the page.
+    expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBeLessThanOrEqual(viewport.height + 0.5);
+    expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBeGreaterThan(viewport.height - 80);
     await shot(page, testInfo, 'toast');
     await undo.click();
     await expect(result(page)).toHaveText('Archive undone.');
