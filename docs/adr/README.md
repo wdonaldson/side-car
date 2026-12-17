@@ -16,7 +16,7 @@ One file per decision. A decision is `Proposed` until the owner accepts it, then
 | [0010](0010-storage-ports-ids-and-migrations.md) | Async storage ports, ULIDs and natural keys, portable SQL, backup before migrations | Accepted |
 | [0011](0011-change-event-pipeline.md) | Change events: snapshot plus log, platform-derived keys, cursors, backfill flag, dry-run replay | Accepted |
 | [0012](0012-api-and-click-only-write-path.md) | Typed `/api/v1`; every platform write is an action with a click-bound id, through one section | Accepted |
-| [0013](0013-extension-registry-and-versioning.md) | Built-in extensions in one registry file; semver per contract; CI gates version bumps | Accepted |
+| [0013](0013-extension-registry-and-versioning.md) | Built-in extensions in one registry file; semver per contract; CI gates version bumps | Accepted (amended: no contract version bumps before v0.1) |
 | [0014](0014-criteria-engine.md) | One criteria engine over a versioned fact catalogue; floors in code (F17) | Accepted |
 | [0015](0015-agent-cost-ledger-and-budgets.md) | Estimate, reserve and settle every run in a cost ledger; caps are ceilings | Accepted |
 | [0016](0016-agent-sandbox-hardening.md) | Agent sandbox: no Bash, env allowlist, repo hooks and MCP not loaded, canary gate | Accepted |

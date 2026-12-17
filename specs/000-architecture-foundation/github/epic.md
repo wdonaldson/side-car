@@ -58,11 +58,11 @@ The feature produces decisions, documents, contracts and checks, not user-facing
 - [ ] **AC-F00-2.1** **Given** the nine extension points above, **when** the contracts are published, **then** each has a versioned interface, a registry, a reference implementation and a contract test suite in the repo.
 - [ ] **AC-F00-2.2** **Given** a sample "fake platform" connector in the test tree, **when** it is registered, **then** its PRs appear in the queue and Focus with no code changed outside the connector and its registration.
 - [ ] **AC-F00-2.3** **Given** a sample review engine and a sample urgency criterion, **when** each is registered, **then** it runs through the same path as the built-in ones and its contract suite passes.
-- [ ] **AC-F00-2.4** **Given** a contract changes incompatibly, **when** its version is not bumped, **then** CI fails.
+- [ ] **AC-F00-2.4** **Given** a contract changes incompatibly, **when** its version is not bumped, **then** CI fails. Until v0.1 is released this applies to data schemas only; an internal code contract needs an updated baseline but no version bump. *(owner, 2026-12-17)*
 
 ### US3 Decisions
 - [ ] **AC-F00-3.1** **Given** the decisions on stack, storage, API, event pipeline, packaging and extension loading, **when** the feature is done, **then** each is an ADR with status Accepted, the options considered and the consequences.
-- [ ] **AC-F00-3.2** **Given** #17 (tech stack), **when** it closes, **then** ADR-0001 is Accepted and the scaffold (#18) is unblocked.
+- [ ] **AC-F00-3.2** **Given** wdonaldson/side-car#17 (tech stack), **when** it closes, **then** ADR-0001 is Accepted and the scaffold (#18) is unblocked.
 
 ### US4 Security
 - [ ] **AC-F00-4.1** **Given** the threat model, **when** a reviewer reads it, **then** every STRIDE category is covered for the loopback server, credentials, worktrees and agent runs, PR content and the UI, and each threat names its control and the test that proves it.
@@ -94,6 +94,7 @@ The feature produces decisions, documents, contracts and checks, not user-facing
 - [ ] **AC-F00-9.2** **Given** the worker is killed mid-run, **when** PM2 restarts it, **then** leased jobs are recovered or re-queued exactly once, and no run is double-billed.
 - [ ] **AC-F00-9.3** **Given** the agent-cost design, **when** published, **then** every engine reports usage through one interface, estimates before running, records actuals after, and budgets are enforced before a run starts.
 - [ ] **AC-F00-9.4** **Given** the background operations design, **when** the app's UI is closed, the machine sleeps and wakes, the credential store is locked, or the app is upgraded mid-run, **then** jobs wait or resume with a stated reason, missed work is coalesced (no stampede), only one instance runs jobs, orphaned processes and worktrees are cleaned on start, and the user can pause everything from the UI or the command line.
+- [ ] **AC-F00-9.5** **Given** active hours (Global default US Eastern, Mon–Fri 06:00–20:00, overridable by source, org/project or repo), **when** the clock is outside the resolved window, **then** the worker makes no GitHub or Azure DevOps calls and starts no auto-review on its own, a run already started finishes, manual actions still work, and exactly one catch-up sync runs when the window opens.
 
 ## Edge cases
 
@@ -123,10 +124,27 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 ## Execution (spec-kit)
 
 <!-- speckit:execution:start -->
-- **Spec:** `specs/000-architecture-foundation/spec.md` (26 ACs)
-- **Plan:** done in PR #140: plan, research, data model, 14 contracts, ADRs 0007–0020 (Proposed), owner decisions
-- **Tasks:** not yet; waits on the owner's decisions
-- **Converge:** not run
+### Execution
+
+- **Spec:** [spec.md](https://github.com/wdonaldson/side-car/blob/main/specs/000-architecture-foundation/spec.md) (28 ACs) · **Plan:** [plan.md](https://github.com/wdonaldson/side-car/blob/main/specs/000-architecture-foundation/plan.md) · **Tasks:** [tasks.md](https://github.com/wdonaldson/side-car/blob/main/specs/000-architecture-foundation/tasks.md) (on `main`)
+- **Tasks:** 81 in 14 phases; 79 done, 2 open (T034, T073), each linked to an issue. Bugs open: 0.
+- **Converge (2026-12-17, round 4):** **no new gaps; not Converged only because two tasks wait on later features.** 27 of 28 ACs have a proof on `main`; AC-F00-2.2 waits on the F02 Full queue and F03 Focus screens (T073, #264), and T034 (#145) waits on F01. T079 (#350), T080 (#351) and T081 (#360) are merged and hold. Report: wdonaldson/side-car#401.
+- **Next:** T073 and T034 follow their features (F02/F03, F01). Run `/speckit-converge` again after they land, or the owner accepts "converged except items blocked on later features".
+- **Scope drift:** none. `plan.md` and `research.md` now count 22 sections with `ui` (ADR-0023), in #401.
 <!-- speckit:execution:end -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

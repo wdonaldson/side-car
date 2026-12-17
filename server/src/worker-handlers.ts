@@ -13,6 +13,8 @@ import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from '.
 import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createIdentityCapture, createIdentityReader, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
 import { createIdentityBuilder, createLinkingService } from './sections/directory/index.js';
 import { catchUpSearchIndex } from './sections/ranking/index.js';
+import { composeCredentials } from './credentials-wiring.js';
+import { createSourceCredentials } from './sections/credentials/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSearchIndex, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
@@ -28,10 +30,12 @@ export interface WorkerWiring {
   /** The registered connectors (`registrations.ts`): the poll reads each source through the one for its platform. Default: none registered. */
   connectors?: { list(): readonly SourceConnector[] };
   /**
-   * The token source for a source. Credentials (F12, #29) are not built: until they are, no source has one, so a poll waits for
-   * a credential and no request is made.
+   * The token source for a source. Default: the credentials section's, built on the worker's own database connection, so a poll
+   * reads the credential the user set up at the moment it needs it (F12, #29). A test passes its own.
    */
   credentials?: SourceCredentials;
+  /** The app's own environment, for the tools the credentials section starts (`gh`, `az`, the keychain). Default: empty. Only `bin/worker.ts` and `bin/foreground.ts` pass the real one. */
+  env?: NodeJS.ProcessEnv;
   /** What the machine says about power and network. Default: not detected, so nothing here reads the host; only `bin/worker.ts` passes the real reader (#212). */
   environment?: HostEnvironment;
 }
@@ -187,13 +191,13 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     registerStorageRepositories(unitOfWork, { now, ulid, localDay });
     const sourceStore = createSqliteSourceStore({ db });
     const identityStore = createSqliteSourceIdentityStore({ db });
-    const noCredentials: SourceCredentials = { tokenSource: () => undefined };
+    const credentialSource = createSourceCredentials(composeCredentials({ now, ...(wiring.env === undefined ? {} : { env: wiring.env }) }, { db, ulid, principal, dataDir, logs }));
     const syncCycle = createCycle({
       stores: { sources: sourceStore, identities: identityStore, state: createSqliteSyncStateStore({ db }) },
       unitOfWork: unitOfWork.unitOfWork(),
       cache: createPrCache({ unitOfWork: unitOfWork.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
       connectors: wiring.connectors ?? { list: () => [] },
-      credentials: wiring.credentials ?? noCredentials,
+      credentials: wiring.credentials ?? credentialSource,
       excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
       reservePercent: async () => (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value,
       fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value,
