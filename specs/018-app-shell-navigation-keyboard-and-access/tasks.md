@@ -81,7 +81,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 ## Phase 6: Browsers
 
 - [x] T024 [US2] Safari does not focus a clicked button, so a sheet or drawer could not return focus to its opener; the last pressed control stands in, and `Sheet` steps focus itself because Safari's own Tab skips buttons. Merged in #214 (Refs #148). Proof `@AC-F18-2.2` on WebKit. (#281)
-- [ ] T025 [US3] The shell's specs pass on Chromium, Firefox and WebKit (the matrix job, #205), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **Not started**. (#281)
+- [ ] T025 [US3] The shell's specs pass on Chromium, Firefox and WebKit (the matrix job, #205), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **In progress**: the flakes WebKit showed on main are fixed one at a time, in `e2e/shell` and in `e2e/ranking` where the Full queue's tests run (the resize test, the scroll-back test and the source filter test wait on state, not timing). (#281)
 
 ---
 
