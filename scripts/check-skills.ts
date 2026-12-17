@@ -4,10 +4,12 @@
  *      and hyphens, at most 64 characters) and a `description` (at most 1024 characters, saying when to load it);
  *   2. the AGENTS.md router table ("Working on" / "Read") and the table in skills/README.md each list every skill folder,
  *      and name no skill that has no folder;
- *   3. every file or folder a skill names in backticks (a path that starts at a top-level folder of the repo) exists;
+ *   3. every file or folder a skill names in backticks (a path that starts at a top-level folder of the repo) exists, or is
+ *      ignored by git (a generated file, such as a report, is there once its tool has run);
  *   4. every npm script a skill names (`npm run x`, `npm test`, or a bare `check:x`) exists in the root or a workspace.
  * Relative Markdown links in a skill are checked by check:docs. Every problem names the file and ends with the fix.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -20,6 +22,11 @@ export interface SkillsInput {
   skills: Record<string, string | undefined>;
   /** Does this repo-relative path exist? */
   exists: (path: string) => boolean;
+  /**
+   * Is this path ignored by git? A file a skill names that a tool writes and git ignores (`reports/ac-traceability.json`)
+   * is generated, not missing: it exists after the tool has run, so its absence is not a mistake in the skill.
+   */
+  ignored?: (path: string) => boolean;
   /** The entries at the top of the repo, to tell a repo path from other slashed text. */
   topLevel: ReadonlySet<string>;
   /** Every npm script name in the root and the workspaces. */
@@ -112,7 +119,7 @@ export function checkSkills(input: SkillsInput): string[] {
       else if (!/^use when\b/i.test(fm.description)) problems.push(`${path}: description does not start with "Use when". Fix: say when an agent should load the skill, so it can choose.`);
     }
     for (const p of pathsIn(text, input.topLevel)) {
-      if (!input.exists(p)) problems.push(`${path} names \`${p}\`, which does not exist. Fix: correct the path, or remove the mention if the file is gone.`);
+      if (!input.exists(p) && input.ignored?.(p) !== true) problems.push(`${path} names \`${p}\`, which does not exist. Fix: correct the path, or remove the mention if the file is gone.`);
     }
     for (const s of scriptsIn(text)) {
       if (!input.scripts.has(s)) problems.push(`${path} names the command \`npm run ${s}\`, which is not an npm script. Fix: correct it, or remove it if the script is gone.`);
@@ -138,6 +145,16 @@ export function checkSkills(input: SkillsInput): string[] {
   return [...new Set(problems)];
 }
 
+/** Asks git, so a generated folder is known from `.gitignore` and not from a list kept here. `git check-ignore -q` exits 0 when ignored. */
+export function gitIgnores(root: string, path: string): boolean {
+  try {
+    execFileSync('git', ['check-ignore', '-q', '--', path], { cwd: root, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function main(): number {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const read = (p: string): string => readFileSync(`${root}${p}`, 'utf8');
@@ -158,6 +175,7 @@ function main(): number {
     skillsReadme: read('skills/README.md'),
     skills,
     exists: (p) => existsSync(`${root}${p}`),
+    ignored: (p) => gitIgnores(root, p),
     topLevel: new Set(readdirSync(root)),
     scripts,
   });
