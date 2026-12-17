@@ -237,12 +237,12 @@ export function SplitView(props: SplitViewProps) {
       style={style}
     >
       {hasLeft ? (
-        <section className="split-pane split-left" id={ids.left} ref={leftRef} aria-label={props.leftLabel} hidden={!shown('left')}>
+        <section className="split-pane split-left" data-scroll-key="split-left" id={ids.left} ref={leftRef} aria-label={props.leftLabel} hidden={!shown('left')}>
           {left}
         </section>
       ) : null}
       {inFlow.left ? divider('left', props.leftLabel ?? 'the left pane', ids.left) : null}
-      <section className="split-pane split-middle" aria-label={props.middleLabel} hidden={!shown('middle')}>
+      <section className="split-pane split-middle" data-scroll-key="split-middle" aria-label={props.middleLabel} hidden={!shown('middle')}>
         {middle}
       </section>
       {inFlow.right ? divider('right', props.rightLabel ?? 'the right pane', ids.right) : null}
@@ -251,6 +251,7 @@ export function SplitView(props: SplitViewProps) {
           {drawer && drawerOpen ? <div className="split-scrim" onClick={() => onDrawerOpenChange?.(false)} /> : null}
           <aside
             className="split-pane split-right"
+            data-scroll-key="split-right"
             id={ids.right}
             ref={rightRef}
             aria-label={props.rightLabel}

@@ -2,6 +2,7 @@ import { backTo as backLabel } from '@prdash/shared';
 import type { ReactNode, Ref } from 'react';
 import { Button } from '../../ui/index.js';
 import { OpenInPlatform, type OpenInPlatformProps } from '../../ui/index.js';
+import { PlaceNoteView } from './PlaceNote.js';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -33,6 +34,7 @@ export function ScreenHeader({ title, titleRef, backTo, onBack, openIn, children
           <OpenInPlatform {...openIn} />
         </span>
       )}
+      <PlaceNoteView />
     </div>
   );
 }
