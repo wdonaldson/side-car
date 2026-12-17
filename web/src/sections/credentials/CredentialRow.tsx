@@ -1,6 +1,6 @@
 import type { CredentialView, SourceView, TestSourceResponse } from '@prdash/shared';
 import { Button, Tag } from '../../ui/index.js';
-import { fileNameOf, HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_ACTION, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
+import { credentialElementId, fileNameOf, HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_ACTION, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
 
 export interface CredentialRowProps {
   credential: CredentialView;
@@ -18,10 +18,10 @@ export interface CredentialRowProps {
 export function CredentialRow({ credential: c, source, now, testing, tested, onTest, onRemove }: CredentialRowProps) {
   const s = c.status;
   const result = s?.lastResult === undefined ? undefined : RESULT_TEXT[s.lastResult];
-  const expires = c.expiresAt ?? s?.expiresAt;
+  const expires = s?.expiresAt ?? c.expiresAt; // the platform's date wins over the recorded one (expiry.ts)
   const expiry = expires === undefined ? undefined : expiryText(expires, now);
   return (
-    <li className="cred-row" aria-label={c.name}>
+    <li className="cred-row" aria-label={c.name} id={credentialElementId(c.id)} tabIndex={-1}>
       <div className="cred-row__head">
         <h3 className="cred-row__name">{c.name}</h3>
         <Tag>{PURPOSE_NAME[c.purpose]}</Tag>

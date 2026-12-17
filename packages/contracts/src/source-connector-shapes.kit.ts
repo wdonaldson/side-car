@@ -100,7 +100,8 @@ export function pullRequestDetailProblems(d: unknown): string[] {
   list(d, 'files', out, (f, at) => {
     if (!text(f['path']) || !text(f['revisionId'])) out.push(`${at} needs a path and a revisionId`);
     oneOf(f['status'], FILE_STATUSES, `${at}.status`, out);
-    if (!Number.isInteger(f['additions']) || !Number.isInteger(f['deletions'])) out.push(`${at}.additions and ${at}.deletions must be integers`);
+    // Line counts are optional (absent means unknown); when given they are integers.
+    for (const k of ['additions', 'deletions']) if (f[k] !== undefined && !Number.isInteger(f[k])) out.push(`${at}.${k} must be an integer when given`);
   });
   list(d, 'workItems', out, (w, at) => {
     if (!text(w['ref']) || typeof w['title'] !== 'string' || typeof w['state'] !== 'string') out.push(`${at} needs a ref, a title and a state`);

@@ -68,6 +68,45 @@ export function expiryText(at: number, now: number): { text: string; tone: Tone 
   return { text: `Expires on ${dayOf(at)}`, tone: 'neutral' };
 }
 
+/** The page id of a credential's row, so another panel can take the person to it (the URL hash belongs to the app's own navigation). */
+export const credentialElementId = (id: string): string => `credential-${id}`;
+
+/** Takes the person to a credential's row in Settings → Credentials: scrolls it into view and moves focus there. Does nothing if it is not on the page. */
+export function showCredential(id: string): void {
+  const row = document.getElementById(credentialElementId(id));
+  if (row === null) return;
+  row.scrollIntoView({ block: 'center' });
+  row.focus();
+}
+
+export interface CredentialWarning {
+  credentialId: string;
+  tone: 'warning' | 'danger';
+  text: string;
+}
+
+/**
+ * What a source's card says about the credentials kept for it (AC-F12-4.1, AC-F12-4.2): a file others can read, a credential that ends
+ * within 14 days or already has. Each names the credential by its name, never its path. The platform's date wins over the recorded one.
+ */
+export function warningsFor(credentials: readonly CredentialView[], sourceId: string, now: number): CredentialWarning[] {
+  const out: CredentialWarning[] = [];
+  for (const c of credentials) {
+    if (c.scopeRef !== sourceId && !c.scopeRef.startsWith(`${sourceId}/`)) continue;
+    const perms = c.status?.permsWarning;
+    if (perms !== undefined) {
+      const mode = c.status?.permsMode === undefined ? '' : ` (mode ${c.status.permsMode})`;
+      out.push({ credentialId: c.id, tone: 'warning', text: `The file behind ${c.name} can be read by ${perms === 'world-readable' ? 'anyone on this computer' : 'others in your group'}${mode}.` });
+    }
+    const at = c.status?.expiresAt ?? c.expiresAt;
+    if (at !== undefined) {
+      const found = expiryText(at, now);
+      if (found.tone !== 'neutral') out.push({ credentialId: c.id, tone: found.tone === 'danger' ? 'danger' : 'warning', text: `${c.name}: ${found.text}.` });
+    }
+  }
+  return out;
+}
+
 /**
  * The scope a credential is kept for, from what a person types for a source that is not added yet. It is the key the service gives
  * the source once it is added (`gh:<host>`, `ado:dev.azure.com/<organisation>`), so a credential made first is found by the source made after.

@@ -313,3 +313,32 @@
   border-radius: var(--radius-1);
   background: var(--hover);
 }
+
+.sync-warnings {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sync-warning {
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.sync-warning[data-tone='danger'] {
+  color: var(--danger);
+}
+
+.sync-link {
+  min-block-size: var(--target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font);
+  font-size: var(--font-size-small);
+  text-decoration: underline;
+  cursor: pointer;
+}

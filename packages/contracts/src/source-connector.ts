@@ -149,8 +149,12 @@ export interface ChangedPath {
   path: string;
   oldPath?: string;
   status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
-  additions: number;
-  deletions: number;
+  /**
+   * Changed lines, when the platform says. Absent means unknown, never zero: Azure DevOps gives the changed files without line
+   * counts. Absent for a file makes the PR's size unknown; sums, size budgets and the fast path must not read it as 0.
+   */
+  additions?: number;
+  deletions?: number;
   revisionId: string;
 }
 

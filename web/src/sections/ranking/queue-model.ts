@@ -58,6 +58,15 @@ export const hiddenDraftsLine = (n: number): string => `${count(n, 'draft PR')} 
 export const countLabel = (shown: number, inView: number): string => (shown === inView ? count(shown, 'PR') : `${String(shown)} of ${String(inView)} PRs`);
 
 /** A signed number for a factor: "+12", "−4" (a real minus), "0". */
+/** Changed lines of a PR; `undefined` when the platform gives no counts (Azure DevOps), which is not 0. */
+export const changedLines = (item: Pick<QueueItem, 'size'>): number | undefined => (item.size.added === 'unknown' || item.size.deleted === 'unknown' ? undefined : item.size.added + item.size.deleted);
+
+/** The size in words: "+63 −6 in 2 files", or "size not known, 2 files" when the platform gives no line counts. */
+export const sizeText = (item: Pick<QueueItem, 'size'>): string =>
+  item.size.added === 'unknown' || item.size.deleted === 'unknown'
+    ? `size not known, ${count(item.size.files, 'file')}`
+    : `+${item.size.added.toLocaleString('en-US')} −${item.size.deleted.toLocaleString('en-US')} in ${count(item.size.files, 'file')}`;
+
 export const plusMinus = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0 ? `−${String(Math.abs(n))}` : '0');
 
 /** A link is shown only for a web address: a value that is not one (a script, a data URL, plain http) is never made clickable. */
@@ -112,7 +121,7 @@ export interface DetailModel {
 export function detailModel(item: QueueItem): DetailModel {
   const owner = item.author.kind === 'human' ? item.author.name : item.author.directedBy;
   const late = item.waitHours > item.p75Hours;
-  const lines = item.size.added + item.size.deleted;
+  const lines = changedLines(item);
   return {
     factors: item.factors.map((f) => ({ label: f.label, points: plusMinus(f.points) })),
     total: item.factors.reduce((sum, f) => sum + f.points, 0),
@@ -127,7 +136,7 @@ export function detailModel(item: QueueItem): DetailModel {
     ],
     wait: `Waiting ${hours(item.waitHours)}; ${item.team ?? 'the team'}'s p75 pickup time is ${hours(item.p75Hours)}${item.p75From === 'default' ? ' (the Global default: this team has no p75 yet)' : ''}.${late ? ` Past p75 by ${hours(item.waitHours - item.p75Hours)}.` : ''}`,
     late,
-    sizeLine: `+${item.size.added.toLocaleString('en-US')} −${item.size.deleted.toLocaleString('en-US')} in ${count(item.size.files, 'file')}`,
-    overBudget: lines > item.size.budget,
+    sizeLine: sizeText(item),
+    overBudget: lines !== undefined && lines > item.size.budget,
   };
 }
