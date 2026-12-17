@@ -25,7 +25,7 @@ export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, 
         pageInfo { hasNextPage endCursor }
         nodes {
           id isResolved isOutdated path line originalLine diffSide
-          resolvedBy { __typename login ... on User { id } ... on Bot { id } }
+          resolvedBy { __typename login id }
           comments(first: 100) {
             totalCount
             pageInfo { hasNextPage endCursor }
