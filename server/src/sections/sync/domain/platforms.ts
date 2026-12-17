@@ -1,5 +1,5 @@
 import type { SourceRow } from '@prdash/contracts';
-import { githubEdition, normaliseGithubUrl, GITHUB_EDITIONS } from '../../connectors/index.js';
+import { ADO_EDITIONS, GITHUB_EDITIONS, adoEdition, githubEdition, normaliseAdoUrl, normaliseGithubUrl } from '../../connectors/index.js';
 
 /**
  * What the add flow needs to know about a platform before it calls a connector: which editions exist, how a typed address
@@ -26,4 +26,14 @@ export const githubPlatform: SourcePlatform = {
   normaliseUrl: (edition, typed) => normaliseGithubUrl(edition, typed),
   sourceId: (edition, baseUrl) => `gh:${githubEdition(edition).host(baseUrl)}`,
   displayName: (edition, baseUrl) => githubEdition(edition).host(baseUrl),
+};
+
+/** Azure DevOps: the source is an organisation (Services) or a collection (Server), and what hangs under it are projects. The UI offers Services in v0.1 (plan D9); Server is registered. */
+export const adoPlatform: SourcePlatform = {
+  platform: 'ado',
+  editions: ADO_EDITIONS,
+  topLevel: 'project',
+  normaliseUrl: (edition, typed) => normaliseAdoUrl(edition, typed),
+  sourceId: (edition, baseUrl) => `ado:${adoEdition(edition).host(baseUrl)}`,
+  displayName: (_edition, baseUrl) => decodeURIComponent(new URL(baseUrl).pathname.split('/').filter((s) => s !== '').pop() ?? new URL(baseUrl).host),
 };

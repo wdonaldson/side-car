@@ -7,5 +7,5 @@ export { createScopeNodeTree } from './app/scope-tree.js';
 export type { ScopeNodeTreeDeps } from './app/scope-tree.js';
 export { sourceHandlers, sourceView } from './api/handlers.js';
 export type { SourceHandlerDeps } from './api/handlers.js';
-export { githubPlatform } from './domain/platforms.js';
+export { adoPlatform, githubPlatform } from './domain/platforms.js';
 export type { SourcePlatform } from './domain/platforms.js';

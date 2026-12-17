@@ -1,25 +1,29 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
+import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { ApiError, createApiClient, type SourceView } from '@prdash/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { createGithubConnector } from '../src/sections/connectors/index.js';
+import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
 import { createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
-import { createSourcesService, githubPlatform, type SourceCredentials } from '../src/sections/sync/index.js';
+import { adoPlatform, createSourcesService, githubPlatform, type SourceCredentials } from '../src/sections/sync/index.js';
 
 // F01 T013 over the wire: the Sources routes, with the real GitHub connector against the mock GitHub (Enterprise Server layout,
 // so the mock's own address is the host). Add, list, rediscover and remove, and that nothing in a reply or the database is a token.
 
 const TOKEN = 'mock-token-priya';
+const ADO_TOKEN = 'mock-ado-pat-tomas';
 const OWNER = 'owner-1';
 
 let mock: MockGithub;
+let adoMock: MockAdo | undefined;
 let db: Db;
 let app: FastifyInstance;
 let hasCredential = true;
+let adoBase = '';
 let now = Date.UTC(2026, 2, 2, 10);
 
 const scenario = (tweak: (s: any) => void = () => undefined): unknown => {
@@ -28,13 +32,19 @@ const scenario = (tweak: (s: any) => void = () => undefined): unknown => {
   return s;
 };
 
-async function start(s: unknown = scenario()): Promise<string> {
+async function start(s: unknown = scenario(), withAdo = false): Promise<string> {
   mock = await createMockGithub({ scenario: s, logDestination: memoryDestination() });
   const url = await mock.listen(0);
+  if (withAdo) adoMock = await createMockAdo({ scenario: s, flavor: 'services', logDestination: memoryDestination() });
+  const adoUrl = adoMock === undefined ? '' : await adoMock.listen(0);
+  adoBase = `${adoUrl}/contoso`;
   db = openMemoryStorage();
   const registry = createUnitOfWork(db);
   registerStorageRepositories(registry, { now: () => now, ulid: () => 'ULID' as never, localDay: () => '2026-03-02' });
-  const credentials: SourceCredentials = { tokenSource: () => (hasCredential ? { getToken: () => Promise.resolve(new Secret(TOKEN)) } : undefined) };
+  const logs = createLoggerFactory({ destination: memoryDestination(), level: 'debug' });
+  const credentials: SourceCredentials = {
+    tokenSource: (src) => (hasCredential ? { getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? ADO_TOKEN : TOKEN)) } : undefined),
+  };
   app = await buildApp({
     token: 'launch-token-0123456789',
     webRoot: '/nonexistent-web-root',
@@ -42,8 +52,8 @@ async function start(s: unknown = scenario()): Promise<string> {
       sources: createSourcesService({
         stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
         unitOfWork: registry.forSection('sync'),
-        connectors: { list: () => [createGithubConnector({ logs: createLoggerFactory({ destination: memoryDestination(), level: 'debug' }) })] },
-        platforms: [githubPlatform],
+        connectors: { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] },
+        platforms: [githubPlatform, adoPlatform],
         credentials,
         ownerId: OWNER,
         now: () => now,
@@ -68,12 +78,34 @@ beforeEach(() => { hasCredential = true; now = Date.UTC(2026, 2, 2, 10); });
 afterEach(async () => {
   await app.close();
   await mock.close();
+  await adoMock?.close();
+  adoMock = undefined;
   db.close();
 });
 
 const names = (s: SourceView, level: 'org' | 'repo'): string[] => s.nodes.filter((n) => n.level === level).map((n) => n.name).sort();
 
 describe('Settings → Sources routes', () => {
+  it('adds a GitHub and an Azure DevOps source and lists their organisations, projects and repositories within 30 seconds @AC-F01-1.1', async () => {
+    const url = await start(scenario(), true);
+    const api = client();
+    const began = Date.now();
+    const gh = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    const ado = await api.addSource({ platform: 'ado', edition: 'ado-services', url: adoBase });
+    const { sources } = await api.sources();
+    expect(Date.now() - began).toBeLessThan(30_000);
+
+    expect(sources.map((s) => s.platform).sort()).toEqual(['ado', 'github']);
+    expect(names(gh, 'org')).toContain('contoso');
+    expect(names(gh, 'repo')).toEqual(expect.arrayContaining(['web-app', 'billing-api']));
+    expect(ado.nodes.filter((n) => n.level === 'project').map((n) => n.name)).toEqual(expect.arrayContaining(['Billing Platform']));
+    expect(ado.nodes.filter((n) => n.level === 'repo').length).toBeGreaterThan(0);
+    expect(ado.id).toMatch(/^ado:127\.0\.0\.1:\d+\/contoso$/);
+    for (const node of ado.nodes.filter((n) => n.level === 'repo')) expect(node.key.startsWith(`${ado.id}/`)).toBe(true);
+    expect(ado.identity).toMatchObject({ kind: 'person' });
+    expect(JSON.stringify(sources)).not.toContain(ADO_TOKEN);
+  });
+
   it('adds a GitHub Enterprise Server source and lists its organisations and repositories, well inside 30 seconds', async () => {
     const url = await start();
     const api = client();
