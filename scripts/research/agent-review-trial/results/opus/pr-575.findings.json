@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/sync/app/sources.ts",
+   "line": 124,
+   "severity": "medium",
+   "title": "Unreadable credential in the add or rediscover flow escapes as an unmapped error (likely HTTP 500)",
+   "why": "This change makes the token source read real credentials, so `getToken()` can now throw `CredentialUnavailable` (file missing, keychain denied, CLI signed out) during `getIdentity()`/`discover()`. `read()` only converts errors that carry a connector `code`. `CredentialUnavailable` has no `code`, so `failureOf` returns undefined and the error is rethrown as is. The function's own comment promises 'Every failure is a SourceError', and the sources API handler only turns a `SourceError` into an `ApiFailure`. Adding or rediscovering a source whose token file has gone therefore gives an unhandled server error instead of a 409 saying which credential is unavailable. `rediscoverNow` also skips its access bookkeeping for this case. The poll path got a `credentialWait` mapping, but this path got nothing and no test covers it.",
+   "evidence": "sources.ts:113 says 'Every failure is a SourceError'; lines 124-126 run `const failure = failureOf(error); if (failure === undefined) throw error;`. failureOf (lines 74-77) returns undefined when `code` is not a known connector code. errors.ts:19-28 shows CredentialUnavailable has only reason/credentialName/hint. api/handlers.ts:43 maps only `instanceof SourceError`."
+  },
+  {
+   "file": "specs/012-credentials/tasks.md",
+   "line": 39,
+   "severity": "low",
+   "title": "T013 marked done as 'resolved up the scope chain', but the code looks up only the exact scope",
+   "why": "The task now ticked says the token source for a source is 'resolved up the scope chain'. `createSourceCredentials` instead calls `service.find`, which is documented as 'not an inherited one' and wraps `store.forScope` (exact scope only). `resolve()`/`scopeChain()` are never used. The new test even asserts the opposite: 'does not borrow the host's credential for a source on a path below it', even though `scopeChain('ado:dev.azure.com/contoso')` includes `ado:dev.azure.com`. Either the spec text or the code is wrong, and the checkbox claims behaviour the code does not have.",
+   "evidence": "source-credentials.ts:50 `await service.find(src.sourceId, 'api')`; service.ts:55 'The reference at exactly this scope and purpose, not an inherited one.'; resolve.ts:33-45 scopeChain walks parents; source-credentials.test.ts 'does not borrow the host's credential\u2026' expects undefined."
+  }
+ ],
+ "summary": "The poll path now waits when a credential can't be read, but in the add and rediscover flow the same CredentialUnavailable error escapes the SourceError mapping (likely surfacing as an HTTP 500), and the T013 task ticked done says 'resolved up the scope chain' while the code only looks up the exact scope."
+}

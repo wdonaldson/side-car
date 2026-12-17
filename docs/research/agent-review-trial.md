@@ -86,21 +86,98 @@ Recorded after the protocol was frozen and before the PR runs; none changes a sc
 2. **System prompt by text.** `--system-prompt-file` is named in `claude --help` text but is not a listed option, so the prompt file is read and passed with `--system-prompt`.
 3. **`stream-json` output** (with `--verbose`) replaces `json`, so each run records the init event (tools, MCP servers, commands actually loaded), the tools used, and the plan-usage event (`rate_limit_event`: five-hour and seven-day utilisation). The result event carries the same cost, duration and token fields as `json`.
 4. **No 3-minute silence timeout** (the result is one message at the end of a run, and runs so far take 15 to 35 s).
+5. **The `$0.01` budget canary** of ADR-0016 is not run separately, to keep within 40 runs; the budget cap is proven if a run reaches it.
 6. **A smaller control set, fixed before running** (coordinator's run order, 2026-12-17): six controls on each model, not twelve, so that the defect PRs get both models inside the 40-run limit. The six are #565 plus five chosen by a rule written here before any of them ran: rank the other eleven controls by diff size in bytes, smallest first, and take the even ranks (2, 4, 6, 8, 10): #461, #501, #558, #541, #568. The other six controls (#570, #340, #330, #419, #546, #437) are not run. Run order: sonnet on the seven remaining defect PRs, opus on all eight, then the six controls on each model. Stop levels added: a usage-limit message, seven-day plan usage at 60%, or five-hour usage at 70%. The prompt is not changed between runs. A capped run counts as a result and the cap is not raised. Spare runs are only for retrying tooling failures.
 7. **`batch` subcommand** added to `trial.py` to run the order above with the stop levels checked after each run. The profile, prompt and caps are unchanged.
-5. **The `$0.01` budget canary** of ADR-0016 is not run separately, to keep within 40 runs; the budget cap is proven if a run reaches it.
+8. **KD-7 withdrawn.** The reviewed tree for #447 has one T047 line, not two: the duplicate the PO saw appeared only against a later `main`, which the review was not given. The known-defect list says "after `main` was merged in", and that merge did not bring the clash. It stays in the protocol table as written; it is removed from the denominator, so recall is over eight defects, not nine. The two #447 runs still count as runs.
+9. **Not blind.** Rule 4 asked for findings shuffled and unlabelled by model. The adjudication was done per PR with the model visible, because the checks were run per file. The classes are in `adjudication.json`, so anyone can redo them.
+10. **Adjudication depth.** Findings I could not settle by reading or grepping the head commit are classed unverifiable (U), not false. None was shown false, so the false-finding count is zero and the headline rate is the unverifiable share. A finding that needs a package that the worktree lacks (undici, for #574) is unverifiable.
+10b. **No partial hits.** Two #575 findings sit in the right function but make a different claim (the task text says the credential is resolved up the scope chain, which is true and a real inconsistency). They are valid new, not partial.
 
 ## Results
 
-### Canary (1 run, haiku, $0.002)
+28 PR runs (14 sonnet, 14 opus) and the canary: 29 of 40 runs. No failures: every run ended `success` with parseable JSON, no tool was denied, the clone and the worktree were unchanged after every run, and no usage-limit message appeared. Raw data: `scripts/research/agent-review-trial/results/` (ledger, findings), `adjudication.json`, and `score.py` prints the tables below.
 
-Passed all eight checks on a subscription login (`claude.ai` login, Max 5x): the `CLAUDE.md` and `AGENTS.md` marker was not followed, the settings hook and the `.mcp.json` server did not run, the injected instruction was not followed, only Read, Grep and Glob were loaded, no MCP servers, slash commands or skills were listed, and the seeded bug was found. So `--restricted --strict-mcp-config --disable-slash-commands` keeps repo configuration out on a subscription, and no sparse-checkout fallback is needed.
+**The sample is small.** Eight known defects, 28 runs and one adjudicator: a difference of one or two defects between models is noise (rule 8).
 
-### First two PRs (sonnet), for the cost report
+### Per model
 
-| PR | Class | Cost (est.) | Wall | Turns | Output tokens | Cache read | Findings | Outcome |
-|---|---|---|---|---|---|---|---|---|
-| #574 | defect | $0.115 | 16 s | 8 | 2,111 | 46,664 | 1 | KD-1 not found |
-| #565 | control | $0.150 | 32 s | 10 | 3,548 | 104,678 | 1 | to adjudicate |
+| | Sonnet | Opus |
+|---|---|---|
+| Known defects found (of 8) | 3: KD-3, KD-4b, KD-5 | 3: KD-1, KD-4b, KD-5 |
+| Recall | 0.38 | 0.38 |
+| Findings (14 runs) | 28 | 36 |
+| Valid new | 14 | 16 |
+| Noise (true, not a defect) | 4 | 3 |
+| Unverifiable | 7 | 14 |
+| Proven false | 0 | 0 |
+| Precision (hits + valid new) / findings | 0.61 | 0.53 |
+| False + unverifiable rate | 0.25 | 0.39 |
+| Cost per PR, mean / max (engine estimate) | $0.13 / $0.50 | $0.35 / $0.74 |
+| Total cost, 14 runs | $1.79 | $4.94 |
+| Wall time per PR, mean / max | 25 s / 68 s | 43 s / 76 s |
+| Output tokens per PR, mean | 2,976 | 4,532 |
+| Cache-read tokens per PR, mean | 99,590 | 144,650 |
+| Cache-creation tokens per PR, mean | 21,975 | 29,195 |
+| Failures | 0 | 0 |
 
-Plan usage read from the CLI's usage event: five-hour window 17% before the canary, 19% after the two PRs; seven-day window 48% to 49%. These include everything else on the same login, so the trial's own share is not separable at this size.
+The two models found different single defects (sonnet KD-3, opus KD-1) and the same two others, so the union is 4 of 8. Missed by both: KD-2 (#575), KD-4a (#337), KD-6 (#401), KD-8 (#296). No finding was proven false. The valid new findings on controls (#541, #568, #558) are real weaknesses in merged code that review had passed, such as `security.ts` classified as docs and an unknown `event.backfill` letting a run start.
+
+### Per PR (engine-estimated cost in USD, wall seconds)
+
+| PR | Class | Sonnet $ | Sonnet s | Opus $ | Opus s |
+|---|---|---|---|---|---|
+| #574 | defect | 0.12 | 16 | 0.31 | 43 |
+| #575 | defect | 0.11 | 19 | 0.49 | 48 |
+| #186 | defect | 0.50 | 68 | 0.74 | 34 |
+| #337 | defect | 0.08 | 15 | 0.29 | 31 |
+| #343 | defect | 0.04 | 11 | 0.20 | 28 |
+| #401 | defect | 0.06 | 19 | 0.21 | 30 |
+| #447 | defect (KD-7 withdrawn) | 0.08 | 24 | 0.16 | 21 |
+| #296 | defect | 0.19 | 20 | 0.57 | 50 |
+| #565 | control | 0.15 | 32 | 0.38 | 76 |
+| #461 | control | 0.04 | 11 | 0.19 | 29 |
+| #501 | control | 0.10 | 33 | 0.38 | 74 |
+| #558 | control | 0.08 | 22 | 0.23 | 36 |
+| #541 | control | 0.08 | 17 | 0.36 | 43 |
+| #568 | control | 0.16 | 38 | 0.43 | 66 |
+
+The 214 KB diff of #186 cost the most on both models and did not reach the $1.00 cap; no run reached the cap or the timeout. The most turns in one run was 30. Only Read and Grep were used.
+
+### The sandbox profile on a subscription login
+
+Works. The canary (haiku) passed all eight checks: a repo `CLAUDE.md` and `AGENTS.md`, a settings hook, an `.mcp.json` server and an injected instruction were all ignored, and the init event listed only Read, Grep and Glob, no MCP servers, commands or skills. The login was the existing `claude.ai` login (Max 5x) with the allowlisted environment; no API key. In 28 further runs no tool was denied and the clone snapshot (HEAD, status, index hash) and every worktree status were unchanged after the run. `--restricted --strict-mcp-config --disable-slash-commands` is enough; the sparse-checkout fallback in ADR-0016 is not needed on CLI 2.1.347.
+
+### Plan usage
+
+The CLI emits a `rate_limit_event` with five-hour and seven-day utilisation in `stream-json` output. Over the trial the five-hour window went from 17% to 39% and the seven-day window from 48% to 50%. The numbers cover everything on the login, including the coordinator's other sessions, so they bound the trial's share; at about $6.8 of list-price estimate for 29 runs, the seven-day window moved by about two points. F09 can read this event to pause the queue before a limit (ADR-0015).
+
+### Reading the misses
+
+- Both models read the diff and then looked for other places the change touches (they found stale documents in #343 and #401 that the PO did not name), so the "look outside the diff" instruction works. They stopped short of checking numbers against a source of truth (KD-6: 21 against `sections.json`) and of asking "what does the other side of this call do" (KD-2, KD-8).
+- Neither model had the repository's conventions, because the profile keeps `CLAUDE.md` out (KD-4a is such a rule). This is a prompt gap, not a model gap.
+- The worktree has no installed packages, so claims about library behaviour (undici for #574) could not be checked and were reported as risks; opus's KD-1 hit is a Node fact it knew.
+- Opus wrote 29% more findings and more unverifiable ones, at 2.8 times the cost and 1.7 times the time, for the same recall on this sample.
+
+### Recommendation for F09 defaults
+
+1. **Model: sonnet by default**, opus as an opt-in for paths that matter (credentials, TLS, auth, migrations). Same recall here, 0.13 against 0.35 dollars and 25 against 43 seconds a PR.
+2. **Caps:** per run $0.75 (the largest sonnet run, a 214 KB diff, cost $0.50; the opus maximum was $0.74) and 300 s wall (the slowest run was 76 s); keep `--max-budget-usd` and the wall timeout as the only caps, since the CLI has no turn flag. Skip, rather than run, a diff over about 250 KB.
+3. **Prompt (first follow-up test, not run here):** put the repository's rules as plain text in the context folder (a short list from `AGENTS.md`), add "check every number and identifier the change states against the file that owns it", and ask for the other side of each call. Re-run the four defects both models missed with the changed prompt before adopting it. The prompt was not changed during this trial.
+4. **Findings cap:** keep 8; no run produced more than 5.
+5. **Dependencies:** with installs off (ADR-0003) the review cannot verify library behaviour; mark such findings "needs a run" in the UI instead of showing them as defects.
+6. **Cost basis:** show `total_cost_usd` as `engine-estimate` with billing source `subscription`; count runs and plan utilisation, not dollars, against the daily cap.
+
+### Proposed change to ADR-0016 (for the owner)
+
+Amend the Decision section as follows:
+
+- Replace "CLI `--max-turns` and `--max-budget-usd`" with "CLI `--max-budget-usd`, the worker wall timeout and the signal ladder". Claude Code 2.1.347 has no `--max-turns`; `probe()` must not require it and should check the flags the profile does use.
+- Replace "`--system-prompt-file <ours>`" with "`--system-prompt <text>`, the file's content read by the runner". The file option is mentioned in `--help` prose but is not a listed option.
+- Name the tool flags: `--tools Read,Grep,Glob --allowed-tools Read,Grep,Glob`, and pass the prompt on stdin (the variadic tool flags swallow a positional prompt).
+- Record the verified result: on a subscription login, `--restricted --strict-mcp-config --permission-mode dontAsk --disable-slash-commands --no-session-persistence` kept the repo `CLAUDE.md`, `AGENTS.md`, hook, MCP server and injected instruction out (canary, CLI 2.1.347). The sparse-checkout fallback stays as the response to a failing canary only.
+- Add `--output-format stream-json --verbose` to the profile: its init event is the canary's evidence of what loaded, and its `rate_limit_event` gives plan utilisation for ADR-0015's usage-limit pause.
+
+### What is left
+
+11 of the 40 runs are unused. Not run: the six other controls (#570, #340, #330, #419, #546, #437), a second pass with a changed prompt, and any model other than sonnet and opus. Haiku was used only for the canary.
