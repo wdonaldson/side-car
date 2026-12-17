@@ -11,3 +11,5 @@ export { CompileError, DEFAULT_BUSINESS_DAY_MS, compile, createCompiler } from '
 export type { CompileContext, Compiled, Node } from './domain/compile.js';
 export { evalNode, evaluate, matches } from './domain/evaluate.js';
 export { DEFINES, defines, evaluationOrder, strataIssues, stratumOf } from './domain/strata.js';
+export { describeValue, explain } from './domain/explain.js';
+export type { ExplainContext } from './domain/explain.js';
