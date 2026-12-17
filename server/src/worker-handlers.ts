@@ -9,9 +9,9 @@ import { detectEnvironment, type HostEnvironment } from './sections/service/envi
 import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
-import { GLOBAL, createBackgroundGate, createKeyScopeTree, createSettings, createTimeModel } from './sections/settings/index.js';
-import { SYNC_KEYS } from './sections/sync/index.js';
-import { createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, pruneEvents, type Db } from './sections/storage/index.js';
+import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
+import { SYNC_KEYS, createScopeNodeTree } from './sections/sync/index.js';
+import { createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, createSqliteSourceStore, pruneEvents, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -57,8 +57,8 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     const clock = { now, localDay: (at: number = now()): string => localDay(at) };
     const ids = { ulid };
 
-    // Settings: the SQLite store, and the scope tree read off the natural keys until sync's scope_node exists.
-    const settings = createSettings({ registry: wiring.settingKeys, store: createSqliteSettingsStore(db), tree: createKeyScopeTree(), clock, ids });
+    // Settings: the SQLite store, and the scope tree over sync's `scope_node` (an undiscovered scope falls back to its source's key chain).
+    const settings = createSettings({ registry: wiring.settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: createSqliteSourceStore({ db }), ownerId: principal.id }), clock, ids });
 
     // The Activity log. A write is synchronous underneath, so one made inside a job's transaction joins it.
     const activityStore = createSqliteActivityStore(db);

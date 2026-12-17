@@ -11,7 +11,7 @@ import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
   applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
-  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, type Ctx,
+  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
 } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
 import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
@@ -353,10 +353,13 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const p = projectOf(params['projectId']);
     return p ? projectJson(ctx, p) : fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
   }, { orgOnly: true });
-  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap }) => {
+  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap, q }) => {
     const p = projectOf(params['projectId']);
     if (!p) return fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
-    return list(topSkip(req, p.teams, cap).map((t) => teamJson(ctx, p, t)));
+    // `$mine=true`: only the teams the caller belongs to.
+    const me = st(req).login;
+    const teams = q['$mine'] === 'true' ? p.teams.filter((t) => me !== undefined && t.members.includes(me)) : p.teams;
+    return list(topSkip(req, teams, cap).map((t) => teamJson(ctx, p, t)));
   }, { orgOnly: true });
   const teamOf = (params: Record<string, string>): { p: WorldProject; t: WorldProject['teams'][number] } | undefined => {
     const p = projectOf(params['projectId']);
@@ -388,6 +391,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const path = q['path'] ?? q['scopePath'] ?? '/';
     const text = r.files.get(path.replace(/^\//, ''));
     if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
+    if (q['download'] === 'true' || q['$format'] === 'octetStream') return reply.type('application/octet-stream').send(Buffer.from(text, 'utf8'));
     if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
     const commitId = r.prs[0]?.iterations[0]?.targetCommit ?? '0'.repeat(40);
     return {
@@ -398,6 +402,16 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   });
 
   // --- pull requests
+  /** `searchCriteria.minTime` and `maxTime` on the creation date, or on the closing date with `queryTimeRangeType=closed`. */
+  const inRange = (pr: WorldPr, q: Q): boolean => {
+    const min = q['searchCriteria.minTime'];
+    const max = q['searchCriteria.maxTime'];
+    if (min === undefined && max === undefined) return true;
+    const closed = q['searchCriteria.queryTimeRangeType'] === 'closed';
+    const at = Date.parse(closed ? (pr.closedDate ?? '') : pr.creationDate);
+    if (Number.isNaN(at)) return false;
+    return (min === undefined || at >= Date.parse(min)) && (max === undefined || at <= Date.parse(max));
+  };
   const prList = (call: Call, repo?: WorldRepo): unknown => {
     const { project, q, ctx, reply, req, cap } = call;
     const status = q['searchCriteria.status'] ?? 'active';
@@ -410,6 +424,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
       .filter(({ pr }) => q['searchCriteria.sourceRefName'] === undefined || pr.sourceRefName === q['searchCriteria.sourceRefName'])
       .filter(({ pr }) => q['searchCriteria.targetRefName'] === undefined || pr.targetRefName === q['searchCriteria.targetRefName'])
       .filter(({ repo: r }) => q['searchCriteria.repositoryId'] === undefined || r.id === q['searchCriteria.repositoryId'])
+      .filter(({ pr }) => inRange(pr, q))
       .sort((a, b) => (a.pr.creationDate < b.pr.creationDate ? 1 : a.pr.creationDate > b.pr.creationDate ? -1 : b.pr.id - a.pr.id));
     return list(topSkip(req, rows, cap).map(({ pr, repo: r }) => prJson(ctx, r, pr)));
   };
@@ -540,6 +555,18 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     }
     return noPr(reply);
   }, { preview: true });
+
+  // --- work items: a batch read by id
+  route('/wit/workitems', ({ q, reply, ctx, project }) => {
+    const ids = (q['ids'] ?? '').split(',').filter((x) => x !== '').map(Number);
+    if (ids.length === 0 || ids.some((n) => !Number.isInteger(n))) return fail(reply, 400, 'The ids query parameter must list work item ids.', 'ArgumentException');
+    if (ids.length > 200) return fail(reply, 400, 'VS403474: At most 200 work items can be read in one request.', 'ArgumentException');
+    const fields = q['fields']?.split(',');
+    const known = new Map(projectsOf(project).flatMap((p) => p.workItems).map((w) => [w.id, w]));
+    const missing = ids.filter((id) => !known.has(id));
+    if (missing.length > 0 && q['errorPolicy'] !== 'omit') return fail(reply, 404, `TF401232: Work item ${missing[0]} does not exist, or you do not have permissions to read it.`, 'WorkItemDoesNotExistException');
+    return list(ids.map((id) => (known.has(id) ? workItemJson(ctx, known.get(id) as never, fields) : null)));
+  });
 
   // ---- git over smart HTTP: /{org}/{project}/_git/{repo}, for clone and fetch ---------------------
   const gitRoute = async (req: FastifyRequest, reply: FastifyReply, subpath: string): Promise<unknown> => {
