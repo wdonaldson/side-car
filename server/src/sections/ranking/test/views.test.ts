@@ -17,7 +17,7 @@ function record(over: Partial<QueueRecord> & { prKey: string }): QueueRecord {
     source: 'github', org: 'contoso', repo: 'contoso/docs-site', number: 1, title: 'A title', url: 'https://github.example/contoso/docs-site/pull/1',
     author: { kind: 'human', name: 'Riley Quinn' }, waitHours: 5, p75Hours: 24, p75From: 'team', size: { added: 10, deleted: 2, files: 1, budget: 1000 },
     risk: 'medium', riskFrom: 'src/**', ai: { state: 'not-run' }, checks: 'running', approvals: { have: 0, need: 1 }, openThreads: 0, conflict: false,
-    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], facts: facts(), ...over,
+    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs' }], facts: facts(), ...over,
   };
 }
 
@@ -96,6 +96,18 @@ describe('every other predicate, as the spec\'s table says', () => {
     expect(at('fast', record({ prKey: 'a', checks: 'pass', ai: { state: 'none' } }))).toBe(false);
   });
 
+  it('@AC-F17-1.1 the fast path reads the kinds of the changed files: docs, test and lockfile only, and a PR whose files are not known is not judged, never put on it', () => {
+    const low = { risk: 'low' as const, checks: 'pass' as const };
+    const kinds = (...k: string[]) => k.map((kind, i) => ({ path: `f${String(i)}`, kind }));
+    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('docs', 'test', 'lockfile') }))).toBe(true);
+    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('docs', 'source') }))).toBe(false);
+    expect(at('fast', record({ prKey: 'a', ...low, files: kinds('lockfile', 'manifest') }))).toBe(false);
+    const { files: _none, ...unknownFiles } = record({ prKey: 'a', ...low });
+    void _none;
+    expect(at('fast', unknownFiles as QueueRecord)).toBe(false);
+    expect(selectQueue([unknownFiles as QueueRecord], { view: 'fast' }).views.find((v) => v.id === 'fast')?.hint).toContain('1 open PR is not judged: their risk is not assessed yet, which files they change is not known');
+  });
+
   it('@AC-F02-3.1 Attention: past p75, unowned agent, over size budget, ready to merge', () => {
     expect(at('stale', record({ prKey: 'a', waitHours: 25, p75Hours: 24 }))).toBe(true);
     expect(at('stale', record({ prKey: 'a', waitHours: 24, p75Hours: 24 }))).toBe(false);
@@ -166,5 +178,59 @@ describe('the views as data', () => {
       expect(item.p75From === 'team' || item.p75From === 'default', i.prKey).toBe(true);
     }
     expect(rows.some((r) => r.waitHours <= r.p75Hours && !stale.some((s) => s.prKey === r.prKey))).toBe(true);
+  });
+});
+
+// F17 T016 (AC-F17-1.1): the agreed membership of every default view over the 50-PR fixture, written out here and not derived from the code under
+// test. Thirteen are what the queue's own predicates chose before the views became criteria (checked once against those predicates when the
+// lists were written); the fast path is that list less the one dependency bump, because pack 2.0.0 settles the fast path as the pack's rule
+// (every changed file is docs, test or lockfile) with the 300-line cap and the no-conflict test added (spec question 1), and a manifest is none of those.
+// A PR is named by its repository and number, which are unique in the fixture.
+const AGREED: Readonly<Record<Exclude<QueueViewId, 'all'>, readonly string[]>> = {
+  mine: ['billing-api!157', 'billing-api!194', 'billing-api!262', 'billing-api!298', 'billing-api!333', 'billing-api!4821', 'billing-api!4822', 'billing-api!932', 'docs-site#116', 'docs-site#149', 'docs-site#220', 'docs-site#258', 'docs-site#325', 'docs-site#362', 'docs-site#418', 'infra-terraform!130', 'infra-terraform!1310', 'infra-terraform!1322', 'infra-terraform!163', 'infra-terraform!199', 'infra-terraform!234', 'infra-terraform!306', 'infra-terraform!338', 'search-service#107', 'search-service#1498', 'search-service#1503', 'search-service#180', 'search-service#249', 'search-service#286', 'search-service#320', 'web-portal#174', 'web-portal#2290', 'web-portal#2301', 'web-portal#242', 'web-portal#279', 'web-portal#345'],
+  raised: ['billing-api!4821', 'infra-terraform!1322', 'web-portal#2301'],
+  convo: ['billing-api!298', 'billing-api!4821', 'docs-site#116', 'docs-site#149', 'docs-site#325', 'docs-site#362', 'infra-terraform!1310', 'infra-terraform!163', 'infra-terraform!234', 'search-service#107', 'search-service#144', 'search-service#249', 'search-service#355', 'web-portal#137', 'web-portal#2290'],
+  team: ['billing-api!194', 'billing-api!333', 'billing-api!4821', 'billing-api!4822', 'docs-site#220', 'docs-site#362', 'infra-terraform!1310', 'infra-terraform!163', 'infra-terraform!306', 'search-service#107', 'search-service#249', 'web-portal#137', 'web-portal#2301', 'web-portal#279'],
+  authored: ['billing-api!194', 'docs-site#258', 'infra-terraform!130', 'search-service#320'],
+  fast: ['billing-api!194', 'billing-api!262', 'billing-api!298', 'docs-site#149', 'docs-site#362', 'docs-site#418', 'infra-terraform!130', 'infra-terraform!163', 'search-service#144', 'search-service#1503', 'search-service#180', 'search-service#214', 'search-service#286', 'search-service#320', 'web-portal#313'],
+  stale: ['billing-api!157', 'billing-api!333', 'billing-api!4821', 'billing-api!4822', 'docs-site#258', 'docs-site#292', 'docs-site#325', 'docs-site#362', 'infra-terraform!1310', 'infra-terraform!1322', 'infra-terraform!199', 'infra-terraform!234', 'search-service#1498', 'search-service#180', 'search-service#249', 'search-service#286', 'web-portal#101', 'web-portal#137', 'web-portal#2301', 'web-portal#242', 'web-portal#279'],
+  unowned: ['billing-api!932', 'docs-site#187', 'docs-site#292', 'docs-site#325', 'infra-terraform!1322'],
+  big: ['docs-site#431', 'web-portal#2301'],
+  ready: ['docs-site#431', 'search-service#1498'],
+  gh: ['docs-site#116', 'docs-site#149', 'docs-site#187', 'docs-site#220', 'docs-site#258', 'docs-site#292', 'docs-site#325', 'docs-site#362', 'docs-site#418', 'docs-site#431', 'search-service#107', 'search-service#144', 'search-service#1498', 'search-service#1503', 'search-service#180', 'search-service#214', 'search-service#249', 'search-service#286', 'search-service#320', 'search-service#355', 'web-portal#101', 'web-portal#137', 'web-portal#174', 'web-portal#208', 'web-portal#2290', 'web-portal#2301', 'web-portal#2311', 'web-portal#242', 'web-portal#279', 'web-portal#313', 'web-portal#345'],
+  ado: ['billing-api!124', 'billing-api!157', 'billing-api!194', 'billing-api!229', 'billing-api!262', 'billing-api!298', 'billing-api!333', 'billing-api!4821', 'billing-api!4822', 'billing-api!932', 'infra-terraform!130', 'infra-terraform!1310', 'infra-terraform!1322', 'infra-terraform!163', 'infra-terraform!199', 'infra-terraform!234', 'infra-terraform!268', 'infra-terraform!306', 'infra-terraform!338'],
+  agent: ['billing-api!4821', 'billing-api!4822', 'billing-api!932', 'docs-site#116', 'docs-site#149', 'docs-site#187', 'docs-site#220', 'docs-site#258', 'docs-site#292', 'docs-site#325', 'docs-site#362', 'docs-site#418', 'infra-terraform!1322', 'search-service#1503'],
+
+};
+
+describe('the default criteria reproduce the agreed membership over the 50-PR fixture (T016)', () => {
+  const short = (k: string): string => k.split('/').pop() as string;
+  const fixture = () => createFixtureQueuePort(Date.UTC(2026, 11, 16, 12, 0, 0)).list({ id: 'u' as never, kind: 'local' });
+
+  for (const id of QUEUE_VIEW_IDS.filter((v) => v !== 'all')) {
+    it(`@AC-F17-1.1 ${id} holds exactly the PRs agreed for it, rows and count`, async () => {
+      const rows = await fixture();
+      const page = selectQueue(rows, { view: id, limit: '500' });
+      expect(page.items.map((i) => short(i.prKey)).sort(), id).toEqual([...AGREED[id as Exclude<QueueViewId, 'all'>]].sort());
+      expect(page.views.find((v) => v.id === id)?.count, id).toBe(AGREED[id as Exclude<QueueViewId, 'all'>].length);
+    });
+  }
+
+  it('@AC-F17-1.1 all holds the 50, and the 50 are distinct by repository and number', async () => {
+    const rows = await fixture();
+    expect(new Set(rows.map((r) => short(r.prKey))).size).toBe(50);
+    expect(selectQueue(rows, { view: 'all', limit: '500' }).total).toBe(50);
+  });
+
+  it('@AC-F17-1.1 a dependency bump that edits a manifest is not on the fast path, and a docs or tests PR over the line cap or with a conflict is not either', async () => {
+    const rows = await fixture();
+    const on = new Set(AGREED.fast);
+    const find = (n: string) => rows.find((r) => short(r.prKey) === n);
+    expect(find('billing-api!932')?.risk).toBe('low');
+    expect(on.has('billing-api!932')).toBe(false);
+    expect(find('docs-site#431')?.risk).toBe('low');
+    expect(on.has('docs-site#431')).toBe(false);
+    expect(find('web-portal#101')?.conflict).toBe(true);
+    expect(on.has('web-portal#101')).toBe(false);
   });
 });

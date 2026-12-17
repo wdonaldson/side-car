@@ -29,8 +29,11 @@ describe('the queue views are the engine\'s verdicts', () => {
       const wanted: string[] = [];
       for (const r of all) {
         const snapshot = await engine.buildSnapshot(r.prKey as PrKey, who, GLOBAL, NOW);
-        const verdict = (await engine.evaluate('view', snapshot)).find((v) => v.id === QUEUE_VIEW_ALIASES[id])?.result;
-        if (verdict === true) wanted.push(r.prKey);
+        // The fast-path view reads the fact the fast-path criteria define: a PR is on it when one of them says so.
+        const verdict = id === 'fast'
+          ? (await engine.evaluate('fast-path', snapshot)).some((v) => v.result === true)
+          : (await engine.evaluate('view', snapshot)).find((v) => v.id === QUEUE_VIEW_ALIASES[id])?.result === true;
+        if (verdict) wanted.push(r.prKey);
       }
       const listed = selectQueue(all, { view: id, limit: '500' }).items.map((i) => i.prKey);
       expect(listed.sort(), id).toEqual(wanted.sort());

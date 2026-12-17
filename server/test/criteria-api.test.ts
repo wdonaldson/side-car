@@ -67,6 +67,14 @@ describe('reading', () => {
     expect(r.body.criteria.every((c: any) => c.from === 'default' && c.issues.length === 0 && typeof c.locked === 'boolean')).toBe(true);
   });
 
+  it('lists exactly the four platform views as locked, and refuses to turn one off or change it @AC-F17-1.1', async () => {
+    const list = (await get('/criteria')).body.criteria;
+    expect(list.filter((c: any) => c.locked).map((c: any) => c.criterion.id)).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
+    const r = await post('/criteria/disable', { criterionId: 'view.github', scope: GLOBAL, fromVersion: 0 });
+    expect(r.body).toMatchObject({ ok: false, reason: 'locked' });
+    expect((await get('/criteria/views')).body.views.map((v: any) => v.id)).toContain('view.github');
+  });
+
   it('reads one criterion with each layer, and says 404 for one that is not there', async () => {
     await post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: repo, fromVersion: 0 });
     const r = await get('/criteria/item?id=view.past-p75-wait&level=repo&key=gh:github.com/acme/api');

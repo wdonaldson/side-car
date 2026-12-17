@@ -52,6 +52,12 @@ describe('the built-in pack, packs/builtin.json', () => {
     expect(off).toEqual(['urgency.re-requested-or-nudged', 'urgency.last-required-approval', 'urgency.unowned-agent-pr-closing', 'autoreview.everything-in-chosen-repos']);
   });
 
+  it('is pack 2.0.0, and exactly the four platform views are locked', () => {
+    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('2.0.0');
+    const locked = builtin.criteria.filter((c) => c.then?.['locked'] === true).map((c) => c.id);
+    expect(locked).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
+  });
+
   it('has unique ids, each at the schema it declares and the version pack 2 gave it', () => {
     const ids = builtin.criteria.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
