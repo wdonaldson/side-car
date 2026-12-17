@@ -39,6 +39,8 @@ interface Spec {
   stack?: [number, number, string];
   workItem?: string;
   summary?: string;
+  /** Cached comment text the queue search matches (AC-F02-4.1); never sent to a client. */
+  comment?: string;
   /** What the fixture cannot derive: asked of this reviewer, asked of their team, their own PR, and when they last answered. */
   mine?: boolean;
   mineTeam?: boolean;
@@ -66,6 +68,7 @@ const SPECS: readonly Spec[] = [
     ...ADO_BILL, number: 4821, title: 'Add proration to mid-cycle plan changes', author: agent('Claude Code', 'Priya N.'), wait: 31, p75: 18, team: 'Billing', risk: 'high', riskFrom: 'src/billing/ledger/**',
     add: 612, del: 88, files: 14, ai: { state: 'findings-at', high: 1, medium: 2, low: 4, raised: true, hoursAgo: 2, model: 'Opus 5.5' }, checks: 'pass', appr: [0, 2], threads: 2, replies: 1, stack: [1, 2, 'Proration'],
     workItem: 'AB#18233 Proration for plan changes', summary: 'Computes prorated credit and charge lines when a customer changes plan mid-cycle. Adds ProrationCalculator and 41 tests.', mine: true, mineTeam: true,
+    comment: 'Can we add an idempotency key to the ledger backfill before this merges?',
     extra: [['Blocks 1 stacked PR', 18], ['AI raised: 1 high-severity finding', 12]],
   },
   {
@@ -260,6 +263,7 @@ function build(spec: Spec, now: number): QueueRecord {
     ...(spec.stack === undefined ? {} : { stack: { position: spec.stack[0], of: spec.stack[1], name: spec.stack[2] } }),
     ...(spec.workItem === undefined ? {} : { workItem: spec.workItem }),
     ...(spec.summary === undefined ? {} : { summary: spec.summary }),
+    ...(spec.comment === undefined ? {} : { searchText: spec.comment }),
     score: factors.reduce((sum, f) => sum + f.points, 0),
     factors,
     facts: factsFor(spec, now),
