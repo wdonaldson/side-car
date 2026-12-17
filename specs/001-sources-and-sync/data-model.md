@@ -12,7 +12,7 @@ The tables F01 adds to schema v1 of [F00's data model](../000-architecture-found
 | `pr_involvement` | sync | T006 | why a PR is in the user's world |
 | `sync_cursor`, `rate_budget`, `sync_cycle` | sync | T006 | per source (and per scope for cursors) |
 | `source_identity`, `source_group` | sync | T006 | what each credential says about itself; directory reads it |
-| `platform_account`, `person`, `team`, `membership`, `repo_access` | directory | directory schema (T026) | **owner_id** on `person`, `team` and links |
+| `platform_account`, `person`, `team`, `membership` | directory | directory schema (T026) | **owner_id** on `person`, `team` and links |
 
 Settings are not tables here: the `sync.*` keys live in `setting_override` ([plan D10](plan.md#d10-settings-keys-registered-by-sync-through-the-registry)).
 
@@ -92,7 +92,8 @@ Keys come from platform facts, never poll time or a counter. The nine kinds in A
 | `link_refusal` | (owner_id, the two accounts, in one fixed order) | refused_at: a pair the user unlinked, so the same email match is not made again silently; linking the pair again forgets it |
 | `team` | id; unique (owner_id, source_id, group_ref) | **owner_id**, name, kind (`team`, `group`), parent; seeded from `source_group`; app teams across platforms are F02 US6 (#155) and extend this |
 | `membership` | (team_id, source_id, platform_user_id) | by account, not by person: an account that is not linked has no person yet; the person is found through `person_account` |
-| `repo_access` | (source_id, platform_user_id, repo_key) | seen_at: which credential sees which repo (drives "no access" states) |
+
+No `repo_access` table: the "no access" states come from `scope_node.access` in sync, and nothing else read what a credential sees per repo. Migration 11 dropped the table that migration 10 made (#445). A consumer that needs it (F02 ownership, F14 load) brings it back with its own migration.
 
 ## Relationships
 

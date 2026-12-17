@@ -172,4 +172,35 @@ test.describe('Settings → Identity', () => {
     await panel(page).getByRole('button', { name: 'Try again' }).click();
     await expect(panel(page).getByRole('alert')).toHaveCount(0);
   });
+
+  test('reads the directory again when the service says it changed, with no reload @AC-F01-6.1', async ({ page }, testInfo) => {
+    // The service's live channel is played by the test: the panel opens with nothing recorded, then is told to read again.
+    const key = (id: string) => ({ sourceId: 'gh:live.test', platformUserId: id });
+    const empty = { sources: [{ id: 'gh:live.test', name: 'live.test', degraded: [] }], accounts: [], people: [], suggestions: [] };
+    const recorded = {
+      ...empty,
+      accounts: [{ ...key('U1'), sourceName: 'live.test', login: 'riley-quinn', kind: 'person', isMe: true, personId: null }],
+    };
+    let current: unknown = empty;
+    await page.route('**/api/v1/directory', (route) => route.fulfill({ json: current }));
+    let push: (message: string) => void = () => undefined;
+    await page.routeWebSocket('**/api/v1/live', (ws) => {
+      push = (message) => ws.send(message);
+      ws.send(JSON.stringify({ type: 'hello', seq: 0 }));
+    });
+    await openIdentity(page);
+    const card = panel(page).getByRole('listitem', { name: 'live.test', exact: true });
+    await expect(card.getByText(/No account is recorded for this source yet/)).toBeVisible();
+    await shot(page, testInfo, 'AC-F01-6.1', 'identity-before-live');
+
+    current = recorded;
+    push(JSON.stringify({ type: 'invalidate', keys: ['sync.status'], seq: 1 }));
+    await page.waitForTimeout(300);
+    await expect(card.getByText(/No account is recorded for this source yet/)).toBeVisible(); // not the directory key: unchanged
+    push(JSON.stringify({ type: 'invalidate', keys: ['directory'], seq: 2 }));
+    await expect(card.getByText('riley-quinn', { exact: true })).toBeVisible();
+    await expect(panel(page).getByText('Loading your accounts')).toHaveCount(0);
+    await noSidewaysScroll(page);
+    await shot(page, testInfo, 'AC-F01-6.1', 'identity-after-live');
+  });
 });

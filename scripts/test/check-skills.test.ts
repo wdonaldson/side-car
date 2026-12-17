@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkSkills, parseFrontmatter, pathsIn, scriptsIn, skillsInTable, type SkillsInput } from '../check-skills.js';
+import { checkSkills, gitIgnores, parseFrontmatter, pathsIn, scriptsIn, skillsInTable, type SkillsInput } from '../check-skills.js';
 
 const skill = (name: string, over: { fm?: string; body?: string } = {}): string =>
   `---\n${over.fm ?? `name: ${name}\ndescription: Use when working on ${name} in the repo.`}\n---\n\n# ${name}\n\n${over.body ?? 'Rules.'}\n`;
@@ -101,6 +101,17 @@ describe('check:skills', () => {
       expect(checkSkills(s)).toEqual([expect.stringContaining('skills/prdash-a/SKILL.md names `docs/gone.md`, which does not exist')]);
     });
 
+    it('lets a path that git ignores be missing: it is generated, and exists once its tool has run', () => {
+      const s = base();
+      s.topLevel = new Set(['docs', 'server', 'scripts', 'reports']);
+      s.skills['prdash-a'] = skill('prdash-a', { body: 'Read `reports/ac-traceability.json` and `docs/gone.md`.' });
+      s.exists = () => false;
+      s.ignored = (p) => p.startsWith('reports/');
+      expect(checkSkills(s)).toEqual([expect.stringContaining('names `docs/gone.md`, which does not exist')]);
+      s.ignored = () => false;
+      expect(checkSkills(s)).toEqual([expect.stringContaining('names `reports/ac-traceability.json`, which does not exist'), expect.stringContaining('names `docs/gone.md`')]);
+    });
+
     it('finds npm scripts in prose and fences, and bare check: names', () => {
       const text = 'Run `npm run check:docs` then\n```sh\nnpm run perf -- --x\nnpm test\n```\nand `check:ac` or `eval:agent --check`; `git commit` is not one.';
       expect(scriptsIn(text).sort()).toEqual(['check:ac', 'check:docs', 'eval:agent', 'perf', 'test']);
@@ -113,6 +124,12 @@ describe('check:skills', () => {
     });
   });
 
+  it('knows a generated, ignored path from the repo: reports is ignored, docs is not', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    expect(gitIgnores(root, 'reports/ac-traceability.json')).toBe(true);
+    expect(gitIgnores(root, 'docs/architecture.md')).toBe(false);
+  });
+
   it('passes on the real repo', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     const read = (p: string): string => readFileSync(`${root}${p}`, 'utf8');
@@ -121,7 +138,7 @@ describe('check:skills', () => {
     const scripts = new Set(Object.keys((JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts));
     for (const w of ['server', 'web']) for (const k of Object.keys((JSON.parse(read(`${w}/package.json`)) as { scripts?: Record<string, string> }).scripts ?? {})) scripts.add(k);
     expect(
-      checkSkills({ agents: read('AGENTS.md'), skillsReadme: read('skills/README.md'), skills, exists: (p) => existsSync(`${root}${p}`), topLevel: new Set(readdirSync(root)), scripts }),
+      checkSkills({ agents: read('AGENTS.md'), skillsReadme: read('skills/README.md'), skills, exists: (p) => existsSync(`${root}${p}`), ignored: (p) => gitIgnores(root, p), topLevel: new Set(readdirSync(root)), scripts }),
     ).toEqual([]);
   });
 });
