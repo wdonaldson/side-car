@@ -4,7 +4,7 @@
 
 import type { AccountKind } from './source-connector.js';
 
-export const DIRECTORY_STORE_CONTRACT_VERSION = '1.0.0';
+export const DIRECTORY_STORE_CONTRACT_VERSION = '2.0.0';
 
 /** One account on one source: what the platform says about it. `isMeFor` is the owner it is the personal account of, or null. */
 export interface PlatformAccountRow {
@@ -82,6 +82,11 @@ export interface DirectoryStore {
   account(sourceId: string, platformUserId: string): Promise<PlatformAccountRow | undefined>;
   /** Every account the owner's sources have, ordered by source then login. */
   accounts(ownerId: string): Promise<PlatformAccountRow[]>;
+  /**
+   * Says which account on a source is the owner's own ("me"): that account gets `isMeFor = ownerId` and every other account on
+   * the source loses it. With `null` nobody is "me" there (the credential is a service account). A source has one "me" at most.
+   */
+  setMe(ownerId: string, sourceId: string, platformUserId: string | null): Promise<void>;
 
   putPerson(row: PersonRow): Promise<void>;
   person(id: string): Promise<PersonRow | undefined>;
@@ -104,6 +109,8 @@ export interface DirectoryStore {
   /** Inserts or updates by (ownerId, sourceId, groupRef) and returns the stored row: an existing team keeps its id. */
   putTeam(row: TeamRow): Promise<TeamRow>;
   teams(ownerId: string): Promise<TeamRow[]>;
+  /** Removes the source's teams whose group reference is not in `groupRefs` (the groups the credential no longer belongs to). Returns how many went. */
+  retainTeams(ownerId: string, sourceId: string, groupRefs: readonly string[]): Promise<number>;
   /** Replaces the team's members with exactly these accounts, which must exist. */
   setMembers(teamId: string, members: readonly AccountKey[]): Promise<void>;
   members(teamId: string): Promise<AccountKey[]>;

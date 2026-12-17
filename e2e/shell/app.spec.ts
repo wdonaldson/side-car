@@ -109,6 +109,10 @@ test.describe('app shell: navigation and addresses', () => {
     await open(page, '#tab=queue&q=billing');
     for (const [w, h] of [[1440, 900], [768, 1024], [390, 844], [1280, 800]] as const) {
       await page.setViewportSize({ width: w, height: h });
+      // The layout follows the width a moment after the resize (WebKit reports it late); measure once it has: the panes
+      // are in the mode this width means, not the one before.
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(w);
+      await expect(page.locator('.split-view').first()).toHaveAttribute('data-mode', modeOf(page));
       await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
       expect(await here(page)).toBe('#tab=queue&q=billing');
       await expect(page.getByRole('searchbox')).toHaveValue('billing');

@@ -46,6 +46,10 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
   );
   const getAccount = db.prepare('SELECT * FROM platform_account WHERE source_id = ? AND platform_user_id = ?');
   const listAccounts = db.prepare('SELECT * FROM platform_account WHERE owner_id = ? ORDER BY source_id, login, platform_user_id');
+  const clearMe = db.prepare('UPDATE platform_account SET is_me_for = NULL WHERE source_id = ?');
+  const markMe = db.prepare('UPDATE platform_account SET is_me_for = ? WHERE source_id = ? AND platform_user_id = ?');
+  const teamRefs = db.prepare('SELECT id, group_ref FROM team WHERE owner_id = ? AND source_id = ?');
+  const delTeam = db.prepare('DELETE FROM team WHERE id = ?');
   const putPerson = db.prepare('INSERT INTO person (id, owner_id, display_name) VALUES (@id, @ownerId, @displayName) ON CONFLICT (id) DO UPDATE SET owner_id = excluded.owner_id, display_name = excluded.display_name');
   const getPerson = db.prepare('SELECT * FROM person WHERE id = ?');
   const listPeople = db.prepare('SELECT * FROM person WHERE owner_id = ? ORDER BY id');
@@ -85,6 +89,21 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
     clearAccess.run(sourceId, platformUserId);
     for (const repoKey of new Set(repoKeys)) insertAccess.run(sourceId, platformUserId, repoKey, seenAt);
   });
+  const setMe = inTx((ownerId: string, sourceId: string, platformUserId: string | null): void => {
+    clearMe.run(sourceId);
+    if (platformUserId === null) return;
+    if (markMe.run(ownerId, sourceId, platformUserId).changes === 0) throw new Error(`No account ${platformUserId} on source ${sourceId}.`);
+  });
+  const retain = inTx((ownerId: string, sourceId: string, groupRefs: readonly string[]): number => {
+    const keep = new Set(groupRefs);
+    let removed = 0;
+    for (const t of teamRefs.all(ownerId, sourceId) as { id: string; group_ref: string }[]) {
+      if (keep.has(t.group_ref)) continue;
+      delTeam.run(t.id);
+      removed += 1;
+    }
+    return removed;
+  });
   const link = inTx((row: PersonAccountRow): void => {
     unlinkAccount.run(row.sourceId, row.platformUserId);
     insertLink.run(row);
@@ -103,6 +122,8 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
       return r === undefined ? undefined : toAccount(r);
     },
     accounts: (ownerId) => (listAccounts.all(ownerId) as RawAccount[]).map(toAccount),
+
+    setMe: (ownerId, sourceId, platformUserId) => setMe(ownerId, sourceId, platformUserId),
 
     putPerson: (row) => void putPerson.run(row),
     person: (id) => {
@@ -131,6 +152,7 @@ export function createSqliteDirectoryTx(db: Database.Database): Sync<DirectorySt
 
     putTeam: (row) => putTeamTx(row),
     teams: (ownerId) => (listTeams.all(ownerId) as RawTeam[]).map(toTeam),
+    retainTeams: (ownerId, sourceId, groupRefs) => retain(ownerId, sourceId, groupRefs),
     setMembers: (teamId, members) => setMembers(teamId, members),
     members: (teamId) =>
       (listMembers.all(teamId) as { source_id: string; platform_user_id: string }[]).map((r): AccountKey => ({ sourceId: r.source_id, platformUserId: r.platform_user_id })),

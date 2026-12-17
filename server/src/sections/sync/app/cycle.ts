@@ -1,3 +1,4 @@
+import { belowReserve, shutUntil } from '../domain/budget.js';
 import type {
   ActivityData, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
   SyncStateStore, SyncTrigger, TxHandles, UnitOfWork, Ulid,
@@ -7,6 +8,7 @@ import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index
 import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
 import type { PrCache } from './pr-cache.js';
 import type { SourceCredentials } from './sources.js';
+import type { IdentityCapture } from './identity-capture.js';
 
 /**
  * One poll of one source (plan D3). Reads what changed since the cursor, fetches those PRs, and for each one in a single
@@ -40,6 +42,8 @@ export interface CycleDeps {
   ulid: () => Ulid;
   /** The Activity writer: one `sync` entry per cycle. */
   activity?: (data: ActivityData) => Promise<void>;
+  /** Records who the credential is and its groups at the start of each cycle (F01 T027). Absent: the identity stays as `add` and rediscover left it. */
+  identity?: IdentityCapture;
   log?: Logger;
   /** Details fetched at once. Default 4. */
   concurrency?: number;
@@ -141,11 +145,13 @@ export function createCycle(deps: CycleDeps): Cycle {
     let cursorAt: number | undefined;
 
     // A budget that is shut says so before anything is asked.
+    // That is a wait the platform named (a limit's reset, a Retry-After), or a window left below the reserve the user keeps for their own tools.
     const budget = await stores.state.getBudget(sourceId);
-    if (budget?.resumeAt != null && budget.resumeAt > startedAt) {
-      stop = { state: 'partial', reason: 'rate-limited', resumeAt: budget.resumeAt };
-    }
+    const reserve = await deps.reservePercent();
+    const shut = shutUntil(budget, startedAt, reserve);
+    if (shut !== undefined) stop = { state: 'partial', reason: shut.reason, resumeAt: shut.resumeAt };
 
+    if (stop === undefined) await deps.identity?.run(ref, reads);
     const identity = await stores.identities.get(sourceId);
     const me = meOf(identity);
     const row = await stores.state.getCursor(sourceId, WHOLE_SOURCE, CHANGES);
@@ -164,9 +170,6 @@ export function createCycle(deps: CycleDeps): Cycle {
         clog.warn('cycle.list-failed', { code: codeOf(e) ?? 'unknown', reason: stop.reason });
       }
     }
-
-    let reserve = 0;
-    if (stop === undefined) reserve = await deps.reservePercent();
 
     let done = 0;
     while (stop === undefined && done < queue.length) {
@@ -207,7 +210,7 @@ export function createCycle(deps: CycleDeps): Cycle {
       await unitOfWork.run((tx) => stateTx(tx).putBudget({
         sourceId, limit: snapshot.limit ?? 0, remaining: snapshot.remaining, used: snapshot.used ?? 0, resetAt: snapshot.resetAt, resumeAt: null, observedAt: now(), kind: 'primary',
       }));
-      if (snapshot.limit !== undefined && snapshot.limit > 0 && (snapshot.remaining / snapshot.limit) * 100 < reserve && done < queue.length) {
+      if (belowReserve(snapshot, reserve) && done < queue.length) {
         stop = { state: 'partial', reason: 'rate reserve reached', resumeAt: snapshot.resetAt };
       }
     }
@@ -232,7 +235,7 @@ export function createCycle(deps: CycleDeps): Cycle {
     await unitOfWork.run((tx) => {
       const s = stateTx(tx);
       if (stop?.reason === 'rate-limited' && stop.resumeAt !== undefined) {
-        s.putBudget({ sourceId, limit: snapshot.limit ?? 0, remaining: 0, used: snapshot.used ?? 0, resetAt: snapshot.resetAt, resumeAt: stop.resumeAt, observedAt: finishedAt, kind: 'retry-after' });
+        s.putBudget({ sourceId, limit: snapshot.limit ?? 0, remaining: snapshot.remaining, used: snapshot.used ?? 0, resetAt: snapshot.resetAt, resumeAt: stop.resumeAt, observedAt: finishedAt, kind: 'retry-after' });
       } else if (budget?.resumeAt != null && stop === undefined) {
         s.putBudget({ ...budget, resumeAt: null, observedAt: finishedAt });
       }
