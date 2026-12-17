@@ -4,6 +4,7 @@
  * The built-in connectors (GitHub, Azure DevOps) are always registered; the mock engine only in dev and tests.
  */
 import {
+  FOCUS_REASON_CONTRACT_VERSION,
   REVIEW_ENGINE_CONTRACT_VERSION,
   type Extension,
   type FactProvider,
@@ -17,7 +18,7 @@ import { registerActivitySettings, registerHistorySettings } from './sections/ac
 import { loadBuiltinPack, registerCriteriaSettings } from './sections/criteria/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
-import { registerFocusSettings } from './sections/focus/index.js';
+import { mentionedReason, ownerReason, raisedReason, registerFocusSettings, requestedReason, yoursReason, type FocusReasonModule } from './sections/focus/index.js';
 import { registerRankingSettings } from './sections/ranking/index.js';
 import { registerSyncSettings, type PrCache } from './sections/sync/index.js';
 import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
@@ -67,6 +68,9 @@ export async function createRegistrations(env: Env, logs?: LoggerFactory) {
     hostVersion: REVIEW_ENGINE_CONTRACT_VERSION,
   });
 
+  // The Focus reasons: presentation in code, one line each, in tile order. Which PRs a reason holds is data (view criteria), not here.
+  const focusReasons = createRegistry<FocusReasonModule>({ contract: 'focus-reason', hostVersion: FOCUS_REASON_CONTRACT_VERSION });
+
   // The settings keys: the core ones, and the ones each extension brings. Register an extension with `add`, never with
   // `register`, so its keys are added with it (a key outside the extension's own namespace is refused).
   const settingKeys = createSettingsRegistry();
@@ -88,6 +92,12 @@ export async function createRegistrations(env: Env, logs?: LoggerFactory) {
   add(connectors, createGithubConnector({ ...(logs === undefined ? {} : { logs }), fetch: networkFetch }));
   add(connectors, createAdoConnector({ ...(logs === undefined ? {} : { logs }), fetch: networkFetch }));
 
+  add(focusReasons, requestedReason);
+  add(focusReasons, raisedReason);
+  add(focusReasons, ownerReason);
+  add(focusReasons, mentionedReason);
+  add(focusReasons, yoursReason);
+
   // The mock engine is for development and tests only: it is imported, and registered, only when asked for.
   const choice = env['PRDASH_ENGINE'];
   if (choice === 'mock') {
@@ -97,7 +107,7 @@ export async function createRegistrations(env: Env, logs?: LoggerFactory) {
     throw new Error(`PRDASH_ENGINE must be "mock" or unset, not "${choice}".`);
   }
 
-  return { connectors, engines, settingKeys };
+  return { connectors, engines, focusReasons, settingKeys };
 }
 
 /**
@@ -120,4 +130,4 @@ export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
 
 /** Where the registered connectors log: each bin attaches its own log files (`connectorLogs.attach(factory)`). */
 export const connectorLogs = createConnectorLogs();
-export const { connectors, engines, settingKeys } = await createRegistrations(process.env, connectorLogs.factory);
+export const { connectors, engines, focusReasons, settingKeys } = await createRegistrations(process.env, connectorLogs.factory);
