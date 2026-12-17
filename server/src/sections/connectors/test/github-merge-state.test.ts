@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrKey, SourceRef, TokenSource } from '@prdash/contracts';
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
