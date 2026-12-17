@@ -14,3 +14,5 @@ export { CONTENT_PROVIDER_ID, createContentChecks, createContentFactProvider } f
 export type { ContentChecks, ContentDeps } from './app/content-provider.js';
 export { MAX_PATH_LENGTH, MAX_PATTERN_LENGTH, matchOwnership } from './domain/ownership.js';
 export type { OwnedFile, OwnershipMe, OwnershipResult } from './domain/ownership.js';
+export { readinessOf, UNKNOWN_CAUSE_TEXT } from './domain/readiness.js';
+export type { LineId, LineState, Readiness, ReadinessCheck, ReadinessContext, ReadinessLine, ReadinessReviewer, UnknownCause } from './domain/readiness.js';

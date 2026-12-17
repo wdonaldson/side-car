@@ -1,4 +1,5 @@
 import type { ClosedPrRow, FinalState, PrSnapshot, PullRequestDetail, SourceRow, VoteValue } from '@prdash/contracts';
+import { webUrlOf } from '../../connectors/index.js';
 
 // F02 T025: what sync keeps when a cached PR closes (AC-F02-7.3). The row is made from the detail the poll fetched for the closing
 // change, so the final state is read once; History never polls. The AI state and findings are the agent runner's to freeze into the
@@ -9,18 +10,6 @@ function repoOf(prKey: string): { repo: string; parts: string[] } {
   const scope = prKey.replace(/^[a-z]+:/, '').replace(/[#!]\d+$/, '');
   const parts = scope.split('/').slice(1);
   return { repo: parts.slice(-2).join('/'), parts };
-}
-
-/** The PR's page on the platform, from the source's own address and the PR's key. */
-export function webUrlOf(source: Pick<SourceRow, 'platform' | 'baseUrl'>, prKey: string, number: number): string {
-  const origin = new URL(source.baseUrl).origin;
-  const { parts } = repoOf(prKey);
-  if (source.platform === 'github') return `${origin}/${parts.map(encodeURIComponent).join('/')}/pull/${number}`;
-  // Azure DevOps: <address of the organisation or collection>/<project>/_git/<repo>/pullrequest/<n>.
-  const repo = parts.at(-1) ?? '';
-  const project = parts.at(-2) ?? '';
-  const root = source.baseUrl.replace(/\/+$/, '');
-  return `${root}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repo)}/pullrequest/${number}`;
 }
 
 const VOTES: Partial<Record<VoteValue, PrSnapshot['votes'][number]['vote']>> = { approved: 'approved', 'changes-requested': 'requested-changes', commented: 'commented', rejected: 'rejected' };
@@ -48,7 +37,7 @@ export function closedPrRowOf(input: { source: Pick<SourceRow, 'ownerId' | 'plat
     author: detail.author.login,
     finalState: finalStateOf(source.platform, detail),
     closedAt: detail.mergedAt ?? detail.closedAt ?? detail.updatedAt,
-    url: webUrlOf(source, detail.prKey, detail.number),
+    url: webUrlOf(source, detail.repo, detail.number),
     fetchedAt: input.now,
     snapshot: { comments, votes, ai: { state: 'not-run' }, findings: [] },
   };

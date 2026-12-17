@@ -1,10 +1,12 @@
 import { checkQuery } from './graphql-schema.js';
-import type { World, WorldPr, WorldRepo } from './world.js';
+import type { World, WorldPr, WorldRepo, WorldRequirements } from './world.js';
 
 /**
  * The GraphQL the mock answers: one PR's `repository { pullRequest { ... } }` with whichever of these the query names,
  * `reviewThreads` (paged with `first` and `after`; a thread's `comments` come at most 100 at a time, as GitHub gives them),
- * `closingIssuesReferences`, `timelineItems` (force pushes of the head branch), plus `rateLimit`, and the mutations
+ * `closingIssuesReferences`, `timelineItems` (force pushes of the head branch), the merge state (`reviewDecision`, `mergeStateStatus`,
+ * `mergeable`, `autoMergeRequest`, `headRefOid`, and the head commit's `statusCheckRollup` with each check's `isRequired`, worked out from the
+ * branch protection and rulesets on the PR's base branch whether or not the token may read them over REST), plus `rateLimit`, and the mutations
  * `resolveReviewThread`, `unresolveReviewThread`, `markPullRequestReadyForReview` and `convertPullRequestToDraft` (the PR's node id,
  * `PR_<id>`, as its REST `node_id`; the PR's `draft` flips and its `updated_at` moves, as on GitHub). One thread's further
  * comments are read with `node(id:)` on a `PullRequestReviewThread` and `comments(first:, after:)`. Any other operation is a loud 501 naming it, so a connector that needs more fails a test
@@ -21,6 +23,92 @@ const decode = (c: unknown): number => {
 };
 
 const COMMENT_PAGE = 100;
+
+const MERGE_STATE = /\b(reviewDecision|mergeStateStatus|mergeable|autoMergeRequest|headRefOid|commits)\b/;
+
+/** What the repo's classic protection and rulesets together require of a PR into this base branch. */
+function rulesFor(repo: WorldRepo, pr: WorldPr): WorldRequirements {
+  const sets = [...(repo.protection === null ? [] : [repo.protection]), ...repo.rulesets].filter((r) => r.branch === pr.baseRef);
+  return {
+    requiredChecks: [...new Set(sets.flatMap((r) => r.requiredChecks))],
+    requiredApprovals: Math.max(0, ...sets.map((r) => r.requiredApprovals)),
+    threadResolution: sets.some((r) => r.threadResolution),
+    codeOwnerReview: sets.some((r) => r.codeOwnerReview),
+    dismissStale: sets.some((r) => r.dismissStale),
+    upToDate: sets.some((r) => r.upToDate),
+  };
+}
+
+interface Context { type: 'CheckRun' | 'StatusContext'; name: string; id: number; status: string; conclusion: string | null; state: string }
+
+/** The checks and commit statuses on the head commit, the latest run of each name. */
+function contextsOf(pr: WorldPr): Context[] {
+  const byName = new Map<string, Context>();
+  for (const c of [...pr.checks].sort((a, b) => a.id - b.id)) {
+    byName.set(c.name, { type: 'CheckRun', name: c.name, id: c.id, status: c.status.toUpperCase(), conclusion: c.conclusion === null ? null : c.conclusion.toUpperCase(), state: '' });
+  }
+  for (const s of [...pr.statuses].sort((a, b) => a.id - b.id)) {
+    byName.set(s.context, { type: 'StatusContext', name: s.context, id: s.id, status: '', conclusion: null, state: s.state.toUpperCase() });
+  }
+  return [...byName.values()];
+}
+
+const passed = (c: Context): boolean => (c.type === 'StatusContext' ? c.state === 'SUCCESS' : c.status === 'COMPLETED' && ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(c.conclusion ?? ''));
+const failed = (c: Context): boolean => (c.type === 'StatusContext' ? c.state === 'FAILURE' || c.state === 'ERROR' : c.status === 'COMPLETED' && !passed(c));
+
+/** Each reviewer's standing vote: their latest approval or change request; a dismissal or a comment leaves none (a comment keeps the earlier one). */
+function standingVotes(pr: WorldPr, dismissStale: boolean): Map<string, string> {
+  const votes = new Map<string, string>();
+  for (const r of [...pr.reviews].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id - b.id)) {
+    if (r.state === 'DISMISSED') votes.delete(r.user);
+    else if (r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED') {
+      if (r.state === 'APPROVED' && dismissStale && r.commitSha !== null && r.commitSha !== pr.headSha) votes.delete(r.user);
+      else votes.set(r.user, r.state);
+    }
+  }
+  return votes;
+}
+
+function reviewDecisionOf(pr: WorldPr, rules: WorldRequirements): string | null {
+  if (rules.requiredApprovals === 0) return null;
+  const votes = [...standingVotes(pr, rules.dismissStale).values()];
+  if (votes.includes('CHANGES_REQUESTED')) return 'CHANGES_REQUESTED';
+  return votes.filter((v) => v === 'APPROVED').length >= rules.requiredApprovals ? 'APPROVED' : 'REVIEW_REQUIRED';
+}
+
+function mergeStateOf(pr: WorldPr, rules: WorldRequirements, decision: string | null, contexts: Context[]): string {
+  if (pr.draft) return 'DRAFT';
+  if (pr.mergeable === null) return 'UNKNOWN';
+  if (!pr.mergeable) return 'DIRTY';
+  const byName = new Map(contexts.map((c) => [c.name, c]));
+  if (rules.requiredChecks.some((n) => !passed(byName.get(n) ?? ({ type: 'CheckRun', name: n, id: 0, status: '', conclusion: null, state: '' } as Context)))) return 'BLOCKED';
+  if (rules.requiredApprovals > 0 && decision !== 'APPROVED') return 'BLOCKED';
+  if (rules.threadResolution && pr.reviewComments.some((c) => c.replyTo === undefined && !c.resolved)) return 'BLOCKED';
+  return contexts.some(failed) ? 'UNSTABLE' : 'CLEAN';
+}
+
+function rollupOf(pr: WorldPr, rules: WorldRequirements, first: number, after: unknown): Record<string, unknown> | null {
+  const all = contextsOf(pr);
+  if (all.length === 0) return null;
+  const start = decode(after) + 1;
+  const page = all.slice(start, start + first);
+  const end = start + page.length;
+  const state = all.some(failed) ? 'FAILURE' : all.every(passed) ? 'SUCCESS' : 'PENDING';
+  return {
+    id: `SCR_${pr.id}`,
+    state,
+    contexts: {
+      totalCount: all.length,
+      pageInfo: { hasNextPage: end < all.length, endCursor: encode(Math.max(end - 1, 0)) },
+      nodes: page.map((c) => {
+        const isRequired = rules.requiredChecks.includes(c.name);
+        return c.type === 'CheckRun'
+          ? { __typename: 'CheckRun', id: `CR_${c.id}`, name: c.name, status: c.status, conclusion: c.conclusion, isRequired }
+          : { __typename: 'StatusContext', id: `SC_${c.id}`, context: c.name, state: c.state, isRequired };
+      }),
+    },
+  };
+}
 
 interface Thread { root: WorldPr['reviewComments'][number]; comments: WorldPr['reviewComments'] }
 
@@ -137,7 +225,7 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
 
   if (!isMutation(b) && /\bnode\s*\(/.test(query) && /\bcomments\b/.test(query)) return threadComments(world, b.variables ?? {}, query, now);
 
-  if (isMutation(b) || !/\b(reviewThreads|closingIssuesReferences|timelineItems)\b/.test(query)) {
+  if (isMutation(b) || !(/\b(reviewThreads|closingIssuesReferences|timelineItems)\b/.test(query) || MERGE_STATE.test(query))) {
     const name = OPERATION.exec(query)?.[1] ?? 'anonymous';
     return {
       status: 501,
@@ -197,6 +285,19 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
     out['timelineItems'] = {
       nodes: pr.forcePushes.map((f) => ({ __typename: 'HeadRefForcePushedEvent', createdAt: f.at, afterCommit: { oid: f.sha } })),
     };
+  }
+  if (MERGE_STATE.test(query)) {
+    const rules = rulesFor(repo, pr);
+    const decision = reviewDecisionOf(pr, rules);
+    if (asked('headRefOid')) out['headRefOid'] = pr.headSha;
+    if (asked('reviewDecision')) out['reviewDecision'] = decision;
+    if (asked('mergeStateStatus')) out['mergeStateStatus'] = mergeStateOf(pr, rules, decision, contextsOf(pr));
+    if (asked('mergeable')) out['mergeable'] = pr.mergeable === null ? 'UNKNOWN' : pr.mergeable ? 'MERGEABLE' : 'CONFLICTING';
+    if (asked('autoMergeRequest')) out['autoMergeRequest'] = pr.autoMerge ? { enabledAt: pr.updatedAt, mergeMethod: 'SQUASH' } : null;
+    if (asked('commits')) {
+      const first = Math.min(Math.max(Number(v['first'] ?? 100) || 100, 1), 100);
+      out['commits'] = { totalCount: pr.commits, pageInfo: { hasNextPage: false, endCursor: encode(0) }, nodes: [{ id: `PRC_${pr.id}`, commit: { id: `C_${pr.headSha}`, oid: pr.headSha, statusCheckRollup: rollupOf(pr, rules, first, v['checksAfter']) } }] };
+    }
   }
   const data: Record<string, unknown> = { repository: { pullRequest: out } };
   // One point per query, as GitHub costs a small one; the numbers are the mock's own allowance.

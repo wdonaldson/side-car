@@ -66,6 +66,11 @@ export interface PullRequest {
   mergedAt?: number;
   mergeable?: 'mergeable' | 'conflicting' | 'unknown';
   labels: readonly string[];
+  /**
+   * The accounts the platform lists as assigned (F04). Absent means the platform cannot say (Azure DevOps has no PR assignee, and an old
+   * cached row); an empty list means it says there are none.
+   */
+  assignees?: readonly AccountRef[];
 }
 
 export interface Comment {
@@ -134,6 +139,33 @@ export interface PolicyRequirement {
   blocking: boolean;
   /** Path filters the requirement applies to (Azure DevOps required reviewers); absent means everywhere. */
   requiredPaths?: readonly string[];
+  /** On `min-reviewers`: how many approvals are required (GitHub required approving review count, Azure DevOps minimum approver count). Absent means the platform did not say. */
+  approvalsRequired?: number;
+  /** On `min-reviewers`: whether the author's own vote counts (Azure DevOps). Absent means not known. */
+  authorCounts?: boolean;
+  /** On `min-reviewers` (GitHub): a code owner's approval is required. */
+  codeOwnerReview?: boolean;
+  /** On `required-reviewers` (Azure DevOps): who must approve; the path filter is `requiredPaths`. */
+  requiredReviewers?: readonly { reviewerRef: string; login: string }[];
+}
+
+/** Why the connector could not read the rules for a branch, in the connectors' own error codes. */
+export type MergeRulesCause = 'no-access' | 'not-found' | 'not-supported' | 'failed';
+
+/**
+ * What the connector could read of the rules for the PR's target branch. `read`: every source of rules the platform has answered
+ * (a branch with no rules is `read` with nothing required). `partial`: one source answered and another could not. `unreadable`:
+ * none answered, which is not the same as "nothing is required".
+ */
+export interface MergeRules {
+  state: 'read' | 'partial' | 'unreadable';
+  cause?: MergeRulesCause;
+  /** The branch dismisses approvals when new commits are pushed. Absent means not known. */
+  staleApprovalsDismissed?: boolean;
+  /** The branch must be up to date before merge. Absent means not known. */
+  upToDateRequired?: boolean;
+  /** Unresolved threads block the merge. Absent means not known. */
+  threadResolutionRequired?: boolean;
 }
 
 /** A revision of the PR's code: a head commit (GitHub) or an iteration (Azure DevOps). */
@@ -177,6 +209,14 @@ export interface PullRequestDetail extends PullRequest {
   revisions: readonly Iteration[];
   files: readonly ChangedPath[];
   workItems: readonly WorkItemLink[];
+  /**
+   * The trailer and signature lines of the PR's commits (F04): one per line, at most 200 characters, at most 50 lines, without repeats,
+   * in commit order. Untrusted text: stored as data, never logged. Absent means the commits could not be read (a truncated message, a
+   * rate stop); an empty list means they were read and carry none.
+   */
+  commitTrailers?: readonly string[];
+  /** What the connector could read of the target branch's rules. Absent: a row cached before this was read, treated as not read yet. */
+  mergeRules?: MergeRules;
 }
 
 /** Why a PR is in the user's world: the involvement searches of the Platform notes. */
