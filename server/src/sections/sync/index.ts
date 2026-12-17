@@ -12,3 +12,5 @@ export type { SourcePlatform } from './domain/platforms.js';
 export { createPrCache, PrCacheError } from './app/pr-cache.js';
 export type { IngestInput, IngestOptions, IngestResult, InvolvementEntry, PrCache, PrCacheDeps } from './app/pr-cache.js';
 export { keepEarlierRevisions, scopeKeyOf } from './domain/pr-cache.js';
+export { deriveEvents, mentions } from './domain/derive-events.js';
+export type { DeriveInput, DerivedEvent, MeAccount } from './domain/derive-events.js';

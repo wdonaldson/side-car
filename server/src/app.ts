@@ -5,6 +5,7 @@ import { routes, type AboutItem, type SchemaInfo } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
+import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
 import { sourceHandlers, type SourceHandlerDeps } from './sections/sync/index.js';
 import { installLaunchGuard, type LaunchVerifier } from './sections/service/index.js';
 import { APP_VERSION, LICENCE } from './version.js';
@@ -20,6 +21,8 @@ export interface AppOptions {
   readonly actions?: ActionsDeps;
   /** The History read routes. Without it the service has no History routes. Composed by the caller. */
   readonly history?: HistoryHandlerDeps;
+  /** The Full queue read route. Without it the service has no queue route. Composed by the caller. */
+  readonly queue?: QueueHandlerDeps;
   /** The sources routes (Settings → Sources). Without it the service has none. Composed by the caller, which holds the credentials. */
   readonly sources?: SourceHandlerDeps;
   /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
@@ -51,6 +54,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     }),
     ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
     ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
+    ...(opts.queue === undefined ? [] : queueHandlers(opts.queue)),
     ...(opts.sources === undefined ? [] : sourceHandlers(opts.sources)),
   ]);
 
