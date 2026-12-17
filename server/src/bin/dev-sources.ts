@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Secret, createLoggerFactory } from '@prdash/core';
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY, LOOPBACK_HOST } from '@prdash/shared';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
@@ -5,8 +7,9 @@ import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
 import type { Principal, Ulid } from '@prdash/contracts';
+import { createCredentialsService, createFakeKeychain, createRunTool, installAskpass, type CredentialHandlerDeps } from '../sections/credentials/index.js';
 import type { LiveDeps } from '../sections/service/index.js';
-import { createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
+import { createSqliteCredentialStore, createUlids, createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
 import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
 import { GLOBAL, createSettings, createSettingsRegistry } from '../sections/settings/index.js';
 import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
@@ -30,6 +33,8 @@ export interface DevSources {
   directory: DirectoryHandlerDeps;
   /** The criteria routes (F17): the built-in pack, saved overrides in the in-memory database, history, Activity and events. */
   criteria: CriteriaHandlerDeps;
+  /** The credential routes: references kept in the in-memory database, a fake keychain and no tools, so the panel can be used without touching the machine. */
+  credentials: CredentialHandlerDeps;
   /** Where the mock platforms are, for the add flow: type these. */
   urls: { github: string; ado: string };
   close(): Promise<void>;
@@ -84,12 +89,17 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     clock: { now, localDay: () => new Date().toISOString().slice(0, 10) }, ids: { ulid },
   });
   const exclusions = createExclusions({ settings, principal, sources: createSqliteSourceStore({ db }) });
+  const credentialsService = createCredentialsService({
+    store: createSqliteCredentialStore(db), ownerId: 'dev-owner', now, ulid: createUlids({ now }) as never, home: tmpdir(), run: createRunTool({ env: {} }),
+    keychain: createFakeKeychain([]), askpassPath: () => installAskpass(join(tmpdir(), 'prdash-dev-askpass')),
+  });
   const sourcesService = createSourcesService({
     stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
     unitOfWork: registry.forSection('sync'),
     connectors,
     platforms: [githubPlatform, adoPlatform],
     credentials,
+    credentialTesting: credentialsService,
     ownerId: 'dev-owner',
     now,
   });
@@ -145,6 +155,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     live,
     directory,
     criteria,
+    credentials: { service: credentialsService },
     urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
       aborter.abort();
