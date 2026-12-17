@@ -96,12 +96,34 @@ function factsOf(detail: PullRequestDetail, me: Me | undefined): ReviewFacts {
   };
 }
 
+/** What one cached PR becomes before the clock and the Global default are applied: it changes only when the PR, who I am, or its size budget does. */
+interface Derived {
+  fetchedAt: number;
+  updatedAt: number;
+  /** Who I am on the source and the groups I am in, as they were when this was worked out. */
+  who: string;
+  budget: number;
+  waitSince: number;
+  record: QueueRecord;
+}
+
+/** A change to who I am on a source (the account, its observation time, the groups and when they were seen) makes a PR's facts stale. */
+const whoKey = (me: Me | undefined): string => (me === undefined ? '-' : `${me.identity.platformUserId}@${String(me.identity.observedAt)}|${me.groups.map((g) => `${g.groupRef}@${String(g.observedAt)}`).join(',')}`);
+
+/**
+ * Reading a PR in full is the dear part (a cached PR is a few dozen kilobytes of files, threads and checks), and nearly all of them
+ * are unchanged between two reads of the list. So what a PR works out to is kept, stamped with the cache row's fetch and update times,
+ * who I am and the size budget, and a read takes the kept answer when all four still match: only the wait, which moves with the
+ * clock, and the default p75 are worked out afresh (F02 T045, #611). Nothing is kept for a PR that has left the list.
+ */
 export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
+  const kept = new Map<string, Derived>();
   return {
     async list(who) {
       const [listed, sources, identities, defaultP75, window] = await Promise.all([deps.prs.list({ state: 'open' }), deps.sources.list(who.id), deps.identities.read(who.id), deps.defaultP75Hours(who), deps.workingWindow(who)]);
       const sourceById = new Map(sources.map((s) => [s.id, s]));
       const meBySource = new Map(identities.map((i) => [i.source.id, i]));
+      const whoBySource = new Map(identities.map((i) => [i.source.id, whoKey(i)]));
       const budgets = new Map<string, number>();
       const budgetOf = async (scopeKey: string): Promise<number> => {
         const had = budgets.get(scopeKey);
@@ -112,48 +134,64 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
       };
       const now = deps.now();
       const out: QueueRecord[] = [];
+      const present = new Set<string>();
       for (const row of listed) {
         const source = sourceById.get(row.sourceId);
         if (source === undefined) continue;
-        const cached: CachedPullRequest | undefined = await deps.prs.get(row.prKey as PrKey);
-        if (cached === undefined) continue;
-        const { detail } = cached;
-        if (detail.title.trim() === '') continue;
-        const facts = factsOf(detail, meBySource.get(row.sourceId));
-        const files = currentFiles(detail);
-        const waitSince = facts.reRequestedAt ?? detail.createdAt;
-        const comments = detail.threads.flatMap((t) => t.comments.map((c) => c.body)).join('\n').slice(0, SEARCH_TEXT_MAX);
-        const workItem = detail.workItems[0]?.ref;
-        out.push({
-          prKey: detail.prKey,
-          source: source.platform,
-          org: orgOf(detail.repo),
-          repo: detail.repo,
-          number: detail.number,
-          title: detail.title,
-          url: prUrl(source, detail.repo, detail.number),
-          author: authorOf(detail),
-          waitHours: activeMsBetween(waitSince, now, window) / HOUR,
-          ...withHeldTo(undefined, defaultP75),
-          size: { added: files.reduce((n, f) => n + f.additions, 0), deleted: files.reduce((n, f) => n + f.deletions, 0), files: files.length, budget: await budgetOf(row.scopeKey) },
-          risk: 'unknown',
-          riskFrom: 'not assessed yet',
-          ai: { state: 'not-run' },
-          checks: checksOf(detail),
-          approvals: { have: approvalsOf(detail.votes), need: 'unknown' },
-          openThreads: detail.threads.filter((t) => !t.resolved).length,
-          conflict: detail.mergeable === 'conflicting' ? true : detail.mergeable === 'mergeable' ? false : 'unknown',
-          newCommits: 'unknown',
-          repliesWaiting: 'unknown',
-          ...(workItem === undefined ? {} : { workItem }),
-          ...(detail.draft ? { draft: true } : {}),
-          // Scored by the queue with the weights in force (`createQueue`), not here.
-          score: 0,
-          factors: [],
-          facts,
-          ...(comments === '' ? {} : { searchText: comments }),
-        });
+        const budget = await budgetOf(row.scopeKey);
+        const whoNow = whoBySource.get(row.sourceId) ?? '-';
+        let derived = kept.get(row.prKey);
+        if (derived === undefined || derived.fetchedAt !== row.fetchedAt || derived.updatedAt !== row.updatedAt || derived.who !== whoNow || derived.budget !== budget) {
+          const cached: CachedPullRequest | undefined = await deps.prs.get(row.prKey as PrKey);
+          if (cached === undefined) continue;
+          const { detail } = cached;
+          if (detail.title.trim() === '') continue;
+          const facts = factsOf(detail, meBySource.get(row.sourceId));
+          const files = currentFiles(detail);
+          const comments = detail.threads.flatMap((t) => t.comments.map((c) => c.body)).join('\n').slice(0, SEARCH_TEXT_MAX);
+          const workItem = detail.workItems[0]?.ref;
+          derived = {
+            fetchedAt: row.fetchedAt,
+            updatedAt: row.updatedAt,
+            who: whoNow,
+            budget,
+            waitSince: facts.reRequestedAt ?? detail.createdAt,
+            record: {
+              prKey: detail.prKey,
+              source: source.platform,
+              org: orgOf(detail.repo),
+              repo: detail.repo,
+              number: detail.number,
+              title: detail.title,
+              url: prUrl(source, detail.repo, detail.number),
+              author: authorOf(detail),
+              waitHours: 0,
+              ...withHeldTo(undefined, defaultP75),
+              size: { added: files.reduce((n, f) => n + f.additions, 0), deleted: files.reduce((n, f) => n + f.deletions, 0), files: files.length, budget },
+              risk: 'unknown',
+              riskFrom: 'not assessed yet',
+              ai: { state: 'not-run' },
+              checks: checksOf(detail),
+              approvals: { have: approvalsOf(detail.votes), need: 'unknown' },
+              openThreads: detail.threads.filter((t) => !t.resolved).length,
+              conflict: detail.mergeable === 'conflicting' ? true : detail.mergeable === 'mergeable' ? false : 'unknown',
+              newCommits: 'unknown',
+              repliesWaiting: 'unknown',
+              ...(workItem === undefined ? {} : { workItem }),
+              ...(detail.draft ? { draft: true } : {}),
+              // Scored by the queue with the weights in force (`createQueue`), not here.
+              score: 0,
+              factors: [],
+              facts,
+              ...(comments === '' ? {} : { searchText: comments }),
+            },
+          };
+          kept.set(row.prKey, derived);
+        }
+        present.add(row.prKey);
+        out.push({ ...derived.record, ...withHeldTo(undefined, defaultP75), waitHours: activeMsBetween(derived.waitSince, now, window) / HOUR });
       }
+      for (const key of kept.keys()) if (!present.has(key)) kept.delete(key);
       return out;
     },
   };

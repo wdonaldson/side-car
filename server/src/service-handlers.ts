@@ -1,4 +1,5 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
+import { isPaused } from './sections/service/index.js';
 import type { ConnectorReads, Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
@@ -7,7 +8,7 @@ import { composeCredentials, type CredentialsWiring } from './credentials-wiring
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createCriteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
-import { createSourceCredentials } from './sections/credentials/index.js';
+import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
 import { createCacheQueuePort, createQueue, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
@@ -136,10 +137,11 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         stores: { sources, state: createSqliteSyncStateStore({ db }) },
         queue: createJobQueue({ store: createSqliteJobStore(db), now, ulid }),
         principal,
+        paused: () => isPaused(dataDir),
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },
-      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)) },
+      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)) },
       criteria: criteria.handlers,
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
