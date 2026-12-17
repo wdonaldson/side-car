@@ -169,11 +169,11 @@ describe('copy, disable, delete and reset', () => {
 
   it('turns a built-in off at a scope as an override and a custom one off in place, and says when it is already off', async () => {
     const { service } = setup();
-    ok(await service.disable({ criterionId: 'view.github', scope: repoA, fromVersion: 0 }, me));
-    expect((await service.list(repoA, me)).find((r) => r.criterion.id === 'view.github')?.criterion.enabled).toBe(false);
-    expect((await service.list(repoB, me)).find((r) => r.criterion.id === 'view.github')?.criterion.enabled).toBe(true);
-    expect((await service.versions('view.github', repoA, me))[0]?.action).toBe('disable');
-    const again = await service.disable({ criterionId: 'view.github', scope: repoA, fromVersion: 1 }, me);
+    ok(await service.disable({ criterionId: 'view.past-p75-wait', scope: repoA, fromVersion: 0 }, me));
+    expect((await service.list(repoA, me)).find((r) => r.criterion.id === 'view.past-p75-wait')?.criterion.enabled).toBe(false);
+    expect((await service.list(repoB, me)).find((r) => r.criterion.id === 'view.past-p75-wait')?.criterion.enabled).toBe(true);
+    expect((await service.versions('view.past-p75-wait', repoA, me))[0]?.action).toBe('disable');
+    const again = await service.disable({ criterionId: 'view.past-p75-wait', scope: repoA, fromVersion: 1 }, me);
     expect(again.ok === false && again.reason).toBe('nothing-to-do');
   });
 
@@ -193,7 +193,7 @@ describe('copy, disable, delete and reset', () => {
 
   it('will not delete a built-in, only turn it off or reset it', async () => {
     const { service } = setup();
-    const r = await service.delete({ criterionId: 'view.github', scope: GLOBAL }, me);
+    const r = await service.delete({ criterionId: 'view.past-p75-wait', scope: GLOBAL }, me);
     expect(r.ok === false && r.reason).toBe('not-allowed');
     expect((r as { message: string }).message).toMatch(/turn it off, or reset/);
   });
@@ -215,10 +215,10 @@ describe('copy, disable, delete and reset', () => {
 
   it('keeps a history per scope: an override at one repo does not touch another’s count', async () => {
     const { service } = setup();
-    ok(await service.disable({ criterionId: 'view.github', scope: repoA, fromVersion: 0 }, me));
-    ok(await service.disable({ criterionId: 'view.github', scope: repoB, fromVersion: 0 }, me));
-    expect((await service.versions('view.github', repoA, me)).length).toBe(1);
-    expect((await service.versions('view.github', repoB, me)).length).toBe(1);
+    ok(await service.disable({ criterionId: 'view.past-p75-wait', scope: repoA, fromVersion: 0 }, me));
+    ok(await service.disable({ criterionId: 'view.past-p75-wait', scope: repoB, fromVersion: 0 }, me));
+    expect((await service.versions('view.past-p75-wait', repoA, me)).length).toBe(1);
+    expect((await service.versions('view.past-p75-wait', repoB, me)).length).toBe(1);
   });
 });
 

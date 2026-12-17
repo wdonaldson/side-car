@@ -36,7 +36,7 @@ const oneOf = (allowed: readonly string[]): ThenRule => (v) => (typeof v === 'st
 const str: ThenRule = (v) => (text(v) ? null : 'must be a non-empty string');
 const int: ThenRule = (v) => (Number.isInteger(v) ? null : 'must be a whole number');
 const THEN: Partial<Record<CriterionKind, Record<string, ThenRule>>> = {
-  view: { section: str, order: int, sort: oneOf(SORTS) },
+  view: { section: str, order: int, sort: oneOf(SORTS), locked: (v) => (typeof v === 'boolean' ? null : 'must be true or false') },
   group: { by: str },
   urgency: { urgency: oneOf(URGENCIES), chip: str },
   'auto-review': {
