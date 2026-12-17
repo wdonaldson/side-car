@@ -429,6 +429,7 @@ test.describe('Full queue: 500 rows', () => {
     await page.goto(`/?token=${token}#tab=queue&view=all`);
     const options = page.getByRole('listbox', { name: 'Pull requests' }).getByRole('option');
     await expect(options).toHaveCount(500);
+    test.skip(MODE(page) === 'narrow', 'a phone has no selection beside the list');
     await options.first().focus();
     await page.keyboard.press('j');
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
