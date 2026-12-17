@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError, type ApiClient, type ScopeNodeView, type SourceView } from '@prdash/shared';
+import { ApiError, type ApiClient, type CredentialView, type ScopeNodeView, type SourceView } from '@prdash/shared';
+import { scopeRefFor, type Changes } from '../credentials/index.js';
 import { EDITION_NAME, NODE_ACCESS_TEXT, OFFERED, PLATFORM_NAME, SOURCE_ACCESS_TEXT, ago, describeTree, type Tone } from './labels.js';
 import './sources.css';
 
 /** What the panel needs of the API client: the Sources routes. */
-export type SourcesApi = Pick<ApiClient, 'sources' | 'addSource' | 'rediscoverSource' | 'removeSource' | 'setExclusion'>;
+export type SourcesApi = Pick<ApiClient, 'sources' | 'addSource' | 'rediscoverSource' | 'removeSource' | 'setExclusion' | 'credentials'>;
 
 type Load = { state: 'loading' } | { state: 'ready'; sources: SourceView[] } | { state: 'failed'; message: string };
 
@@ -180,20 +181,37 @@ function SourceCard({ source, now, onRediscover, onRemove, onExclude }: { source
   );
 }
 
-function AddForm({ api, onAdded, onCancel }: { api: SourcesApi; onAdded: (s: SourceView) => void; onCancel: () => void }) {
+function AddForm({ api, changes, panel, onAdded, onCancel }: { api: SourcesApi; changes: Changes | undefined; panel: object; onAdded: (s: SourceView) => void; onCancel: () => void }) {
   const [platform, setPlatform] = useState<SourceView['platform']>('github');
   const [edition, setEdition] = useState('github.com');
   const [url, setUrl] = useState('');
   const [credentialRef, setCredentialRef] = useState('');
+  const [references, setReferences] = useState<CredentialView[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => first.current?.focus(), []);
 
+  // The references the user has set up (Settings → Credentials), to pick from. A failed read leaves none to pick: the add still says what is missing.
+  useEffect(() => {
+    let live = true;
+    const readReferences = () => void api.credentials().then((r) => live && setReferences(r.credentials), () => undefined);
+    readReferences();
+    // A credential added or removed above, while this form is open, changes what it can offer.
+    const stop = changes?.subscribe(readReferences, panel);
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [api, changes, panel]);
+
   const needsAddress = edition !== 'github.com';
+  const scopeRef = scopeRefFor(platform, edition, needsAddress ? url : 'github.com');
+  const matching = references.filter((c) => c.purpose === 'api' && c.scopeRef === scopeRef);
   const choosePlatform = (p: SourceView['platform']) => {
     setPlatform(p);
     setEdition(OFFERED[p][0] ?? '');
+    setCredentialRef('');
     setProblem(undefined);
   };
 
@@ -242,11 +260,22 @@ function AddForm({ api, onAdded, onCancel }: { api: SourcesApi; onAdded: (s: Sou
           <input type="text" inputMode="url" autoComplete="off" spellCheck={false} required value={url} onChange={(e) => setUrl(e.target.value)} placeholder={platform === 'ado' ? 'dev.azure.com/contoso' : edition === 'ghec' ? 'contoso.ghe.com' : 'github.contoso.test'} />
         </label>
       ) : null}
-      <label className="sync-field sync-field--wide">
-        <span>Credential (optional)</span>
-        <input type="text" autoComplete="off" spellCheck={false} value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)} placeholder="The name of a credential in Settings" />
-      </label>
-      <p className="sync-hint sync-field--wide">Never paste a token here: this names a credential kept in your keychain or a file, and the app reads the token from there.</p>
+      {matching.length === 0 ? (
+        <p className="sync-hint sync-field--wide">No credential is set up for this address yet. Add one under Credentials above, saying where the token is kept, then connect.</p>
+      ) : (
+        <label className="sync-field sync-field--wide">
+          <span>Credential</span>
+          <select value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)}>
+            <option value="">The one set up for this address</option>
+            {matching.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p className="sync-hint sync-field--wide">Never paste a token here: a credential names where it is kept, in your keychain, a file or a login, and the app reads the token from there.</p>
       {problem === undefined ? null : (
         <p className="sync-error sync-field--wide" role="alert">
           {problem}
@@ -266,6 +295,8 @@ export interface SourcesPanelProps {
   api: SourcesApi;
   /** For "discovered 5 minutes ago". Tests and stories pass a fixed clock. */
   now?: () => number;
+  /** Tells the Credentials panel a source was connected or removed, and the add form hears when a credential changes. */
+  changes?: Changes;
 }
 
 /**
@@ -273,7 +304,8 @@ export interface SourcesPanelProps {
  * discovered under each (organisations or projects, then repositories) and what the credential may do there, rediscover and remove.
  * Nothing here holds a secret: adding names a credential and the service reads the token itself.
  */
-export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
+export function SourcesPanel({ api, now = Date.now, changes }: SourcesPanelProps) {
+  const me = useRef({}).current;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState('');
@@ -318,6 +350,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
       await api.removeSource({ id: s.id });
       setLoad((l) => (l.state === 'ready' ? { state: 'ready', sources: l.sources.filter((x) => x.id !== s.id) } : l));
       setStatus(`Removed ${s.displayName}.`);
+      changes?.notify(me);
       requestAnimationFrame(() => addButton.current?.focus());
       return undefined;
     } catch (e) {
@@ -329,6 +362,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
     replace(s);
     setAdding(false);
     setStatus(`Connected ${s.displayName}: ${describeTree(s)}.`);
+    changes?.notify(me);
     requestAnimationFrame(() => addButton.current?.focus());
   };
 
@@ -346,7 +380,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
       <p className="sync-visually-hidden" role="status">
         {status}
       </p>
-      {adding ? <AddForm api={api} onAdded={added} onCancel={() => setAdding(false)} /> : null}
+      {adding ? <AddForm api={api} changes={changes} panel={me} onAdded={added} onCancel={() => setAdding(false)} /> : null}
       {load.state === 'loading' ? (
         <div role="status" aria-busy="true" className="sync-loading">
           <span className="sync-visually-hidden">Loading sources</span>

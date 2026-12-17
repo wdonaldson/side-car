@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryCheck, identityFailed, identityInconclusive, identityRateLimited, resultOf, scopesCheck } from '../domain/credential-checks.js';
+import { expiryCheck, identityFailed, identityInconclusive, gitSkipped, identityRateLimited, resultOf, scopesCheck } from '../domain/credential-checks.js';
 
 // F12 T016 (AC-F12-2.1): the words of each check and the one result they add up to. A fixed clock; no platform text anywhere.
 
@@ -50,5 +50,11 @@ describe('answers that say nothing about the credential', () => {
     expect(identityInconclusive()).toMatchObject({ ok: false, phrase: 'The platform did not answer the sign-in check, so this could not be tested.' });
     expect(resultOf([identityInconclusive()], 'inconclusive')).toBe('inconclusive');
     expect(resultOf([identityRateLimited(undefined)], 'rate-limited')).toBe('rate-limited');
+  });
+});
+
+describe('git, when it could not be tried', () => {
+  it('is marked skipped: not a pass and not a failure', () => {
+    expect(gitSkipped('No repository has been found to read with git yet.')).toEqual({ id: 'git', ok: true, phrase: 'No repository has been found to read with git yet.', skipped: true });
   });
 });
