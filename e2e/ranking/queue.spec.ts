@@ -283,6 +283,7 @@ test.describe('Full queue: views, search and filters', () => {
     await open(page, '#tab=queue&view=all');
     await expect(cards(page)).toHaveCount(50);
     await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('ado');
+    await expect(cards(page).filter({ hasNotText: 'Azure DevOps' })).toHaveCount(0); // the list has followed the filter
     const ado = await cards(page).count();
     expect(ado).toBeGreaterThan(5);
     expect(ado).toBeLessThan(50);
@@ -381,6 +382,40 @@ test.describe('Full queue: columns and states', () => {
     await expect(first.locator('.queue-card__status')).toBeVisible();
     await expect(first.locator('.queue-card__ai')).toBeVisible();
     await fits(page);
+  });
+
+  test('@AC-F18-3.5 dragging the views divider to the narrowest hides the labels, size and wait in turn, never the title, status or AI state, and Home brings them back', async ({ page }) => {
+    test.skip(MODE(page) === 'narrow', 'a phone has no dividers: its rows are cards that show everything');
+    await open(page);
+    const card = cards(page).filter({ has: page.locator('.queue-card__labels > *') }).first();
+    await expect(card).toBeVisible();
+    const parts = { labels: card.locator('.queue-card__labels'), size: card.locator('.queue-card__size'), wait: card.locator('.queue-card__wait') };
+    const never = [card.locator('.queue-card__title'), card.locator('.queue-card__status'), card.locator('.queue-card__ai')];
+    const width = async () => (await page.locator('.queue-middle').boundingBox())?.width ?? 0;
+    const handle = page.getByRole('separator', { name: 'Resize Queue views' });
+
+    // Wait is the last cell to go: with room for it, it shows.
+    await expect(parts.wait).toBeVisible();
+    const box = (await handle.boundingBox()) as { x: number; y: number; width: number; height: number };
+    await page.mouse.move(box.x + box.width / 2, box.y + 50);
+    await page.mouse.down();
+    await page.mouse.move(page.viewportSize()?.width ?? 1000, box.y + 50, { steps: 8 });
+    await page.mouse.up();
+
+    // The middle column stops at 360 px, and at that width the three lowest-priority cells are gone.
+    expect((await width()) + 0.5).toBeGreaterThanOrEqual(360);
+    expect(await width()).toBeLessThan(420);
+    await expect(parts.labels).toBeHidden();
+    await expect(parts.size).toBeHidden();
+    await expect(parts.wait).toBeHidden();
+    for (const cell of never) await expect(cell).toBeVisible();
+    await fits(page);
+
+    // Home on the divider resets the width, and the cells come back.
+    await handle.focus();
+    await page.keyboard.press('Home');
+    await expect(parts.wait).toBeVisible();
+    await expect(parts.size).toBeVisible();
   });
 
   test('@AC-F02-1.3 while it loads, the list shows a busy placeholder and not an empty state', async ({ page }) => {
@@ -562,4 +597,44 @@ test.describe('Full queue: 500 rows', () => {
     await page.keyboard.press('j');
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+test.describe('Full queue: a source that is down', () => {
+  // Edge case (T041): a source that is offline or rate limited keeps its rows, and the rest of the queue is unaffected. The
+  // queue reads the cache; the sync status only says how old that is, so the test answers the status route and nothing else.
+  const down = (state: 'stale' | 'failed' | 'partial'): unknown[] => {
+    const at = Date.now() - 50 * 60_000;
+    return [
+      { sourceId: 'gh:github.com/contoso', displayName: 'github.com/contoso', state: 'synced', lastGoodSyncAt: Date.now() - 2 * 60_000, staleAgeMs: 2 * 60_000 },
+      state === 'partial'
+        ? { sourceId: 'ado:dev.azure.com/contoso', displayName: 'dev.azure.com/contoso', state, lastGoodSyncAt: at, staleAgeMs: 50 * 60_000, reason: 'rate limited', resumeAt: Date.now() + 8 * 60_000 }
+        : { sourceId: 'ado:dev.azure.com/contoso', displayName: 'dev.azure.com/contoso', state, lastGoodSyncAt: at, staleAgeMs: 50 * 60_000, ...(state === 'failed' ? { reason: 'could not reach the host' } : {}) },
+    ];
+  };
+
+  for (const state of ['stale', 'failed', 'partial'] as const) {
+    test(`a ${state} source keeps its rows and the counts do not change, and the chip says so`, async ({ page }) => {
+      await open(page, '#tab=queue&view=all');
+      await expect(cards(page).first()).toBeVisible();
+      const before = { rows: await cards(page).count(), text: await count(page).innerText(), ado: await cards(page).filter({ hasText: 'Azure DevOps' }).count(), gh: await cards(page).filter({ hasText: 'GitHub' }).count() };
+      expect(before.ado).toBeGreaterThan(0);
+      expect(before.gh).toBeGreaterThan(0);
+
+      await page.route('**/api/v1/sync/status', (route) => route.fulfill({ json: { sources: down(state) } }));
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
+      const chip = page.locator('.sync-chip');
+      await expect(chip).toHaveAttribute('data-state', state);
+      await expect(chip).toContainText(state === 'partial' ? /Partial sync/ : state === 'stale' ? /Stale: synced 50 minutes ago/ : /Sync failed/);
+      await expect(page.locator('#sync-chip-detail')).toContainText('dev.azure.com/contoso');
+      await expect(cards(page).first()).toBeVisible();
+      expect(await cards(page).count()).toBe(before.rows);
+      expect(await count(page).innerText()).toBe(before.text);
+      expect(await cards(page).filter({ hasText: 'Azure DevOps' }).count()).toBe(before.ado);
+      expect(await cards(page).filter({ hasText: 'GitHub' }).count()).toBe(before.gh);
+      // The queue says nothing is wrong with its own list: no error state, no empty state.
+      await expect(page.getByText('Could not load the queue')).toBeHidden();
+      await expect(page.getByText('The Full queue is empty')).toBeHidden();
+    });
+  }
 });

@@ -236,6 +236,13 @@
   }
 }
 
+/* Last to go: the wait. The middle column never goes below 360 px (22.5rem), so this is the narrowest a row gets. */
+@container queue-middle (max-width: 25.99rem) {
+  .split-view:not([data-mode='narrow']) .queue-card__wait {
+    display: none;
+  }
+}
+
 .queue-open {
   display: inline-flex;
   align-items: center;
