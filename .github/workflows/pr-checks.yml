@@ -1,6 +1,6 @@
 # PR hygiene (AGENTS.md "One issue, one topic, one PR"): the title is `<summary> (#N)` and the body says
-# `Closes #N` or `Refs #N` for that issue; and every feature build runs through spec-kit (a PR that changes section code
-# names a task from a pulled specs/<NNN>-*/tasks.md, with its issue). Untrusted text goes through environment variables,
+# `Closes #N` or `Refs #N` for that issue. The spec-kit task check (scripts/check-speckit.ts) is off until #290; the PO
+# checks each feature PR's task link in review. Untrusted text goes through environment variables,
 # never into the script.
 name: pr-checks
 
@@ -35,26 +35,3 @@ jobs:
             exit 1
           fi
           echo "Title and body both name #${n}."
-
-  spec-kit-task:
-    name: spec-kit task
-    if: github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Full history, so the diff against the base branch is the PR's own changes.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      # scripts/check-speckit.ts uses only Node built-ins (Node 22 runs TypeScript with its types stripped), so there
-      # is nothing to install. Exempt by path: docs, specs, skills, mocks, packages, scripts, CI and config.
-      - name: A PR that changes section code names a pulled spec-kit task and its issue
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-          BASE: origin/${{ github.base_ref }}
-        run: node scripts/check-speckit.ts
