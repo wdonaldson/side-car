@@ -31,9 +31,13 @@ const { HOST_ENVIRONMENT_VAR, hostEnvironmentFrom } = await import('../environme
 const { createResourceGuard } = await import('../resource-guard.js');
 
 const policy = () => Promise.resolve({ pauseOnBattery: true, pauseOnMetered: false, treatNetworkAsMetered: false });
+// Paths are compared with '/' on every platform: on Windows join() gives '\\', and a filter written with '/' then matches nothing
+// (the guard once listed environment.ts, its own definition, as a caller).
+const slash = (path: string): string => path.replaceAll('\\', '/');
+
 const sources = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
+    const path = slash(join(dir, name));
     if (name === 'node_modules' || name === 'dist') return [];
     return statSync(path).isDirectory() ? sources(path) : /\.ts$/.test(name) ? [path] : [];
   });
@@ -70,7 +74,7 @@ describe('no test reads the host’s power or network', () => {
         const fromEnvironment = /import\s*\{[^}]*\bdetectEnvironment\b[^}]*\}\s*from\s*'[^']*\/environment\.js'/.test(text);
         return /\b(?:hostEnvironmentFrom|createMacEnvironment)\(/.test(text) || (fromEnvironment && /\bdetectEnvironment\(/.test(text));
       })
-      .map((f) => relative(repo, f));
+      .map((f) => slash(relative(repo, f)));
     expect(callers).toEqual(['server/src/bin/worker.ts']);
   });
 });
