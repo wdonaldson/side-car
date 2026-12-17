@@ -11,7 +11,7 @@ export const guid = (seed: string): string => {
 };
 
 export interface WorldIdentity { key: string; id: string; displayName: string; uniqueName: string; service: boolean }
-export interface WorldToken { value: string; identity: string; expiresAt: number | null; noGraph: boolean }
+export interface WorldToken { value: string; identity: string; expiresAt: number | null; noGraph: boolean; bearerOnly: boolean }
 export interface WorldTeam { id: string; name: string; description: string | null; members: string[] }
 export type Vote = 10 | 5 | 0 | -5 | -10;
 
@@ -122,7 +122,7 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
     a.identities.map((i) => [i.key, { key: i.key, id: guid(`identity:${i.key}`), displayName: i.displayName, uniqueName: i.uniqueName, service: i.type === 'service' }]),
   );
   const tokens = new Map<string, WorldToken>(
-    a.tokens.map((t) => [t.value, { value: t.value, identity: t.identity, expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt), noGraph: t.noGraph === true }]),
+    a.tokens.map((t) => [t.value, { value: t.value, identity: t.identity, expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt), noGraph: t.noGraph === true, bearerOnly: t.bearerOnly === true }]),
   );
 
   const projects: WorldProject[] = a.projects.map((p) => {

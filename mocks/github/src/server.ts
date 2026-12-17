@@ -195,6 +195,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       if (git) reply.header('www-authenticate', 'Basic realm="GitHub"');
       return fail(reply, 401, 'Bad credentials');
     }
+    if (known.expiresAt !== null && clock.now() >= known.expiresAt) return fail(reply, 401, 'Bad credentials');
     s.login = known.login;
     s.token = known.value;
 
@@ -247,7 +248,12 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       reply.header('x-ratelimit-reset', String(s.rate.reset));
       reply.header('x-ratelimit-resource', 'core');
     }
-    if (s.token !== undefined) reply.header('x-oauth-scopes', (cur.world.tokens.get(s.token)?.scopes ?? []).join(', '));
+    if (s.token !== undefined) {
+      const known = cur.world.tokens.get(s.token);
+      reply.header('x-oauth-scopes', (known?.scopes ?? []).join(', '));
+      // GitHub's own format: `2026-03-09 10:00:00 UTC`. A token with no expiry sends no header.
+      if (known?.expiresAt !== null && known?.expiresAt !== undefined) reply.header('github-authentication-token-expiration', new Date(known.expiresAt).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC'));
+    }
     if (s.ghes) reply.header('x-github-enterprise-version', '3.12.0');
     done(null, payload);
   });
