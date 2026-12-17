@@ -114,6 +114,9 @@ describe('criterionProblems', () => {
   it('accepts an urgency and an auto-review criterion', () => {
     expect(criterionProblems(urgency)).toEqual([]);
     expect(criterionProblems({ ...urgency, kind: 'auto-review', on: ['pr.opened'], then: { backfill: false } })).toEqual([]);
+    // The `then` the built-in rules carry: a review to queue (the criteria schema requires it), and a chip on an urgency.
+    expect(criterionProblems({ ...urgency, kind: 'auto-review', on: ['pr.opened'], then: { review: { model: 'tier', preset: 'standard' }, backfill: false } })).toEqual([]);
+    expect(criterionProblems({ ...urgency, then: { urgency: 'now', chip: 'Incident' } })).toEqual([]);
   });
   it('counts a quantifier as a level and a node, and names a condition that is none of the shapes', () => {
     expect(criterionProblems({ ...urgency, when: { allFiles: when } })).toEqual([]);

@@ -2,7 +2,8 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import { QueueItem, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { describe, expect, it } from 'vitest';
-import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, membership, selectQueue, type QueueRecord } from '../index.js';
+import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, type QueueRecord } from '../index.js';
+import { membership, selectQueue } from './views-support.js';
 
 // The fixture adapter (F02 T003): development and e2e only. 50 fictional PRs that cover every case the queue has to show.
 
@@ -19,8 +20,9 @@ describe('the fixture', () => {
     expect(new Set(all.filter((r) => r.source === 'ado').map((r) => r.org)).size).toBe(2);
     expect(new Set(all.map((r) => r.prKey)).size).toBe(50);
     for (const r of all) {
-      const { facts, searchText, ...item } = r;
+      const { facts, files, searchText, ...item } = r;
       void searchText;
+      void files;
       void facts;
       expect(membership(r).length, r.prKey).toBeGreaterThan(0);
       expect(Value.Check(QueueItem, item), `${r.prKey}: ${[...Value.Errors(QueueItem, item)].map((e) => `${e.path} ${e.message}`).join('; ')}`).toBe(true);

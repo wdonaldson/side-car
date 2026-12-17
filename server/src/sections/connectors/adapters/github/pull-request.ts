@@ -1,10 +1,11 @@
 import type { AccountRef, ChangedPath, Check, CheckState, Iteration, MergeRules, MergeRulesCause, PolicyRequirement, PrKey, PullRequestDetail, Reviewer, Thread, Vote, VoteValue, WorkItemLink } from '@prdash/contracts';
 import type { Static, TArray, TSchema } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
+import { TRAILER_MEMORY_MAX, extractTrailers, type TrailerMemory } from '../../domain/trailers.js';
 import type { GithubClient } from './client.js';
 import { isName } from './names.js';
 import {
-  CheckRunsPage, FileList, GqlMergeState, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
+  CheckRunsPage, CommitList, FileList, GqlMergeState, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
 } from './schema.js';
 
 /**
@@ -269,6 +270,36 @@ function settings(req: Requirements, all: boolean): Pick<MergeRules, 'staleAppro
   return { ...(stale === undefined ? {} : { staleApprovalsDismissed: stale }), ...(upToDate === undefined ? {} : { upToDateRequired: upToDate }), ...(threads === undefined ? {} : { threadResolutionRequired: threads }) };
 }
 
+/** The commits are not read below this share of the allowance: the PR read goes on without them. */
+const COMMITS_RESERVE = 0.1;
+
+/**
+ * The trailer lines of a PR's commits (F04): the first 100 commits, one request, read again only when the head moved (the memory is the
+ * connector's own, so a restart reads once more) and only while the rate allowance is above its reserve. `undefined` is not read:
+ * the reserve, a token that cannot see the commits, or more than 100 commits and none of the first 100 carries a trailer, since the rest
+ * might. A PR that does carry trailers in the first 100 reports them, since what was found is true whatever follows.
+ */
+async function readTrailers(client: GithubClient, base: string, number: number, head: string, what: string, memory: TrailerMemory | undefined): Promise<string[] | undefined> {
+  const key = `${base}#${number}`;
+  const known = memory?.get(key);
+  if (known !== undefined && known.sha === head) return known.lines;
+  const budget = client.budget();
+  if (budget.limit !== undefined && budget.limit > 0 && budget.remaining / budget.limit < COMMITS_RESERVE) return undefined;
+  const lines = await optional(async (): Promise<string[] | undefined> => {
+    const res = await client.get(`${base}/pulls/${number}/commits?per_page=${PER_PAGE}`, { what: `the commits of ${what}` });
+    const commits = parseResponse(CommitList, `the commits of ${what}`, await res.json());
+    const found = extractTrailers(commits.map((c) => c.commit.message));
+    const more = /rel="next"/.test(res.headers.get('link') ?? '');
+    return found.length === 0 && more ? undefined : found;
+  }, undefined);
+  if (memory !== undefined) {
+    if (memory.size >= TRAILER_MEMORY_MAX) memory.delete(memory.keys().next().value as string);
+    memory.set(key, { sha: head, lines });
+  }
+  return lines;
+}
+
+
 export interface MergeState {
   /** GitHub's decision on the reviews: absent when the branch does not require a review. */
   reviewDecision: string | null;
@@ -334,7 +365,7 @@ export function withFlags(req: Requirements, merge: MergeState | undefined, head
   return { ...req, checks };
 }
 
-export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<PullRequestDetail> {
+export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }, trailerMemory?: TrailerMemory): Promise<PullRequestDetail> {
   const ref = parsePrKey(host, prKey);
   if (ref === undefined) throw new ConnectorFailure('not-found', `${prKey} is not a pull request of this GitHub source.`);
   const { owner, repo, number } = ref;
@@ -343,7 +374,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
 
   const pull = parseResponse(PullResponse, what, await (await client.get(`${base}/pulls/${number}`, { what })).json());
   const head = pull.head.sha;
-  const [reviews, files, issueComments, runs, statuses, restRequirements, graph] = await Promise.all([
+  const [reviews, files, issueComments, runs, statuses, restRequirements, graph, commitTrailers] = await Promise.all([
     all(client, `${base}/pulls/${number}/reviews`, ReviewList, `the reviews of ${what}`),
     all(client, `${base}/pulls/${number}/files`, FileList, `the files of ${what}`),
     all(client, `${base}/issues/${number}/comments`, IssueCommentList, `the comments of ${what}`),
@@ -351,6 +382,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
     optional(() => commitStatuses(client, base, head, what), []),
     readRequirements(client, owner, repo, pull.base.ref),
     readGraph(client, owner, repo, number, what, log),
+    readTrailers(client, base, number, head, what, trailerMemory),
   ]);
   const requirements = withFlags(restRequirements, graph.merge, head);
 
@@ -392,6 +424,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
     ...(mergedAt === undefined ? {} : { mergedAt }),
     mergeable: pull.mergeable === true ? 'mergeable' : pull.mergeable === false ? 'conflicting' : 'unknown',
     labels: pull.labels.map((l) => l.name),
+    ...(pull.assignees === undefined ? {} : { assignees: pull.assignees.map(account) }),
     reviewers,
     threads,
     votes,
@@ -404,6 +437,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
       additions: f.additions, deletions: f.deletions, revisionId: head,
     })),
     workItems: graph.issues,
+    ...(commitTrailers === undefined ? {} : { commitTrailers }),
   };
 }
 

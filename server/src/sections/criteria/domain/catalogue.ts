@@ -57,6 +57,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'approvals.viewerApprovalStale': { type: 'bool', label: 'Your approval is stale', description: 'You approved, then the PR changed after your approval.', example: false, section: 'sync', viewer: true },
   // reviewers (sync)
   'reviewers.viewerRequested': { type: 'bool', label: 'You are a requested reviewer', description: 'You, or a team you are in, are a requested reviewer.', example: true, section: 'sync', viewer: true },
+  'reviewers.teamRequested': { type: 'bool', label: 'A team of yours is requested', description: 'A team you are in is a requested reviewer.', example: false, section: 'sync', viewer: true },
   'reviewers.rerequestCount': { type: 'int', label: 'Re-requests', description: 'How many times a review was requested of you again.', example: 0, section: 'sync', viewer: true },
   'reviewers.nudgeCount': { type: 'int', label: 'Nudges', description: 'How many times someone nudged you about this PR.', example: 0, section: 'sync', viewer: true },
   // event (sync, triggers only)
@@ -76,8 +77,11 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'content.flags': { type: 'string[]', label: 'Content flags', description: 'The codes of every content-check flag raised (install-script, lockfile-without-manifest, binary, generated, ci-config, secret-like).', example: ['binary'], section: 'facts', stratum: 1, origin: 'derived' },
   // author (facts, directory)
   'author.type': { type: 'enum', enumValues: ['human', 'bot', 'agent'], label: 'Author type', description: 'Who wrote the PR: a person, a bot such as Dependabot, or a coding agent. Set by the agent-detector criteria.', example: 'human', section: 'facts', stratum: 1, origin: 'derived' },
+  'author.accountKind': { type: 'enum', enumValues: ['person', 'service', 'bot'], label: 'Author account kind', description: 'What the platform says the author account is: a person, a service account or a bot. The input of the agent detectors and of the accountable-human rule.', example: 'person', section: 'facts' },
+  assignees: { type: 'ref[]', label: 'Assignees', description: 'The logins of the accounts assigned to the PR. Unknown where the platform has no assignee (Azure DevOps).', example: ['octocat'], section: 'facts', platforms: ['github'] },
   'author.login': { type: 'string', label: 'Author login', description: 'The login of the PR author.', example: 'octocat', section: 'sync' },
   'author.agentName': { type: 'string', label: 'Agent name', description: 'The agent that wrote the PR, when the author type is agent.', example: 'copilot', section: 'facts', stratum: 1, origin: 'derived' },
+  'author.agentRule': { type: 'ref', label: 'Agent rule matched', description: 'The id of the agent-detector criterion that decided the agent name.', example: 'agent.copilot', section: 'facts', stratum: 1, origin: 'derived' },
   'author.accountableHuman': { type: 'ref', label: 'Accountable human', description: 'The person accountable for an agent PR. Empty for an unowned agent PR.', example: 'p-1', section: 'facts', stratum: 1, origin: 'derived' },
   'author.team': { type: 'ref', label: 'Author team', description: 'The team the author belongs to. Needs a credential that can read teams.', example: 'platform', section: 'directory', stratum: 1, origin: 'derived' },
   'author.isViewer': { type: 'bool', label: 'You wrote it', description: 'You are the author.', example: false, section: 'directory', stratum: 1, origin: 'derived', viewer: true },
@@ -107,6 +111,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
   'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The first matching risk-tier criterion. AI never lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
+  'risk.matchedPath': { type: 'string', label: 'Risk rule matched path', description: 'The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path.', example: 'infra/prod.tf', section: 'facts', stratum: 2, origin: 'derived' },
   'risk.ruleMatched': { type: 'ref', label: 'Risk rule matched', description: 'The id of the risk-tier criterion that set the tier.', example: 'risk.low', section: 'facts', stratum: 2, origin: 'criteria' },
   'fastPath.eligible': { type: 'bool', label: 'On the fast path', description: 'The fast-path criterion matches and no floor refuses. AI findings can only remove a PR from it.', example: true, section: 'facts', stratum: 3, origin: 'criteria' },
   // ai (quarantined)
