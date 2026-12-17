@@ -59,8 +59,8 @@ A view adds its own server-side facts to its response (additive fields): `total`
 | What | Where | Lifetime |
 |---|---|---|
 | "sample data is on" | the browser tab's session storage, one key (D18; not in the address) | the tab; ends when the user leaves, when a source exists, or on a 409 `sample-ended` |
-| the sample world | an in-memory SQLite database inside the service, seeded from `server/src/sections/sample/pack/sample-pack.json` with its times moved to now | built on the first sample request, dropped after ten idle minutes; never a file, never the data folder |
-| the sample pack | the committed JSON (made-up PRs from the mock scenarios, timestamps as offsets) | rebuilt by `scripts/build-sample-pack.ts`, checked by `check:sample` |
+| the sample world | an in-memory SQLite database inside the service, seeded from `packs/sample-pack.json` with its times moved to now | built on the first sample request, dropped after ten idle minutes; never a file, never the data folder |
+| the sample pack | the committed JSON (made-up PRs from the mock scenarios, timestamps as offsets) | rebuilt by `npm run build:sample` (`server/src/bin/build-sample-pack.ts`), checked by `check:sample` |
 
 Sample requests go to `/sample/api/v1/…` (GET only; anything else is 409) through a second API client with `baseUrl: '/sample'`; Settings, Sources, Credentials, About and the data-state read always use the real client (plan D15).
 

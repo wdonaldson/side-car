@@ -16,9 +16,19 @@ export interface ScreenPlace {
   readonly params: Readonly<Record<string, string>>;
 }
 
+/** Sample data (F18 story 8): whether the screen is showing made-up pull requests, and the way in and out. `api` is already the sample client while it is on. */
+export interface SampleControl {
+  readonly on: boolean;
+  /** "Try with sample data" (only offered when no source is connected). */
+  readonly enter: () => void;
+  readonly leave: () => void;
+}
+
 /** What the shell gives a section's screen. It renders below the header the shell draws. */
 export interface ScreenProps {
+  /** The client the screen reads its data from: the sample client while sample data is on, never mixed with the real one. Settings never gets the sample client. */
   readonly api: ApiClient;
+  readonly sample?: SampleControl;
   readonly place: ScreenPlace;
   /** Go to a place: a new history entry. Filters and a selection live in the address, so the screen goes to its own place to change them. */
   readonly go: (place: ScreenPlace) => void;
