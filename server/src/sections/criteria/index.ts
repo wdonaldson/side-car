@@ -7,3 +7,7 @@ export type { Pack, PackReport } from './domain/pack.js';
 export { FACT_CATALOGUE, FACT_CATALOG_VERSION, catalogueIds, factDefinition } from './domain/catalogue.js';
 export { renderCatalogueDoc } from './domain/catalogue-doc.js';
 export { OPERATORS, operator, operatorNames, valueProblem } from './domain/operators.js';
+export { CompileError, DEFAULT_BUSINESS_DAY_MS, compile, createCompiler } from './domain/compile.js';
+export type { CompileContext, Compiled, Node } from './domain/compile.js';
+export { evalNode, evaluate, matches } from './domain/evaluate.js';
+export { DEFINES, defines, evaluationOrder, strataIssues, stratumOf } from './domain/strata.js';
