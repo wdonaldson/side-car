@@ -122,8 +122,8 @@ export interface ChangedPath {
     path: string;
     oldPath?: string;
     status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
-    additions: number;
-    deletions: number;
+    additions?: number;
+    deletions?: number;
     revisionId: string;
 }
 export interface WorkItemLink {

@@ -48,6 +48,14 @@ describe('pullRequestDetailProblems', () => {
     expect(problems.join('\n')).toMatch(where);
   });
 
+  it('accepts a changed file with no line counts (unknown), and rejects one that is not an integer when given', () => {
+    const d = good() as unknown as Record<string, unknown>;
+    d['files'] = [{ path: 'a', status: 'modified', revisionId: 'x' }, { path: 'b', status: 'added', additions: 0, deletions: 2, revisionId: 'x' }];
+    expect(pullRequestDetailProblems(d)).toEqual([]);
+    d['files'] = [{ path: 'a', status: 'modified', additions: 1.5, revisionId: 'x' }];
+    expect(pullRequestDetailProblems(d).join('\n')).toMatch(/files\[0\]\.additions must be an integer when given/);
+  });
+
   it('rejects something that is not an object', () => {
     expect(pullRequestDetailProblems(null)).toEqual(['the detail is not an object']);
   });
