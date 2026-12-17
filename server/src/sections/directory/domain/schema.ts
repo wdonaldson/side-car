@@ -3,10 +3,11 @@
 // and the in-memory adapter. Nothing here imports a database.
 
 /** The tables, in the order the migration makes them. A test keeps the list in step with the schema. */
-export const DIRECTORY_TABLES = ['platform_account', 'person', 'person_account', 'link_refusal', 'team', 'membership', 'repo_access'] as const;
+export const DIRECTORY_TABLES = ['platform_account', 'person', 'person_account', 'link_refusal', 'team', 'membership'] as const;
 
 /**
- * The tables for the storage section's migration (portable SQL, ADR-0010). Owned by `directory`, numbered by the runner.
+ * The tables the directory ends up with after migrations 10 and 11 (portable SQL, ADR-0010). Owned by `directory`; the SQL
+ * itself lives in the storage section's migrations, and a test keeps the two in step.
  * `platform_account` is what a platform says about an account; `person` is one human however many accounts they have, and
  * `person_account` says which accounts belong to whom and why (`email`: a verified email matched; `user`: the user said so).
  * An account is in at most one person. `link_refusal` remembers a pair the user unlinked so the same email match is not made
@@ -72,13 +73,4 @@ CREATE TABLE membership (
   PRIMARY KEY (team_id, source_id, platform_user_id),
   FOREIGN KEY (source_id, platform_user_id) REFERENCES platform_account(source_id, platform_user_id) ON DELETE CASCADE
 );
-CREATE INDEX membership_by_account ON membership(source_id, platform_user_id);
-CREATE TABLE repo_access (
-  source_id        TEXT NOT NULL,
-  platform_user_id TEXT NOT NULL,
-  repo_key         TEXT NOT NULL,
-  seen_at          INTEGER NOT NULL,
-  PRIMARY KEY (source_id, platform_user_id, repo_key),
-  FOREIGN KEY (source_id, platform_user_id) REFERENCES platform_account(source_id, platform_user_id) ON DELETE CASCADE
-);
-CREATE INDEX repo_access_by_repo ON repo_access(source_id, repo_key);`;
+CREATE INDEX membership_by_account ON membership(source_id, platform_user_id);`;

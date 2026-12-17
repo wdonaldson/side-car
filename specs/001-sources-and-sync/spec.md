@@ -155,7 +155,7 @@ The app records who the user is on every source, and the groups and teams they b
 
 ### Key Entities
 
-See [data-model.md](data-model.md): `source`, `scope_node`, `pull_request` and its children, `pr_involvement`, `sync_cursor`, `rate_budget`, `sync_cycle`, `change_event` and `consumer_cursor`, `platform_account`, `person`, `team`, `membership`, `repo_access`.
+See [data-model.md](data-model.md): `source`, `scope_node`, `pull_request` and its children, `pr_involvement`, `sync_cursor`, `rate_budget`, `sync_cycle`, `change_event` and `consumer_cursor`, `platform_account`, `person`, `team`, `membership`.
 
 ## Success Criteria *(mandatory)*
 
