@@ -24,7 +24,7 @@ Extraction (a pure function in `connectors/domain`, one for both platforms): fro
 
 Rows cached before the migration hold NULL, so both facts are `unknown` until the PR is read again. Sync marks one full re-read of the open PRs once (a cursor row named `provenance`, the way `store-failures` did for #592), so the installed app does not wait for each PR to change.
 
-## Catalogue changes (`criteria/domain/catalogue.ts`; `FACT_CATALOG_VERSION` 1.0.0 to 1.1.0, additive)
+## Catalogue changes (`criteria/domain/catalogue.ts`; `FACT_CATALOG_VERSION` stays 1.0.0: `check:contracts` counts a change to that constant as breaking; the additions are additive)
 
 | Fact | Type | Section | Stratum | Origin | Why |
 |---|---|---|---|---|---|
