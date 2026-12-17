@@ -18,7 +18,7 @@ import type { Static } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
 import type { AdoClient } from './client.js';
 import { isName } from './names.js';
-import { ChangeList, EvaluationList, IterationList, PrSummary, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
+import { ChangeList, EvaluationList, IterationList, PrSummary, StatusList, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
 
 /**
  * One Azure DevOps pull request, read and mapped to the platform-neutral detail (F01 T011). A PR is the PR itself, its
@@ -65,6 +65,8 @@ export function account(a: Account | undefined): AccountRef {
 const base = (id: number, repo: string): string => `/git/repositories/${encodeURIComponent(repo)}/pullRequests/${id}`;
 const PAGE = 1000;
 const MAX_FILES = 20_000;
+/** Iterations whose changes are read to tell which threads are outdated: past this many, the oldest threads are left "not outdated" and a warning says so. */
+const MAX_DELTAS = 20;
 
 /** A read that is allowed to be refused: the answer then is `fallback`, because the PR is still worth showing without it. */
 async function optional<T>(read: () => Promise<T>, fallback: T): Promise<T> {
@@ -104,7 +106,7 @@ const RESOLVED = new Set(['fixed', 'closed', 'wontfix', 'bydesign', '2', '3', '4
 const statusOf = (s: string | number | undefined): string => String(s ?? 'active').toLowerCase();
 const isSystem = (t: string | number | undefined): boolean => (t !== undefined && String(t).toLowerCase() === 'system') || t === 3;
 
-function mapThreads(rows: readonly ThreadRow[], what: string): Thread[] {
+function mapThreads(rows: readonly ThreadRow[], what: string, outdated: ReadonlySet<number> = new Set()): Thread[] {
   const out: Thread[] = [];
   for (const t of rows) {
     if (t.isDeleted === true) continue;
@@ -137,8 +139,7 @@ function mapThreads(rows: readonly ThreadRow[], what: string): Thread[] {
       ...(ctx?.filePath === undefined ? {} : { side: right === undefined && left !== undefined ? ('base' as const) : ('head' as const) }),
       ...(revision === undefined ? {} : { revisionId: String(revision) }),
       resolved: RESOLVED.has(statusOf(t.status)),
-      // Azure DevOps tracks a comment to its line as the file changes: it is never reported as outdated.
-      outdated: false,
+      outdated: outdated.has(t.id),
       comments,
     });
   }
@@ -228,6 +229,42 @@ function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: s
   return { policies, checks };
 }
 
+const STATUS_STATE: Record<string, CheckState> = { succeeded: 'success', pending: 'pending', failed: 'failure', error: 'failure', notapplicable: 'skipped', notset: 'neutral' };
+
+/** The statuses outside services posted to the PR (a build system, a scanner), as checks. None blocks the merge unless a policy says so, and the policy's own check is separate. */
+async function readStatuses(client: AdoClient, ref: PrRef, revisionId: string, what: string): Promise<Check[]> {
+  const rows = await optional(async () => parseResponse(StatusList, `the statuses of ${what}`, await (await client.get(`${base(ref.id, ref.repo)}/statuses`, { project: ref.project, what: `the statuses of ${what}` })).json()).value, []);
+  return rows.map((s): Check => {
+    const genre = s.context.genre === undefined || s.context.genre === null || s.context.genre === '' ? 'external' : s.context.genre;
+    const started = at(s.creationDate);
+    return { name: `${genre}/${s.context.name}`, state: STATUS_STATE[s.state.toLowerCase()] ?? 'neutral', required: false, revisionId, ...(started === undefined ? {} : { startedAt: started }) };
+  });
+}
+
+/**
+ * Azure DevOps never calls a thread outdated, so it is derived the way a reviewer would see it: a thread on a file, written on
+ * an iteration before the latest, is outdated when a later iteration changed that file. That costs one read of the changes
+ * between two iterations (`$compareTo`) for each iteration after the oldest thread's, and none when every thread is on the
+ * latest iteration.
+ */
+async function readOutdated(client: AdoClient, ref: PrRef, rows: readonly ThreadRow[], latest: number | undefined, what: string, log: Log): Promise<Set<number>> {
+  const out = new Set<number>();
+  if (latest === undefined) return out;
+  const candidates = rows.flatMap((t) => {
+    const anchor = t.pullRequestThreadContext?.iterationContext?.secondComparingIteration;
+    const path = t.threadContext?.filePath;
+    return t.isDeleted === true || anchor === undefined || path === undefined || anchor >= latest ? [] : [{ id: t.id, anchor, path: path.replace(/^\//, '') }];
+  });
+  if (candidates.length === 0) return out;
+  const oldest = Math.min(...candidates.map((c) => c.anchor));
+  const first = Math.max(oldest + 1, latest - MAX_DELTAS + 1);
+  if (first > oldest + 1) log.warn('ado.outdated.truncated', { pr: ref.id, iterations: latest - oldest, read: MAX_DELTAS });
+  const ids = Array.from({ length: latest - first + 1 }, (_, i) => first + i);
+  const deltas = new Map(await Promise.all(ids.map(async (k) => [k, new Set((await readChanges(client, ref, k, what, log, k - 1)).map((c) => c.path))] as const)));
+  for (const c of candidates) if (ids.some((k) => k > c.anchor && deltas.get(k)?.has(c.path) === true)) out.add(c.id);
+  return out;
+}
+
 const fileStatus = (t: string | number): ChangedPath['status'] => {
   const s = String(t).toLowerCase();
   if (s.includes('rename')) return 'renamed';
@@ -236,14 +273,14 @@ const fileStatus = (t: string | number): ChangedPath['status'] => {
   return 'modified';
 };
 
-async function readChanges(client: AdoClient, ref: PrRef, iteration: number, what: string, log: Log): Promise<ChangedPath[]> {
+async function readChanges(client: AdoClient, ref: PrRef, iteration: number, what: string, log: Log, compareTo = 0): Promise<ChangedPath[]> {
   const out: ChangedPath[] = [];
   let skip = 0;
   for (let n = 0; n < 100; n++) {
     const res = await client.get(`${base(ref.id, ref.repo)}/iterations/${iteration}/changes`, {
       project: ref.project,
       what: `the files of ${what}`,
-      query: { $top: String(PAGE), $skip: String(skip), $compareTo: '0' },
+      query: { $top: String(PAGE), $skip: String(skip), $compareTo: String(compareTo) },
     });
     const body = parseResponse(ChangeList, `the files of ${what}`, await res.json());
     for (const c of body.changeEntries) {
@@ -327,7 +364,13 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
   const closed = at(pr.closedDate);
   const revisionId = last === undefined ? '0' : String(last.id);
   const files = last === undefined ? [] : await readChanges(client, { ...at2, project: pr.repository.project.id }, last.id, what, o.log);
-  const { policies, checks } = mapPolicies(evaluations, revisionId);
+  const [statuses, outdated] = await Promise.all([
+    readStatuses(client, { ...at2, project: pr.repository.project.id }, revisionId, what),
+    readOutdated(client, { ...at2, project: pr.repository.project.id }, threadRows, last?.id, what, o.log),
+  ]);
+  const mapped = mapPolicies(evaluations, revisionId);
+  const policies = mapped.policies;
+  const checks = [...mapped.checks, ...statuses];
   const state = pr.status === 'completed' ? 'merged' : pr.status === 'abandoned' ? 'closed' : 'open';
   const headSha = pr.lastMergeSourceCommit?.commitId ?? last?.sourceRefCommit?.commitId;
   if (headSha === undefined) throw new ConnectorFailure('unsupported', `Azure DevOps did not say which commit ${what} is at.`);
@@ -359,7 +402,7 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
     mergeable: pr.mergeStatus === 'succeeded' ? 'mergeable' : pr.mergeStatus === 'conflicts' ? 'conflicting' : 'unknown',
     labels: (pr.labels ?? []).filter((l) => l.active !== false).map((l) => l.name),
     reviewers: mapReviewers(pr),
-    threads: mapThreads(threadRows, what),
+    threads: mapThreads(threadRows, what, outdated),
     votes: mapVotes(pr, threadRows, iterations, created),
     checks,
     policies,

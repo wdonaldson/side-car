@@ -105,9 +105,22 @@ const Thread = Type.Object(
     /** Where the thread sits; omit for a general PR comment. */
     filePath: Type.Optional(Type.String({ pattern: '^/' })),
     line: Type.Optional(Type.Integer({ minimum: 1 })),
+    /** The iteration the thread was written on (1-based): the service reports it as the thread's iteration context. Omit for the latest. */
+    iteration: Type.Optional(Type.Integer({ minimum: 1 })),
     comments: Type.Array(Comment, { minItems: 1 }),
     /** Thread properties, as the service keeps them: a vote's system thread carries `CodeReviewThreadType: VoteUpdate` and `CodeReviewVoteResult`. */
     properties: Type.Optional(Type.Record(Type.String(), Type.String())),
+  },
+  strict,
+);
+
+const Status = Type.Object(
+  {
+    /** The status's name as the service shows it: `genre/name`. */
+    name: Type.String({ minLength: 1 }),
+    genre: Type.Optional(Type.String()),
+    state: literals(['succeeded', 'pending', 'failed', 'error', 'notApplicable', 'notSet']),
+    createdDate: Type.Optional(Time),
   },
   strict,
 );
@@ -141,6 +154,8 @@ const Pr = Type.Object(
     /** None given: one empty iteration at the creation date. */
     iterations: Type.Optional(Type.Array(Iteration)),
     threads: Type.Optional(Type.Array(Thread)),
+    /** Statuses that outside services (a build system, a scanner) posted to the PR. */
+    statuses: Type.Optional(Type.Array(Status)),
     workItems: Type.Optional(Type.Array(Id)),
     /** Scripted policy results; the rest are derived from votes, threads and work items. */
     policyEvaluations: Type.Optional(Type.Array(Evaluation)),
@@ -262,6 +277,7 @@ export function parseAdoScenario(json: unknown): AdoScenario {
             if (c.parentCommentId !== undefined && !ids.has(c.parentCommentId)) problems.push(`${at} thread ${t.id} comment ${c.id}: parentCommentId ${c.parentCommentId} does not exist`);
           }
           if (t.line !== undefined && t.filePath === undefined) problems.push(`${at} thread ${t.id}: line needs filePath`);
+          if (t.iteration !== undefined && t.iteration > Math.max(1, (pr.iterations ?? []).length)) problems.push(`${at} thread ${t.id}: iteration ${t.iteration} does not exist`);
         }
       }
     }

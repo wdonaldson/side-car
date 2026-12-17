@@ -33,6 +33,7 @@
     "check:sections": "tsx scripts/check-sections.ts",
     "check:adrs": "tsx scripts/check-adrs.ts",
     "check:ac": "tsx scripts/check-ac.ts",
+    "report:ac": "tsx scripts/report-ac.ts",
     "check:docs": "tsx scripts/check-docs.ts",
     "check:speckit": "tsx scripts/check-speckit.ts",
     "check:skills": "tsx scripts/check-skills.ts",

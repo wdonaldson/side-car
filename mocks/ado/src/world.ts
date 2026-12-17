@@ -27,7 +27,8 @@ export interface WorldReviewer {
 }
 
 export interface WorldComment { id: number; parentCommentId: number; author: string; content: string; publishedDate: string; commentType: string }
-export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; comments: WorldComment[]; properties: Record<string, string> }
+export interface WorldStatus { name: string; genre: string; state: string; createdDate: string }
+export interface WorldThread { id: number; status: string; filePath: string | null; line: number | null; iteration: number | null; comments: WorldComment[]; properties: Record<string, string> }
 export interface WorldWorkItem { id: number; title: string; state: string; type: string; priority: number | null; tags: string[] }
 export interface WorldChange { changeId: number; changeType: string; path: string; originalPath: string | null; objectId: string; originalObjectId: string | null }
 export interface WorldIteration {
@@ -52,6 +53,7 @@ export interface WorldPr {
   reviewers: WorldReviewer[];
   iterations: WorldIteration[];
   threads: WorldThread[];
+  statuses: WorldStatus[];
   workItems: number[];
   scriptedEvaluations: WorldEvaluation[];
   mergeId: string;
@@ -197,12 +199,14 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
             status: t.status ?? 'active',
             filePath: t.filePath ?? null,
             line: t.line ?? null,
+            iteration: t.iteration ?? null,
             properties: { ...(t.properties ?? {}) },
             comments: t.comments.map((c) => ({
               id: c.id, parentCommentId: c.parentCommentId ?? 0, author: c.author, content: c.content,
               publishedDate: c.publishedDate, commentType: c.commentType ?? 'text',
             })),
           })),
+          statuses: (pr.statuses ?? []).map((x) => ({ name: x.name, genre: x.genre ?? 'external', state: x.state, createdDate: x.createdDate ?? pr.creationDate })),
           workItems: pr.workItems ?? [],
           scriptedEvaluations: (pr.policyEvaluations ?? []).map((e) => ({ policyId: e.policyId, status: e.status, buildId: e.buildId ?? null })),
           mergeId: guid(`merge:${pr.id}`),

@@ -112,6 +112,16 @@ export const ThreadList = list(
   }),
 );
 
+/** Statuses outside services posted to a PR (`pullRequests/{id}/statuses`). */
+export const StatusList = list(
+  Type.Object({
+    state: Type.String(),
+    context: Type.Object({ name: Type.String(), genre: Opt(Type.Union([Type.String(), Type.Null()])) }),
+    creationDate: Opt(Type.String()),
+    updatedDate: Opt(Type.String()),
+  }),
+);
+
 /** The Graph API: a descriptor, a project's security groups, and who is directly in one. */
 export const GraphDescriptor = Type.Object({ value: Str });
 export const GraphGroupList = list(Type.Object({ descriptor: Str, displayName: Str, principalName: Opt(Type.String()), originId: Opt(Type.String()) }));
