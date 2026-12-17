@@ -117,8 +117,14 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 ## Execution (spec-kit)
 
 <!-- speckit:execution:start -->
-Not pulled yet.
+- Spec: [spec.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/spec.md) · Plan: [plan.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/plan.md) · Data model: [data-model.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/data-model.md) · Tasks: [tasks.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/tasks.md)
+- Pulled and planned 2026-12-16 (PR #223, merged); tasks synced to issues the same day.
+- Tasks: 39 in 9 phases, mapped to 15 sub-issues (#39, #40, #41, #155, #192 and #317 to #326; four of the new ones are children of #40). Tasks done 2 (T004, T005: History's read side, #210), issues closed 0, open 15, bugs open 0.
+- Analyze: no CRITICAL findings (re-run after the PO's answers and the owner's defaults).
+- Converge: run 2026-12-16 against main; three findings added as T037 to T039 (History date range, move History into its section, the shell's registration seam). Not Converged: the queue screen, the scorer and the real adapter are not built; a draft screen on the parked branch `f02-queue-screen` is folded into T010 to T015, not opened as is.
+- Scope drift: none open; the owner's decisions 1 to 4 and 10 are on the epic ("Owner decisions (2026-12-16)").
 <!-- speckit:execution:end -->
+
 
 
 
