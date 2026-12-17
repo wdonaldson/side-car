@@ -10,7 +10,7 @@ import {
   type ReviewEngine,
   type SourceConnector,
 } from '@prdash/contracts';
-import { createRegistry, type Registry } from '@prdash/core';
+import { createRegistry, type Logger, type LoggerFactory, type Registry } from '@prdash/core';
 import { createAdoConnector, createGithubConnector, createNetworkFetch, networkFromEnv } from './sections/connectors/index.js';
 import { registerActivitySettings, registerHistorySettings } from './sections/activity/index.js';
 import { loadBuiltinPack, registerCriteriaSettings } from './sections/criteria/index.js';
@@ -22,7 +22,39 @@ import { createSettingsRegistry, detectEnvironment, registerExtension, registerT
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
-export async function createRegistrations(env: Env) {
+export interface ConnectorLogs {
+  /** What the connectors are given: it forwards to whatever is attached, and says nothing before that. */
+  factory: LoggerFactory;
+  /** Sends the connectors' log lines to these destinations (each bin's own log files), from now on. */
+  attach(...factories: LoggerFactory[]): void;
+}
+
+/**
+ * The connectors are registered when this module loads, before a bin has opened its log files, so their logger is late bound:
+ * the bin calls `attach` with its factory (the foreground process, which runs the service and the worker, attaches both). A line is
+ * written by the attached factory's own logger, so it is redacted and stamped with the correlation id in force like any other.
+ */
+export function createConnectorLogs(): ConnectorLogs {
+  const targets: LoggerFactory[] = [];
+  const forward = (ns: string, path: readonly string[]): Logger => {
+    const call = (level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal') => (evt: string, data?: never): void => {
+      for (const f of targets) {
+        let logger = f.log(ns as never);
+        for (const c of path) logger = logger.child(c);
+        logger[level](evt, data);
+      }
+    };
+    return { trace: call('trace'), debug: call('debug'), info: call('info'), warn: call('warn'), error: call('error'), fatal: call('fatal'), child: (c) => forward(ns, [...path, c]) };
+  };
+  const factory: LoggerFactory = {
+    log: (ns) => forward(ns, []),
+    withCorrelation: (ids, fn) => (targets[0] === undefined ? fn() : targets[0].withCorrelation(ids, fn)),
+    current: () => targets[0]?.current() ?? {},
+  };
+  return { factory, attach: (...factories) => void targets.push(...factories) };
+}
+
+export async function createRegistrations(env: Env, logs?: LoggerFactory) {
   const connectors = createRegistry<SourceConnector>({
     contract: 'source-connector',
     hostVersion: SOURCE_CONNECTOR_CONTRACT_VERSION,
@@ -46,12 +78,11 @@ export async function createRegistrations(env: Env) {
   registerCriteriaSettings(settingKeys, loadBuiltinPack());
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
-  // The connectors are built without a log destination: they log nothing until a bin passes one (their errors reach the poll's own log).
   // Behind a company network: an HTTPS proxy and a custom CA bundle from the environment, one dispatcher for both connectors. A proxy
   // that is not a URL, or a CA bundle that cannot be read, stops the start with a message that names it.
   const { fetch: networkFetch } = createNetworkFetch(networkFromEnv(env));
-  add(connectors, createGithubConnector({ fetch: networkFetch }));
-  add(connectors, createAdoConnector({ fetch: networkFetch }));
+  add(connectors, createGithubConnector({ ...(logs === undefined ? {} : { logs }), fetch: networkFetch }));
+  add(connectors, createAdoConnector({ ...(logs === undefined ? {} : { logs }), fetch: networkFetch }));
 
   // The mock engine is for development and tests only: it is imported, and registered, only when asked for.
   const choice = env['PRDASH_ENGINE'];
@@ -65,4 +96,6 @@ export async function createRegistrations(env: Env) {
   return { connectors, engines, settingKeys };
 }
 
-export const { connectors, engines, settingKeys } = await createRegistrations(process.env);
+/** Where the registered connectors log: each bin attaches its own log files (`connectorLogs.attach(factory)`). */
+export const connectorLogs = createConnectorLogs();
+export const { connectors, engines, settingKeys } = await createRegistrations(process.env, connectorLogs.factory);
