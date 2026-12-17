@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppFrame } from '../AppFrame.js';
 import { ConfirmDialog } from '../ConfirmDialog.js';
 import { Sheet } from '../Sheet.js';
+import { ToastProvider, useToast } from '../Toast.js';
 import { SyncNotice, type SyncNoticeKind } from '../SyncNotice.js';
 import { LONG_PRS, MANY_PRS, QUEUE_500_PRS, SAMPLE_PRS, SampleTopBar, type SamplePr } from './sample.js';
 import { ComponentsGallery } from './ComponentsGallery.js';
@@ -12,6 +13,15 @@ import { QueueScreen } from './QueueScreen.js';
  * AC-F00-8.6 drives it at 390, 768 and 1440. `?cards=many|500|long|empty|loading`, `?sync=syncing|failed|rate-limited|expired|offline|partial`, `?theme=dark`, `?dir=rtl`.
  */
 export function PrimitivesPage() {
+  return (
+    <ToastProvider>
+      <PrimitivesBody />
+    </ToastProvider>
+  );
+}
+
+function PrimitivesBody() {
+  const toast = useToast();
   const params = new URLSearchParams(window.location.search);
   const cards = params.get('cards');
   const prs: readonly SamplePr[] = cards === 'many' ? MANY_PRS : cards === '500' ? QUEUE_500_PRS : cards === 'long' ? LONG_PRS : cards === 'empty' ? [] : SAMPLE_PRS;
@@ -36,6 +46,16 @@ export function PrimitivesPage() {
               </button>
               <button type="button" className="ui-btn ui-btn--bar" onClick={() => setConfirm(true)}>
                 Approve
+              </button>
+              <button
+                type="button"
+                className="ui-btn ui-btn--bar"
+                onClick={() => {
+                  setResult('Archived.');
+                  toast.show({ message: 'Archived billing-api#412', onUndo: () => setResult('Archive undone.') });
+                }}
+              >
+                Archive
               </button>
             </>
           }

@@ -488,6 +488,51 @@
   justify-content: center;
 }
 
+/* The Undo toast (F18 T017): at the bottom, above every other layer, never wider than the window. */
+.ui-toast-region {
+  --toast-layer: 45; /* above the tooltip layer (--z-tooltip: 40); a layer of the shell, not a theme token */
+  position: fixed;
+  inset-inline: var(--space-3);
+  inset-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--toast-layer);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ui-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.ui-toast__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-toast {
+    animation: ui-toast-in var(--motion) ease-out;
+  }
+}
+
+/* A slide only: the toast is never transparent, so it is readable (and testable) from its first frame. */
+@keyframes ui-toast-in {
+  from {
+    transform: translateY(var(--space-2));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton > span,
   .ui-spin {
