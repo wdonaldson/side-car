@@ -19,3 +19,4 @@ description: Use when writing, placing or running tests, or creating or updating
 - **The resolver** gets property tests over random scope trees.
 - **UI:** Playwright drives the app on fixture data, and also captures PR evidence screenshots (a `page.screenshot` call against the running mocks; attach the images to the PR, do not commit them).
 - **The agent runner** uses a fake engine for unit tests, plus one opt-in test with the real `claude -p` (skipped unless `PRDASH_REAL_AGENT=1`).
+- **A test never reads the machine it runs on:** the runner sets `PRDASH_HOST_ENVIRONMENT=none` for every project, so power and network are "not detected" and the worker never holds a run for battery or a metered network (a test that passes on AC and fails on a laptop on battery is this bug, #212). A test that needs a state passes `createFakeEnvironment()`. `service/test/host-environment-guard.test.ts` fails if the real reader becomes reachable from anywhere but `bin/worker.ts`.
