@@ -13,6 +13,12 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
   - ADO: honour `Retry-After` and `X-RateLimit-*`.
   - Each source has a budget; sync degrades to "partial" and never fails the whole app.
 - **Incremental sync.** Use `updated` cursors and `minTime`. Write change events only for real changes; deduplicate by platform ID plus the updated timestamp.
+- **Azure DevOps limits** (what the connector reads, and what that costs):
+  - *Change hints*: a poll reads the PR list by status and `minTime`, then two reads per open PR for its last change (newest iteration and threads). A PR closed before the cursor is not read again, so a late comment on it is missed.
+  - *Outdated threads* are derived: a thread on a file, written on an iteration before the latest, is outdated when a later iteration changed that file. That costs one `iterations/{n}/changes?$compareTo={n-1}` read per iteration after the oldest such thread's (at most 20, then a warning and the older threads stay "not outdated"), and nothing when every thread is on the latest iteration.
+  - *External statuses* (`pullRequests/{id}/statuses`) become checks that are not required; the policy's own build check stays separate.
+  - *Vote times* come only from the vote's system thread. Without one, `votedAt` is the PR's creation time (a lower bound, never the time of the read) and the vote is not called stale; the cache has no flag for "time unknown", so a consumer must not treat an Azure DevOps vote time as exact.
+  - Additions and deletions per file are 0 (the API has none), security groups are not listed (teams only; the Graph API sits on another host), and credentials are personal access tokens.
 - **Code ownership.**
   - GitHub CODEOWNERS: the last matching rule wins, and team membership comes from the API.
   - ADO: required-reviewer policies matched by path filter, with group membership resolved.

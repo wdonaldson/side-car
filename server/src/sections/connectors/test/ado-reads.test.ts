@@ -320,6 +320,77 @@ describe.each<Flavor>(['services', 'server'])('pull request detail, %s flavour',
   });
 });
 
+describe.each<Flavor>(['services', 'server'])('external statuses, outdated threads and vote times, %s flavour', (flavor) => {
+  const cs = (path: string) => ({ path, changeType: 'edit' });
+  const comment = (id: number) => [{ id: 1, author: 'jun-takeda', content: `note ${id}`, publishedDate: '2026-02-26T15:18:00Z' }];
+  /** Three iterations, each touching its own files; threads written on different iterations. */
+  const withThreads = scenario((ado) => {
+    const pr = prOf(ado, 2001);
+    pr.iterations = [
+      { createdDate: '2026-02-20T10:00:00Z', reason: 'create', changes: [cs('/src/A.cs'), cs('/src/B.cs')] },
+      { createdDate: '2026-02-25T10:00:00Z', reason: 'push', changes: [cs('/src/A.cs')] },
+      { createdDate: '2026-03-01T09:15:00Z', reason: 'push', changes: [cs('/src/C.cs')] },
+    ];
+    pr.threads = [
+      { id: 1, filePath: '/src/A.cs', line: 3, iteration: 1, comments: comment(1) },
+      { id: 2, filePath: '/src/B.cs', line: 3, iteration: 1, comments: comment(2) },
+      { id: 3, filePath: '/src/A.cs', line: 3, iteration: 2, comments: comment(3) },
+      { id: 4, filePath: '/src/A.cs', line: 3, iteration: 3, comments: comment(4) },
+      { id: 5, comments: comment(5) },
+    ];
+  });
+  const changeReads = (mock: MockAdo) => mock.requestLog.list().filter((r) => /\/iterations\/\d+\/changes$/.test(r.path)).map((r) => `${r.path.split('/iterations/')[1]}?${(r.query ?? '').replace(/&api-version=[^&]*/, '')}`);
+
+  it('reads the PR\'s external statuses as checks that are not required, in the neutral states', async () => {
+    const s = scenario((ado) => {
+      prOf(ado, 2001).statuses = [
+        { name: 'scan', genre: 'security', state: 'succeeded', createdDate: '2026-03-01T10:00:00Z' },
+        { name: 'deploy-preview', state: 'pending' },
+        { name: 'lint', genre: 'ci', state: 'failed' },
+        { name: 'optional', genre: 'ci', state: 'notApplicable' },
+      ];
+    });
+    const { reads, key } = await start(flavor, s);
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    const ext = d.checks.filter((c) => !c.required);
+    expect(ext.map((c) => [c.name, c.state])).toEqual([['security/scan', 'success'], ['external/deploy-preview', 'pending'], ['ci/lint', 'failure'], ['ci/optional', 'skipped']]);
+    expect(ext.every((c) => c.revisionId === '2')).toBe(true);
+    expect(d.checks.find((c) => c.name === 'billing-api-ci')).toMatchObject({ required: true }); // the policy's own check is still there
+    expect((await reads.getPrDetail(key(BP, 'billing-api', 2003))).checks.every((c) => c.required)).toBe(true); // none posted, none added
+  });
+
+  it('still returns the PR when the statuses are not readable by this credential', async () => {
+    const real = globalThis.fetch;
+    const wrapped: typeof fetch = (input, init) => (new URL(String(input)).pathname.endsWith('/statuses') ? Promise.resolve(new Response('{}', { status: 403 })) : real(input, init));
+    const { reads, key } = await start(flavor, scenario(), { fetch: wrapped });
+    expect((await reads.getPrDetail(key(BP, 'billing-api', 2001))).checks.map((c) => c.name)).toEqual(['billing-api-ci']);
+  });
+
+  it('marks a thread outdated when its file changed in a later iteration than the one it was written on', async () => {
+    const { reads, key } = await start(flavor, withThreads);
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(d.threads.map((t) => [t.platformId, t.outdated])).toEqual([['1', true], ['2', false], ['3', false], ['4', false], ['5', false]]);
+  });
+
+  it('reads the changes between iterations only when a file thread is on an older iteration, and says what that costs', async () => {
+    const { reads, key, mock } = await start(flavor, withThreads);
+    mock.requestLog.clear();
+    await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    expect(changeReads(mock).sort()).toEqual(['2/changes?$top=1000&$skip=0&$compareTo=1', '3/changes?$top=1000&$skip=0&$compareTo=0', '3/changes?$top=1000&$skip=0&$compareTo=2'].sort());
+    const quiet = await start(flavor);
+    quiet.mock.requestLog.clear();
+    await quiet.reads.getPrDetail(quiet.key(BP, 'billing-api', 2001));
+    expect(changeReads(quiet.mock)).toHaveLength(1); // every thread is on the latest iteration: only the file list is read
+  });
+
+  it('does not call a vote stale or dated when no system thread says when it was cast', async () => {
+    const { reads, key } = await start(flavor);
+    const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
+    const unknown = d.votes.filter((v) => v.revisionId === undefined);
+    expect(unknown.every((v) => v.stale === false && v.votedAt === d.createdAt)).toBe(true); // the PR's creation: a lower bound, never today
+  });
+});
+
 describe.each<Flavor>(['services', 'server'])('change hints, %s flavour', (flavor) => {
   const hints = async (t: Awaited<ReturnType<typeof start>>, scopes: string[], since?: number) =>
     all(t.reads.changeSource(t.src, scopes, since).poll(new AbortController().signal));

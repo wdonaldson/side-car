@@ -72,6 +72,7 @@ export function writeHandlers(d: WriteDeps) {
         status,
         filePath: filePath ?? null,
         line: filePath === undefined ? null : (line ?? null),
+        iteration: c.pr.iterations.at(-1)?.id ?? null,
         properties: {},
         comments: [{ id: 1, parentCommentId: 0, author: d.login(c.req), content, publishedDate: now, commentType: commentTypeOf(first?.['commentType']) }],
       };

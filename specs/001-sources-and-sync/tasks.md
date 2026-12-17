@@ -143,5 +143,5 @@ Appended by `/speckit-converge` on the first story. Checked: the four acceptance
 - [ ] T036 Mount the sources routes in `server/src/bin/` with the credentials section's token source once #29 lands, per AC-F01-1.1 (partial). (#306)
 - [ ] T037 GitHub: page review-thread comments past the first 100 per FR-004 (partial). (#307)
 - [ ] T038 GitHub: verify the `user:` and `repo:` search scopes against a live GitHub, or record why not, per plan: involvement searches (partial). (#308)
-- [ ] T039 Azure DevOps: external PR statuses, thread `outdated`, vote time, and the recorded cost of the change hints per FR-004 (partial). (#309)
+- [x] T039 Azure DevOps: external PR statuses, thread `outdated`, vote time, and the recorded cost of the change hints per FR-004 (partial). Done: statuses as checks; `outdated` derived from later iterations' changes (the mock gains thread iteration context, `$compareTo` and statuses); the cost and the missed late comments are in the connectors skill. The vote time stays a lower bound, documented, because a "time unknown" flag needs a storage migration and a contract change: not part of this task. (#309)
 - [ ] T040 Azure DevOps: security groups and their members through the Graph API per FR-009 (partial). (#310)

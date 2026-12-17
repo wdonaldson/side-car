@@ -112,6 +112,16 @@ export const ThreadList = list(
   }),
 );
 
+/** Statuses outside services posted to a PR (`pullRequests/{id}/statuses`). */
+export const StatusList = list(
+  Type.Object({
+    state: Type.String(),
+    context: Type.Object({ name: Type.String(), genre: Opt(Type.Union([Type.String(), Type.Null()])) }),
+    creationDate: Opt(Type.String()),
+    updatedDate: Opt(Type.String()),
+  }),
+);
+
 export const EvaluationList = list(
   Type.Object({
     status: Type.String(),
