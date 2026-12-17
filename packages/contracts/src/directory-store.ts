@@ -4,7 +4,7 @@
 
 import type { AccountKind } from './source-connector.js';
 
-export const DIRECTORY_STORE_CONTRACT_VERSION = '1.1.0';
+export const DIRECTORY_STORE_CONTRACT_VERSION = '2.0.0';
 
 /** One account on one source: what the platform says about it. `isMeFor` is the owner it is the personal account of, or null. */
 export interface PlatformAccountRow {
