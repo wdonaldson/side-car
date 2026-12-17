@@ -433,6 +433,8 @@ export const LiveMessage = Type.Union([
 export type LiveMessage = Static<typeof LiveMessage>;
 /** What `invalidate` says about sync: read `GET /sync/status` again. */
 export const LIVE_KEY_SYNC_STATUS = 'sync.status';
+/** What `invalidate` says about the directory: read `GET /directory` again (an account appeared or changed, two were linked). */
+export const LIVE_KEY_DIRECTORY = 'directory';
 /** What `invalidate` says about the cached pull requests: read the queue again. */
 export const LIVE_KEY_PULL_REQUESTS = 'pull-requests';
 

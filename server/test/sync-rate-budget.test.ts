@@ -114,7 +114,12 @@ async function poller(scenario: Scenario) {
   async function syncFully(): Promise<number> {
     for (let cycles = 1; cycles <= 4; cycles += 1) {
       const result = await run();
-      if (result.state === 'ok') return cycles;
+      if (result.state === 'ok') {
+        // Steady state is measured in a fresh window: right after a big first sync the reserve may still be held.
+        (mock.clock as unknown as { advance(ms: number): void }).advance(3_600_000 + 1000);
+        state.now = Math.max(state.now + INTERVAL_MS, (mock.clock as unknown as { now(): number }).now() + 1000);
+        return cycles;
+      }
       expect(result).toMatchObject({ state: 'partial', reason: 'rate reserve reached' });
       const resumeAt = (result as { resumeAt: number }).resumeAt;
       (mock.clock as unknown as { advance(ms: number): void }).advance(3_600_000 + 1000);
@@ -153,7 +158,11 @@ describe('sync rate budget, GitHub, the real poller @AC-F00-6.2', () => {
       expect(poll.total * POLLS_PER_HOUR).toBeLessThanOrEqual(HOURLY_ALLOWANCE * MAX_SHARE_OF_HOURLY_LIMIT);
     });
 
-    it.todo('a steady poll makes at most 30 search requests, GitHub\'s allowance for a minute (T047, #418: it makes 78 today)');
+    it('a steady poll makes at most 30 search requests, GitHub\'s allowance for a minute @AC-F01-3.1', async () => {
+      const poll = await p.steadyPoll();
+      expect(poll.search).toBeLessThanOrEqual(SEARCH_PER_MINUTE);
+      expect(poll.total).toBeLessThanOrEqual(MAX_REQUESTS_PER_CYCLE);
+    });
 
     // Last: it leaves the fault on the mock.
     it('a page cap (partial pages) still fits the budget', async () => {
