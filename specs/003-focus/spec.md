@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Specified (planned; nothing is built: `focus` has no code yet, only its row in `sections.json`; tasks are not yet sub-issues)
+**Status**: Specified and approved at both gates (PO review on PR #572, 2026-12-17); **paused** by the owner until real PRs show in the queue (see [tasks.md, Paused](tasks.md#paused)). Nothing is built: `focus` has no code yet, only its row in `sections.json`; tasks are not yet sub-issues
 
 **Input**: Epic #4, pulled with `/speckit-github-pull 4`
 
@@ -273,7 +273,9 @@ None of the issues above states AC IDs in its body (they pre-date the IDs); the 
 
 ## Open questions *(new; none changes an AC id or wording)*
 
-Each has a default the plan follows. The PO answers on the planning PR.
+Each had a default the plan follows. **The PO answered all eleven on PR #572 (2026-12-17): every default was accepted as written**, and the plan needed no change beyond its status. The ruling is recorded under each question. Nothing here is open.
+
+**PO rulings, in order:** 1 membership is data, presentation is code (T044's ADR-0014 note records it); 2 F03 adds the ten criteria after F17 T016 merges, the F17 agent adds `reviews.byOthers`; 3 Critical reads the same candidates as the Full queue and an urgency criterion is a reason on its own; 4 a hidden item with a reason stays in Other with a clock tag, and Critical ignores snooze; 5 the epic wins over #42 and #134 (no handled list, set-aside list, height cap or "start here" line); 6 learning mode (#96) gets no tasks; 7 controls waiting on F05, F07 or F15 ship disabled with a reason and their ACs stay unproven until those land; 8 "Remind me" only; 9 one backup person from the directory; 10 a review slot is a PR with a viewed mark or an unsent draft; 11 the nav `badge` is F18's and T018's nav half stays blocked on it.
 
 1. **Reasons as data, against "Focus reasons stay code".** ADR-0014 and the constitution (VII) list Focus reasons as a code extension point; the brief for this feature asks that "what needs me" be a criterion-driven view. *Default*: both. A reason's **membership** is data: ten built-in `view` criteria in the pack, each with `then.section` `focus.<reason>` (one each for requested, raised, owner and mentioned; six for "Your PR needs you", one per need, so each need's pill is the matched criterion's label). A reason's **presentation** (order, icon, tag, card, actions) stays code, as ADR-0014 says. The ADR gets a one-line amendment note in T044. [data-model.md](data-model.md) holds the ten definitions.
 2. **Who adds the ten criteria and one fact.** The pack and the catalogue are F17's. *Default*: F03 adds the ten criteria to `packs/builtin.json` in one task (T006) after F17's T016 (pack version 2) merges, touching no folder under `server/src/sections/criteria`; F17 adds one catalogue fact, `reviews.byOthers` (int: reviews and votes cast by someone other than the author), which "waited past the SLA with no review" needs. Without it the need reads `approvals.count = 0` and is wrong when someone commented but did not approve.
