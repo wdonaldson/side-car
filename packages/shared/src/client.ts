@@ -33,6 +33,13 @@ export interface ApiClient {
   history(query?: QueryOf<typeof routes.history>): Promise<ResponseOf<typeof routes.history>>;
   /** One closed PR, read-only: the user's comments and votes and the AI findings as they were. */
   historyEntry(query: QueryOf<typeof routes.historyEntry>): Promise<ResponseOf<typeof routes.historyEntry>>;
+  /** The connected sources, each with its discovered tree and the access state of every node. */
+  sources(): Promise<ResponseOf<typeof routes.sources>>;
+  /** Validates the credential with one identity read and one discovery, then stores the source and its tree; nothing is stored when either fails. */
+  addSource(body: BodyOf<typeof routes.addSource>): Promise<ResponseOf<typeof routes.addSource>>;
+  rediscoverSource(body: BodyOf<typeof routes.rediscoverSource>): Promise<ResponseOf<typeof routes.rediscoverSource>>;
+  /** Removes the source and everything cached under it. */
+  removeSource(body: BodyOf<typeof routes.removeSource>): Promise<ResponseOf<typeof routes.removeSource>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
@@ -72,5 +79,9 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     sampleAction: (body) => call(routes.sampleAction, body),
     history: (query) => call(routes.history, undefined, query),
     historyEntry: (query) => call(routes.historyEntry, undefined, query),
+    sources: () => call(routes.sources),
+    addSource: (body) => call(routes.addSource, body),
+    rediscoverSource: (body) => call(routes.rediscoverSource, body),
+    removeSource: (body) => call(routes.removeSource, body),
   };
 }
