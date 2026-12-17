@@ -4,3 +4,5 @@
 export const FOCUS_NAMESPACE = 'prdash:focus';
 export { FOCUS_SCHEMA, FOCUS_TABLES, MAX_AWAY_MS, MAX_NOTE_LENGTH } from './domain/schema.js';
 export { createMemoryFocusStateStore } from './adapters/memory-focus-state-store.js';
+export { FOCUS_DEFAULTS, FOCUS_KEYS, readFocusSettings, registerFocusSettings } from './app/settings.js';
+export type { FocusSettings } from './app/settings.js';
