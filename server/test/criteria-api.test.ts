@@ -67,9 +67,17 @@ describe('reading', () => {
     expect(r.body.criteria.every((c: any) => c.from === 'default' && c.issues.length === 0 && typeof c.locked === 'boolean')).toBe(true);
   });
 
+  it('lists exactly the four platform views as locked, and refuses to turn one off or change it @AC-F17-1.1', async () => {
+    const list = (await get('/criteria')).body.criteria;
+    expect(list.filter((c: any) => c.locked).map((c: any) => c.criterion.id)).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
+    const r = await post('/criteria/disable', { criterionId: 'view.github', scope: GLOBAL, fromVersion: 0 });
+    expect(r.body).toMatchObject({ ok: false, reason: 'locked' });
+    expect((await get('/criteria/views')).body.views.map((v: any) => v.id)).toContain('view.github');
+  });
+
   it('reads one criterion with each layer, and says 404 for one that is not there', async () => {
-    await post('/criteria/disable', { criterionId: 'view.github', scope: repo, fromVersion: 0 });
-    const r = await get('/criteria/item?id=view.github&level=repo&key=gh:github.com/acme/api');
+    await post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: repo, fromVersion: 0 });
+    const r = await get('/criteria/item?id=view.past-p75-wait&level=repo&key=gh:github.com/acme/api');
     expect(r.status).toBe(200);
     expect(r.body.item.criterion.enabled).toBe(false);
     expect(r.body.layers.map((l: any) => l.from)).toEqual([repo, 'default']);
@@ -122,10 +130,10 @@ describe('writing', () => {
     expect((await post('/criteria/delete', { criterionId: id, scope: GLOBAL })).body).toEqual({ ok: true });
     expect((await get('/criteria')).body.criteria.find((c: any) => c.criterion.id === id)).toBeUndefined();
     expect((await get(`/criteria/versions?id=${id}`)).body.versions.map((v: any) => v.action)).toEqual(['delete', 'disable', 'restore', 'save', 'save']);
-    expect((await post('/criteria/delete', { criterionId: 'view.github', scope: GLOBAL })).body).toMatchObject({ ok: false, reason: 'not-allowed' });
-    await post('/criteria/disable', { criterionId: 'view.github', scope: repo, fromVersion: 0 });
-    expect((await post('/criteria/reset', { criterionId: 'view.github', scope: repo })).body).toEqual({ ok: true });
-    expect((await get('/criteria?level=repo&key=gh:github.com/acme/api')).body.criteria.find((c: any) => c.criterion.id === 'view.github').from).toBe('default');
+    expect((await post('/criteria/delete', { criterionId: 'view.past-p75-wait', scope: GLOBAL })).body).toMatchObject({ ok: false, reason: 'not-allowed' });
+    await post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: repo, fromVersion: 0 });
+    expect((await post('/criteria/reset', { criterionId: 'view.past-p75-wait', scope: repo })).body).toEqual({ ok: true });
+    expect((await get('/criteria?level=repo&key=gh:github.com/acme/api')).body.criteria.find((c: any) => c.criterion.id === 'view.past-p75-wait').from).toBe('default');
   });
 
   it('announces each change on the live channel: one criteria.changed event, which the service maps to the criteria key', async () => {
@@ -158,9 +166,10 @@ describe('the catalogue, the floors and the views', () => {
   it('lists the enabled views in order, and drops one that is turned off', async () => {
     const before = (await get('/criteria/views')).body.views;
     expect(before.length).toBe(14);
-    await post('/criteria/disable', { criterionId: before[0].id, scope: GLOBAL, fromVersion: 0 });
+    // The four platform views are locked (pack 2.0.0), so one that can be turned off is chosen.
+    await post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: GLOBAL, fromVersion: 0 });
     const after = (await get('/criteria/views')).body.views;
-    expect(after.map((v: any) => v.id)).toEqual(before.slice(1).map((v: any) => v.id));
+    expect(after.map((v: any) => v.id)).toEqual(before.filter((v: any) => v.id !== 'view.past-p75-wait').map((v: any) => v.id));
   });
 });
 

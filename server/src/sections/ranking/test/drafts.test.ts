@@ -15,7 +15,7 @@ function record(over: Partial<QueueRecord> & { prKey: string; number: number }):
     source: 'github', org: 'contoso', repo: 'contoso/docs-site', title: 'A title', url: 'https://github.example/contoso/docs-site/pull/1',
     author: { kind: 'human', name: 'Riley Quinn' }, waitHours: 5, p75Hours: 24, p75From: 'team', size: { added: 10, deleted: 2, files: 1, budget: 1000 },
     risk: 'low', riskFrom: 'docs/**', ai: { state: 'not-run' }, checks: 'pass', approvals: { have: 1, need: 1 }, openThreads: 0, conflict: false,
-    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }],
+    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs' }],
     facts: { requestedMe: true, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false }, ...over,
   };
 }

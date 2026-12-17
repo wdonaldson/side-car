@@ -1,5 +1,5 @@
 {
-  "packVersion": "1.0.0",
+  "packVersion": "2.0.0",
   "schemaVersion": "1.0.0",
   "facts": ">=1.0 <2",
   "criteria": [
@@ -7,7 +7,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.waiting-on-me",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Waiting on me",
       "description": "I, or a team I am in, am a requested reviewer (including a re-request after a push) and have not responded since the last push.",
       "enabled": true,
@@ -72,7 +72,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.my-teams",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "My teams",
       "enabled": true,
       "when": {
@@ -90,7 +90,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.my-prs-needing-action",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "My PRs needing action",
       "enabled": true,
       "when": {
@@ -231,7 +231,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.github",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "GitHub",
       "enabled": true,
       "when": {
@@ -242,14 +242,15 @@
       "then": {
         "section": "sources",
         "order": 1,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.azure-devops",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Azure DevOps",
       "enabled": true,
       "when": {
@@ -260,14 +261,15 @@
       "then": {
         "section": "sources",
         "order": 2,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.agent-authored",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Agent-authored",
       "enabled": true,
       "when": {
@@ -278,14 +280,15 @@
       "then": {
         "section": "sources",
         "order": 3,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.all-open",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "All open",
       "enabled": true,
       "when": {
@@ -299,7 +302,8 @@
       "then": {
         "section": "sources",
         "order": 4,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
@@ -869,12 +873,17 @@
       "schemaVersion": "1.0.0",
       "id": "fastpath.default",
       "kind": "fast-path",
-      "version": 1,
+      "version": 2,
       "label": "Low-risk fast path",
-      "description": "No ai.* input: open AI findings only ever remove eligibility, in code.",
+      "description": "Docs, test and lockfile PRs under 300 changed lines with passing required checks and no merge conflict, never a draft. No ai.* input: open AI findings only ever remove eligibility, in code.",
       "enabled": true,
       "when": {
         "all": [
+          {
+            "fact": "isDraft",
+            "op": "eq",
+            "value": false
+          },
           {
             "fact": "risk.tier",
             "op": "eq",
@@ -884,6 +893,16 @@
             "fact": "checks.required",
             "op": "eq",
             "value": "passing"
+          },
+          {
+            "fact": "readiness.conflict",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "fact": "size.linesChanged",
+            "op": "lt",
+            "value": 300
           },
           {
             "allFiles": {

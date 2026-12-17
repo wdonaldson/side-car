@@ -5,7 +5,7 @@
 import type { Principal } from '@prdash/contracts';
 import type { QueueItem, QueueQuery, QueueResponse, QueueViewId, QueueViewInfo } from '@prdash/shared';
 import { rescore } from './score.js';
-import { UnknownViewError, type ReviewFacts, type ViewSet } from './views.js';
+import { UnknownViewError, type RecordFile, type ReviewFacts, type ViewSet } from './views.js';
 import type { RankingSettings } from './weights.js';
 
 /**
@@ -15,6 +15,8 @@ import type { RankingSettings } from './weights.js';
  */
 export type QueueRecord = QueueItem & {
   facts: ReviewFacts;
+  /** The changed files with their kinds, where known: the file rules (the fast path) read them. Never reaches a client. */
+  files?: readonly RecordFile[];
   searchText?: string;
   /** I am a required reviewer or code owner of it: a scorer input that is not a column of the row (AC-F02-2.2 re-scores with it). */
   requiredReviewer?: boolean;
@@ -56,8 +58,9 @@ export function matchesText(item: QueueItem & { searchText?: string }, q: string
 
 /** The QueueItem a client sees: the record without its internal view list. */
 export function toItem(record: QueueRecord): QueueItem {
-  const { facts, searchText, requiredReviewer, ...item } = record;
+  const { facts, files, searchText, requiredReviewer, ...item } = record;
   void facts;
+  void files;
   void searchText;
   void requiredReviewer;
   return item;

@@ -9,9 +9,9 @@
 import type { FactDefinition, FactProvider, Principal, PrKey } from '@prdash/contracts';
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import type { QueueItem } from '@prdash/shared';
-import { FAST_PATH_MAX_LINES, waitingOnMe, type ViewRecord } from '../domain/views.js';
+import { waitingOnMe, type ViewRecord } from '../domain/views.js';
 
-type Value = boolean | number | string;
+type Value = boolean | number | string | readonly Record<string, unknown>[];
 const UNKNOWN = 'unknown' as const;
 
 /** Changed lines; `undefined` when the platform gives none (Azure DevOps), which is not 0. */
@@ -22,13 +22,12 @@ const tri = (matches: boolean, unjudged: boolean): boolean | typeof UNKNOWN => (
 
 const CHECKS = { pass: 'passing', fail: 'failing', running: 'pending', none: 'none' } as const;
 
-/** The facts the 14 built-in views read, for one record. */
+/** The facts the built-in views, and the fast-path criterion they read `fastPath.eligible` from, read for one record. */
 export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UNKNOWN> {
   const lines = linesOf(r);
   const need = r.approvals.need;
   const agent = r.author.kind === 'agent';
   const ready = r.draft !== true && r.checks === 'pass' && need !== UNKNOWN && r.approvals.have >= need && r.openThreads === 0 && r.conflict === false;
-  const fast = r.draft !== true && r.risk === 'low' && r.checks === 'pass' && r.conflict === false && (lines ?? Number.POSITIVE_INFINITY) < FAST_PATH_MAX_LINES;
   return new Map<string, Value | typeof UNKNOWN>([
     ['platform', r.source],
     // "Waiting on me" is requested of me or my team and not answered since the last push or request: the one fact carries all of it until sync gives the response times.
@@ -46,7 +45,11 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
     ['wait.vsTeamP75', r.p75Hours > 0 ? r.waitHours / r.p75Hours : r.waitHours > 0 ? Number.MAX_SAFE_INTEGER : 0],
     ['size.overBudget', lines === undefined ? UNKNOWN : lines > r.size.budget],
     ['readiness.ready', tri(ready, r.draft !== true && r.checks === 'pass' && (need === UNKNOWN || r.conflict === UNKNOWN))],
-    ['fastPath.eligible', tri(fast, r.draft !== true && (r.risk === UNKNOWN || r.conflict === UNKNOWN || lines === undefined))],
+    ['isDraft', r.draft === true],
+    ['size.linesChanged', lines ?? UNKNOWN],
+    // Until the risk-tier criteria run over the cache (F17 T016's follow-up), the tier is the record's own; unknown where not assessed.
+    ['risk.tier', r.risk],
+    ['files', r.files === undefined ? UNKNOWN : r.files.map((f) => ({ 'file.kind': f.kind, 'file.path': f.path }))],
   ]);
 }
 
@@ -54,7 +57,7 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
 export const BRIDGE_FACTS = [
   'platform', 'reviewers.viewerRequested', 'reviewers.teamRequested', 'ai.raised', 'threads.waitingOnViewer', 'mentions.unansweredOfViewer',
   'author.isViewer', 'author.type', 'author.accountableHuman', 'threads.unresolved', 'readiness.conflict', 'checks.required', 'wait.vsTeamP75',
-  'size.overBudget', 'readiness.ready', 'fastPath.eligible',
+  'size.overBudget', 'readiness.ready', 'isDraft', 'size.linesChanged', 'risk.tier', 'files',
 ] as const;
 
 /**

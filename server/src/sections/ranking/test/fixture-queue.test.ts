@@ -20,8 +20,9 @@ describe('the fixture', () => {
     expect(new Set(all.filter((r) => r.source === 'ado').map((r) => r.org)).size).toBe(2);
     expect(new Set(all.map((r) => r.prKey)).size).toBe(50);
     for (const r of all) {
-      const { facts, searchText, ...item } = r;
+      const { facts, files, searchText, ...item } = r;
       void searchText;
+      void files;
       void facts;
       expect(membership(r).length, r.prKey).toBeGreaterThan(0);
       expect(Value.Check(QueueItem, item), `${r.prKey}: ${[...Value.Errors(QueueItem, item)].map((e) => `${e.path} ${e.message}`).join('; ')}`).toBe(true);
