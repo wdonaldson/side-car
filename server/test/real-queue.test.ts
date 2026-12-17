@@ -116,6 +116,21 @@ describe('the real service serves the queue from the cache', () => {
     expect(r.written.join('\n')).not.toContain(all.items[0]?.title ?? 'no title');
   });
 
+  it('lists the views the criteria in force say: turning one off in the criteria removes it, and resetting brings it back @AC-F17-1.1', async () => {
+    const r = await synced();
+    const ids = async () => (await r.api.queue({ view: 'all' })).views.map((v) => v.id);
+    expect(await ids()).toContain('stale');
+    const global = { level: 'global', key: 'global' };
+    expect((await r.post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: global, fromVersion: 0 })).status).toBe(200);
+    const after = await ids();
+    expect(after).not.toContain('stale');
+    expect(after).toContain('all');
+    // The view that was turned off is not found, and the client is told so rather than shown an empty list.
+    expect((await r.get('/queue?view=stale')).status).toBe(404);
+    expect((await r.post('/criteria/reset', { criterionId: 'view.past-p75-wait', scope: global })).status).toBe(200);
+    expect(await ids()).toContain('stale');
+  });
+
   it('shows History from the real stores: its empty state, never the fixture', async () => {
     const r = await synced();
     const history = await r.api.history({});

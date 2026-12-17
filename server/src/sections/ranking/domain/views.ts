@@ -1,9 +1,10 @@
-// The Full queue's views as data (F02 T010, US3). Each view is a label, a group, a hint and one predicate over a PR the
-// queue holds; the count beside a view is the length of the rows that same predicate selects, so the two cannot differ
-// (AC-F02-3.1). The predicates are the spec's table "The views". Pure: nothing here reads or writes.
+// The Full queue's views as data (F02 T010, US3; F17 T015). A view is a criterion of kind `view`: the engine decides which PRs it
+// holds, and the count beside a view is the length of the rows that same decision selects, so the two cannot differ
+// (AC-F02-3.1). What is here is what the queue adds around the engine: the words the built-in views have always carried, the
+// order and groups, and the verdict of every view for a PR. Pure: nothing here reads or writes.
 
-import type { QueueItem, QueueViewId, QueueViewInfo } from '@prdash/shared';
-import { QUEUE_VIEW_IDS } from '@prdash/shared';
+import type { Tri } from '@prdash/contracts';
+import { QUEUE_VIEW_ALIASES, type QueueItem, type QueueViewInfo } from '@prdash/shared';
 
 /**
  * What the read port knows about this reviewer's relation to a PR, beyond what a row shows. It never reaches a client;
@@ -26,15 +27,19 @@ export interface ReviewFacts {
   authoredByMe: boolean;
 }
 
-/** A PR the queue holds: the row and the facts the views need. */
-export type ViewRecord = QueueItem & { facts: ReviewFacts };
+/** One changed file as the file rules see it: its path and what kind of file it is (docs, test, lockfile, source, ...). */
+export interface RecordFile {
+  path: string;
+  kind: string;
+  /** What the PR does to the file, as the platform said; the content check reads it (a removed file is not a new install script). */
+  status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied';
+}
+
+/** A PR the queue holds: the row and the facts the views need. `files` is absent where the kinds are not known (the PR cache has none yet): the fast path then cannot judge it. */
+export type ViewRecord = QueueItem & { facts: ReviewFacts; files?: readonly RecordFile[] };
 
 /** A PR counts as small enough for the low-risk fast path below this many changed lines (the content check). */
 export const FAST_PATH_MAX_LINES = 300;
-
-/** Changed lines; `undefined` when the platform gives none (Azure DevOps), which is not 0. */
-const lines = (r: QueueItem): number | undefined => (r.size.added === 'unknown' || r.size.deleted === 'unknown' ? undefined : r.size.added + r.size.deleted);
-const sizeUnknown = (r: QueueItem): boolean => lines(r) === undefined;
 
 /**
  * "Waiting on me" (the owner's decision 2): I, or a team I am in, am a requested reviewer (a re-request counts, after
@@ -47,54 +52,52 @@ export function waitingOnMe(f: ReviewFacts): boolean {
   return f.myLastResponseAt === undefined || f.myLastResponseAt <= since;
 }
 
-export interface ViewDef extends Pick<QueueViewInfo, 'label' | 'group' | 'hint'> {
-  matches(r: ViewRecord): boolean;
-  /**
-   * A PR this view cannot judge because a fact it needs is unknown (F02 plan D5a). It is left out, never guessed in or out,
-   * and the hint says how many and why. Only views that read such a fact have one.
-   */
-  unjudged?: { why: string; test(r: ViewRecord): boolean };
+/** One view of the left column, as the engine's `view` criteria and the words of the built-ins make it. */
+export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' | 'hint'> {
+  /** The criterion this view is. */
+  criterionId: string;
+  /** What a PR the view could not judge is missing (F02 plan D5a): the count of them is said in the hint. Only views that read such a fact have one. */
+  why?: string;
 }
 
-const raisedByAuto = (r: QueueItem): boolean => r.ai.state === 'findings' && r.ai.raised;
-const unownedAgent = (r: QueueItem): boolean => r.author.kind === 'agent' && r.author.ownerUnknown !== true && r.author.directedBy === undefined;
-const isNumber = (v: number | 'unknown'): v is number => v !== 'unknown';
+/** The views in the order the left column lists them, and the verdict of each for a PR: `unknown` is left out, never guessed in or out. */
+export interface ViewSet {
+  views: readonly ViewSpec[];
+  verdicts(record: ViewRecord): ReadonlyMap<string, Tri>;
+}
 
-/** The views, as the walkthrough names them, in the order the left column lists them. The wording of the hints is the product's. */
-export const VIEWS: Readonly<Record<QueueViewId, ViewDef>> = {
-  mine: { label: 'Waiting on me', group: 'My queue', hint: 'PRs where you, or a team you are in, are a requested reviewer and you have not responded since the last push, ranked.', matches: (r) => waitingOnMe(r.facts) },
-  raised: { label: 'Raised by auto-review', group: 'My queue', hint: 'PRs your auto-review rules flagged for you. Findings stay in the app until you post them.', matches: raisedByAuto, unjudged: { why: 'no auto-review has run on them', test: (r) => r.ai.state === 'not-run' } },
-  convo: {
-    label: 'Replies waiting on me',
-    group: 'My queue',
-    hint: 'PRs with a thread where someone is waiting on your answer, and mentions.',
-    matches: (r) => (isNumber(r.repliesWaiting) && r.repliesWaiting > 0) || r.facts.mentionsMe,
-    unjudged: { why: 'whether a reply waits on you is not known yet, so only mentions count', test: (r) => r.repliesWaiting === 'unknown' && !r.facts.mentionsMe },
-  },
-  team: { label: 'My teams', group: 'My queue', hint: 'Review requests to any team you belong to.', matches: (r) => r.facts.requestedTeam },
-  authored: { label: 'My PRs needing action', group: 'My queue', hint: 'Your PRs with unresolved threads, failing checks or conflicts.', matches: (r) => r.facts.authoredByMe && (r.openThreads > 0 || r.checks === 'fail' || r.conflict === true) },
+/** The queue's id for a view: the short alias of a built-in (`mine`), else the criterion's own id (`view.custom.reviews-for-api`). */
+const ALIAS_OF: ReadonlyMap<string, string> = new Map(Object.entries(QUEUE_VIEW_ALIASES).map(([alias, criterion]) => [criterion, alias]));
+export const viewIdOf = (criterionId: string): string => ALIAS_OF.get(criterionId) ?? criterionId;
+
+/** The queue's names for the groups of a view criterion's `section`. */
+export const GROUPS: Readonly<Record<string, QueueViewInfo['group']>> = { 'my-queue': 'My queue', attention: 'Attention', sources: 'Sources' };
+
+/** The wording of the built-in views (the product's), by queue id; a custom view uses its criterion's description. */
+export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string }>> = {
+  mine: { hint: 'PRs where you, or a team you are in, are a requested reviewer and you have not responded since the last push, ranked.' },
+  raised: { hint: 'PRs your auto-review rules flagged for you. Findings stay in the app until you post them.', why: 'no auto-review has run on them' },
+  convo: { hint: 'PRs with a thread where someone is waiting on your answer, and mentions.', why: 'whether a reply waits on you is not known yet, so only mentions count' },
+  team: { hint: 'Review requests to any team you belong to.' },
+  authored: { hint: 'Your PRs with unresolved threads, failing checks or conflicts.' },
   fast: {
-    label: 'Low-risk fast path',
-    group: 'My queue',
-    hint: 'Docs, tests and dev-dependency PRs with green checks, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
-    matches: (r) => r.draft !== true && r.risk === 'low' && r.checks === 'pass' && r.conflict === false && (lines(r) ?? Infinity) < FAST_PATH_MAX_LINES,
-    unjudged: { why: 'their risk is not assessed yet, the platform has not said whether they merge, or it gives no line counts to size them by', test: (r) => r.draft !== true && (r.risk === 'unknown' || r.conflict === 'unknown' || sizeUnknown(r)) },
+    hint: 'Docs, test and lockfile PRs under 300 changed lines with green checks and no conflict, never a draft. A path rule plus a content check; AI findings never make a PR lower risk.',
+    why: 'their risk could not be worked out from the files they change, which files they change is not known, the platform has not said whether they merge, or it gives no line counts to size them by',
   },
-  stale: { label: 'Past p75 wait', group: 'Attention', hint: "Waiting longer than the team's p75 pickup time.", matches: (r) => r.waitHours > r.p75Hours },
-  unowned: { label: 'Unowned agent PRs', group: 'Attention', hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', matches: unownedAgent, unjudged: { why: 'who directs an agent is not known yet', test: (r) => r.author.kind === 'agent' && r.author.ownerUnknown === true } },
-  big: { label: 'Over size budget', group: 'Attention', hint: 'More changed lines than the size budget. Ask for a split before review.', matches: (r) => (lines(r) ?? 0) > r.size.budget, unjudged: { why: 'their size is not known: the platform gives no line counts', test: sizeUnknown } },
-  ready: {
-    label: 'Ready to merge',
-    group: 'Attention',
-    hint: 'Approvals and required checks complete; a draft is never ready to merge.',
-    matches: (r) => r.draft !== true && r.checks === 'pass' && isNumber(r.approvals.need) && r.approvals.have >= r.approvals.need && r.openThreads === 0 && r.conflict === false,
-    unjudged: { why: 'how many approvals they need, or whether they merge, is not known yet', test: (r) => r.draft !== true && r.checks === 'pass' && (r.approvals.need === 'unknown' || r.conflict === 'unknown') },
-  },
-  gh: { label: 'GitHub', group: 'Sources', hint: 'All open PRs from your GitHub organisations.', matches: (r) => r.source === 'github' },
-  ado: { label: 'Azure DevOps', group: 'Sources', hint: 'All open PRs from your Azure DevOps projects.', matches: (r) => r.source === 'ado' },
-  agent: { label: 'Agent-authored', group: 'Sources', hint: 'PRs opened by coding agents.', matches: (r) => r.author.kind === 'agent' },
-  all: { label: 'All open', group: 'Sources', hint: 'Every open PR across both platforms.', matches: () => true },
+  stale: { hint: "Waiting longer than the team's p75 pickup time." },
+  unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
+  big: { hint: 'More changed lines than the size budget. Ask for a split before review.', why: 'their size is not known: the platform gives no line counts' },
+  ready: { hint: 'Approvals and required checks complete; a draft is never ready to merge.', why: 'how many approvals they need, or whether they merge, is not known yet' },
+  gh: { hint: 'All open PRs from your GitHub organisations.' },
+  ado: { hint: 'All open PRs from your Azure DevOps projects.' },
+  agent: { hint: 'PRs opened by coding agents.' },
+  all: { hint: 'Every open PR across both platforms.' },
 };
 
-/** The views a PR is in: every view whose predicate holds. */
-export const membership = (r: ViewRecord): QueueViewId[] => QUEUE_VIEW_IDS.filter((id) => VIEWS[id].matches(r));
+/** Thrown when a query names a view that is not an enabled `view` criterion; the route answers 404. */
+export class UnknownViewError extends Error {
+  constructor(readonly view: string) {
+    super(`there is no view "${view}"`);
+    this.name = 'UnknownViewError';
+  }
+}

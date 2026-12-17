@@ -3,28 +3,9 @@
     "node": "when",
     "result": true,
     "facts": {
-      "reviewers.viewerRequested": true,
-      "approvals.viewerApprovalStale": false
+      "reviewers.viewerRequested": true
     },
-    "text": "Every condition holds (2 of 2)",
-    "children": [
-      {
-        "node": "when.all[0]",
-        "result": true,
-        "facts": {
-          "reviewers.viewerRequested": true
-        },
-        "text": "You are a requested reviewer is yes (it is yes)"
-      },
-      {
-        "node": "when.all[1]",
-        "result": true,
-        "facts": {
-          "approvals.viewerApprovalStale": false
-        },
-        "text": "Your approval is stale is no (it is no)"
-      }
-    ]
+    "text": "You are a requested reviewer is yes (it is yes)"
   },
   "view.past-p75-wait": {
     "node": "when",
@@ -54,14 +35,25 @@
     "node": "when",
     "result": true,
     "facts": {
+      "isDraft": false,
       "risk.tier": "low",
       "checks.required": "passing",
+      "readiness.conflict": false,
+      "size.linesChanged": 120,
       "files": "2 files"
     },
-    "text": "Every condition holds (3 of 3)",
+    "text": "Every condition holds (6 of 6)",
     "children": [
       {
         "node": "when.all[0]",
+        "result": true,
+        "facts": {
+          "isDraft": false
+        },
+        "text": "Draft is no (it is no)"
+      },
+      {
+        "node": "when.all[1]",
         "result": true,
         "facts": {
           "risk.tier": "low"
@@ -69,7 +61,7 @@
         "text": "Risk tier is low (it is low)"
       },
       {
-        "node": "when.all[1]",
+        "node": "when.all[2]",
         "result": true,
         "facts": {
           "checks.required": "passing"
@@ -77,7 +69,23 @@
         "text": "Required checks is passing (it is passing)"
       },
       {
-        "node": "when.all[2]",
+        "node": "when.all[3]",
+        "result": true,
+        "facts": {
+          "readiness.conflict": false
+        },
+        "text": "Merge conflict is no (it is no)"
+      },
+      {
+        "node": "when.all[4]",
+        "result": true,
+        "facts": {
+          "size.linesChanged": 120
+        },
+        "text": "Changed lines is below 300 (it is 120)"
+      },
+      {
+        "node": "when.all[5]",
         "result": true,
         "facts": {
           "files": "2 files"
