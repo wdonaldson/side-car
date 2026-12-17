@@ -523,3 +523,43 @@ test.describe('Full queue: 500 rows', () => {
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+test.describe('Full queue: a source that is down', () => {
+  // Edge case (T041): a source that is offline or rate limited keeps its rows, and the rest of the queue is unaffected. The
+  // queue reads the cache; the sync status only says how old that is, so the test answers the status route and nothing else.
+  const down = (state: 'stale' | 'failed' | 'partial'): unknown[] => {
+    const at = Date.now() - 50 * 60_000;
+    return [
+      { sourceId: 'gh:github.com/contoso', displayName: 'github.com/contoso', state: 'synced', lastGoodSyncAt: Date.now() - 2 * 60_000, staleAgeMs: 2 * 60_000 },
+      state === 'partial'
+        ? { sourceId: 'ado:dev.azure.com/contoso', displayName: 'dev.azure.com/contoso', state, lastGoodSyncAt: at, staleAgeMs: 50 * 60_000, reason: 'rate limited', resumeAt: Date.now() + 8 * 60_000 }
+        : { sourceId: 'ado:dev.azure.com/contoso', displayName: 'dev.azure.com/contoso', state, lastGoodSyncAt: at, staleAgeMs: 50 * 60_000, ...(state === 'failed' ? { reason: 'could not reach the host' } : {}) },
+    ];
+  };
+
+  for (const state of ['stale', 'failed', 'partial'] as const) {
+    test(`a ${state} source keeps its rows and the counts do not change, and the chip says so`, async ({ page }) => {
+      await open(page, '#tab=queue&view=all');
+      await expect(cards(page).first()).toBeVisible();
+      const before = { rows: await cards(page).count(), text: await count(page).innerText(), ado: await cards(page).filter({ hasText: 'Azure DevOps' }).count(), gh: await cards(page).filter({ hasText: 'GitHub' }).count() };
+      expect(before.ado).toBeGreaterThan(0);
+      expect(before.gh).toBeGreaterThan(0);
+
+      await page.route('**/api/v1/sync/status', (route) => route.fulfill({ json: { sources: down(state) } }));
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
+      const chip = page.locator('.sync-chip');
+      await expect(chip).toHaveAttribute('data-state', state);
+      await expect(chip).toContainText(state === 'partial' ? /Partial sync/ : state === 'stale' ? /Stale: synced 50 minutes ago/ : /Sync failed/);
+      await expect(page.locator('#sync-chip-detail')).toContainText('dev.azure.com/contoso');
+      await expect(cards(page).first()).toBeVisible();
+      expect(await cards(page).count()).toBe(before.rows);
+      expect(await count(page).innerText()).toBe(before.text);
+      expect(await cards(page).filter({ hasText: 'Azure DevOps' }).count()).toBe(before.ado);
+      expect(await cards(page).filter({ hasText: 'GitHub' }).count()).toBe(before.gh);
+      // The queue says nothing is wrong with its own list: no error state, no empty state.
+      await expect(page.getByText('Could not load the queue')).toBeHidden();
+      await expect(page.getByText('The Full queue is empty')).toBeHidden();
+    });
+  }
+});
