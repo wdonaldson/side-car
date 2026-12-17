@@ -116,7 +116,6 @@ export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
   return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
 }
 
-
 /** Where the registered connectors log: each bin attaches its own log files (`connectorLogs.attach(factory)`). */
 export const connectorLogs = createConnectorLogs();
 export const { connectors, engines, settingKeys } = await createRegistrations(process.env, connectorLogs.factory);
