@@ -54,12 +54,18 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     // token source, inside the rate reserve the user kept. Reads are kept per source: the token is read at the moment of use, never held.
     const sourceCredentials = createSourceCredentials(credentials);
     const connectors = wiring.connectors ?? { list: () => [] };
-    const reads = new Map<string, ConnectorReads>();
+    const reads = new Map<string, { credentialId: string; reads: ConnectorReads }>();
     let reservePercent: number = SYNC_DEFAULTS.rateReservePercent;
     const blobReader = async (sourceId: string): Promise<ConnectorReads | undefined> => {
       reservePercent = (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value;
+      // Kept by the credential in force: replaced or removed in Settings, the next read builds new reads from the new one, never the old.
+      const credential = await credentials.find(sourceId, 'api');
+      if (credential === undefined) {
+        reads.delete(sourceId);
+        return undefined;
+      }
       const had = reads.get(sourceId);
-      if (had !== undefined) return had;
+      if (had !== undefined && had.credentialId === credential.id) return had.reads;
       const source = (await sources.list(principal.id)).find((s) => s.id === sourceId);
       const connector = source === undefined ? undefined : connectors.list().find((c) => c.platform === source.platform);
       if (source === undefined || connector === undefined) return undefined;
@@ -67,7 +73,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       const tokens = await sourceCredentials.tokenSource(ref);
       if (tokens === undefined) return undefined;
       const made = connector.create(ref, tokens).reads;
-      reads.set(sourceId, made);
+      reads.set(sourceId, { credentialId: credential.id, reads: made });
       return made;
     };
     const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) });

@@ -1,7 +1,7 @@
 import type { PrKey, Principal, Ulid } from '@prdash/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GLOBAL } from '../src/sections/settings/index.js';
-import { startRealStack, type RealStack } from './support/real-stack.js';
+import { MOCK_TOKEN, startRealStack, type RealStack } from './support/real-stack.js';
 
 // F17 T040 (AC-F17-2.1, AC-F17-4.1): the criteria engine of the real service has the file and content fact providers, composed with
 // the PR cache, the source's connector and the credentials section's token source. A real service and worker over the mock GitHub in
@@ -37,6 +37,20 @@ describe('the product\'s criteria engine and its fact providers', () => {
     // The facts are derived from the cached PR through the connector: the lockfile PR and the CI PR give their own flags.
     expect((await engine.buildSnapshot(await keyOf(stack, 302), OWNER, GLOBAL, NOW)).get('content.flags')).toEqual(['lockfile-without-manifest']);
     expect((await engine.buildSnapshot(await keyOf(stack, 305), OWNER, GLOBAL, NOW)).get('content.ciConfigChanged')).toBe(true);
+  });
+
+  it('uses the credential in force: replacing it in the running service changes what the content check reads with @AC-F17-4.1', async () => {
+    stack = await startRealStack({ launchToken: 'content-facts-launch-token', scenario: 'content-check' });
+    const { engine } = stack;
+    // One PR is read with the first credential, so the service holds reads for the source.
+    expect((await engine.buildSnapshot(await keyOf(stack, 302), OWNER, GLOBAL, NOW)).get('content.flags')).toEqual(['lockfile-without-manifest']);
+    // The credential is replaced by one the platform does not accept: a PR not read yet cannot be, and says unknown, never "no flags".
+    await stack.replaceCredential('mock-token-not-known');
+    const refused = await engine.buildSnapshot(await keyOf(stack, 301), OWNER, GLOBAL, NOW);
+    expect([refused.get('content.newInstallScripts'), refused.get('content.flags')]).toEqual(['unknown', 'unknown']);
+    // And replaced again by a good one, with no restart: the next read uses it.
+    await stack.replaceCredential(MOCK_TOKEN);
+    expect((await engine.buildSnapshot(await keyOf(stack, 301), OWNER, GLOBAL, NOW)).get('content.newInstallScripts')).toBe(true);
   });
 
   it('says unknown, never false, for a PR the cache does not hold @AC-F17-4.1', async () => {

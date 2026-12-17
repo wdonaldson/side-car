@@ -29,6 +29,8 @@ export interface RealStack {
   engine: Engine;
   /** The queue read through the API, for a test that needs a PR's key. */
   api: ReturnType<typeof createApiClient>;
+  /** Replaces the source's credential in the running service, through the app's own routes: the old reference is removed and a new one points at a file holding `token`. */
+  replaceCredential(token: string): Promise<void>;
   /** The service's address with the launch token, as `prdash open` would open it. */
   url: string;
   stop(): Promise<void>;
@@ -81,9 +83,19 @@ export async function startRealStack(opts: { launchToken: string; now?: number; 
       await worker.idle();
     }
     if (engine === undefined) throw new Error('the service composed no criteria engine');
+    let serial = 0;
+    const replaceCredential = async (token: string): Promise<void> => {
+      const listed = (await (await fetch(`${base}/api/v1/credentials`, { headers: { cookie } })).json()) as { credentials: { id: string }[] };
+      for (const c of listed.credentials) if ((await post('/credentials/remove', { id: c.id })).status !== 200) throw new Error('the credential was not removed');
+      serial += 1;
+      const file = join(dir, `replacement-${String(serial)}.token`);
+      writeFileSync(file, `${token}\n`, { mode: 0o600 });
+      if ((await post('/credentials', { name: `Replacement ${String(serial)}`, scopeRef: sourceId, purpose: 'api', kind: 'file', locator: file })).status !== 200) throw new Error('the replacement credential was refused');
+    };
     return {
       engine,
       api,
+      replaceCredential,
       url: service.url,
       async stop() {
         while (closers.length > 0) await closers.pop()?.();
