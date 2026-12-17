@@ -1,5 +1,5 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
-import type { Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
+import type { Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
@@ -10,7 +10,7 @@ import { createSourceCredentials } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
 import { createCacheQueuePort, createQueue, readRankingSettings, sizeBudgetFor } from './sections/ranking/index.js';
-import { adoPlatform, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { adoPlatform, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
@@ -58,7 +58,8 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
     const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
-    const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
+    const excluded = async (scope: ScopeRef): Promise<boolean> => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value;
+    const prs = createVisiblePrs({ cache, excluded });
     const queue = createQueue({
       port: createCacheQueuePort({
         prs,
@@ -74,7 +75,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
     const clock = { now, localDay: (at: number = now()): string => localDay(at) };
     const history = createHistory({
-      closed: createSqliteClosedPrStore(db),
+      closed: createVisibleClosedPrs({ closed: createSqliteClosedPrStore(db), excluded }),
       activity: createActivity({ store: createSqliteActivityStore(db), clock, ids: { ulid } }).query,
       local: localInteractionsFrom(createSqliteInteractionStore(db)),
       clock,
