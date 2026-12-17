@@ -1055,6 +1055,8 @@ export const CriteriaItem = Type.Object(
     overriddenAt: Type.Array(CriteriaScope),
     /** Why a stored criterion that no longer validates was returned off. */
     issues: Type.Array(CriteriaIssue),
+    /** When it last matched a PR (or was first judged, if it never has), set only when that is 30 days ago or more: the editor says it matches nothing. Left out when unknown. */
+    matchesNothingSince: Type.Optional(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
 );

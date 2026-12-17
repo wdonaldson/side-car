@@ -4,7 +4,7 @@ import { GLOBAL, createMemoryScopeTree, createSettings, createSettingsRegistry }
 import { createSqliteSettingsStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories } from '../../storage/index.js';
 import { loadBuiltinPack } from '../app/builtin.js';
 import { CRITERIA_KEY, registerCriteriaSettings } from '../app/settings.js';
-import { activityAndEvent, createCriteriaService } from '../app/service.js';
+import { QUIET_DAYS, activityAndEvent, createCriteriaService } from '../app/service.js';
 import { createCriteriaEngine } from './internal.js';
 import { criterion } from './helpers.js';
 
@@ -18,11 +18,11 @@ const repoB: ScopeRef = { level: 'repo', key: 'gh:github.com/acme/web' };
 const builtin = loadBuiltinPack();
 const base = (id: string): Criterion => builtin.criteria.find((c) => c.id === id) as Criterion;
 
-function setup(opts: { builtin?: typeof builtin } = {}) {
+function setup(opts: { builtin?: typeof builtin; now?: () => number } = {}) {
   const db = openMemoryStorage();
   let n = 0;
   let t = 1_000;
-  const clock: Clock = { now: () => (t += 10), localDay: () => '2026-12-17' };
+  const clock: Clock = { now: opts.now ?? (() => (t += 10)), localDay: () => '2026-12-17' };
   const ids: Ids = { ulid: () => `U${String(++n).padStart(20, '0')}` as Ulid };
   const registry = createUnitOfWork(db);
   registerStorageRepositories(registry, { now: clock.now, ulid: ids.ulid, localDay: clock.localDay });
@@ -230,4 +230,58 @@ describe('the limit', () => {
     expect(over.ok === false && over.reason).toBe('limit');
     ok(await service.save({ criterion: { ...custom('c0'), label: 'still fine' }, scope: GLOBAL, fromVersion: 1 }, me));
   }, 30_000);
+});
+
+// F17 T019 (AC-F17-1.1): what an evaluation found is kept, so the panel can say a criterion has matched nothing for 30 days.
+describe('observe and quiet', () => {
+  const DAY = 86_400_000;
+  const clockAt = () => {
+    const c = { t: 1_000_000 };
+    return { c, now: () => c.t };
+  };
+
+  it('says a criterion matches nothing once 30 days have passed without a match, and not before', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: false }, { criterionId: 'view.github', version: 1, matched: true }] }, me);
+    expect([...(await service.quiet(GLOBAL, me)).keys()]).toEqual([]);
+    c.t += (QUIET_DAYS - 1) * DAY;
+    expect((await service.quiet(GLOBAL, me)).size).toBe(0);
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.github', version: 1, matched: true }] }, me);
+    c.t += DAY;
+    expect([...(await service.quiet(GLOBAL, me))]).toEqual([['view.past-p75-wait', 1_000_000]]);
+  });
+
+  it('counts from the last match, and a new match clears the note', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }] }, me);
+    c.t += 40 * DAY;
+    expect([...(await service.quiet(GLOBAL, me))]).toEqual([['view.past-p75-wait', 1_000_000]]);
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }] }, me);
+    expect((await service.quiet(GLOBAL, me)).size).toBe(0);
+  });
+
+  it('says nothing about a criterion that was never judged, or at another scope', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: false }] }, me);
+    c.t += 60 * DAY;
+    expect((await service.quiet(repoA, me)).size).toBe(0);
+    expect([...(await service.quiet(GLOBAL, me)).keys()]).not.toContain('view.github');
+  });
+
+  it('writes the same finding at most once an hour', async () => {
+    const { c, now } = clockAt();
+    const { service, db } = setup({ now });
+    const miss = [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }];
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    c.t += 60_000;
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    const last = () => (db.prepare('SELECT last_matched_at FROM criterion_seen').get() as { last_matched_at: number }).last_matched_at;
+    expect(last()).toBe(1_000_000);
+    c.t += 3_600_000;
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    expect(last()).toBe(1_000_000 + 60_000 + 3_600_000);
+  });
 });
