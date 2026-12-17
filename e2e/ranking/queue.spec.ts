@@ -233,6 +233,19 @@ test.describe('Full queue: views, search and filters', () => {
     await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
   });
 
+  test('@AC-F02-4.1 text that occurs only in a cached comment finds its pull request, and the comment text is not shown', async ({ page }) => {
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    const box = page.getByRole('searchbox', { name: 'Search pull requests' });
+    await box.fill('idempotency');
+    await expect.poll(() => here(page)).toContain('q=idempotency');
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page).first()).toContainText('Add proration to mid-cycle plan changes');
+    // The match is in a comment, not in anything the row shows: the text itself stays on the server.
+    await expect(cards(page).first()).not.toContainText('idempotency');
+    await expect(count(page)).toContainText('1');
+  });
+
   test('@AC-F02-4.1 / focuses the search, typing lists the matches across every view, the author matches, Esc clears', async ({ page }) => {
     await open(page);
     await expect(cards(page).first()).toBeVisible();

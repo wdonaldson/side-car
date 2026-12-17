@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Shell } from '../Shell.js';
 import { fakeHistoryApi } from './history-fixtures.js';
+import { HistoryHarness as App } from './history-harness.js';
 
 /** Each story starts at an address, the way a bookmark or a link would. */
 const at = (hash: string) => () => {
@@ -10,10 +10,10 @@ const at = (hash: string) => () => {
 
 const meta = {
   title: 'Screens/History',
-  component: Shell,
+  component: App,
   parameters: { layout: 'fullscreen', docs: { description: { component: 'Closed PRs the user took part in: filters, title search, and a read-only detail. Fictional data.' } } },
   args: { api: fakeHistoryApi() },
-} satisfies Meta<typeof Shell>;
+} satisfies Meta<typeof App>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
