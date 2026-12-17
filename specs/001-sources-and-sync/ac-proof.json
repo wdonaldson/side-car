@@ -1,6 +1,12 @@
 {
   "version": 1,
   "proofs": {
+    "AC-F01-1.2": [
+      {
+        "kind": "integration",
+        "ref": "server/test/sync-both-platforms.test.ts"
+      }
+    ],
     "AC-F01-5.1": [
       {
         "kind": "integration",
