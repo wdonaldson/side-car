@@ -1,7 +1,5 @@
-import { useId, type MouseEvent, type RefObject } from 'react';
-import { IconButton } from '../../ui/index.js';
-import { Menu } from '../../ui/index.js';
-import type { LayoutMode } from '../../ui/index.js';
+import { useId, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { IconButton, Menu, type LayoutMode } from '../../ui/index.js';
 import { formatPlace, MAIN_TABS, TAB_LABEL, type Place, type Tab } from './routes.js';
 import { THEME_CHOICES, THEME_LABEL, type ThemeChoice } from './theme.js';
 
@@ -14,6 +12,8 @@ export interface TopBarProps {
   searchRef: RefObject<HTMLInputElement | null>;
   theme: ThemeChoice;
   onTheme: (choice: ThemeChoice) => void;
+  /** A status in the bar, before the tools (the Synced chip). */
+  status?: ReactNode;
 }
 
 /** A link that moves inside the app by history push; a modified click (new tab, new window) is left to the browser. */
@@ -42,7 +42,7 @@ export function MainNav({ place, go }: Pick<TopBarProps, 'place' | 'go'>) {
   );
 }
 
-export function TopBar({ mode, place, go, searchText, onSearchText, searchRef, theme, onTheme }: TopBarProps) {
+export function TopBar({ mode, place, go, searchText, onSearchText, searchRef, theme, onTheme, status }: TopBarProps) {
   const searchId = useId();
   const narrow = mode === 'narrow';
   const search = (
@@ -72,6 +72,7 @@ export function TopBar({ mode, place, go, searchText, onSearchText, searchRef, t
   );
   const tools = (
     <div className="app-tools">
+      {status}
       <Menu
         label="Theme"
         trigger={(p) => <IconButton {...p} className="app-bar-btn" icon="theme" label={`Theme: ${THEME_LABEL[theme]}`} />}
