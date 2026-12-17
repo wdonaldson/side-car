@@ -2,7 +2,7 @@
 // Types only. It lives here, not in `activity`, so the SQLite adapter in `storage` (tier 1) can implement it without
 // importing another section, like the Activity store (ADR-0010, ADR-0017).
 
-export const HISTORY_STORE_CONTRACT_VERSION = '1.0.0';
+export const HISTORY_STORE_CONTRACT_VERSION = '1.1.0';
 
 /** The platform a PR lives on. */
 export type PrPlatform = 'github' | 'ado';
@@ -76,4 +76,32 @@ export interface ClosedPrStore {
   remove(ownerId: string, prKey: string): Promise<boolean>;
   /** Retention: deletes this owner's rows closed before `before` (UTC ms) and returns how many went. */
   prune(ownerId: string, before: number): Promise<number>;
+}
+
+/**
+ * What the user did on a PR that decides whether it shows in History once it closes (AC-F02-7.1). The posts and AI runs
+ * come from the Activity log; these are the rest, recorded by the feature that does them (viewing a file, pinning,
+ * snoozing, assigning, and later the other kinds) through the recording port.
+ */
+export type InteractionRecordKind =
+  | 'viewed-file' | 'commented' | 'replied' | 'approved' | 'voted' | 'requested-changes' | 'merged' | 'closed' | 'abandoned'
+  | 'ai-review' | 'snoozed' | 'pinned' | 'assigned';
+
+export interface InteractionRecord {
+  ownerId: string;
+  prKey: string;
+  /** A ULID: one row per thing the user did. */
+  id: string;
+  kind: InteractionRecordKind;
+  /** UTC ms. */
+  at: number;
+  /** A short plain-words line, for example the file that was viewed. May be empty. */
+  summary: string;
+}
+
+export interface InteractionStore {
+  /** Adds one interaction. Recording the same id twice keeps one row. */
+  record(row: InteractionRecord): Promise<void>;
+  /** The interactions of one PR, oldest first. */
+  list(ownerId: string, prKey: string): Promise<InteractionRecord[]>;
 }
