@@ -152,6 +152,23 @@ describe('check:speckit', () => {
     });
   });
 
+  describe('the CI job (pr-checks.yml)', () => {
+    const yml = readFileSync(fileURLToPath(new URL('../../.github/workflows/pr-checks.yml', import.meta.url)), 'utf8');
+    const job = yml.slice(yml.indexOf('  spec-kit-task:'));
+
+    it('exists as the check named "spec-kit task", and runs on every push to the branch as well as when the PR is opened or edited', () => {
+      expect(job).toMatch(/name: spec-kit task/);
+      expect(job).toMatch(/run: node scripts\/check-speckit\.ts/);
+      expect(yml).toMatch(/types: \[opened, edited, reopened, synchronize\]/);
+    });
+
+    it('has no job-level condition, so it always reports and can be a required check; Dependabot is skipped by step', () => {
+      const header = job.slice(0, job.indexOf('steps:'));
+      expect(header).not.toMatch(/^\s+if:/m);
+      expect(job).toMatch(/if: github\.actor == 'dependabot\[bot\]'/);
+    });
+  });
+
   describe('parsing', () => {
     it('reads tasks, their issues and the feature of a folder', () => {
       expect(parseTasks('- [x] T012 [P] [US1] Thing (#34)\ntext T013\n  - [ ] T014 Sub (#1) (#2)', '001-x')).toEqual([
