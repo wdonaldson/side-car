@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { connectors, createRegistrations, engines, settingKeys } from '../src/registrations.js';
+import { createCriteriaEngine } from '../src/sections/criteria/index.js';
+import { connectors, createFactProviders, createRegistrations, engines, settingKeys } from '../src/registrations.js';
 
 describe('registrations', () => {
   it('exports one registry per wired contract: the built-in connectors always, the mock engine only when asked for', () => {
@@ -33,5 +34,14 @@ describe('registrations', () => {
     expect(settingKeys.list().map((d) => d.key)).toEqual(expect.arrayContaining(['sync.intervalMinutes', 'sync.excluded', 'sync.rateReservePercent', 'sync.eventRetentionDays', 'sync.fullRefreshEvery']));
     const { settingKeys: keys } = await createRegistrations({ PRDASH_ENGINE: 'mock' });
     expect(keys.list().map((d) => d.key)).toEqual(settingKeys.list().map((d) => d.key)); // the mock engine adds none
+  });
+});
+
+describe('createFactProviders', () => {
+  it('lists the built-in fact providers, once each, and the criteria engine takes them all', () => {
+    const providers = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => undefined, belowReserve: () => false });
+    expect(providers.map((p) => p.id)).toEqual(['facts.files', 'facts.content']);
+    const engine = createCriteriaEngine({ providers });
+    for (const id of ['files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged']) expect(engine.unavailable().has(id), id).toBe(false);
   });
 });

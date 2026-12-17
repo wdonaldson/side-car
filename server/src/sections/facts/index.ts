@@ -8,3 +8,7 @@ export type { BlobKind, PlannedFile } from './domain/blob-plan.js';
 export { currentFiles } from './domain/current-files.js';
 export { createManifestBlobs } from './adapters/manifest-blobs.js';
 export type { Blob, BlobFile, BlobReader, BlobUnknown, ManifestBlobs, ManifestBlobsDeps, PrBlobs } from './adapters/manifest-blobs.js';
+export { FLAG_CODES, checkContent } from './domain/content-check.js';
+export type { ContentCheck, ContentFlag, FlagCode, Known } from './domain/content-check.js';
+export { CONTENT_PROVIDER_ID, createContentChecks, createContentFactProvider } from './app/content-provider.js';
+export type { ContentChecks, ContentDeps } from './app/content-provider.js';
