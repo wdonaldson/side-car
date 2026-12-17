@@ -1,6 +1,6 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
 import { isPaused } from './sections/service/index.js';
-import type { ConnectorReads, Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
+import type { ConnectorReads, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
@@ -8,11 +8,11 @@ import { composeCredentials, type CredentialsWiring } from './credentials-wiring
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createCriteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
-import { createSourceCredentials } from './sections/credentials/index.js';
+import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
 import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
-import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
@@ -56,7 +56,8 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     registerStorageRepositories(registry, { now, ulid, localDay });
     const credentials = composeCredentials(wiring, { db, ulid, principal, dataDir, logs });
     const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
-    const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
+    const excluded = async (scope: ScopeRef): Promise<boolean> => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value;
+    const prs = createVisiblePrs({ cache, excluded });
     // The criteria engine with the fact providers of the sections built so far (F17 T040): the file facts and the content check, over the
     // cache through the exclusion filter, reading a manifest or CI blob through the source's own connector and the credentials section's
     // token source, inside the rate reserve the user kept. Reads are kept per source: the token is read at the moment of use, never held.
@@ -117,7 +118,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
     const history = createHistory({
-      closed: createSqliteClosedPrStore(db),
+      closed: createVisibleClosedPrs({ closed: createSqliteClosedPrStore(db), excluded }),
       activity: activity.query,
       local: localInteractionsFrom(createSqliteInteractionStore(db)),
       clock,
@@ -144,7 +145,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },
-      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)) },
+      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)) },
       criteria: criteria.handlers,
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
