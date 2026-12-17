@@ -48,6 +48,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       connectors: wiring.connectors ?? { list: () => [] },
       platforms: [githubPlatform, adoPlatform],
       credentials: createSourceCredentials(credentials),
+      credentialTesting: credentials,
       ownerId: principal.id,
       now,
       log: logs.log('prdash:sync:sources'),
