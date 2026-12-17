@@ -1689,7 +1689,7 @@ const SET = {
   maxTurns:30, timeout:'10 min', apiKey:'', localUrl:'http://localhost:11434/v1', localModel:'qwen3-coder:30b',
   azureUrl:'', azureDeploy:'', preset:'Default',
   wtRoot:'~/.review-queue/worktrees', cleanup:'When the PR merges or closes', idle:'7 days', disk:'20 GB', setupCmd:false,
-  theme:'system', brand:'default', poll:'2 min', notify:false, digest:true, neverPost:true, concurrency:2, perHour:20, perDay:120, spendCap:'$5 / day', skipOver:'5,000 lines', acOnly:true,
+  theme:'system', brand:'default', poll:'2 min', notify:false, digest:true, neverPost:true, concurrency:2, perHour:20, perDay:120, spendCap:'$5 / day', skipOver:'5,000 lines',
   scan:['~/code','~/work','~/src'],
   licCmd:'agent review --json --cwd {{worktree}} --prompt-file {{prompt_file}}', licKeySrc:'file',
   licKeyPath:'~/.config/agent/license.key', licEnv:'AGENT_LICENSE_KEY',
@@ -2062,7 +2062,7 @@ function runReview(p, model, delay = 0, extra){
 // ---------- Settings: global → source → org/project → repo ----------
 function sel(key, opts, val){ return `<select data-set="${key}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`; }
 function txt(key, val, ph, type = 'text'){ return `<input type="${type}" data-set="${key}" value="${esc(val)}" placeholder="${esc(ph || '')}">`; }
-const TOGLABEL = {useTiers:'Use a stronger model for riskier PRs', fireNotify:'Desktop notification for new NOW-level items', neverPost:'Never post automatically', digest:'Morning digest of Focus', notify:'Desktop notification when raised', setupCmd:'Install dependencies in each worktree', acOnly:'Only on power adapter'};
+const TOGLABEL = {useTiers:'Use a stronger model for riskier PRs', fireNotify:'Desktop notification for new NOW-level items', neverPost:'Never post automatically', digest:'Morning digest of Focus', notify:'Desktop notification when raised', setupCmd:'Install dependencies in each worktree'};
 function tog(key, on){
   const label = TOGLABEL[key] || (key.startsWith('fireOn_') ? 'Critical criterion: ' + (FIRE.find(f => 'fireOn_' + f.k === key)?.label || key) : key.startsWith('rule') ? 'Auto-review rule: ' + (RULES[+key.slice(4)]?.name || key) : key);
   return `<button type="button" class="tog ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}" data-tog="${key}"></button>`;
@@ -2337,7 +2337,6 @@ function tabLimits(){
       <label>API spend cap</label>${sel('spendCap', ['$5 / day','$10 / day','$25 / day','$100 / day','No cap (asks to confirm)'], SET.spendCap)}
       <label>Skip PRs larger than</label>${sel('skipOver', ['2,000 lines','5,000 lines','No limit'], SET.skipOver)}
       <span class="hint">Larger PRs get a “request split” suggestion instead of a review.</span>
-      <label>Only on power adapter</label><div>${tog('acOnly', SET.acOnly)} <span style="color:var(--muted)">Pause auto-review on battery</span></div>
     </div>
     <div class="kpis"><div class="tile"><div class="l">Reviews today</div><div class="v">37</div></div><div class="tile"><div class="l">Median duration</div><div class="v">1m 48s</div></div><div class="tile"><div class="l">Cost today</div><div class="v">$6.12</div></div><div class="tile"><div class="l">Raised to you</div><div class="v">9</div></div></div>
   </div>`;

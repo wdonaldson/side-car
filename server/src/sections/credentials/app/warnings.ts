@@ -70,12 +70,13 @@ const blank = (credentialRefId: string): CredentialStatusRow => ({
 
 const FAILED: ReadonlySet<CredentialResultName> = new Set(['rejected', 'sso-required', 'no-access', 'unreachable', 'git-failed']);
 
-/** The Activity event a status calls for, if any. An expiry comes first: it is the one a person can act on before it fails. */
-function activityEventOf(expiry: ExpiryFinding, result: CredentialResultName | null): ActivityEvent | undefined {
-  if (expiry.state === 'expiring' || expiry.state === 'expired') return 'expiring';
-  if (result === 'unavailable') return 'unavailable';
-  if (result !== null && FAILED.has(result)) return 'failed';
-  return undefined;
+/** Every Activity event a status calls for, each once: an expiry, and what the last Test or use said. A credential can be both expiring and refused. */
+function activityEventsOf(expiry: ExpiryFinding, result: CredentialResultName | null): ActivityEvent[] {
+  const out: ActivityEvent[] = [];
+  if (expiry.state === 'expiring' || expiry.state === 'expired') out.push('expiring');
+  if (result === 'unavailable') out.push('unavailable');
+  else if (result !== null && FAILED.has(result)) out.push('failed');
+  return out;
 }
 
 export function createWarnings(deps: WarningsDeps): Warnings {
@@ -126,8 +127,9 @@ export function createWarnings(deps: WarningsDeps): Warnings {
       await emit(ref.scopeRef, `credential:${ref.id}:result:${result}:${status?.lastTestAt ?? at}`, { credentialId: ref.id, change: 'result', result });
     }
 
-    const event = activityEventOf(expiry, result);
-    if (event !== undefined && deps.activity !== undefined) await deps.activity.recordOncePerDay({ credentialId: ref.id, name: ref.name, event }, at);
+    if (deps.activity !== undefined) {
+      for (const event of activityEventsOf(expiry, result)) await deps.activity.recordOncePerDay({ credentialId: ref.id, name: ref.name, event }, at);
+    }
     return status;
   }
 

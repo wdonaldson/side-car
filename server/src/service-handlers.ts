@@ -1,4 +1,5 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
+import { isPaused } from './sections/service/index.js';
 import type { ConnectorReads, Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
@@ -136,6 +137,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         stores: { sources, state: createSqliteSyncStateStore({ db }) },
         queue: createJobQueue({ store: createSqliteJobStore(db), now, ulid }),
         principal,
+        paused: () => isPaused(dataDir),
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },

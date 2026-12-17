@@ -16,7 +16,6 @@ import { assertNotNewer, checkDatabaseVersion } from './version-guard.js';
 import { acquireLock } from './lock.js';
 import { isPaused } from './pause.js';
 import { realProcessOps, type ProcessOps } from './processes.js';
-import type { ResourceGuard } from './resource-guard.js';
 import { ensureRecurring, type RecurringSpec } from './recurring.js';
 
 /** The bodies of the two PM2 apps (ADR-0008): `bin/service.ts` and `bin/worker.ts` only read the environment and call these. */
@@ -49,10 +48,10 @@ export interface WorkerParts {
   gate?: BackgroundGate;
   /** Where the worker's Activity entries go. */
   activity?: (data: ActivityData) => Promise<void>;
-  /** Battery and metered-network pause. Without one the worker never holds for either. */
-  guard?: ResourceGuard;
   /** The nice level for engine processes. */
   niceLevel?: () => number;
+  /** Run at the start of every pass, for what the worker reads from settings and keeps (the nice level). A throw is logged and the pass goes on. */
+  beforePass?: () => Promise<void>;
   /** Recurring jobs (the daily prune, a source's poll) to make sure exist; their handlers are in `handlers`. */
   recurring?: RecurringSpec[];
 }
@@ -71,7 +70,6 @@ export interface WorkerDeps {
    */
   compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal; logs: LoggerFactory; dataDir: string; worktreeRoot: string; inUseWorktrees: () => readonly string[] }) => WorkerParts;
   gate?: BackgroundGate;
-  guard?: ResourceGuard;
   /** The nice level for engine processes (a child a job attaches), read each time. Without it, no priority is changed. */
   niceLevel?: () => number;
   /** Jobs run at once. Default 1, at most 4. */
@@ -174,7 +172,6 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
   const active = new Map<string, Running>();
   let lastPoll = now();
   let paused = isPaused(deps.dataDir);
-  let held: 'battery' | 'metered' | null = null;
   let stopped = false;
   let polling: Promise<void> | null = null;
   const byKind = (kind: string): WorkerHandler | undefined => handlers.find((h) => h.kind === kind);
@@ -298,31 +295,10 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
     }
     paused = nowPaused;
 
-    // Battery and metered networks (ADR-0009): no new leases; running work finishes, unless the battery is below 15%.
-    const guard = deps.guard ?? composed.parts?.guard;
-    const hold = guard === undefined ? { hold: null } as const : await guard.check().catch((e: unknown) => {
-      log.warn('worker.guard-failed', { error: e instanceof Error ? e.message : String(e) });
-      return { hold: null } as const;
-    });
-    if (hold.hold !== null && hold.cancelRunning) {
-      for (const r of [...active.values()].filter((x) => x.handler.pausable !== false)) {
-        await queue.cancel(r.lease.job.id, 'low battery');
-        r.controller.abort();
-      }
-    }
-    if (hold.hold !== held) {
-      if (hold.hold === null) {
-        log.info('worker.resource-hold-ended', { was: held });
-        note({ kind: 'system', event: 'resumed', detail: 'Background work resumed: the machine is no longer on battery or a metered network' });
-      } else {
-        log.info('worker.resource-hold', { hold: hold.hold, detail: hold.detail });
-        note({ kind: 'system', event: 'paused', detail: hold.detail });
-      }
-      held = hold.hold;
-    }
+    await composed.parts?.beforePass?.().catch((e: unknown) => log.warn('worker.before-pass-failed', { error: e instanceof Error ? e.message : String(e) }));
 
     if (stopped || heartbeat.isDraining(instanceId)) return;
-    const kinds = handlers.filter((h) => (!paused && held === null) || h.pausable === false).map((h) => h.kind);
+    const kinds = handlers.filter((h) => !paused || h.pausable === false).map((h) => h.kind);
     if (kinds.length === 0) return;
     await askGate(kinds);
     while (active.size < concurrency) {

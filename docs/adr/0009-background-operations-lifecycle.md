@@ -43,7 +43,7 @@ Sync, auto-reviews, the digest and cleanup run when no UI is open: overnight, af
 - Concurrency (default 1, maximum 4); one active run per PR; `git fetch` serialized per clone.
 - Engine processes run at lower CPU priority (`os.setPriority`, nice 10).
 - Worktree disk quota (Global), oldest idle first.
-- Pause leasing **on battery** and **on metered networks** where the OS reports it; on macOS a manual "treat network as metered" toggle. Running jobs finish unless the battery is below 15%.
+- Power and network hold nothing (#652, replacing owner decision 16). The worker does not read the battery or the network, there is no setting for either, and no job waits for them: a laptop on battery or on a metered connection syncs, indexes and reviews as it does on a charger. What does hold work is Pause all, active hours for unattended work, the cost caps and a platform's rate limit, and each says so (Sync now answers 409 `paused` while Pause all is on).
 
 **Reaching a user who isn't looking.** Results land in Focus (raised PRs) and Activity, shown on next open with a "while you were away" summary. An OS notification is opt-in only. Never a post, never an email in phase 1.
 
@@ -56,8 +56,7 @@ Sync, auto-reviews, the digest and cleanup run when no UI is open: overnight, af
 ## Consequences
 
 - Unattended work is safe by default: paused by one switch, never posting, never switching credentials, never stampeding after sleep.
-- Start at login, battery and metered-network behaviour, and OS notifications need owner defaults ([owner decisions](../../specs/000-architecture-foundation/owner-decisions.md) 15–17).
-- Metered-network detection is uneven across operating systems; the manual toggle covers the gap.
+- Start at login and OS notifications need owner defaults ([owner decisions](../../specs/000-architecture-foundation/owner-decisions.md) 15 and 17).
 - More start-up work: cleanup must stay under 2 s on a normal data dir.
 
 ## Alternatives considered

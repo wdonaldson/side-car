@@ -13,7 +13,6 @@ import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/se
 import { SYNC_KEYS } from '../src/sections/sync/index.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
 import { MIGRATIONS, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
-import { createFakeEnvironment } from '../src/sections/service/environment.js';
 import { SERVICE_KEYS } from '../src/sections/service/settings.js';
 import { workerCompose } from '../src/worker-handlers.js';
 
@@ -44,19 +43,21 @@ const scenario = {
   },
 };
 
-async function rig(start: number, environment = createFakeEnvironment()) {
+/** `seed` writes to the database before the worker starts, as an older version of the app would have left it. */
+async function rig(start: number, seed?: (db: Db, owner: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'prdash-compose-'));
   dirs.push(dir);
   const clock = { now: start };
   const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => clock.now });
   const owner = readPrincipalId(migrated.db);
+  await seed?.(migrated.db, owner);
   migrated.db.close();
   const { settingKeys } = await createRegistrations({});
   const engines = createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION });
   engines.register(createMockEngine({ scenario, stepMs: 0 }));
   const dest = memoryDestination();
   let db!: Db;
-  const compose = workerCompose({ engines, settingKeys, connectors: { list: () => [createGithubConnector()] }, now: () => clock.now, environment });
+  const compose = workerCompose({ engines, settingKeys, connectors: { list: () => [createGithubConnector()] }, now: () => clock.now });
   let parts!: ReturnType<typeof compose>;
   const worker = await startWorker({
     dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }),
@@ -75,7 +76,7 @@ async function rig(start: number, environment = createFakeEnvironment()) {
   // A pass leases up to the concurrency (1): a few passes let every due job, housekeeping and the sync reconcile included, run.
   const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) { await worker.poll(); await worker.idle(); } };
   const entries = () => activity.query.list(principal, { limit: 50 });
-  return { environment, parts, dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
+  return { parts, dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
 }
 
 describe('the real gate: active hours from settings (#152)', () => {
@@ -274,26 +275,20 @@ describe('the change-event prune reads sync.eventRetentionDays (F01 T006)', () =
   });
 });
 
-describe('battery and metered networks come from settings', () => {
-  it('holds an unattended review on battery by default, and runs it when the user allows work on battery', async () => {
-    const r = await rig(WED_10_ET);
-    r.environment.setPower({ detected: true, onBattery: true, percent: 70 });
+describe('power and network hold nothing (#652)', () => {
+  it('ignores a value an older version stored for a setting that is gone, and runs the review', async () => {
+    const stored = async (db: Db, owner: string): Promise<void> => {
+      for (const key of ['service.pauseOnBattery', 'service.pauseOnMetered', 'service.treatNetworkAsMetered']) {
+        await createSqliteSettingsStore(db).put({ id: `old-${key}`, ownerId: owner, scopeKey: 'global', layer: 'global', key, itemId: '', value: true, updatedAt: 1, updatedBy: owner });
+      }
+    };
+    const r = await rig(WED_10_ET, stored);
+    expect((await r.settings.overrides(r.principal)).map((o) => o.key)).toContain('service.pauseOnBattery'); // still there, and read by nothing
     const job = await r.enqueue();
-    await r.settle();
-    expect((await r.worker.queue.get(job.id))?.state).toBe('queued');
-    expect((await r.entries()).some((e) => e.data.kind === 'system' && e.data.event === 'paused' && e.data.detail.includes('battery'))).toBe(true);
-    await r.settings.set(SERVICE_KEYS.pauseOnBattery, GLOBAL, false, r.principal);
-    r.clock.now += 31_000; // the machine is asked again after thirty seconds
     await r.settle();
     expect((await r.worker.queue.get(job.id))?.state).toBe('succeeded');
-  });
-
-  it('treats the network as metered when the user says so, where the system cannot', async () => {
-    const r = await rig(WED_10_ET);
-    await r.settings.set(SERVICE_KEYS.treatNetworkAsMetered, GLOBAL, true, r.principal);
-    const job = await r.enqueue();
-    await r.settle();
-    expect((await r.worker.queue.get(job.id))?.state).toBe('queued');
+    expect((await r.entries()).some((e) => e.data.kind === 'system' && e.data.event === 'paused')).toBe(false);
+    await expect(r.settings.resolver.get('service.pauseOnBattery', GLOBAL, r.principal)).rejects.toMatchObject({ code: 'unknown-key' });
   });
 
   it('gives engine processes the nice level from settings (10 by default)', async () => {

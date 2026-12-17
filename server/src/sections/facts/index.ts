@@ -12,3 +12,5 @@ export { FLAG_CODES, checkContent } from './domain/content-check.js';
 export type { ContentCheck, ContentFlag, FlagCode, Known } from './domain/content-check.js';
 export { CONTENT_PROVIDER_ID, createContentChecks, createContentFactProvider } from './app/content-provider.js';
 export type { ContentChecks, ContentDeps } from './app/content-provider.js';
+export { MAX_PATH_LENGTH, MAX_PATTERN_LENGTH, matchOwnership } from './domain/ownership.js';
+export type { OwnedFile, OwnershipMe, OwnershipResult } from './domain/ownership.js';
