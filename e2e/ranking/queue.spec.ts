@@ -270,6 +270,7 @@ test.describe('Full queue: views, search and filters', () => {
     await open(page, '#tab=queue&view=all');
     await expect(cards(page)).toHaveCount(50);
     await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('ado');
+    await expect(cards(page).filter({ hasNotText: 'Azure DevOps' })).toHaveCount(0); // the list has followed the filter
     const ado = await cards(page).count();
     expect(ado).toBeGreaterThan(5);
     expect(ado).toBeLessThan(50);

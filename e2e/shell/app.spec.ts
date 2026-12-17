@@ -101,7 +101,8 @@ test.describe('app shell: navigation and addresses', () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('button', { name: /^Back to About/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'About PR Review Dash' })).toBeVisible();
-    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(left);
+    // About fills in its details after it shows, and the position is given back once the page is tall enough: wait for it.
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(left);
     if (modeOf(page) === 'narrow') expect(left).toBeGreaterThan(0);
   });
 
