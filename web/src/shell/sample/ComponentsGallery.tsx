@@ -4,6 +4,8 @@ import { Menu } from '../Menu.js';
 import { Popover } from '../Popover.js';
 import { ErrorState } from '../states.js';
 import { Toggle } from '../Toggle.js';
+import { ScreenHeader } from '../app/ScreenHeader.js';
+import '../app/app.css';
 import { useState } from 'react';
 import { Tag } from '../Tag.js';
 import { Tooltip } from '../Tooltip.js';
@@ -103,6 +105,10 @@ export function ComponentsGallery() {
           <Switches />
         </Popover>
       </div>
+      <h2>Open in the platform</h2>
+      <ScreenHeader title="billing-api#412" titleRef={null} openIn={{ platform: 'github', href: 'https://github.com/contoso/billing-api/pull/412' }} />
+      <ScreenHeader title="web-app#88" titleRef={null} openIn={{ platform: 'ado', href: 'https://dev.azure.com/acme/web/_git/web-app/pullrequest/88' }} />
+      <ScreenHeader title="exports#7" titleRef={null} openIn={{ platform: 'github', href: 'https://github.com/acme/exports/pull/7', compact: true }} />
       <h2>Error states</h2>
       <ErrorState title="Could not load pull requests" hint="Nothing was changed. Try again in a moment.">
         <Button variant="primary">Retry</Button>

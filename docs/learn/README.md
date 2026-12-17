@@ -8,6 +8,8 @@ Use it to:
 
 Nothing you click here reaches GitHub or Azure DevOps. Votes, comments and merges only change the sample data in your browser tab, and reloading resets everything.
 
+The [glossary](glossary.md) lists the one name each action and place has, so the words in the walkthrough, the app and the docs agree.
+
 ## Things to try
 
 | Try this | Where | What it teaches |
