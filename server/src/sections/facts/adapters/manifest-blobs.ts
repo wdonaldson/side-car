@@ -27,7 +27,7 @@ export interface BlobReader {
 export interface ManifestBlobsDeps {
   prs: Pick<PrCache, 'get'>;
   /** The connector of a source, or nothing when the source has none now (removed, or its credential is gone). */
-  reader: (sourceId: string) => BlobReader | undefined;
+  reader: (sourceId: string) => BlobReader | undefined | Promise<BlobReader | undefined>;
   /**
    * True when what the platform has left is under the share the user kept for their own tools (`sync.rateReservePercent`): sync's
    * `belowReserve` with the setting read when asked. The composition root builds it, so this section does not know the setting.
@@ -51,7 +51,7 @@ export function createManifestBlobs(deps: ManifestBlobsDeps): ManifestBlobs {
 
   async function load(prKey: PrKey, sourceId: string, repo: string, headSha: string, baseRef: string, files: readonly ChangedPath[]): Promise<PrBlobs> {
     const { read, skipped } = planBlobs(files);
-    const reader = deps.reader(sourceId);
+    const reader = await deps.reader(sourceId);
     let stopped: PrBlobs['stopped'];
     const unknownAll = (f: PlannedFile, reason: BlobUnknown): BlobFile => ({
       path: f.path, kind: f.kind, status: f.status,
