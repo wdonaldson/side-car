@@ -113,10 +113,18 @@ describe('each method reaches a running sync', () => {
     expect(await poll(makeCycle(), added.source.id)).toMatchObject({ state: 'ok' });
   });
 
-  it('adds with the credential the user picked, which need not be set up for the source itself', async () => {
-    const picked = await service.create({ name: 'Picked', scopeRef: 'somewhere-else', purpose: 'api', kind: 'file', locator: write('picked.token', GH_TOKEN) });
+  it('adds with the credential the user picked for this source, and then a poll reads with it', async () => {
+    const picked = await service.create({ name: 'Picked', scopeRef: ghSourceId(), purpose: 'api', kind: 'file', locator: write('picked.token', GH_TOKEN) });
     const added = await sources.add({ platform: 'github', edition: 'ghes', url: ghUrl, credentialRef: picked.credential.id });
     expect(added.source.id).toBe(ghSourceId());
+    expect(await poll(makeCycle(), added.source.id)).toMatchObject({ state: 'ok' });
+  });
+
+  it('refuses a picked credential scoped elsewhere: the add says no credential and the platform is never asked', async () => {
+    const elsewhere = await service.create({ name: 'Elsewhere', scopeRef: adoSourceId(), purpose: 'api', kind: 'file', locator: write('elsewhere.token', GH_TOKEN) });
+    await expect(sources.add({ platform: 'github', edition: 'ghes', url: ghUrl, credentialRef: elsewhere.credential.id })).rejects.toMatchObject({ code: 'no-credential' });
+    expect(github.requestLog.list()).toEqual([]);
+    expect(await sources.list()).toEqual([]);
   });
 
   it('with no credential set up, the add says so', async () => {

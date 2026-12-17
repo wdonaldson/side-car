@@ -56,13 +56,22 @@ describe('the token source for a source', () => {
     expect(await createSourceCredentials(service).tokenSource({ sourceId: 'ado:dev.azure.com/contoso' })).toBeUndefined();
   });
 
-  it('is the credential the user picked in the add flow, whatever its scope, when a reference is given', async () => {
+  it('accepts the credential the user picked in the add flow when it is the one scoped to this source', async () => {
     const { service, file } = setup();
-    const picked = await service.create(api('somewhere-else', file('picked.token', 'fake-picked-token')));
-    await service.create(api(SRC, file('own.token', 'fake-own-token')));
+    const own = await service.create(api(SRC, file('own.token', 'fake-own-token')));
     const source = createSourceCredentials(service);
-    expect((await (await source.tokenSource({ sourceId: SRC }, picked.credential.id))?.getToken())?.reveal()).toBe('fake-picked-token');
+    expect((await (await source.tokenSource({ sourceId: SRC }, own.credential.id))?.getToken())?.reveal()).toBe('fake-own-token');
     expect((await (await source.tokenSource({ sourceId: SRC }))?.getToken())?.reveal()).toBe('fake-own-token');
+  });
+
+  it('refuses a picked credential scoped elsewhere, so a token set up for one host is never sent to another', async () => {
+    const { service, file } = setup();
+    const elsewhere = await service.create(api('ado:dev.azure.com/contoso', file('elsewhere.token', 'fake-elsewhere-token')));
+    const source = createSourceCredentials(service);
+    expect(await source.tokenSource({ sourceId: SRC }, elsewhere.credential.id)).toBeUndefined();
+    // Even when the source has a credential of its own, a different one named by the add is not substituted for it.
+    await service.create(api(SRC, file('own.token', 'fake-own-token')));
+    expect(await source.tokenSource({ sourceId: SRC }, elsewhere.credential.id)).toBeUndefined();
   });
 
   it('is undefined for a reference that does not exist or is for git, so the add says no credential and not a fault', async () => {
