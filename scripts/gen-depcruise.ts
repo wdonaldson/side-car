@@ -113,6 +113,13 @@ export function buildConfig(manifest: Manifest): Config {
       to: { path: '(^|/)node_modules/pm2/' },
     },
     {
+      name: 'test-helpers-only-in-tests',
+      comment: 'The test helpers of packages/core (@prdash/core/testing) are for test files only, so they never reach what ships, as the mocks do not (ADR-0007). Fix: import it from a test, or move what you need to a runtime module.',
+      severity: 'error',
+      from: { pathNot: '(^|/)test/|\\.test\\.tsx?$|^packages/core/src/testing\\.ts$' },
+      to: { path: '^packages/core/src/testing\\.ts$' },
+    },
+    {
       name: 'no-circular',
       comment: 'No import cycles. Fix: move the shared part to a lower module and import it from both.',
       severity: 'error',
