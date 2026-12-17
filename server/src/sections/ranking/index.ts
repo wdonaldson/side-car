@@ -7,4 +7,6 @@ export { FAST_PATH_MAX_LINES, VIEWS, membership, waitingOnMe } from './domain/vi
 export type { ReviewFacts, ViewDef, ViewRecord } from './domain/views.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
+export { SIGNALS, score, toQueueFactors } from './domain/score.js';
+export type { ScoreFactor, ScoreInputs, Scored } from './domain/score.js';
 export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
