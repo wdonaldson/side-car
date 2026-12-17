@@ -7,3 +7,7 @@ export type { SyncApi, SyncChipProps } from './SyncChip.js';
 export { chipView } from './chip-state.js';
 export { browserLive } from './live.js';
 export type { LiveSubscribe } from './live.js';
+export { SyncBanner } from './SyncBanner.js';
+export type { SyncBannerProps } from './SyncBanner.js';
+export { noticeFor } from './notice-state.js';
+export type { NoticeView } from './notice-state.js';
