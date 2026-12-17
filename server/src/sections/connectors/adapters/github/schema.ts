@@ -105,6 +105,7 @@ export const SearchPage = Type.Object({
 });
 export const MyTeamList = Type.Array(Type.Object({ slug: Str, organization: Type.Object({ login: Str }) }));
 
+const PageInfo = Type.Object({ hasNextPage: Type.Boolean(), endCursor: Nullable(Type.String()) });
 const GqlActor = Nullable(Type.Object({ __typename: Type.String(), login: Str, id: Type.Optional(Type.String()) }));
 const GqlComment = Type.Object({
   id: Str,
@@ -124,7 +125,11 @@ export const GqlThread = Type.Object({
   originalLine: Type.Optional(Nullable(Type.Integer())),
   diffSide: Type.Optional(Nullable(Type.String())),
   resolvedBy: Type.Optional(GqlActor),
-  comments: Type.Object({ totalCount: Type.Integer(), nodes: Type.Array(GqlComment) }),
+  comments: Type.Object({ totalCount: Type.Integer(), pageInfo: Type.Optional(PageInfo), nodes: Type.Array(GqlComment) }),
+});
+/** `node(id:)` on a review thread: the next page of its comments. */
+export const GqlThreadComments = Type.Object({
+  node: Nullable(Type.Object({ comments: Type.Object({ totalCount: Type.Integer(), pageInfo: PageInfo, nodes: Type.Array(GqlComment) }) })),
 });
 export const GqlPrDetail = Type.Object({
   repository: Nullable(
