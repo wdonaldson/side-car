@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "scripts/check-skills.ts",
+   "line": 122,
+   "severity": "low",
+   "title": "Any mistyped path under an ignored folder now passes the check",
+   "why": "The check now skips every path git ignores. `.gitignore` ignores the whole `reports/` folder, so a skill that names `reports/typo.json` or `reports/ac-traceabilty.json` no longer gets flagged. Before this change it was flagged. A broken reference can go unnoticed. The check can't tell a generated file from a misspelled one.",
+   "evidence": ".gitignore line 21 is `reports/`. The new condition is `!input.exists(p) && input.ignored?.(p) !== true`. `gitIgnores` runs `git check-ignore` on the path, which matches by pattern and doesn't need the file to exist."
+  },
+  {
+   "file": "scripts/test/check-skills.test.ts",
+   "line": 100,
+   "severity": "low",
+   "title": "Tests depend on git and a real repo checkout",
+   "why": "`gitIgnores` returns false on any error. That includes git not being installed and the directory not being a git repo, for example a source tarball. In those cases the new `gitIgnores` test fails, and so does 'passes on the real repo' if a skill names a generated path. The production check fails the same way, and its message says the path doesn't exist, not that git failed.",
+   "evidence": "`catch { return false; }` in `gitIgnores` swallows every failure. The test asserts `gitIgnores(root, 'reports/ac-traceability.json')` is true against the real repo."
+  }
+ ],
+ "summary": "The change is correct for the intended case. The ignore check is broad, though: any mistyped path under an ignored folder like `reports/` is now accepted. It also relies on git being available, and failures there are hidden."
+}

@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/facts/domain/file-kind.ts",
+   "line": 102,
+   "severity": "high",
+   "title": "Source files named security/license/changes/history/notice etc. are classified as docs",
+   "why": "DOC_NAMES accepts any extension after the stem, so `src/auth/security.ts`, `Security.cs`, `license.go`, `changes.py`, `history.ts`, `authors.js` or `notice.go` all return 'docs'. A rule such as allFiles file.kind in [docs, test] (the fast-path criterion) is then true for a PR that changes security-relevant code. This is the opposite of what the file's header promises: that a doc-or-test rule can never be satisfied by a file that changes what runs.",
+   "evidence": "line 102: /^(readme|license|...|security|maintainers)(\\.[a-z0-9]+)?$/ is tested against the lowercased file name at line 150 for any path that reaches the docs check; nothing restricts the extension to text or markup."
+  },
+  {
+   "file": "server/src/sections/facts/domain/file-kind.ts",
+   "line": 98,
+   "severity": "medium",
+   "title": "Unanchored test-name regexes classify ordinary source files as tests",
+   "why": "/tests?\\.(cs|java|kt|scala|swift|vb|fs)$/ has no word boundary, so `Interest.cs`, `Latest.java`, `Contest.kt`, `Greatest.swift` or `Manifest`-style names ending in 'test' all return 'test'. Likewise /spec\\.(rb|scala|swift)$/ matches names such as `inspec.rb`. Those source changes then satisfy a docs-and-tests-only rule or the fast path.",
+   "evidence": "TEST_NAME[3] = /tests?\\.(cs|java|kt|scala|swift|vb|fs)$/ is applied with .test(name) at line 149. The other name rules are anchored with (^|[_-]) or \\., but this one is not."
+  },
+  {
+   "file": "server/src/sections/facts/app/file-provider.ts",
+   "line": 45,
+   "severity": "low",
+   "title": "Falls back to files from earlier revisions when the latest revision has no files",
+   "why": "When the latest revision has no changed files (for example, a head whose diff against base is empty after a force push), `current.length > 0 ? current : files` returns every cached file, including files kept from force-pushed-away revisions by keepEarlierRevisions. The `files` fact then reports old files as the change under review, which contradicts the comment at lines 41-42. No test covers this case.",
+   "evidence": "file-provider.ts:44-45 filters by the latest revisionId and then falls back to the unfiltered `files`. sync/domain/pr-cache.ts:29 keeps previous revisions' files in the cached detail."
+  }
+ ],
+ "summary": "The file-kind rules mark some ordinary source files as docs (security.ts, license.go) or tests (Interest.cs, Latest.java), letting docs/test-only and fast-path rules pass for code changes, and the provider can return files from earlier revisions when the latest revision has none."
+}

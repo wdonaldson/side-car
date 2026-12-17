@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "web/src/shell/Toast.tsx",
+   "line": 98,
+   "severity": "high",
+   "title": "Toast has no CSS: `.ui-toast-region`, `.ui-toast` and `.ui-toast__message` are never styled",
+   "why": "The change adds no rules for the toast classes, and `--z-toast` is defined but never used. The toast renders as unstyled inline content after the page. It isn't fixed to the viewport and has no z-index, so it can land below or inside the layout. The Undo button's 44px height, the in-viewport frame check and the axe contrast check in the e2e spec depend on that styling. The tasks.md claim that the slide-in only runs when motion is allowed has no code behind it, because no animation exists.",
+   "evidence": "Grep for `ui-toast|--z-toast` in web/ finds the class names only in Toast.tsx, and `--z-toast` only in tokens.css:64. The files list contains no ui.css or other stylesheet edit that adds toast rules. Toast.tsx imports './ui.css', but the diff does not touch it."
+  },
+  {
+   "file": "specs/018-app-shell-navigation-keyboard-and-access/tasks.md",
+   "line": 83,
+   "severity": "medium",
+   "title": "T017 is marked done and claims things the change doesn't deliver",
+   "why": "The entry says the toast has a slide-in that is gated on reduced motion, and that `toast.show` sits behind a styled live region. The code has no animation or toast styling. It also says 'Stories for each state', but only three stories exist, and none covers the pause on hover or focus or the replacement of one toast by another. The checkbox is ticked on an incomplete feature.",
+   "evidence": "Grep finds no `.ui-toast` or animation rules. Toast.stories.tsx has only Showing, UndoRestores and EscDismisses."
+  },
+  {
+   "file": "e2e/shell/toast.spec.ts",
+   "line": 41,
+   "severity": "low",
+   "title": "The e2e tests don't check what the spec describes (hover pause, one toast at a time, 3 viewports)",
+   "why": "The header comment says the toast pauses on hover and shows one at a time. The e2e spec tests neither. The 6-second test only checks that the toast is visible at 5.5s and hidden at 6.5s. The tests only cover the paused-on-focus case and the timeout.",
+   "evidence": "The spec has four tests: Undo restores, auto-dismiss, focus hold with Esc, and axe. None of them hovers over the toast or shows a second toast."
+  }
+ ],
+ "summary": "The Undo toast logic and its unit tests look sound, but no CSS was added for the toast, so the layout, 44px target, viewport containment and reduced-motion claims in the e2e spec and tasks.md are unsupported."
+}

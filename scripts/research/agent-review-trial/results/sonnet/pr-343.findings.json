@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "docs/adr/0008-process-model-and-job-queue.md",
+   "line": 13,
+   "severity": "medium",
+   "title": "ADR-0008 still describes dev.ts as running both roots in one process",
+   "why": "The change says dev.ts is the fixture server with no database and no worker, and that no one-process build of both exists. ADR-0008 line 13 still says `bin/dev.ts` runs both in one process. Line 26 still says `prdash run` is the one-process mode that tests use. These now contradict plan.md and the new dev.ts comment.",
+   "evidence": "ADR-0008 line 13: \"`bin/dev.ts` (both in one process)\". Line 26: \"`prdash run` (one process, no PM2) behaves identically, which is what tests use.\" ADR-0020 line 37 says the foreground no-PM2 mode is not built."
+  },
+  {
+   "file": "docs/architecture.md",
+   "line": 68,
+   "severity": "low",
+   "title": "architecture.md still claims `prdash run` runs both apps in one process",
+   "why": "The change says there is no one-process foreground build of both yet. ADR-0020 says `prdash run <pr>` queues a manual review job. architecture.md line 68 still describes `prdash run` as the one-process mode, so the docs disagree with each other.",
+   "evidence": "docs/architecture.md:68: \"`prdash run` runs both in one process without PM2.\""
+  }
+ ],
+ "summary": "The dev.ts comment and plan.md edit are accurate, but ADR-0008 and architecture.md still describe dev.ts and `prdash run` as running both roots in one process, which contradicts the change."
+}

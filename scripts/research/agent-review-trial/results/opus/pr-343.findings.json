@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "specs/000-architecture-foundation/plan.md",
+   "line": 201,
+   "severity": "medium",
+   "title": "plan.md still says dev.ts behaves the same in one process with the SQLite bus",
+   "why": "The change rewrites line 117 to say dev.ts has no database and no worker. Line 201 of the same file still says `dev.ts` behaves the same in one process through the SQLite job/change_event bus. That can't be true for a process with no database and no worker. The plan now contradicts itself about this file, which is the inconsistency T078 was meant to remove.",
+   "evidence": "plan.md:117 (new): \"development and e2e server: the app on fixtures in one process, no database, no worker\"; plan.md:201: \"No PM2 IPC, so `dev.ts` behaves the same in one process.\""
+  },
+  {
+   "file": "docs/adr/0008-process-model-and-job-queue.md",
+   "line": 13,
+   "severity": "medium",
+   "title": "ADR-0008 still describes dev.ts as both roots in one process",
+   "why": "The accepted decision record still lists `bin/dev.ts (both in one process)`, which is the description this change says is wrong. The plan and the code comment were updated but the ADR was not. Its Consequences section, and docs/architecture.md:68, also still say a one-process `prdash run` runs both roots and is what tests use. The new dev.ts comment says no such build exists. Readers get conflicting accounts of what dev.ts is.",
+   "evidence": "ADR-0008:13 \"`bin/dev.ts` (both in one process)\"; ADR-0008:26 \"`prdash run` (one process, no PM2) behaves identically, which is what tests use\"; dev.ts:14-16 new comment \"no database and no worker ... there is no one-process foreground build of both yet\""
+  },
+  {
+   "file": "specs/000-architecture-foundation/research/feature-integration.md",
+   "line": 64,
+   "severity": "low",
+   "title": "Research project tree still says dev.ts is both roots",
+   "why": "This project tree mirrors the plan.md line that was corrected. It still reads \"both roots in one process (tests, Playwright, `npm run dev`)\", so this description of dev.ts is now out of date.",
+   "evidence": "feature-integration.md:64 \"src/bin/dev.ts          both roots in one process (tests, Playwright, `npm run dev`)\""
+  }
+ ],
+ "summary": "The new comment and plan.md line correctly describe dev.ts as the fixture-only dev and e2e server, but the old \"both roots in one process\" description is still in plan.md:201, ADR-0008 and the research doc, so the docs now contradict each other."
+}
