@@ -17,7 +17,7 @@ import { createAdoClient, type AdoClient } from './client.js';
 import { graphReadable, readGroups } from './graph.js';
 import { readOwnershipRules } from './ownership.js';
 import { readPullRequest } from './pull-request.js';
-import { changeSource, involvement, type SearchDeps } from './search.js';
+import { changeSource, createPollMemory, involvement, type PollMemory, type SearchDeps } from './search.js';
 import { isName } from './names.js';
 import { ConnectionData, MemberList, ProjectList, RepoList, TeamList, parseResponse } from './schema.js';
 
@@ -63,6 +63,8 @@ function requireContext(ctx: Ctx | undefined, op: string): void {
 export function createAdoConnector(options: AdoConnectorOptions = {}): SourceConnector {
   const now = options.now ?? Date.now;
   const log = options.logs?.log('prdash:connectors:ado') ?? silent;
+  // What polls of a source learned (which PRs moved, what their threads said): the next poll reads only what its turn or the list says.
+  const memories = new Map<string, PollMemory>();
 
   return {
     id: 'ado',
@@ -74,17 +76,18 @@ export function createAdoConnector(options: AdoConnectorOptions = {}): SourceCon
       const edition = adoEdition(src.edition);
       const graph = edition.graph(src.baseUrl);
       const client = createAdoClient({ root: edition.rest(src.baseUrl), ...(graph === undefined ? {} : { graphRoot: graph }), apiVersion: edition.apiVersion, tokens, fetch: options.fetch ?? fetch, log, now });
-      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.rest(src.baseUrl), edition.vouchesForEmail, graph !== undefined, log), writes: writes() };
+      const memory = memories.get(src.sourceId) ?? memories.set(src.sourceId, createPollMemory()).get(src.sourceId) as PollMemory;
+      return { reads: reads(client, `ado:${edition.host(src.baseUrl)}`, edition.rest(src.baseUrl), edition.vouchesForEmail, graph !== undefined, log, now, memory), writes: writes() };
     },
   };
 }
 
 const DENIED = new Set(['sso-required', 'no-access']);
 
-function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail: boolean, hasGraph: boolean, log: Logger): ConnectorReads {
+function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail: boolean, hasGraph: boolean, log: Logger, now: () => number, memory: PollMemory): ConnectorReads {
   const prefix = `${key}/`;
   let me: Promise<string> | undefined;
-  const deps: SearchDeps = { client, prefix, log, me: () => (me ??= identity().then((i) => i.platformUserId, (e: unknown) => { me = undefined; throw e; })) };
+  const deps: SearchDeps = { client, prefix, log, now, memory, me: () => (me ??= identity().then((i) => i.platformUserId, (e: unknown) => { me = undefined; throw e; })) };
   async function* projects(signal?: AbortSignal): AsyncIterable<{ id: string; name: string }> {
     for await (const page of client.tokenPages('/projects', { what: 'your projects', ...(signal === undefined ? {} : { signal }) })) {
       for (const p of parseResponse(ProjectList, 'the project list', page).value) if (p.state === undefined || p.state === 'wellFormed') yield p;
