@@ -1,6 +1,6 @@
 import type { QueueItem } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { sameItem } from './QueueCard.js';
+import { equalValue, sameItem } from './QueueCard.js';
 
 // Rows compare by value (AC-F02-5.1): each read makes new objects, and after a sync most PRs are unchanged.
 const item = (over: Partial<QueueItem> = {}): QueueItem =>
@@ -23,5 +23,18 @@ describe('sameItem', () => {
     expect(sameItem({ item: item() }, { item: item({ waitHours: 4 }) })).toBe(false);
     expect(sameItem({ item: item() }, { item: item({ ai: { state: 'not-run' } }) })).toBe(false);
     expect(sameItem({ item: item() }, { item: item({ openThreads: 1 }) })).toBe(false);
+  });
+});
+
+describe('equalValue', () => {
+  it('@AC-F02-5.1 compares objects, arrays and scalars by value, and notices every kind of difference', () => {
+    expect(equalValue({ a: [1, { b: 'x' }] }, { a: [1, { b: 'x' }] })).toBe(true);
+    expect(equalValue({ a: 1 }, { a: 2 })).toBe(false);
+    expect(equalValue({ a: 1 }, { a: 1, b: undefined })).toBe(false);
+    expect(equalValue({ a: undefined }, { b: undefined })).toBe(false);
+    expect(equalValue([1, 2], [1, 2, 3])).toBe(false);
+    expect(equalValue([], {})).toBe(false);
+    expect(equalValue(null, {})).toBe(false);
+    expect(equalValue('a', 'a')).toBe(true);
   });
 });

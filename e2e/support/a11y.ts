@@ -59,7 +59,7 @@ export async function keyboardReach(page: Page, scope: A11yScope = {}): Promise<
   const found = await page.evaluate(
     ({ root, excluded }) => {
       const base = document.querySelector(root);
-      if (base === null) return { candidates: 0, names: [] as string[], clickableOnly: [] as string[] };
+      if (base === null) return { candidates: 0, names: [] as string[], stops: [] as number[], clickableOnly: [] as string[] };
       const visible = (el: Element): boolean => {
         const s = getComputedStyle(el);
         const r = el.getBoundingClientRect();
@@ -80,7 +80,10 @@ export async function keyboardReach(page: Page, scope: A11yScope = {}): Promise<
         .filter((el) => visible(el) && !out(el) && getComputedStyle(el).cursor === 'pointer' && !el.matches(natively) && el.closest(natively) === null && el.querySelector(natively) === null && el.tagName !== 'LABEL' && !el.matches('option, [role="option"], [role="menuitem"], [role="tab"], [role="treeitem"]') && el.closest('[role="listbox"], [role="menu"], [role="tablist"], [role="tree"], label') === null)
         .filter((el) => el.children.length === 0 || (el.textContent ?? '').trim() !== '')
         .map(name);
-      return { candidates: all.length, names: all.map(name), clickableOnly };
+      // A date or time field is one control with several Tab stops of its own (day, month, year, the picker button): staying on it
+      // that long is how it works, not a trap. Everything else gets three.
+      const stopsOf = (el: Element): number => (el instanceof HTMLInputElement && ['date', 'time', 'datetime-local', 'month', 'week'].includes(el.type) ? 8 : 3);
+      return { candidates: all.length, names: all.map(name), stops: all.map(stopsOf), clickableOnly };
     },
     { root, excluded },
   );
@@ -110,7 +113,7 @@ export async function keyboardReach(page: Page, scope: A11yScope = {}): Promise<
     if (at >= 0) seen.add(at);
     stuck = at === last && at >= 0 ? stuck + 1 : 0;
     last = at;
-    if (stuck >= 3) {
+    if (stuck >= (found.stops[at] ?? 3)) {
       trapped = found.names[at];
       break;
     }

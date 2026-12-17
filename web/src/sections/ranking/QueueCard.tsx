@@ -99,7 +99,20 @@ function QueueCardView({ item }: { item: QueueItem }) {
  * A row is the same row when its PR is the same, by value: each read of the queue makes new objects, and after a sync
  * most PRs are unchanged, so only the rows that changed render again (AC-F02-5.1: 500 rows in under 100 ms).
  */
-export const sameItem = (a: { item: QueueItem }, b: { item: QueueItem }): boolean => a.item === b.item || JSON.stringify(a.item) === JSON.stringify(b.item);
+/** Equal by value, without building a string of each side: a queue read compares every row, 500 of them, on the user's laptop. */
+export const equalValue = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  if (keys.length !== Object.keys(y).length) return false;
+  for (const k of keys) if (!(k in y) || !equalValue(x[k], y[k])) return false;
+  return true;
+};
+
+export const sameItem = (a: { item: QueueItem }, b: { item: QueueItem }): boolean => equalValue(a.item, b.item);
 
 export const QueueCard = memo(QueueCardView, sameItem);
 export const OpenInSource = memo(OpenInSourceView, (a, b) => a.tabbable === b.tabbable && sameItem(a, b));

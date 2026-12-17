@@ -43,7 +43,7 @@ const STATES: ReadonlyArray<[string, QueueAi]> = [
   ['skipped, with a reason', { state: 'skipped', reason: 'over the size budget' }],
 ];
 
-describe('[AC-F02-2.3] AI raises, never lowers', () => {
+describe('@AC-F02-2.3 AI raises, never lowers', () => {
   const baseline = rescore(item({ state: 'not-run' }), { requiredReviewer: false }, W);
 
   for (const [name, ai] of STATES) {
