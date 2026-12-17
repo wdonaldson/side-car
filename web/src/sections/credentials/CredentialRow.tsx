@@ -1,6 +1,6 @@
 import type { CredentialView, SourceView, TestSourceResponse } from '@prdash/shared';
 import { Button, Tag } from '../../ui/index.js';
-import { fileNameOf, HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
+import { fileNameOf, HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_ACTION, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
 
 export interface CredentialRowProps {
   credential: CredentialView;
@@ -65,6 +65,7 @@ export function CredentialRow({ credential: c, source, now, testing, tested, onT
       {s?.lastTestAt === undefined ? null : (
         <p className="cred-meta">
           Last tested {ago(s.lastTestAt, now)}{s.lastResultDetail === undefined || s.lastResult === 'ok' ? '' : `: ${s.lastResultDetail}`}
+          {s.lastResult === undefined || RESULT_ACTION[s.lastResult] === undefined || tested !== undefined ? null : ` ${RESULT_ACTION[s.lastResult]}`}
         </p>
       )}
       {tested === undefined ? null : 'problem' in tested ? (

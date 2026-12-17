@@ -55,6 +55,7 @@ From the [walkthrough](https://github.com/wdonaldson/side-car/blob/main/docs/lea
 - [ ] **AC-F02-1.2** **Given** any view, **when** the user presses `n`, **then** the top PR of "Waiting on me" is selected and its action column shown.
 - [ ] **AC-F02-1.3** **Given** each row, **when** it renders, **then** it shows score, title, platform, repo and number, ↗ open in source, author (agent and directing human), risk, size, merge readiness, AI state and waiting time against the SLA.
 - [ ] **AC-F02-1.4** **Given** two PRs with the same score, **when** the queue is sorted, **then** the one that has waited longer comes first, then the lower number, and the order is the same on every render. *(added 2026-12-16 from the spec-kit pull; PO)*
+- [ ] **AC-F02-1.5** **Given** draft PRs in the cache, **when** the setting "Show draft PRs" is off (the default), **then** no queue view, count, search result or "next PR" includes a draft, whoever opened it, and the queue says how many are hidden; **when** it is turned on in Settings, **then** drafts are listed with a "Draft" label and are never in "Ready to merge" or the fast path; **and when** a draft is marked ready for review, **then** it joins the queue at the next sync. Both platforms. *(added 2026-12-17; owner decision D13)*
 
 ### US2 Why it's ranked here
 - [ ] **AC-F02-2.1** **Given** a selected PR, **when** the user opens "Ranking and provenance", **then** every signal that contributed is listed with its points, and the points sum to the score.
@@ -119,11 +120,14 @@ The sub-issues of this epic deliver it; each names the acceptance criteria it co
 <!-- speckit:execution:start -->
 - Spec: [spec.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/spec.md) · Plan: [plan.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/plan.md) · Data model: [data-model.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/data-model.md) · Tasks: [tasks.md](https://github.com/wdonaldson/side-car/blob/main/specs/002-full-queue-and-ranking/tasks.md)
 - Pulled and planned 2026-12-16 (PR #223, merged); tasks synced to issues the same day.
-- Tasks: 39 in 9 phases, mapped to 15 sub-issues (#39, #40, #41, #155, #192 and #317 to #326; four of the new ones are children of #40). Tasks done 2 (T004, T005: History's read side, #210), issues closed 0, open 15, bugs open 0.
+- Tasks: 42 in 10 phases, mapped to 18 sub-issues (#39, #40, #41, #155, #192, #317 to #326 and #412 to #414; #320 to #323 are children of #40). Tasks done 22 of 42 (T001 to T006, T008 to T016, T018, T019, T023, T024, T026, T027, T039), issues closed 7 (#39, #41, #317, #319, #321, #322, #323), open 11, bugs open 0.
 - Analyze: no CRITICAL findings (re-run after the PO's answers and the owner's defaults).
-- Converge: run 2026-12-16 against main; three findings added as T037 to T039 (History date range, move History into its section, the shell's registration seam). Not Converged: the queue screen, the scorer and the real adapter are not built; a draft screen on the parked branch `f02-queue-screen` is folded into T010 to T015, not opened as is.
+- Converge: re-run 2026-12-17 against main. Not Converged: three gaps added as T040 to T042 (the details pane's way back, a source offline keeps its rows, the `ranking` logger). Still open as existing tasks: T007, T017 (comment-text proof), T020 to T022, T025, T028 to T032, T033 to T036; T037 and T038 are in flight (History). Mismatch: #320 (T010) is open though its PR #354 merged and the screen proves its counts in #321 (that PR said Refs, not Closes); close it when the owner agrees.
 - Scope drift: none open; the owner's decisions 1 to 4 and 10 are on the epic ("Owner decisions (2026-12-16)").
 <!-- speckit:execution:end -->
+
+
+
 
 
 

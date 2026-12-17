@@ -25,7 +25,9 @@ import { buildSchema, parse, validate, type GraphQLError, type GraphQLSchema } f
  *     may accept it (a false refusal, never a false acceptance of a spread of the types here);
  *   - that `PullRequestReviewThread` implements `Node` and `PullRequest` implements `Node` (the spread `... on PullRequestReviewThread`
  *     under `node(id:)` needs it);
- *   - `ResolveReviewThreadInput.resolutionReason` (left out; no query sends it).
+ *   - `ResolveReviewThreadInput.resolutionReason` (left out; no query sends it);
+ *   - `PullRequest.isDraft`, and the mutations `markPullRequestReadyForReview` and `convertPullRequestToDraft` with their inputs and payloads
+ *     (written from memory of the reference, for the draft setting's proof: check each against github.com before relying on them).
  */
 const SDL = /* GraphQL */ `
 schema {
@@ -117,6 +119,7 @@ type Commit implements Node {
 type PullRequest implements Node {
   id: ID!
   number: Int!
+  isDraft: Boolean!
   reviewThreads(after: String, before: String, first: Int, last: Int): PullRequestReviewThreadConnection!
   closingIssuesReferences(
     after: String
@@ -229,6 +232,28 @@ type HeadRefForcePushedEvent implements Node {
 type Mutation {
   resolveReviewThread(input: ResolveReviewThreadInput!): ResolveReviewThreadPayload
   unresolveReviewThread(input: UnresolveReviewThreadInput!): UnresolveReviewThreadPayload
+  markPullRequestReadyForReview(input: MarkPullRequestReadyForReviewInput!): MarkPullRequestReadyForReviewPayload
+  convertPullRequestToDraft(input: ConvertPullRequestToDraftInput!): ConvertPullRequestToDraftPayload
+}
+
+input MarkPullRequestReadyForReviewInput {
+  pullRequestId: ID!
+  clientMutationId: String
+}
+
+input ConvertPullRequestToDraftInput {
+  pullRequestId: ID!
+  clientMutationId: String
+}
+
+type MarkPullRequestReadyForReviewPayload {
+  clientMutationId: String
+  pullRequest: PullRequest
+}
+
+type ConvertPullRequestToDraftPayload {
+  clientMutationId: String
+  pullRequest: PullRequest
 }
 
 input ResolveReviewThreadInput {

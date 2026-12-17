@@ -39,6 +39,8 @@ export interface FakeQueueOptions {
   never?: boolean;
   /** What the service says it holds in all. */
   all?: number;
+  /** How many drafts it says it left out. */
+  hiddenDrafts?: number;
 }
 
 /** An in-memory stand-in for `GET /queue`: the items of a view are the first ones that fit, in the order written. */
@@ -62,7 +64,7 @@ export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: 
         .filter((i) => query.source === undefined || i.source === query.source)
         .filter((i) => query.risk === undefined || i.risk === query.risk)
         .filter((i) => query.q === undefined || i.title.toLowerCase().includes(query.q.toLowerCase()));
-      return Promise.resolve({ view, items: pick.slice(0, query.limit === undefined ? 50 : Number(query.limit)), total: pick.length, views: VIEWS, all: opts.all ?? items.length });
+      return Promise.resolve({ view, items: pick.slice(0, query.limit === undefined ? 50 : Number(query.limit)), total: pick.length, views: VIEWS, all: opts.all ?? items.length, hiddenDrafts: opts.hiddenDrafts ?? 0 });
     },
   } as unknown as ApiClient & { asked: QueueQuery[] };
 }
@@ -93,3 +95,19 @@ export const UNKNOWN_ITEM: QueueItem = {
   score: 65,
   factors: [{ label: 'Past p75 wait (96h vs the default 24h)', points: 65 }, { label: 'Not scored, unknown: replies waiting on you, commits since you reviewed, checks (none reported), who directs the agent', points: 0 }],
 };
+
+/** An in-memory stand-in for the queue settings routes: the switch as it stands, and a save that can be made to fail. */
+export function fakeQueueSettingsApi(opts: { showDrafts?: boolean; failSave?: ApiError; failLoad?: ApiError } = {}): Pick<ApiClient, 'queueSettings' | 'setQueueSettings'> & { saved: boolean[] } {
+  let showDrafts = opts.showDrafts ?? false;
+  const saved: boolean[] = [];
+  return {
+    saved,
+    queueSettings: () => (opts.failLoad === undefined ? Promise.resolve({ showDrafts }) : Promise.reject(opts.failLoad)),
+    setQueueSettings: (body: { showDrafts: boolean }) => {
+      if (opts.failSave !== undefined) return Promise.reject(opts.failSave);
+      showDrafts = body.showDrafts;
+      saved.push(showDrafts);
+      return Promise.resolve({ showDrafts });
+    },
+  };
+}

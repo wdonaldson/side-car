@@ -64,7 +64,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
         {item.title}
       </h2>
       <p className="queue-detail__meta">
-        <Tag>{platformName(item.source)}</Tag> {item.repo} #{item.number} by {who.name} ({who.note})
+        <Tag>{platformName(item.source)}</Tag> {item.draft === true ? <Tag tone="warning">Draft</Tag> : null} {item.repo} #{item.number} by {who.name} ({who.note})
       </p>
       {href === undefined ? null : (
         <p>
