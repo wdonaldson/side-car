@@ -435,6 +435,81 @@ export const RANKING_V9 = `CREATE VIRTUAL TABLE search_doc USING fts5(
   prefix = '2 3'
 );`;
 
+/**
+ * The directory (F01 US6): accounts per source, people and their links, remembered unlinks, teams, memberships and the
+ * repos an account sees. The text is the directory section's DIRECTORY_SCHEMA, copied here because storage (tier 1) cannot
+ * import another section; a test in the directory section keeps the two equal.
+ */
+export const DIRECTORY_V10 = `CREATE TABLE platform_account (
+  source_id        TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  platform_user_id TEXT NOT NULL,
+  owner_id         TEXT NOT NULL,
+  login            TEXT NOT NULL,
+  display_name     TEXT,
+  email            TEXT,
+  email_verified   INTEGER CHECK (email_verified IN (0, 1)),
+  kind             TEXT NOT NULL CHECK (kind IN ('person', 'service', 'bot')),
+  is_me_for        TEXT,
+  first_seen_at    INTEGER NOT NULL,
+  last_seen_at     INTEGER NOT NULL,
+  PRIMARY KEY (source_id, platform_user_id)
+);
+CREATE INDEX platform_account_by_owner ON platform_account(owner_id, source_id, login);
+CREATE TABLE person (
+  id           TEXT PRIMARY KEY,
+  owner_id     TEXT NOT NULL,
+  display_name TEXT NOT NULL
+);
+CREATE INDEX person_by_owner ON person(owner_id);
+CREATE TABLE person_account (
+  person_id        TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  source_id        TEXT NOT NULL,
+  platform_user_id TEXT NOT NULL,
+  owner_id         TEXT NOT NULL,
+  link_kind        TEXT NOT NULL CHECK (link_kind IN ('email', 'user')),
+  confirmed_at     INTEGER NOT NULL,
+  PRIMARY KEY (person_id, source_id, platform_user_id),
+  UNIQUE (source_id, platform_user_id),
+  FOREIGN KEY (source_id, platform_user_id) REFERENCES platform_account(source_id, platform_user_id) ON DELETE CASCADE
+);
+CREATE INDEX person_account_by_owner ON person_account(owner_id);
+CREATE TABLE link_refusal (
+  owner_id   TEXT NOT NULL,
+  source_a   TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  user_a     TEXT NOT NULL,
+  source_b   TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  user_b     TEXT NOT NULL,
+  refused_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, source_a, user_a, source_b, user_b)
+);
+CREATE TABLE team (
+  id        TEXT PRIMARY KEY,
+  owner_id  TEXT NOT NULL,
+  source_id TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  group_ref TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  kind      TEXT NOT NULL CHECK (kind IN ('team', 'group')),
+  parent    TEXT,
+  UNIQUE (owner_id, source_id, group_ref)
+);
+CREATE TABLE membership (
+  team_id          TEXT NOT NULL REFERENCES team(id) ON DELETE CASCADE,
+  source_id        TEXT NOT NULL,
+  platform_user_id TEXT NOT NULL,
+  PRIMARY KEY (team_id, source_id, platform_user_id),
+  FOREIGN KEY (source_id, platform_user_id) REFERENCES platform_account(source_id, platform_user_id) ON DELETE CASCADE
+);
+CREATE INDEX membership_by_account ON membership(source_id, platform_user_id);
+CREATE TABLE repo_access (
+  source_id        TEXT NOT NULL,
+  platform_user_id TEXT NOT NULL,
+  repo_key         TEXT NOT NULL,
+  seen_at          INTEGER NOT NULL,
+  PRIMARY KEY (source_id, platform_user_id, repo_key),
+  FOREIGN KEY (source_id, platform_user_id) REFERENCES platform_account(source_id, platform_user_id) ON DELETE CASCADE
+);
+CREATE INDEX repo_access_by_repo ON repo_access(source_id, repo_key);`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
@@ -445,4 +520,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, section: 'activity', up: ACTIVITY_V7 },
   { version: 8, section: 'activity', up: ACTIVITY_V8 },
   { version: 9, section: 'ranking', up: RANKING_V9 },
+  { version: 10, section: 'directory', up: DIRECTORY_V10 },
 ];
