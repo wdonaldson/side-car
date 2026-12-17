@@ -62,7 +62,7 @@ export const safeHref = (url: string): string | undefined => (/^https:\/\//i.tes
 
 export function authorLabel(a: QueueItem['author']): { name: string; note: string } {
   if (a.kind === 'human') return { name: a.name, note: 'human' };
-  return { name: a.agent, note: a.directedBy === undefined ? 'agent, no owner' : `agent, directed by ${a.directedBy}` };
+  return { name: a.agent, note: a.directedBy === undefined ? (a.ownerUnknown === true ? 'agent, owner not known yet' : 'agent, no owner') : `agent, directed by ${a.directedBy}` };
 }
 
 /** The AI state in a few words for a row: findings, none, not run, or skipped. Never "clean". */
@@ -114,11 +114,13 @@ export function detailModel(item: QueueItem): DetailModel {
     factors: item.factors.map((f) => ({ label: f.label, points: plusMinus(f.points) })),
     total: item.factors.reduce((sum, f) => sum + f.points, 0),
     readiness: [
-      { label: 'Required checks', ok: item.checks === 'pass', text: item.checks === 'pass' ? 'all passed' : item.checks === 'fail' ? 'one or more failed' : 'still running' },
-      { label: 'Approvals', ok: item.approvals.have >= item.approvals.need, text: `${String(item.approvals.have)} of ${String(item.approvals.need)}` },
+      { label: 'Required checks', ok: item.checks === 'pass', text: item.checks === 'pass' ? 'all passed' : item.checks === 'fail' ? 'one or more failed' : item.checks === 'none' ? 'none reported' : 'still running' },
+      { label: 'Approvals', ok: typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need, text: item.approvals.need === 'unknown' ? `${String(item.approvals.have)}, how many are needed is unknown` : `${String(item.approvals.have)} of ${String(item.approvals.need)}` },
       { label: 'Threads', ok: item.openThreads === 0, text: item.openThreads === 0 ? 'none open' : `${String(item.openThreads)} unresolved` },
-      { label: 'Conflicts', ok: !item.conflict, text: item.conflict ? 'conflicts with the target branch' : 'none' },
-      { label: 'Accountable human', ok: owner !== undefined, text: owner ?? 'none: assign one, or the agent PR auto-closes' },
+      { label: 'Conflicts', ok: item.conflict === false, text: item.conflict === 'unknown' ? 'the platform has not said' : item.conflict ? 'conflicts with the target branch' : 'none' },
+      item.author.kind === 'agent' && item.author.ownerUnknown === true && owner === undefined
+        ? { label: 'Accountable human', ok: false, text: 'not known yet' }
+        : { label: 'Accountable human', ok: owner !== undefined, text: owner ?? 'none: assign one, or the agent PR auto-closes' },
     ],
     wait: `Waiting ${hours(item.waitHours)}; ${item.team ?? 'the team'}'s p75 pickup time is ${hours(item.p75Hours)}${item.p75From === 'default' ? ' (the Global default: this team has no p75 yet)' : ''}.${late ? ` Past p75 by ${hours(item.waitHours - item.p75Hours)}.` : ''}`,
     late,

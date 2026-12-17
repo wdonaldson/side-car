@@ -4,12 +4,14 @@ import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { composeCredentials, type CredentialsWiring } from './credentials-wiring.js';
-import { GLOBAL, createSettings } from './sections/settings/index.js';
+import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createCriteria } from './sections/criteria/index.js';
 import { createSourceCredentials } from './sections/credentials/index.js';
+import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { adoPlatform, createExclusions, createSourcesService, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
-import { createJobQueue, createSqliteDirectoryStore, createSqliteEventLog, createSqliteJobStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { createCacheQueuePort, createQueue, readRankingSettings, sizeBudgetFor } from './sections/ranking/index.js';
+import { adoPlatform, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The service's composition root for what it serves from the database (ADR-0008): the sync status, Sync now and the live
@@ -25,7 +27,7 @@ export interface ServiceWiring extends Omit<CredentialsWiring, 'now'> {
   connectors?: { list(): readonly SourceConnector[] };
 }
 
-export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials'>;
+export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history'>;
 
 export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => ServiceParts {
   const { now } = wiring;
@@ -52,7 +54,34 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       now,
       log: logs.log('prdash:sync:sources'),
     });
+    // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
+    const exclusions = createExclusions({ settings, principal, sources });
+    const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
+    const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
+    const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
+    const queue = createQueue({
+      port: createCacheQueuePort({
+        prs,
+        sources,
+        identities,
+        sizeBudgetFor: (who, scopeKey) => sizeBudgetFor(settings.resolver, who, { level: 'repo', key: scopeKey }),
+        defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
+        workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
+        now,
+      }),
+      settings: (who) => readRankingSettings(settings.resolver, who),
+    });
+    // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
+    const clock = { now, localDay: (at: number = now()): string => localDay(at) };
+    const history = createHistory({
+      closed: createSqliteClosedPrStore(db),
+      activity: createActivity({ store: createSqliteActivityStore(db), clock, ids: { ulid } }).query,
+      local: localInteractionsFrom(createSqliteInteractionStore(db)),
+      clock,
+    });
     return {
+      queue: { queue, principal, logs },
+      history: { history, principal },
       credentials: { service: credentials },
       sources: { sources: sourcesService, exclusions: createExclusions({ settings, principal, sources }) },
       sync: {

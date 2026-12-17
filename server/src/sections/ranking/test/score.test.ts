@@ -194,3 +194,27 @@ describe('score and factors', () => {
     expect(toQueueFactors(score(busy, W).factors)[0]).toEqual({ label: 'Past p75 wait (31h vs 18h)', points: 52 });
   });
 });
+
+describe('what is unknown (F02 plan D5a)', () => {
+  const unknown = base({ repliesWaiting: 'unknown', newCommits: 'unknown', checks: 'none', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true } });
+
+  it('adds no points for an unknown input, and one row of zero points says which', () => {
+    const r = score(unknown, W);
+    expect(r.score).toBe(0);
+    expect(r.factors).toEqual([{ signal: 'unknown', label: 'Not scored, unknown: replies waiting on you, commits since you reviewed, checks (none reported), who directs the agent', points: 0 }]);
+  });
+
+  it('is not a good state: unknown replies and new commits score nothing even at the highest weights, and no checks is neither green nor failing', () => {
+    const big = Object.fromEntries(Object.keys(W).map((k) => [k, 1000])) as unknown as RankingWeights;
+    expect(score(unknown, big).score).toBe(0);
+  });
+
+  it('a known value is scored as before, and the row is absent', () => {
+    expect(score(base({ repliesWaiting: 2, newCommits: 1 }), W).factors.map((f) => f.signal)).toEqual(['repliesWaiting', 'checks', 'newCommits']);
+  });
+
+  it('an agent with no known owner is not unowned; one with none is', () => {
+    expect(pointsOf(base({ author: { kind: 'agent', agent: 'bot', ownerUnknown: true } }), W, 'unownedAgent')).toBeUndefined();
+    expect(pointsOf(base({ author: { kind: 'agent', agent: 'bot' } }), W, 'unownedAgent')).toBe(W.unownedAgent);
+  });
+});

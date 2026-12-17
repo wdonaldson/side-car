@@ -128,6 +128,22 @@ The in-memory filter in the draft matches title, repo, number, author and work i
 
 `QueueReadPort.list(principal)` returns the rows the scorer and views need. Two adapters: the fixture (fictional, deterministic, for `dev` and e2e, never wired in `prdash run`) and the cache adapter that reads `facts`, `conversations`, `metrics`, `directory` and `sync` through their `index.ts`. The screen and the API cannot tell them apart, which is what lets the UI and its proofs land before the data exists, and what keeps every AC provable on both platforms' fixture PRs.
 
+#### D5a. The real adapter ships before F04, F07 and F14: what it does not know it says
+
+The owner's decision 4 is that real PRs in the installed app's queue come first. The cache adapter (`server/src/sections/ranking/adapters/cache-queue.ts`) therefore reads what F01 already holds: the open PRs through `createVisiblePrs` (so an excluded repo stays hidden), the signed-in account and its teams or groups from sync's identity reader, and the PR's address from its source row. From the cached detail it works out the requested reviewer (the user, or a team or group they belong to), the user's own PRs, how long the PR has waited, the size, the checks, the approvals so far, the open threads, mergeability, and the user's last response (a vote or a comment).
+
+What it cannot know yet it marks **unknown**, never guessed, never zero, never a good state, and never scored:
+
+- the risk tier (F04): `risk: unknown`, `riskFrom` says "not assessed yet";
+- replies waiting on the user and commits since the user last reviewed (F07): `repliesWaiting` and `newCommits` are `unknown`;
+- approvals needed (policy counts are not cached): `approvals.need` is `unknown`;
+- whether a PR is mergeable when the platform has not said: `conflict: unknown`; checks with none reported: `checks: none`;
+- the AI state: `not run` (F08);
+- the team's p75 (F14): the Global default, `p75From: default` (AC-F02-2.4);
+- who directs an agent PR (F04): a bot or service account is shown as an agent author with no owner known.
+
+The scorer skips an unknown input and adds a factor row "not scored: unknown <what>" with zero points, so the breakdown says it. A view that needs an unknown fact (Replies waiting on me beyond mentions, Raised by auto-review, Low-risk fast path, Unowned agent PRs, Ready to merge when approvals needed is unknown) leaves those PRs out, and its hint says how many and why. The size budget is a setting, `ranking.sizeBudget` (Global default 400 changed lines, overridable per scope like other settings), read through the resolver for the PR's repo. History reads the real closed-PR, Activity and interaction stores, and shows its empty state when they hold nothing, never the fixture. The fixture adapter stays for `dev` and the mocks' e2e. `ranking` gains `sync` as a dependency (the cache and the identity reader), and `sections.json` and `docs/architecture.md` change together.
+
 ### D6. Keys come from one table
 
 The footer hints, the Shortcuts sheet and the key handler read one table of `{ key, label, available(state), run }`. `a r s x g` appear disabled with the reason ("arrives with reviewing") until their features exist (the owner's decision 4). `a` stays ignored while Approve is blocked. The `n` key and `j k` exist in the draft; the rest of the table is built here.
