@@ -67,6 +67,11 @@
   color: var(--bar-fg);
 }
 
+/* The default hover background is a light surface; on the bar it would put the bar's light text on it. */
+.ui-btn--bar:hover {
+  background: var(--bar-hover);
+}
+
 .sample-actions {
   display: grid;
   gap: var(--space-2);
