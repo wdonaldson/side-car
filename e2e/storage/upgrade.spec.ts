@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { shot as takeShot } from '../support/shots.js';
 import { expectAccessible } from '../support/a11y.js';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -9,7 +9,6 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ reducedMotion: 'reduce' });
 
 const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
-const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/111';
 
 type Schema = { version: number; known: number; state: 'current' | 'migrations-pending' | 'newer'; lastOpenedBy?: string; migrations: { version: number; section: string; appliedAt: number; appVersion: string }[] };
 
@@ -33,11 +32,7 @@ const openAt = async (page: Page, tab: 'settings' | 'about') => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 };
 
-const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE_DIR === undefined) return;
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-  await page.screenshot({ path: `${EVIDENCE_DIR}/${name}-${testInfo.project.name.replace('storage-', '')}.jpg`, type: 'jpeg', quality: 55 });
-};
+const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, 'AC-F00-6.1', name);
 
 const noSideways = async (page: Page) => {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

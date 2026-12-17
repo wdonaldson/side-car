@@ -1,8 +1,7 @@
-import { mkdirSync } from 'node:fs';
+import { shot as takeShot } from '../support/shots.js';
 import { expect, type Page } from '@playwright/test';
 
 export const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
-const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/236';
 
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -30,8 +29,4 @@ export const touchTargets = async (page: Page) => {
   expect(small).toEqual([]);
 };
 
-export const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
-  if (EVIDENCE_DIR === undefined) return;
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-  await page.screenshot({ path: `${EVIDENCE_DIR}/${name}-${testInfo.project.name.replace('sync-', '')}.jpg`, type: 'jpeg', quality: 55, fullPage: true });
-};
+export const shot = (page: Page, testInfo: { project: { name: string }; title: string }, name: string) => takeShot(page, testInfo, '', name, { fullPage: true });
