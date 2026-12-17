@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { DEFAULT_PORT } from '@prdash/shared';
-import { connectors, engines, settingKeys } from '../registrations.js';
+import { connectorLogs, connectors, engines, settingKeys } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { hostEnvironmentFrom } from '../sections/service/environment.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
@@ -46,6 +46,8 @@ try {
 
 const serviceLogs = await createRotatingLogs({ dataDir, name: 'prdash-service' });
 const workerLogs = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
+// The connectors run in both halves (Sources in the service, polls in the worker): their lines go to both logs.
+connectorLogs.attach(serviceLogs.factory, workerLogs.factory);
 const log = serviceLogs.factory.log('prdash:service:process');
 const closeLogs = async (): Promise<void> => {
   await serviceLogs.close();

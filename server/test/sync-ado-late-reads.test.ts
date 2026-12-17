@@ -153,7 +153,6 @@ describe('Azure DevOps changes found late reach the cache through the real sync 
     const fetches = async (): Promise<number> => {
       ado.requestLog.clear();
       now += POLL; await poll();
-      if (process.env['DBG']) console.log('REQ', ado.requestLog.list().map((r: any) => JSON.stringify(r).slice(0, 120)));
       return ado.requestLog.list().filter((r: any) => /\/pullRequests\/2003(\?|$)/.test(String(r.path ?? r.url ?? ''))).length;
     };
     // The poll after the store may fetch it once more (the overlap sync keeps); then the cursor is behind it and nothing asks for it.
