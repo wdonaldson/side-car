@@ -36,7 +36,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   isDraft: { type: 'bool', label: 'Draft', description: 'The PR is a draft.', example: false, section: 'sync' },
   createdAt: { type: 'int', unit: 'ms', label: 'Opened at', description: 'When the PR was opened, UTC milliseconds.', example: 1766000000000, section: 'sync' },
   age: { type: 'duration', label: 'Age', description: 'Time since the PR was opened.', example: '3 days', section: 'sync', origin: 'derived' },
-  'commits.trailers': { type: 'string[]', label: 'Commit trailers', description: 'The trailer lines of the PR commits (for example Co-Authored-By). Matched with containsAny on literal strings.', example: ['Co-Authored-By: Claude'], section: 'sync' },
+  'commits.trailers': { type: 'string', label: 'Commit trailers', description: 'The trailer lines of the PR commits (for example Co-Authored-By), one per line. Matched with containsAny on literal text.', example: 'Co-Authored-By: Claude', section: 'sync' },
   // work item (sync)
   'workItem.linked': { type: 'bool', label: 'Linked work item', description: 'The PR is linked to a work item or a closing issue.', example: true, section: 'sync' },
   'workItem.priority': { type: 'int', label: 'Work item priority', description: 'The linked work item priority, 1 the most urgent. GitHub has no such field: unknown there.', example: 1, section: 'sync', platforms: ['ado'] },
