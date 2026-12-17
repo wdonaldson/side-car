@@ -5,6 +5,8 @@ export { FAULT_KINDS, FaultSet, parseFaultHeader } from './faults.js';
 export type { Fault, FaultKind } from './faults.js';
 export { ScenarioError, ScenarioSchema, parseScenario } from './scenario.js';
 export type { Scenario, ScenarioPr, ScenarioRepo } from './scenario.js';
+export { checkQuery, githubSchema } from './graphql-schema.js';
+export type { GraphqlProblem } from './graphql-schema.js';
 export { createMockGithub } from './server.js';
 export type { MockGithub, MockGithubOptions } from './server.js';
 export { buildWorld } from './world.js';
