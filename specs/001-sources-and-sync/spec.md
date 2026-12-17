@@ -181,6 +181,8 @@ See [data-model.md](data-model.md): `source`, `scope_node`, `pull_request` and i
 
 **Editions and auth (owner's decision, 2026-12-16, [#145](https://github.com/wdonaldson/side-car/issues/145); narrowed to cloud only, then widened again the same day)**: v0.1 is GitHub.com, Enterprise Cloud, GitHub Enterprise Server and Azure DevOps Services; only Azure DevOps Server is later, and the connectors stay edition-aware. ADO PATs by file path or keychain; GitHub SSH keys for git and a token for the API. HTTPS proxy, custom CA bundles, SSO-authorised tokens (a 403 asking for SSO says what to do). Every v0.1 edition and auth path is proven against the mocks.
 
+**GitHub search scopes, checked live (2026-12-17, [#308](https://github.com/wdonaldson/side-car/issues/308))**: one read-only pass against github.com, outside CI, no token stored. Several `repo:` qualifiers, several `user:` qualifiers and `user:` mixed with `repo:` are ORed (also in groups of four, the connector's `SCOPES_PER_QUERY`); `@me` qualifiers are ANDed with the scope group; the `updated:>=<ISO time>Z` cursor is accepted. Not checked live: `team-review-requested:` (the account had no teams), GitHub Enterprise Server and SAML SSO organisations; those stay proven against the mock only.
+
 ## Backlog *(mandatory)*
 
 Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json)); all are M1. [tasks.md](tasks.md) splits them further and proposes the slices that are missing; none of those exists as an issue yet.
