@@ -12,3 +12,5 @@ export type { ScoreExtras, ScoreFactor, ScoreInputs, Scored } from './domain/sco
 export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
 export { heldTo, withHeldTo } from './domain/p75.js';
 export type { HeldTo } from './domain/p75.js';
+export { SEARCH_CONSUMER, SEARCH_EVENT_KINDS, catchUpSearchIndex, createSearchIndexConsumer } from './domain/search-index.js';
+export type { CatchUpDeps, SearchEventLog } from './domain/search-index.js';

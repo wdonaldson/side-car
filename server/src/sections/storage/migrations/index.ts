@@ -418,6 +418,23 @@ export const ACTIVITY_V8 = `CREATE TABLE pr_interaction (
 );
 CREATE INDEX pr_interaction_by_pr ON pr_interaction(owner_id, pr_key, at);`;
 
+/**
+ * `search_doc` (ranking, F02 US4): the derived full-text index behind queue search. A PR's text is indexed as text, never
+ * executed. `pr_key` is stored, not indexed, and names the cached PR (a rowid is not stable across a VACUUM). Rebuildable
+ * from the cache at any time, so it is never a source of truth.
+ */
+export const RANKING_V9 = `CREATE VIRTUAL TABLE search_doc USING fts5(
+  pr_key UNINDEXED,
+  title,
+  repo,
+  number,
+  author,
+  work_item,
+  comments,
+  tokenize = 'unicode61 remove_diacritics 2',
+  prefix = '2 3'
+);`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
@@ -427,4 +444,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 6, section: 'sync', up: SYNC_V6 },
   { version: 7, section: 'activity', up: ACTIVITY_V7 },
   { version: 8, section: 'activity', up: ACTIVITY_V8 },
+  { version: 9, section: 'ranking', up: RANKING_V9 },
 ];

@@ -11,7 +11,8 @@ import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting 
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
 import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
-import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { catchUpSearchIndex } from './sections/ranking/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSearchIndex, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -57,6 +58,8 @@ export const EVENTS_PRUNE_KIND = 'events.prune';
 export const EVENTS_PRUNE_EVERY_MS = 24 * 3_600_000;
 
 export const SYNC_RECONCILE_KIND = 'sync.reconcile';
+export const SEARCH_INDEX_KIND = 'search.index';
+export const SEARCH_INDEX_EVERY_MS = 30_000;
 export const SYNC_RECONCILE_EVERY_MS = 60_000;
 /** A new source's first poll runs within this long, spread so several added at once do not poll at the same second. */
 export const SYNC_FIRST_POLL_JITTER_MS = 30_000;
@@ -161,6 +164,20 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
+    // The queue search index (F02 T016): a derived table, kept current from the change events and rebuilt from the cache when it
+    // has never run. Local reads and writes only, so it runs while paused.
+    const searchIndex = createSqliteSearchIndex(db);
+    const searchSpec: RecurringSpec = { kind: SEARCH_INDEX_KIND, payloadVersion: 1, payload: {}, everyMs: SEARCH_INDEX_EVERY_MS };
+    const searchJob = recurringHandler(
+      searchSpec,
+      async () => {
+        const handled = await catchUpSearchIndex({ log: eventLog, index: searchIndex });
+        if (handled > 0) log.info('search.indexed', { events: handled });
+      },
+      now,
+      { pausable: false },
+    );
+
     // Sync: one `sync.poll` row per source, each re-arming itself (plan D2). A source added after the worker started has no row yet:
     // a minute-by-minute reconcile makes sure each source has its one row, its first poll soon, and never a second one.
     const unitOfWork = createUnitOfWork(db);
@@ -245,6 +262,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, quota, reconcile], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, searchJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, searchSpec, quota, reconcile], guard, niceLevel: () => nice };
   };
 }

@@ -61,7 +61,7 @@ describe.skipIf(process.platform === 'win32')('the background worker under PM2 (
     expect(status).toMatch(/service\s+running/);
     expect(status).toMatch(/worker\s+running/);
     expect(status).toMatch(/paused\s+yes/);
-    expect(status).toMatch(/queued 6/); // the held review, and the Activity prune, History prune, change-event prune, quota housekeeping and sync reconcile
+    expect(status).toMatch(/queued 7/); // the held review, and the Activity prune, History prune, search index, change-event prune, quota housekeeping and sync reconcile
     expect(status).not.toMatch(/token=/);
 
     // Resume: the held job runs to the end.
