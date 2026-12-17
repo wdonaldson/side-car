@@ -325,6 +325,68 @@ describe('the members of a security group, as the real service answers (#650)', 
   });
 });
 
+describe('a group the people are in through another group (#670)', () => {
+  // The normal new-project setup: `Contributors` holds the project team, and the team holds the people.
+  const nested = (ado: any) => {
+    ado.projects[0].groups = [
+      { name: 'Contributors', members: ['autofix-agent'], memberGroups: ['Billing Platform Team'] },
+      { name: 'Readers', members: ['jun-takeda'], memberGroups: ['Contributors'] },
+      { name: 'Loop A', members: ['mina-okafor'], memberGroups: ['Loop B'] },
+      { name: 'Loop B', members: ['sofia-alvarez'], memberGroups: ['Loop A'] },
+    ];
+  };
+  const find = async (ado: (a: any) => void, over: Parameters<typeof start>[2] = {}) => {
+    const { reads, host, mock } = await start('services', scenario(ado), over);
+    const groups = (await all(reads.listTeams(`ado:${host}/Billing Platform`))).filter((t) => t.kind === 'group');
+    return { by: (name: string) => groups.find((g) => g.name.endsWith(`\\${name}`)), mock };
+  };
+  const people = ['tomas.berg@contoso.example', 'jun.takeda@contoso.example', 'priya.raman@contoso.example'];
+
+  it('counts the people of a team inside the group as members of the group', async () => {
+    const { by } = await find(nested);
+    expect(by('Contributors')?.memberLogins).toEqual(expect.arrayContaining([...people, 'autofix-agent@contoso.example']));
+    expect(by('Contributors')?.memberLogins).toHaveLength(4);
+  });
+
+  it('follows a group in a group in a group, and lists each person once', async () => {
+    const { by } = await find(nested);
+    const readers = by('Readers')?.memberLogins ?? [];
+    expect(readers).toEqual(expect.arrayContaining(['jun.takeda@contoso.example', 'tomas.berg@contoso.example', 'autofix-agent@contoso.example']));
+    expect(new Set(readers).size).toBe(readers.length);
+  });
+
+  it('stops at a cycle and still counts everyone in it, for either group', async () => {
+    const { by } = await find(nested);
+    expect([...(by('Loop A')?.memberLogins ?? [])].sort()).toEqual(['mina.okafor@contoso.example', 'sofia.alvarez@contoso.example']);
+    expect([...(by('Loop B')?.memberLogins ?? [])].sort()).toEqual(['mina.okafor@contoso.example', 'sofia.alvarez@contoso.example']);
+  });
+
+  it('says unknown, with no member list, when a nested group cannot be read, and keeps the groups it did not touch', async () => {
+    const real = globalThis.fetch;
+    let reads = 0;
+    const wrapped: typeof fetch = async (input, init) => {
+      if (new URL(String(input)).pathname.includes('/graph/memberships/')) {
+        reads += 1;
+        if (reads === 2) return new Response(JSON.stringify({ message: 'The service is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } }); // the team inside Contributors
+      }
+      return real(input, init);
+    };
+    const { by } = await find(nested, { fetch: wrapped });
+    expect(by('Contributors')?.memberLogins).toBeUndefined();
+    expect(by('Loop A')?.memberLogins).toHaveLength(2);
+  });
+
+  it('reads a group no more than a fixed number of times, and says unknown past it rather than a short list', async () => {
+    const many = (ado: any) => {
+      const names = Array.from({ length: 12 }, (_, i) => `G${i}`);
+      ado.projects[0].groups = names.map((n, i) => ({ name: n, members: [], memberGroups: i + 1 < names.length ? [names[i + 1]] : [] }));
+    };
+    const { by } = await find(many);
+    expect(by('G0')?.memberLogins).toBeUndefined(); // deeper than the limit
+    expect(by('G11')?.memberLogins).toEqual([]);
+  });
+});
+
 describe.each<Flavor>(['services', 'server'])('file content, %s flavour', (flavor) => {
   const text = (b: Uint8Array): string => new TextDecoder().decode(b);
 

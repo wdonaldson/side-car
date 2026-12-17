@@ -6,3 +6,9 @@ export { FOCUS_SCHEMA, FOCUS_TABLES, MAX_AWAY_MS, MAX_NOTE_LENGTH } from './doma
 export { createMemoryFocusStateStore } from './adapters/memory-focus-state-store.js';
 export { FOCUS_DEFAULTS, FOCUS_KEYS, readFocusSettings, registerFocusSettings } from './app/settings.js';
 export type { FocusSettings } from './app/settings.js';
+export { selectCandidates } from './domain/candidates.js';
+export type { Candidates, FocusCandidate } from './domain/candidates.js';
+export { buildFocus } from './domain/build.js';
+export type { FocusLocalState, FocusMatch, SystemAlertItem } from './domain/build.js';
+export { FOCUS_REASONS, mentionedReason, ownerReason, raisedReason, requestedReason, yoursReason } from './domain/reasons/index.js';
+export type { FocusReasonModule, ReasonContext, ReasonExtras } from './domain/reasons/index.js';

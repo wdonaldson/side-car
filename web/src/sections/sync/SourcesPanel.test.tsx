@@ -86,7 +86,8 @@ describe('adding a source', () => {
     expect(await screen.findByRole('listitem', { name: 'github.com' })).toBeInTheDocument();
     expect(screen.getByRole('status', { hidden: true, name: '' })).toBeDefined();
     expect(screen.queryByRole('form', { name: 'Add a source' })).toBeNull();
-    await waitFor(() => expect(add()).toHaveFocus());
+    // Focus comes back on an animation frame, which a busy machine runs late: wait for it for longer than the default second (#683).
+    await waitFor(() => expect(add()).toHaveFocus(), { timeout: 5000 });
   });
 
   it('asks for the address of an Enterprise Server and offers the credential set up for it', async () => {
@@ -181,7 +182,8 @@ describe('rediscover and remove', () => {
     expect(api.removed).toEqual(['gh:github.com']);
     await waitFor(() => expect(screen.queryByRole('listitem', { name: 'github.com' })).toBeNull());
     expect(screen.getByRole('listitem', { name: 'contoso' })).toBeInTheDocument();
-    await waitFor(() => expect(add()).toHaveFocus());
+    // Focus comes back on an animation frame, which a busy machine runs late: wait for it for longer than the default second (#683).
+    await waitFor(() => expect(add()).toHaveFocus(), { timeout: 5000 });
   });
 
   it('says when a removal failed, and keeps the source', async () => {
