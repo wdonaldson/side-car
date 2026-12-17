@@ -1,0 +1,84 @@
+// The Full queue's views as data (F02 T010, US3). Each view is a label, a group, a hint and one predicate over a PR the
+// queue holds; the count beside a view is the length of the rows that same predicate selects, so the two cannot differ
+// (AC-F02-3.1). The predicates are the spec's table "The views". Pure: nothing here reads or writes.
+
+import type { QueueItem, QueueViewId, QueueViewInfo } from '@prdash/shared';
+import { QUEUE_VIEW_IDS } from '@prdash/shared';
+
+/**
+ * What the read port knows about this reviewer's relation to a PR, beyond what a row shows. It never reaches a client;
+ * the predicates below use it. Times are UTC ms.
+ */
+export interface ReviewFacts {
+  /** I am a requested reviewer. */
+  requestedMe: boolean;
+  /** A team I am in is a requested reviewer. */
+  requestedTeam: boolean;
+  /** The newest push to the PR. */
+  lastPushAt: number;
+  /** I was asked again (a re-request, which can follow a push or my own response). */
+  reRequestedAt?: number;
+  /** My latest review, approval or comment on it. */
+  myLastResponseAt?: number;
+  /** Someone mentioned me and I have not answered. */
+  mentionsMe: boolean;
+  /** I wrote the PR. */
+  authoredByMe: boolean;
+}
+
+/** A PR the queue holds: the row and the facts the views need. */
+export type ViewRecord = QueueItem & { facts: ReviewFacts };
+
+/** A PR counts as small enough for the low-risk fast path below this many changed lines (the content check). */
+export const FAST_PATH_MAX_LINES = 300;
+
+const lines = (r: QueueItem): number => r.size.added + r.size.deleted;
+
+/**
+ * "Waiting on me" (the owner's decision 2): I, or a team I am in, am a requested reviewer (a re-request counts, after
+ * a push or after my own response) and I have not responded since the later of the last push and the last request.
+ * Mentions and unanswered replies are the separate "Replies waiting on me".
+ */
+export function waitingOnMe(f: ReviewFacts): boolean {
+  if (!f.requestedMe && !f.requestedTeam) return false;
+  const since = Math.max(f.lastPushAt, f.reRequestedAt ?? 0);
+  return f.myLastResponseAt === undefined || f.myLastResponseAt <= since;
+}
+
+export interface ViewDef extends Pick<QueueViewInfo, 'label' | 'group' | 'hint'> {
+  matches(r: ViewRecord): boolean;
+}
+
+const raisedByAuto = (r: QueueItem): boolean => r.ai.state === 'findings' && r.ai.raised;
+const unownedAgent = (r: QueueItem): boolean => r.author.kind === 'agent' && r.author.directedBy === undefined;
+
+/** The views, as the walkthrough names them, in the order the left column lists them. The wording of the hints is the product's. */
+export const VIEWS: Readonly<Record<QueueViewId, ViewDef>> = {
+  mine: { label: 'Waiting on me', group: 'My queue', hint: 'PRs where you, or a team you are in, are a requested reviewer and you have not responded since the last push, ranked.', matches: (r) => waitingOnMe(r.facts) },
+  raised: { label: 'Raised by auto-review', group: 'My queue', hint: 'PRs your auto-review rules flagged for you. Findings stay in the app until you post them.', matches: raisedByAuto },
+  convo: { label: 'Replies waiting on me', group: 'My queue', hint: 'PRs with a thread where someone is waiting on your answer, and mentions.', matches: (r) => r.repliesWaiting > 0 || r.facts.mentionsMe },
+  team: { label: 'My teams', group: 'My queue', hint: 'Review requests to any team you belong to.', matches: (r) => r.facts.requestedTeam },
+  authored: { label: 'My PRs needing action', group: 'My queue', hint: 'Your PRs with unresolved threads, failing checks or conflicts.', matches: (r) => r.facts.authoredByMe && (r.openThreads > 0 || r.checks === 'fail' || r.conflict) },
+  fast: {
+    label: 'Low-risk fast path',
+    group: 'My queue',
+    hint: 'Docs, tests and dev-dependency PRs with green checks. A path rule plus a content check; AI findings never make a PR lower risk.',
+    matches: (r) => r.risk === 'low' && r.checks === 'pass' && !r.conflict && lines(r) < FAST_PATH_MAX_LINES,
+  },
+  stale: { label: 'Past p75 wait', group: 'Attention', hint: "Waiting longer than the team's p75 pickup time.", matches: (r) => r.waitHours > r.p75Hours },
+  unowned: { label: 'Unowned agent PRs', group: 'Attention', hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', matches: unownedAgent },
+  big: { label: 'Over size budget', group: 'Attention', hint: 'More changed lines than the size budget. Ask for a split before review.', matches: (r) => lines(r) > r.size.budget },
+  ready: {
+    label: 'Ready to merge',
+    group: 'Attention',
+    hint: 'Approvals and required checks complete.',
+    matches: (r) => r.checks === 'pass' && r.approvals.have >= r.approvals.need && r.openThreads === 0 && !r.conflict,
+  },
+  gh: { label: 'GitHub', group: 'Sources', hint: 'All open PRs from your GitHub organisations.', matches: (r) => r.source === 'github' },
+  ado: { label: 'Azure DevOps', group: 'Sources', hint: 'All open PRs from your Azure DevOps projects.', matches: (r) => r.source === 'ado' },
+  agent: { label: 'Agent-authored', group: 'Sources', hint: 'PRs opened by coding agents.', matches: (r) => r.author.kind === 'agent' },
+  all: { label: 'All open', group: 'Sources', hint: 'Every open PR across both platforms.', matches: () => true },
+};
+
+/** The views a PR is in: every view whose predicate holds. */
+export const membership = (r: ViewRecord): QueueViewId[] => QUEUE_VIEW_IDS.filter((id) => VIEWS[id].matches(r));

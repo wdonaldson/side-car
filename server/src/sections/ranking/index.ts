@@ -1,8 +1,10 @@
 // Public surface of `ranking` (ADR-0006). Other sections import only from here.
 export { DEFAULT_P75_HOURS, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings } from './domain/weights.js';
 export type { RankingSettings, RankingWeights } from './domain/weights.js';
-export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, VIEW_DEFS, byRank, createQueue, matchesText, selectQueue, toItem } from './domain/queue.js';
+export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, byRank, createQueue, matchesText, selectQueue, toItem } from './domain/queue.js';
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
+export { FAST_PATH_MAX_LINES, VIEWS, membership, waitingOnMe } from './domain/views.js';
+export type { ReviewFacts, ViewDef, ViewRecord } from './domain/views.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
 export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
