@@ -31,7 +31,9 @@ async function startProxy(opts: { auth?: string } = {}): Promise<{ url: string; 
     }
     const target = new URL(req.url ?? '');
     state.seen.push(target.host);
-    const { 'proxy-authorization': _drop, 'proxy-connection': _drop2, ...headers } = req.headers;
+    const headers = { ...req.headers };
+    delete headers['proxy-authorization'];
+    delete headers['proxy-connection'];
     const up = httpRequest({ host: target.hostname, port: target.port, path: `${target.pathname}${target.search}`, method: req.method, headers }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);
