@@ -87,7 +87,7 @@ const put = (d: PullRequestDetail, fetchedAt = T0, scopeKey = REPO) => prs().ups
 
 describe('migration 6 (sync)', () => {
   it('is owned by sync, comes after the event log, and creates every table of the data model', () => {
-    expect(MIGRATIONS.at(-1)).toMatchObject({ version: 6, section: 'sync' });
+    expect(MIGRATIONS.find((m) => m.version === 6)).toMatchObject({ version: 6, section: 'sync' });
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name);
     expect(names).toEqual(expect.arrayContaining([
       'source', 'scope_node', 'pull_request', 'pr_alias', 'revision', 'changed_file', 'thread', 'comment', 'reviewer_request', 'vote',

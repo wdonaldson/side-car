@@ -110,17 +110,6 @@ const asPriya = async (method: 'POST' | 'PUT' | 'PATCH', path: string, payload: 
 };
 const adoPr = (id: number) => ado.world.allPrs().find((x) => x.pr.id === id)?.pr as MockAdo['world']['projects'][number]['repos'][number]['prs'][number];
 const identity = (key: string): string => ado.world.identities.get(key)?.id ?? '';
-/** What Azure DevOps itself leaves on a PR when a reviewer is added or votes: a system thread. The mock's own routes do not yet. */
-const leaveSystemThread = (id: number, type: 'VoteUpdate' | 'ReviewersUpdate' | 'StatusUpdate', extra: Record<string, string> = {}): void => {
-  const pr = adoPr(id);
-  const author = 'priya-raman';
-  pr.threads.push({
-    id: 900 + pr.threads.length, status: 'closed', filePath: null, line: null, iteration: null,
-    properties: { CodeReviewThreadType: type, ...extra },
-    comments: [{ id: 1, parentCommentId: 0, author, content: `${type} by ${author}`, publishedDate: iso(now), commentType: 'system' }],
-  });
-};
-
 /** Every event is about the PR that ends in this number. */
 const about = (suffix: string) => (events: readonly ChangeEvent[]): boolean => events.length > 0 && events.every((e) => e.prKey?.endsWith(suffix) === true);
 
@@ -204,7 +193,6 @@ const ADO_PLAYS: Play[] = [
     kind: 'review.requested',
     act: async () => {
       await asPriya('POST', `${BILLING}/2002/reviewers`, [{ id: identity('jun-takeda'), isRequired: false }]);
-      leaveSystemThread(2002, 'ReviewersUpdate');
     },
     pr: about('!2002'),
   },
@@ -212,15 +200,19 @@ const ADO_PLAYS: Play[] = [
     kind: 'vote.changed',
     act: async () => {
       await asPriya('PUT', `${BILLING}/2002/reviewers/${identity('priya-raman')}`, { vote: 10 });
-      leaveSystemThread(2002, 'VoteUpdate', { CodeReviewVoteResult: '10' });
     },
     pr: about('!2002'),
   },
   {
     kind: 'check.changed',
     act: async () => {
-      adoPr(2002).statuses.push({ name: 'integration', genre: 'ci', state: 'succeeded', createdDate: iso(now) });
-      leaveSystemThread(2002, 'StatusUpdate');
+      // The mock has no route to post a status; a build system posts one and Azure DevOps leaves a system thread for it.
+      const pr = adoPr(2002);
+      pr.statuses.push({ name: 'integration', genre: 'ci', state: 'succeeded', createdDate: iso(now) });
+      pr.threads.push({
+        id: 900, status: 'closed', filePath: null, line: null, iteration: null, properties: { CodeReviewThreadType: 'StatusUpdate' },
+        comments: [{ id: 1, parentCommentId: 0, author: 'priya-raman', content: 'integration succeeded', publishedDate: iso(now), commentType: 'system' }],
+      });
     },
     pr: about('!2002'),
   },
