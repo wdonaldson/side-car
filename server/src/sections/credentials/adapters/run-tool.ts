@@ -3,6 +3,7 @@
 //
 // - the program is one of a fixed set, found by name on PATH (a test can point a name at a fake);
 // - the arguments are a list, never a command line, and there is no shell;
+// - the child starts in a neutral folder (the system's temporary one), never in the app's working directory, which may be a checkout;
 // - the child gets an allowlisted environment, not the app's own, plus the few variables the caller names for this one call;
 // - it has a time limit and an output limit, and is killed with its process group when either is passed;
 // - stdout comes back as bytes, for the reader that wants a secret and no one else; stderr and every message are scrubbed of
@@ -12,6 +13,7 @@
 
 import { Secret, redactString } from '@prdash/core';
 import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
 export const TOOLS = ['gh', 'az', 'security', 'secret-tool', 'ssh-add', 'git', 'ssh'] as const;
 export type ToolName = (typeof TOOLS)[number];
@@ -62,6 +64,11 @@ export interface RunToolOptions {
   env: NodeJS.ProcessEnv;
   /** A path for a tool name, in place of finding it on PATH. For tests. */
   toolPaths?: Partial<Record<ToolName, string>>;
+  /**
+   * Where a tool starts. Not the app's own working directory, which may be a checkout: a tool that keeps state beside where it
+   * runs (`gh` does when it has no home) must not write into one. Defaults to the system's temporary folder.
+   */
+  cwd?: string;
 }
 
 const empty = (outcome: RunToolOutcome, stderr = ''): RunToolResult => ({ outcome, ok: false, code: null, stdout: Buffer.alloc(0), stderr });
@@ -104,6 +111,7 @@ export function createRunTool(options: RunToolOptions): RunTool {
 
       const child = spawn(options.toolPaths?.[request.tool] ?? request.tool, [...request.args], {
         env,
+        cwd: options.cwd ?? tmpdir(),
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
