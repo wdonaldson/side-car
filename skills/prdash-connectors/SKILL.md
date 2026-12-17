@@ -13,6 +13,7 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
   - ADO: honour `Retry-After` and `X-RateLimit-*`.
   - Each source has a budget; sync degrades to "partial" and never fails the whole app.
 - **Incremental sync.** Use `updated` cursors and `minTime`. Write change events only for real changes; deduplicate by platform ID plus the updated timestamp.
+- **GitHub search scopes** (checked live on github.com, 2026-12-17, read-only, outside CI; #308). Several `repo:` qualifiers, several `user:` qualifiers (an organisation works with `user:`), and `user:` mixed with `repo:` are ORed, in groups of four too (the connector's `SCOPES_PER_QUERY`); `@me` (`author:@me`, `involves:@me`) is ANDed with the scope group; the `updated:>=<ISO time>Z` cursor is accepted. Not checked live, so treat as the documented behaviour: `team-review-requested:`, GitHub Enterprise Server, and organisations that enforce SAML SSO.
 - **Code ownership.**
   - GitHub CODEOWNERS: the last matching rule wins, and team membership comes from the API.
   - ADO: required-reviewer policies matched by path filter, with group membership resolved.
