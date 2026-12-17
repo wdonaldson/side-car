@@ -130,6 +130,14 @@ describe('the rules, on a fixture project @AC-F00-5.1', () => {
     ]);
   });
 
+  it('fails server code importing the web, even through a section that lists a web section (ADR-0023)', async () => {
+    const found = await violations({
+      'server/src/sections/low/index.ts': "import { b } from '../../../../web/src/ui/index.js';\nexport const x = b;\n",
+      'web/src/ui/index.ts': 'export const b = 1;\n',
+    });
+    expect(found).toContain('server-never-imports-web: server/src/sections/low/index.ts -> web/src/ui/index.ts');
+  });
+
   it('fails any file but core importing pino @TM-DEP-PINO', async () => {
     const found = await violations({
       'packages/core/node_modules/pino/index.js': 'module.exports = {};\n',

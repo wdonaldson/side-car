@@ -63,6 +63,8 @@ const ARCHITECTURE_DOC = 'docs/architecture.md';
 const MANIFEST = 'sections.json';
 
 const isWeb = (s: Section): boolean => s.tier === 'web';
+/** Web sections a section's own web folder may import (ADR-0023): the interface primitives. A section may list one only if it has a web folder; `server/` never imports `web/` (gen-depcruise). */
+const WEB_LIBRARIES: ReadonlySet<string> = new Set(['ui']);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Sections table in docs/architecture.md
@@ -209,7 +211,7 @@ export function checkGraph(manifest: Manifest): string[] {
         problems.push(`nothing may depend on "service"; section "${s.id}" does (service composes every section). Fix: remove "service" from the dependsOn of "${s.id}".`);
       } else if (isWeb(s) && !isWeb(target)) {
         problems.push(`web section "${s.id}" depends on "${dep}", but web sections see only shared and other web sections (ADR-0007 rule 5). Fix: remove it, or move the shared part into shared.`);
-      } else if (!isWeb(s) && isWeb(target)) {
+      } else if (!isWeb(s) && isWeb(target) && !(WEB_LIBRARIES.has(target.id) && s.paths.some((p) => p.startsWith('web/')))) {
         problems.push(`section "${s.id}" depends on web section "${dep}"; server sections cannot import web code. Fix: remove it, or move the shared part into shared.`);
       } else if (typeof s.tier === 'number' && typeof target.tier === 'number' && target.tier > s.tier) {
         problems.push(

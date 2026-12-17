@@ -26,3 +26,14 @@
 .card-list-status {
   padding: var(--space-3);
 }
+
+.card-list__row {
+  position: relative;
+  min-width: 0;
+}
+
+.card-list__aside {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}

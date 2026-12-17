@@ -1,7 +1,7 @@
 import { backTo as backLabel } from '@prdash/shared';
 import type { ReactNode, Ref } from 'react';
-import { Button } from '../Button.js';
-import { OpenInPlatform, type OpenInPlatformProps } from '../OpenInPlatform.js';
+import { Button } from '../../ui/index.js';
+import { OpenInPlatform, type OpenInPlatformProps } from '../../ui/index.js';
 
 export interface ScreenHeaderProps {
   title: string;

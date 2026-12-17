@@ -11,7 +11,7 @@ import {
   type SourceConnector,
 } from '@prdash/contracts';
 import { createRegistry, type Registry } from '@prdash/core';
-import { registerActivitySettings } from './sections/activity/index.js';
+import { registerActivitySettings, registerHistorySettings } from './sections/activity/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
 import { registerRankingSettings } from './sections/ranking/index.js';
@@ -36,6 +36,7 @@ export async function createRegistrations(env: Env) {
   registerTimeSettings(settingKeys, detectEnvironment());
   registerAgentRunnerSettings(settingKeys);
   registerActivitySettings(settingKeys);
+  registerHistorySettings(settingKeys);
   registerServiceSettings(settingKeys);
   registerSyncSettings(settingKeys);
   registerRankingSettings(settingKeys);

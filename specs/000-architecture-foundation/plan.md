@@ -71,7 +71,7 @@ Decisions are in [research.md](research.md) and ADRs [0007](../../docs/adr/0007-
 | X. Proven by section | Pass, wording needed | 21 sections in `sections.json`; per-section Vitest and e2e projects; affected-section gate. Two backend-only sections (`connectors`, `workspace`) have integration suites, not Playwright. ACs with nothing to drive in a browser declare a `unit` or `check` proof. Constitution X reads as "e2e for every AC": owner decision 3. |
 | XI. Transparent by default | Pass | pino, `prdash:<section>:<component>`, correlation ids in AsyncLocalStorage, redaction in the logger. `activity` section records syncs, runs (rule, model, duration, cost) and posts with the click ([ADR-0017](../../docs/adr/0017-logging-correlation-and-activity.md)). |
 | Constraints: standalone, local-first | Pass | One SQLite file, loopback service, user's own credentials. Hosted is named seams only; no `tenant_id`, no hosted flag ([ADR-0019](../../docs/adr/0019-hosted-seam.md)). |
-| Constraints: Node + PM2 | Pass | Node 22, PM2 runs `prdash-service` and `prdash-worker`; `prdash run` works in the foreground without PM2. No section imports `pm2`. |
+| Constraints: Node + PM2 | Pass | Node 22, PM2 runs `prdash-service` and `prdash-worker`; `npm start` and `prdash run` with no PR work in the foreground without PM2. No section imports `pm2`. |
 
 ## Project Structure
 
@@ -201,7 +201,7 @@ browser ──HTTP/WS (loopback, token, Host/Origin)──► prdash-service ─
 - **SQLite is the bus.** The service enqueues jobs (`Sync now`, manual and bulk runs); the worker leases them and appends to `change_event`; the service tails `change_event.seq` every 250 ms and pushes `invalidate{keys, seq}` over the WebSocket. No PM2 IPC, so `dev.ts` behaves the same in one process.
 - **Jobs** are rows with a dedupe key, `not_before`, priority, lease and attempts. Handlers are idempotent; payloads are ids, with a `payload_version`.
 - **Writes** are short per-PR transactions; no transaction spans an `await`.
-- **Foreground mode.** `prdash run` starts both roots in one process with no PM2; background work then lasts only as long as that terminal.
+- **Foreground mode.** `npm start`, or `prdash run` with no PR, starts both roots in one process with no PM2 (`bin/foreground.ts`); background work then lasts only as long as that terminal.
 
 [ADR-0008](../../docs/adr/0008-process-model-and-job-queue.md).
 
