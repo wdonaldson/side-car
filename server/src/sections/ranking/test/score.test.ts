@@ -213,6 +213,16 @@ describe('what is unknown (F02 plan D5a)', () => {
     expect(score(base({ repliesWaiting: 2, newCommits: 1 }), W).factors.map((f) => f.signal)).toEqual(['repliesWaiting', 'checks', 'newCommits']);
   });
 
+  it('@AC-F02-2.1 a size that is not known (no line counts on the platform) is never over the budget: no points, and the row says so', () => {
+    const noCounts = base({ size: { added: 'unknown', deleted: 'unknown', budget: 1 } });
+    expect(pointsOf(noCounts, W, 'sizePenalty')).toBeUndefined();
+    const row = score(noCounts, W).factors.find((f) => f.signal === 'unknown');
+    expect(row?.label).toContain('size (this platform gives no line counts)');
+    expect(row?.points).toBe(0);
+    // The same budget with counts that are known and over it does cost points.
+    expect(pointsOf(base({ size: { added: 5, deleted: 5, budget: 1 } }), W, 'sizePenalty')).toBe(-W.sizePenalty);
+  });
+
   it('an agent with no known owner is not unowned; one with none is', () => {
     expect(pointsOf(base({ author: { kind: 'agent', agent: 'bot', ownerUnknown: true } }), W, 'unownedAgent')).toBeUndefined();
     expect(pointsOf(base({ author: { kind: 'agent', agent: 'bot' } }), W, 'unownedAgent')).toBe(W.unownedAgent);

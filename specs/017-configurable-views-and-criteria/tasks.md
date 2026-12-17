@@ -172,6 +172,7 @@ Phase 9  T035 -> T036 ; T037 ; T038                (after the stories)
 - [ ] T041 Log stopped content checks under `prdash:facts:manifest-blobs` per Constitution XI (partial, LOW): a budget stop, a rate limit or a failed read leaves the `content.*` facts `unknown` with no log line saying why. Log the reason and counts, never a path's content or PR text, with a test that a token-shaped value does not reach the log. A plain repo issue, off the board. (#598)
 - [x] T042 `file.kind` calls source code docs or tests (bug, found by the agent review trial #583): in `server/src/sections/facts/domain/file-kind.ts`, `DOC_NAMES` accepts any extension, so `security.ts`, `history.go` and `changes.py` are `docs`, and the unanchored `TEST_NAME` patterns make `Latest.cs`, `Contest.java` and `Interest.cs` `test`, so a "docs and tests only" rule could pass a PR that changes code. Limit doc names to no extension or a text one, match the `*Tests.cs` and `*Spec.rb` conventions on the name as written, and add the negative cases to `server/src/sections/facts/test/file-kind.test.ts`. AC-F17-2.1 (#603)
 - [x] T043 The auto-review floor lets an unknown backfill state start a run (bug, found by the agent review trial #583): in `server/src/sections/criteria/domain/floors.ts` the check `!is(s, 'event.backfill', true)` passes when the fact is missing or unknown; make unknown refuse, with a test. `floorTier` returns its first argument whatever the AI says and its test proves nothing: say in the code that it is a placeholder until a tier is composed. AC-F17-4.1 (#604)
+- [x] T044 Make the hostile-input timing test independent of machine load (bug, #655): `server/src/sections/facts/test/hostile.test.ts` takes the best of up to three runs, and a run past ten times the limit still fails at once. (#655)
 
 ## Paused (2026-12-17)
 
@@ -192,3 +193,4 @@ F17 is paused after the engine and the content check so the queue can run on rea
 | #598 | T041 | #153 |
 | #603 | T042 | #473 |
 | #604 | T043 | #466 |
+| #655 | T044 | #153 |

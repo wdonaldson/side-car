@@ -187,7 +187,8 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     registerStorageRepositories(unitOfWork, { now, ulid, localDay });
     const sourceStore = createSqliteSourceStore({ db });
     const identityStore = createSqliteSourceIdentityStore({ db });
-    const credentialSource = createSourceCredentials(composeCredentials({ now, ...(wiring.env === undefined ? {} : { env: wiring.env }) }, { db, ulid, principal, dataDir, logs }));
+    const credentialsService = composeCredentials({ now, ...(wiring.env === undefined ? {} : { env: wiring.env }) }, { db, ulid, principal, dataDir, logs });
+    const credentialSource = createSourceCredentials(credentialsService);
     const syncCycle = createCycle({
       stores: { sources: sourceStore, identities: identityStore, state: createSqliteSyncStateStore({ db }) },
       unitOfWork: unitOfWork.unitOfWork(),
@@ -198,7 +199,7 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       reservePercent: async () => (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value,
       fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value,
       now, ulid, activity: record, log: logs.log('prdash:sync:cycle'),
-      identity: createIdentityCapture({ stores: { identities: identityStore }, now, log: logs.log('prdash:sync:identity') }),
+      identity: createIdentityCapture({ stores: { identities: identityStore }, credentials: credentialsService, now, log: logs.log('prdash:sync:identity') }),
     });
     const pollJob = createPollHandler({
       cycle: syncCycle,

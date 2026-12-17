@@ -14,6 +14,8 @@ const account = (id: string, login: string, name: string | null, kind: string): 
 
 /** Marks a vote with no revision in its key: the column is part of the primary key, so it cannot be null. */
 const NO_REVISION = '';
+/** A changed file's line count the platform did not give. The columns are NOT NULL, and a real count is never negative, so -1 stands for unknown on the way in and out. */
+const UNKNOWN_LINES = -1;
 
 /**
  * The platform cache over `pull_request` and its children, plus `pr_alias` (owner: sync). A PR is written whole: the row is
@@ -112,7 +114,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
     });
     for (const t of CHILDREN) clear[t].run(d.prKey);
     d.revisions.forEach((r, i) => addRevision.run(d.prKey, r.revisionId, i, r.kind, r.sha, r.pushedAt, bit(r.forcePush)));
-    d.files.forEach((f, i) => addFile.run(d.prKey, f.revisionId, f.path, i, f.status, f.additions, f.deletions, f.oldPath ?? null));
+    d.files.forEach((f, i) => addFile.run(d.prKey, f.revisionId, f.path, i, f.status, f.additions ?? UNKNOWN_LINES, f.deletions ?? UNKNOWN_LINES, f.oldPath ?? null));
     d.threads.forEach((t, i) => {
       const by = t.resolvedBy;
       addThread.run(
@@ -187,7 +189,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
       })),
       files: rows('changed_file').map((x): ChangedPath => ({
         path: str(x.path), ...(x.old_path === null ? {} : { oldPath: str(x.old_path) }), status: x.status as ChangedPath['status'],
-        additions: num(x.additions), deletions: num(x.deletions), revisionId: str(x.revision_id),
+        ...(num(x.additions) === UNKNOWN_LINES ? {} : { additions: num(x.additions) }), ...(num(x.deletions) === UNKNOWN_LINES ? {} : { deletions: num(x.deletions) }), revisionId: str(x.revision_id),
       })),
       workItems: rows('work_item_link').map((x): WorkItemLink => ({
         ref: str(x.ref), title: str(x.title), state: str(x.state), ...(x.type === null ? {} : { type: str(x.type) }),

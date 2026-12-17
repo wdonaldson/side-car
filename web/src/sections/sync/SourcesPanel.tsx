@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, type ApiClient, type CredentialView, type ScopeNodeView, type SourceView } from '@prdash/shared';
-import { scopeRefFor, type Changes } from '../credentials/index.js';
+import { scopeRefFor, showCredential, warningsFor, type Changes, type CredentialWarning } from '../credentials/index.js';
 import { EDITION_NAME, NODE_ACCESS_TEXT, OFFERED, PLATFORM_NAME, SOURCE_ACCESS_TEXT, ago, describeTree, type Tone } from './labels.js';
 import './sources.css';
 
@@ -101,7 +101,7 @@ function Tree({ nodes, busyKey, onToggle }: { nodes: readonly ScopeNodeView[]; b
   );
 }
 
-function SourceCard({ source, now, onRediscover, onRemove, onExclude }: { source: SourceView; now: number; onExclude: (s: SourceView, n: ScopeNodeView) => Promise<string | undefined>; onRediscover: (s: SourceView) => Promise<string | undefined>; onRemove: (s: SourceView) => Promise<string | undefined> }) {
+function SourceCard({ source, now, warnings, onRediscover, onRemove, onExclude }: { source: SourceView; now: number; warnings: readonly CredentialWarning[]; onExclude: (s: SourceView, n: ScopeNodeView) => Promise<string | undefined>; onRediscover: (s: SourceView) => Promise<string | undefined>; onRemove: (s: SourceView) => Promise<string | undefined> }) {
   const [busy, setBusy] = useState<'rediscover' | 'remove' | undefined>();
   const [toggling, setToggling] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
@@ -129,6 +129,18 @@ function SourceCard({ source, now, onRediscover, onRemove, onExclude }: { source
         {access === undefined ? null : <Tag tone="warning">{access.label}</Tag>}
       </div>
       {access === undefined ? null : <p className="sync-hint">{access.hint}</p>}
+      {warnings.length === 0 ? null : (
+        <ul className="sync-warnings" aria-label={`Credential warnings for ${source.displayName}`}>
+          {warnings.map((w) => (
+            <li key={w.text} className="sync-warning" data-tone={w.tone}>
+              {w.text}{' '}
+              <button type="button" className="sync-link" onClick={() => showCredential(w.credentialId)}>
+                Show it in Credentials
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="sync-meta">
         {source.identity === undefined ? 'Signed in: unknown' : `Signed in as ${source.identity.login}${source.identity.kind === 'person' ? '' : ` (${source.identity.kind} account)`}`}
         {source.lastDiscoveredAt === undefined ? ' · Not discovered yet' : ` · Discovered ${ago(source.lastDiscoveredAt, now)}`}
@@ -308,6 +320,7 @@ export function SourcesPanel({ api, now = Date.now, changes }: SourcesPanelProps
   const me = useRef({}).current;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [adding, setAdding] = useState(false);
+  const [credentials, setCredentials] = useState<CredentialView[]>([]);
   const [status, setStatus] = useState('');
   const headingId = useId();
   const addButton = useRef<HTMLButtonElement>(null);
@@ -320,6 +333,19 @@ export function SourcesPanel({ api, now = Date.now, changes }: SourcesPanelProps
     );
   }, [api]);
   useEffect(read, [read]);
+
+  // The credentials kept for these sources, for the warnings on each card (a file others can read, a token near its end). A failed read
+  // leaves the cards without warnings; it never hides the sources. A credential added, removed or tested above reads again.
+  useEffect(() => {
+    let current = true;
+    const readCredentials = () => void api.credentials().then((r) => current && setCredentials(r.credentials), () => undefined);
+    readCredentials();
+    const stop = changes?.subscribe(readCredentials, me);
+    return () => {
+      current = false;
+      stop?.();
+    };
+  }, [api, changes, me]);
 
   const replace = (next: SourceView) => setLoad((l) => (l.state === 'ready' ? { state: 'ready', sources: l.sources.some((s) => s.id === next.id) ? l.sources.map((s) => (s.id === next.id ? next : s)) : [...l.sources, next] } : l));
 
@@ -405,7 +431,7 @@ export function SourcesPanel({ api, now = Date.now, changes }: SourcesPanelProps
       ) : (
         <ul className="sync-sources" aria-label="Connected sources">
           {load.sources.map((s) => (
-            <SourceCard key={s.id} source={s} now={now()} onRediscover={rediscover} onRemove={remove} onExclude={exclude} />
+            <SourceCard key={s.id} source={s} now={now()} warnings={warningsFor(credentials, s.id, now())} onRediscover={rediscover} onRemove={remove} onExclude={exclude} />
           ))}
         </ul>
       )}

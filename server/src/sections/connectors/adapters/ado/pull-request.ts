@@ -286,13 +286,11 @@ async function readChanges(client: AdoClient, ref: PrRef, iteration: number, wha
     for (const c of body.changeEntries) {
       const path = c.item?.path;
       if (path === undefined || path === '') continue;
-      // No line counts exist anywhere in this API: a file is a file, and size facts for this platform are file counts.
+      // This API gives no line counts: they are left out, which means unknown (never 0), and the PR's size is its file count.
       out.push({
         path: path.replace(/^\//, ''),
         ...(c.originalPath === undefined || c.originalPath === '' ? {} : { oldPath: c.originalPath.replace(/^\//, '') }),
         status: fileStatus(c.changeType),
-        additions: 0,
-        deletions: 0,
         revisionId: String(iteration),
       });
     }

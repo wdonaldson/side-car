@@ -396,7 +396,9 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const id = idOfDescriptor(params['descriptor'] ?? '');
     const g = cur.world.projects.flatMap((p) => [...p.teams, ...p.groups]).find((x) => x.id === id);
     if (!g) return notFound(reply, `The group "${params['descriptor']}"`);
-    return list(g.members.map((m) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: identityRef(ctxOf(req), m)['descriptor'] })));
+    const people = g.members.map((m) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: identityRef(ctxOf(req), m)['descriptor'] }));
+    const nested = g.memberGroupIds.map((n) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: groupDescriptor(n) }));
+    return list([...people, ...nested]);
   }, { preview: true, orgOnly: true });
 
   // --- projects and teams

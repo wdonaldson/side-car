@@ -24,7 +24,7 @@ export interface ScoreInputs {
   /** Threads waiting on the user. */
   repliesWaiting: number | 'unknown';
   checks: 'pass' | 'fail' | 'running' | 'none';
-  size: { added: number; deleted: number; budget: number };
+  size: { added: number | 'unknown'; deleted: number | 'unknown'; budget: number };
   author: QueueAuthor;
   ai: QueueAi;
   /** Commits pushed since the user last reviewed. */
@@ -57,7 +57,8 @@ const SEVERITY = { high: 1, medium: 0.6, low: 0.3 } as const;
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const hours = (h: number): string => `${Math.round(h)}h`;
-const lines = (s: ScoreInputs['size']): number => s.added + s.deleted;
+/** Changed lines, or `undefined` when the platform gave no counts: a size that is not known is never over a budget. */
+const lines = (s: ScoreInputs['size']): number | undefined => (s.added === 'unknown' || s.deleted === 'unknown' ? undefined : s.added + s.deleted);
 
 const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
   age: (i, w) => {
@@ -70,7 +71,10 @@ const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
   repliesWaiting: (i, w) => (typeof i.repliesWaiting === 'number' && i.repliesWaiting > 0 ? { label: `${plural(i.repliesWaiting, 'reply', 'replies')} waiting on you`, points: w * Math.min(i.repliesWaiting, REPLIES_CAP) } : undefined),
   checks: (i, w) =>
     i.checks === 'none' ? undefined : i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
-  sizePenalty: (i, w) => (lines(i.size) > i.size.budget ? { label: `Over the size budget (${lines(i.size).toLocaleString('en-US')} lines)`, points: -w } : undefined),
+  sizePenalty: (i, w) => {
+    const n = lines(i.size);
+    return n !== undefined && n > i.size.budget ? { label: `Over the size budget (${n.toLocaleString('en-US')} lines)`, points: -w } : undefined;
+  },
   unownedAgent: (i, w) => (i.author.kind === 'agent' && i.author.ownerUnknown !== true && i.author.directedBy === undefined ? { label: 'Unowned agent PR: assign or close', points: w } : undefined),
   ai: (i, w) => {
     if (i.ai.state !== 'findings') return undefined;
@@ -89,6 +93,7 @@ export function unknownInputs(i: ScoreInputs): string[] {
   if (i.repliesWaiting === 'unknown') out.push('replies waiting on you');
   if (i.newCommits === 'unknown') out.push('commits since you reviewed');
   if (i.checks === 'none') out.push('checks (none reported)');
+  if (lines(i.size) === undefined) out.push('size (this platform gives no line counts)');
   if (i.author.kind === 'agent' && i.author.ownerUnknown === true) out.push('who directs the agent');
   return out;
 }
