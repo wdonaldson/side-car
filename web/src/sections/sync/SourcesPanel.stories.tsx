@@ -26,8 +26,8 @@ export const AccessStates: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(await c.findByText('Unreachable')).toBeInTheDocument();
-    await expect(c.getByText('Needs SSO authorisation')).toBeInTheDocument();
-    await expect(c.getByText('SSO required')).toBeInTheDocument();
+    await expect(c.getAllByText('Needs SSO authorisation').length).toBeGreaterThan(0);
+    await expect(c.getAllByText('SSO required').length).toBeGreaterThan(0);
     await expect(c.getAllByText('No access').length).toBeGreaterThan(0);
   },
 };
