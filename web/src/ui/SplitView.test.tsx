@@ -129,7 +129,7 @@ describe('SplitView keyboard', () => {
     expect(leftWidth()).toBe('700px');
   });
 
-  it('Home resets both widths and forgets them', async () => {
+  it('Home resets the width of the divider used and forgets it', async () => {
     const { store } = view('wide');
     const sep = screen.getByRole('separator', { name: 'Resize Views' });
     sep.focus();
@@ -141,14 +141,35 @@ describe('SplitView keyboard', () => {
     expect(saved(store)).toBeNull();
   });
 
-  it('double-click resets', async () => {
+  it('Home on one divider keeps the other pane\'s saved width (#608)', async () => {
     const { store } = view('wide');
-    const sep = screen.getByRole('separator', { name: 'Resize Views' });
-    sep.focus();
+    screen.getByRole('separator', { name: 'Resize Views' }).focus();
     await userEvent.keyboard('{ArrowRight}');
-    await userEvent.dblClick(sep);
+    screen.getByRole('separator', { name: 'Resize Actions' }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(leftWidth()).toBe('216px');
+    expect(rightWidth()).toBe('336px');
+    await userEvent.keyboard('{Home}');
+    expect(rightWidth()).toBe('');
+    expect(leftWidth()).toBe('216px');
+    expect(saved(store)).toEqual({ left: 216 });
+    screen.getByRole('separator', { name: 'Resize Views' }).focus();
+    await userEvent.keyboard('{Home}');
     expect(leftWidth()).toBe('');
     expect(saved(store)).toBeNull();
+  });
+
+  it('double-click resets only that divider', async () => {
+    const { store } = view('wide');
+    const left = screen.getByRole('separator', { name: 'Resize Views' });
+    left.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    screen.getByRole('separator', { name: 'Resize Actions' }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.dblClick(left);
+    expect(leftWidth()).toBe('');
+    expect(rightWidth()).toBe('336px');
+    expect(saved(store)).toEqual({ right: 336 });
   });
 
   it('exposes its value to assistive technology', () => {

@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/credentials/adapters/git-access.ts",
+   "line": 70,
+   "severity": "medium",
+   "title": "Builders still let git and ssh read the user's config files",
+   "why": "The file header and plan D7 say none of the builders reads the user's git or ssh config. But no builder sets GIT_CONFIG_GLOBAL or GIT_CONFIG_NOSYSTEM, even though run-tool explicitly allows both, and the ssh commands do not pass `-F /dev/null`. So the user's ~/.gitconfig and /etc/gitconfig still apply: `url.*.insteadOf` can redirect the remote, and `http.extraHeader` can add its own Authorization header. The user's ~/.ssh/config also applies: IdentityFile, ProxyCommand and Include can change which key or host is used, or run a command. For api-token, only `credential.helper` is reset, which covers just one of these settings. The probe can therefore succeed or fail because of user config rather than the chosen credential.",
+   "evidence": "plan.md:105 says the builders are \"never touching the user's own git config\"; git-access.ts:43 says \"None of them reads the user's git or ssh configuration files\"; run-tool.ts:28 allows GIT_CONFIG_NOSYSTEM and GIT_CONFIG_GLOBAL, but sshKeyAccess, sshAgentAccess and apiTokenAccess never set them, and the GIT_SSH_COMMAND strings have no `-F`."
+  },
+  {
+   "file": "server/src/sections/credentials/adapters/git-access.ts",
+   "line": 138,
+   "severity": "low",
+   "title": "keyNeedsPassphrase throws on a truncated OpenSSH key instead of returning false",
+   "why": "Only the read is inside try/catch. If the base64 body decodes to the 15-byte magic but has fewer than 4 bytes after it, `raw.readUInt32BE` throws ERR_OUT_OF_RANGE and the promise rejects. The doc comment promises that a file that is not a key gives \"no\" so the probe can report it in its own words. Instead the probe receives an unhandled error.",
+   "evidence": "Lines 136-139: `Buffer.from(body...slice(0,96),'base64')`, a magic check, then `raw.readUInt32BE(SSH_MAGIC.length)` with no length check and no try/catch. Line 117 says \"A file that is not a key, or cannot be read, is 'no'\"."
+  },
+  {
+   "file": "server/src/sections/credentials/adapters/askpass/askpass.ts",
+   "line": 29,
+   "severity": "low",
+   "title": "Askpass install never sets permissions on a file or folder that already exists",
+   "why": "`writeFile`'s mode and `mkdir`'s mode only take effect when they create the file or folder. If askpass.sh already exists with the right content but is group- or world-writable, or not executable, it is left unchanged. A writable file can later be swapped for a script that leaks PRDASH_ASKPASS_VALUE, and a non-executable file makes every api-token git call fail. If the content differs, the file is overwritten but its old mode stays. So the \"owner-only\" promise is not enforced. The test passes only because it writes the tampered file with mode 0o700.",
+   "evidence": "installAskpass compares only the content (`current !== ASKPASS_SCRIPT`) and has no chmod. The test at git-access.test.ts:247 writes the tampered file with `{ mode: 0o700 }`, so a wrong mode is never tested."
+  }
+ ],
+ "summary": "The new git access builders say they keep the user's git and ssh config out, but they don't, and the passphrase check and the askpass install each have smaller robustness and permission gaps."
+}

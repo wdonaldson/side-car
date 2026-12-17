@@ -31,6 +31,12 @@ afterEach(async () => {
   while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
 });
 
+/**
+ * What the app's own environment is in these tests: no program of the machine can be found on PATH and the home is the test's
+ * folder, so no test can reach a real `gh`, `az` or keychain, or leave anything of theirs behind.
+ */
+const hermetic = (dir: string): NodeJS.ProcessEnv => ({ PATH: join(dir, 'no-tools'), HOME: dir });
+
 async function rig() {
   const dir = mkdtempSync(join(tmpdir(), 'prdash-cred-mount-'));
   dirs.push(dir);
@@ -53,12 +59,12 @@ async function rig() {
     dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs,
     schedule: () => () => undefined, processes: { alive: (pid) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined },
     // No `credentials` here: the worker builds the real ones from its database.
-    compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, now: () => clock.now }),
+    compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: hermetic(dir), now: () => clock.now }),
   });
   closers.push(() => worker.stop({ graceMs: 0 }));
   const service = await startService({
     dataDir: dir, token: LAUNCH, port: 0, webRoot: '/nonexistent-web-root', now: () => clock.now, appVersion: '0.0.1', logs,
-    compose: serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => clock.now }),
+    compose: serviceCompose({ settingKeys, connectors, env: hermetic(dir), home: dir, now: () => clock.now }),
   });
   closers.push(() => service.stop());
   const base = new URL(service.url).origin;
@@ -128,5 +134,36 @@ describe('a credential set up in the running service reaches the worker\'s sync'
     await r.api.syncNow({ sourceId: r.sourceId });
     await r.settle();
     expect((await r.api.syncStatus()).sources[0]).toMatchObject({ state: 'failed', reason: 'The credential "Contoso token file" is unavailable: the file is missing.' });
+  });
+});
+
+describe('a credential that cannot be read, when a source is added or read again (#605)', () => {
+  const GONE = { error: 'credential-unavailable', detail: 'The credential "Contoso token file" is unavailable: the file is missing.' };
+
+  it('add says which credential cannot be read, answers 422 and adds nothing', async () => {
+    const r = await rig();
+    await r.post('/credentials', { name: 'Contoso token file', scopeRef: r.sourceId, purpose: 'api', kind: 'file', locator: r.tokenFile });
+    rmSync(r.tokenFile);
+    const added = await r.post('/sources', { platform: 'github', edition: 'ghes', url: r.url });
+    expect(added.status).toBe(422);
+    expect(JSON.parse(added.text)).toMatchObject(GONE);
+    expect(added.text).not.toContain(r.dir);
+    expect(JSON.parse((await r.get('/sources')).text)).toEqual({ sources: [] });
+    expect(r.mock.requestLog.list()).toEqual([]);
+  });
+
+  it('rediscover says the same, keeps what was stored, and does not change the source\'s access', async () => {
+    const r = await rig();
+    await r.post('/credentials', { name: 'Contoso token file', scopeRef: r.sourceId, purpose: 'api', kind: 'file', locator: r.tokenFile });
+    const added = JSON.parse((await r.post('/sources', { platform: 'github', edition: 'ghes', url: r.url })).text) as { nodes: unknown[]; access: string };
+    expect(added.nodes.length).toBeGreaterThan(0);
+    rmSync(r.tokenFile);
+    const again = await r.post('/sources/rediscover', { id: r.sourceId });
+    expect(again.status).toBe(422);
+    expect(JSON.parse(again.text)).toMatchObject(GONE);
+    expect(again.text).not.toContain(r.dir);
+    const kept = (JSON.parse((await r.get('/sources')).text) as { sources: { nodes: unknown[]; access: string }[] }).sources[0];
+    expect(kept?.nodes).toHaveLength(added.nodes.length);
+    expect(kept?.access).toBe(added.access);
   });
 });

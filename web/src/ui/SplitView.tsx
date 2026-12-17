@@ -145,12 +145,17 @@ export function SplitView(props: SplitViewProps) {
     commit(storedRef.current, true);
   };
 
-  const reset = () => commit({}, true);
+  // Resets the one divider used and keeps the other pane's saved width (#608).
+  const reset = (divider: Divider) => {
+    const other = divider === 'left' ? 'right' : 'left';
+    const kept = storedRef.current[other];
+    commit(kept === undefined ? {} : { [other]: kept }, true);
+  };
 
   const onKeyDown = (divider: Divider) => (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Home') {
       e.preventDefault();
-      reset();
+      reset(divider);
       return;
     }
     const growth = keyGrowth(e.key, divider, direction(), e.shiftKey);
@@ -213,14 +218,14 @@ export function SplitView(props: SplitViewProps) {
           aria-valuemin={min}
           aria-valuemax={max}
           tabIndex={0}
-          title="Drag to resize. Double-click or Home to reset."
+          title="Drag to resize. Double-click or Home to reset this pane."
           data-divider={which}
           data-active={dragging === which ? '' : undefined}
           onPointerDown={onPointerDown(which)}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          onDoubleClick={reset}
+          onDoubleClick={() => reset(which)}
           onKeyDown={onKeyDown(which)}
         />
       </div>

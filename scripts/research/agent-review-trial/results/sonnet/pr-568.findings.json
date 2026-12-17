@@ -1,0 +1,45 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/facts/domain/file-kind.ts",
+   "line": 102,
+   "severity": "medium",
+   "title": "DOC_NAMES accepts any extension, so source files with doc-like stems become `docs`",
+   "why": "The regex ends in `(\\.[a-z0-9]+)?$`. Files such as `src/history.ts`, `lib/security.go`, `changes.py`, `notice.js` and `authors.rb` are therefore classified `docs`. The file's own header says a rule like \"only docs and tests\" must never be satisfied by a file that changes behaviour. An `allFiles file.kind in [docs,test]` criterion can now pass for a PR that edits real code. Nothing later in the chain catches these files, because the docs check is the last one before the `source` default.",
+   "evidence": "Line 102: `const DOC_NAMES = /^(readme|license|...|changes|history|...|security|maintainers)(\\.[a-z0-9]+)?$/;`. Line 150 returns 'docs' on `DOC_NAMES.test(name)` with no extension check. No test row covers such a name."
+  },
+  {
+   "file": "server/src/sections/facts/domain/file-kind.ts",
+   "line": 98,
+   "severity": "medium",
+   "title": "TEST_NAME patterns are unanchored and match ordinary source names",
+   "why": "`/tests?\\.(cs|java|kt|scala|swift|vb|fs)$/` has no boundary before `test`. `Latest.cs`, `Contest.java`, `Attest.kt` and `Greatest.swift` all match and are classified `test`. `/spec\\.(rb|scala|swift)$/` likewise matches `inspec.rb`. Real source files then count as harmless tests in `allFiles` / `noFile` criteria.",
+   "evidence": "Line 98 patterns `/tests?\\.(cs|java|kt|scala|swift|vb|fs)$/` and `/spec\\.(rb|scala|swift)$/`. Line 149 applies them to the bare file name. The tests only cover `OrdersTests.cs` and `OrderServiceTest.java`, so no negative case exists."
+  },
+  {
+   "file": "server/src/sections/facts/app/file-provider.ts",
+   "line": 45,
+   "severity": "low",
+   "title": "Fallback to all files shows superseded revisions' files as the current change",
+   "why": "When the latest revision has no files, `current.length > 0 ? current : files` falls back to every file from every revision. The comment says the fallback is for \"files carry no revision we know\", but it also fires when the latest revision legitimately has none. In that case earlier iterations' files are reported as the change under review, which is the history the filter was meant to exclude. Criteria such as `noFile` / `allFiles` can then give a wrong answer instead of `unknown`.",
+   "evidence": "Lines 43-45: the filter on `f.revisionId === latest`, then the fallback to `files`. No test covers a latest revision without files."
+  },
+  {
+   "file": "server/src/sections/facts/domain/file-kind.ts",
+   "line": 113,
+   "severity": "low",
+   "title": "Any file under `.azuredevops` and similar directories is `ci-config`, including PR templates",
+   "why": "The rule marks every file under `.azuredevops`, `.gitlab`, `.circleci` and the other listed directories as `ci-config`. A markdown PR template or an issue template is not CI configuration. The test pins this as intended behaviour. It over-flags harmless files and can make `noFile ci-config` criteria fail. It also makes ADO template files look risky.",
+   "evidence": "Line 113 matches on the first path segment only. Test row `['/.azuredevops/pull_request_template.md', 'ci-config']` in file-kind.test.ts."
+  },
+  {
+   "file": "server/src/sections/facts/test/file-provider.test.ts",
+   "line": 369,
+   "severity": "low",
+   "title": "Test title claims a path-glob check, but the first assertion is a kind check",
+   "why": "The test is named \"finds a CI config change on an Azure DevOps PR with the path glob\". It evaluates two criteria. One is `file.kind` eq `ci-config` and the other is a `**/*.csproj` glob. The glob criterion is true for any PR holding a csproj, so it does not exercise the CI-config path. The ADO fixture setup also uses the odd expression `'/azure-pipelines.yml'.slice(1)`.",
+   "evidence": "Lines 369-378, plus line 319 in the fixture setup."
+  }
+ ],
+ "summary": "The change is mostly sound, but the `file.kind` rules misclassify some source files as `docs` or `test` (unanchored test regexes, doc names with any extension). That weakens the safety ordering the module is built to guarantee."
+}

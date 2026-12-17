@@ -1,0 +1,1 @@
+Review the change described in the context folder {ctx}. Read title.txt, log.txt and files.txt first, then diff.patch, then read whatever else in the repository you need to judge it. Report defects as the JSON object described in your instructions.

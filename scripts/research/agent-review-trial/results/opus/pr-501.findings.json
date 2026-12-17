@@ -1,0 +1,21 @@
+{
+ "findings": [
+  {
+   "file": "web/src/sections/ranking/QueueScreen.tsx",
+   "line": 82,
+   "severity": "medium",
+   "title": "Closing the details on a phone can go back to the wrong page",
+   "why": "Closing the details on a phone (narrow layout) now calls window.history.back() whenever backTo === 'Full queue'. That label only says the previous entry was some Full queue page. It does not say the previous entry is this list without a selection. For example, on wide or medium the user is on view=all and clicks the 'Full queue' tab. That pushes {tab:queue} with from 'Full queue'. They then select a PR, which only replaces the entry, and the window is resized to a phone. Closing the details then steps back to the view=all entry, a different view, instead of removing `sel`. Another case: on a phone, `n` (or a tap from a details page) pushes a details entry on top of another details entry. If `pushed` is lost by a remount, closing goes back to the earlier PR's details, not the list. The check is broader than the one case it was written for, the round trip to Settings.",
+   "evidence": "QueueScreen.tsx:82 `if (mode === 'narrow' && (pushed.current || backTo === 'Full queue'))`. routes.ts:49 `placeLabel = (place) => TAB_LABEL[place.tab]`, so every queue place has the label 'Full queue'. useRoute.ts:140 gives a pushed entry `from: { label: placeLabel(place) }`. TopBar.tsx:21-25 NavLink calls go({tab, params: {}}), which pushes a queue entry from a queue entry when the params differ. Wide and medium selection uses replace (QueueScreen.tsx:71), so no list entry is pushed before the selection."
+  },
+  {
+   "file": "specs/018-app-shell-navigation-keyboard-and-access/tasks.md",
+   "line": 60,
+   "severity": "low",
+   "title": "tasks.md says the details scroll is restored and the e2e spec proves it, but no test checks it",
+   "why": "T003 says the queue's 'list and details scroll ... come back after Settings, proved in e2e/shell/back-state.spec.ts'. The spec only scrolls and checks `.split-middle`, the list. It never scrolls the details pane (`split-right`) or reads its scrollTop after Back. So restoring the details scroll through the `split-right` key is stated but not proved. No unit test was added for the pane save and restore code in useRoute either.",
+   "evidence": "back-state.spec.ts:17-18 defines `middle` as '.split-middle' and `scrolled` reads only its scrollTop. Lines 46-47 assert only the list position. Nothing touches '.split-right' or '.queue-detail' scroll. SplitView.tsx adds data-scroll-key=\"split-right\", which the spec never checks."
+  }
+ ],
+ "summary": "The per-pane scroll save and restore looks sound for the path the test covers, but on a phone, closing the details now goes back whenever the previous entry was any Full queue page, which can land on the wrong view or PR, and tasks.md says the details-pane scroll restore is proved when no test checks it."
+}
