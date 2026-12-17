@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "proofs": {
+    "AC-F01-5.1": [
+      {
+        "kind": "integration",
+        "ref": "server/test/registered-contracts.test.ts"
+      }
+    ]
+  }
+}
