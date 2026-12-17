@@ -229,6 +229,83 @@ export const HistoryDetail = Type.Object(
 );
 export type HistoryDetail = Static<typeof HistoryDetail>;
 
+// ---- Sources (F01 US1): the connected hosts and what was discovered under them ---------------------------------------
+
+export const SOURCE_PLATFORMS = ['github', 'ado'] as const;
+/** The API layouts the add flow offers (plan D9). Azure DevOps Server is registered but not offered in v0.1. */
+export const SOURCE_EDITIONS = ['github.com', 'ghec', 'ghes', 'ado-services', 'ado-server'] as const;
+/** What the credential can do at a source or a node. */
+export const SOURCE_ACCESS = ['ok', 'no-access', 'sso-required', 'unreachable'] as const;
+
+/** One organisation, project or repository under a source. `key` is the settings scope key. Access states other than `ok` have no children. */
+export const ScopeNodeView = Type.Object(
+  {
+    key: Type.String({ minLength: 1 }),
+    level: Type.Union([Type.Literal('org'), Type.Literal('project'), Type.Literal('repo')]),
+    /** The parent node's key; absent for a top-level node. */
+    parent: Type.Optional(Type.String()),
+    name: Type.String(),
+    access: Type.Union([Type.Literal('ok'), Type.Literal('no-access'), Type.Literal('sso-required')]),
+    archived: Type.Boolean(),
+  },
+  { additionalProperties: false },
+);
+export type ScopeNodeView = Static<typeof ScopeNodeView>;
+
+/** Who the credential is on the platform: what the Sources panel shows, never a token. */
+export const SourceIdentityView = Type.Object(
+  {
+    login: Type.String(),
+    kind: Type.Union([Type.Literal('person'), Type.Literal('service'), Type.Literal('bot')]),
+    displayName: Type.Optional(Type.String()),
+    /** False when the credential cannot read teams or groups, so team review requests and team code owners are not recognised. */
+    groupsReadable: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+);
+export type SourceIdentityView = Static<typeof SourceIdentityView>;
+
+export const SourceView = Type.Object(
+  {
+    id: Type.String({ minLength: 1 }),
+    platform: Type.Union(SOURCE_PLATFORMS.map((p) => Type.Literal(p))),
+    edition: Type.String(),
+    baseUrl: Type.String(),
+    displayName: Type.String(),
+    addedAt: Type.Number(),
+    lastDiscoveredAt: Type.Optional(Type.Number()),
+    access: Type.Union(SOURCE_ACCESS.map((a) => Type.Literal(a))),
+    identity: Type.Optional(SourceIdentityView),
+    nodes: Type.Array(ScopeNodeView),
+  },
+  { additionalProperties: false },
+);
+export type SourceView = Static<typeof SourceView>;
+
+export const SourcesResponse = Type.Object({ sources: Type.Array(SourceView) }, { additionalProperties: false });
+export type SourcesResponse = Static<typeof SourcesResponse>;
+
+/**
+ * Adds a source. `url` is what the user typed (a host, or an organisation address on Azure DevOps); the server normalises it.
+ * `credentialRef` names a credential in Settings (F12); it is a reference, never a token.
+ */
+export const AddSourceRequest = Type.Object(
+  {
+    platform: Type.Union(SOURCE_PLATFORMS.map((p) => Type.Literal(p))),
+    edition: Type.Union(SOURCE_EDITIONS.map((e) => Type.Literal(e))),
+    url: Type.String({ minLength: 1, maxLength: 2048 }),
+    credentialRef: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
+  },
+  { additionalProperties: false },
+);
+export type AddSourceRequest = Static<typeof AddSourceRequest>;
+
+export const SourceIdRequest = Type.Object({ id: Type.String({ minLength: 1 }) }, { additionalProperties: false });
+export type SourceIdRequest = Static<typeof SourceIdRequest>;
+
+export const RemoveSourceResponse = Type.Object({ removed: Type.Literal(true) }, { additionalProperties: false });
+export type RemoveSourceResponse = Static<typeof RemoveSourceResponse>;
+
 export interface RouteDef<Body extends TSchema | undefined = TSchema | undefined, Res extends TSchema = TSchema, Query extends TSchema | undefined = TSchema | undefined> {
   readonly method: 'GET' | 'POST';
   readonly path: string;
@@ -249,6 +326,10 @@ export const routes = {
   sampleAction: route('POST', `${API_PREFIX}/actions/sample`, SampleActionRequest, SampleActionResponse),
   history: route('GET', `${API_PREFIX}/history`, undefined, HistoryResponse, HistoryQuery),
   historyEntry: route('GET', `${API_PREFIX}/history/entry`, undefined, HistoryDetail, HistoryEntryQuery),
+  sources: route('GET', `${API_PREFIX}/sources`, undefined, SourcesResponse),
+  addSource: route('POST', `${API_PREFIX}/sources`, AddSourceRequest, SourceView),
+  rediscoverSource: route('POST', `${API_PREFIX}/sources/rediscover`, SourceIdRequest, SourceView),
+  removeSource: route('POST', `${API_PREFIX}/sources/remove`, SourceIdRequest, RemoveSourceResponse),
 } as const;
 
 export type Routes = typeof routes;
