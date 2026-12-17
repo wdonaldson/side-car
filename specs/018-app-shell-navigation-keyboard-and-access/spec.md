@@ -19,7 +19,7 @@
 
 ## Constitution check *(mandatory)*
 
-- **I. An approval means a person read the change**: the shell hosts the confirmation dialog an approval uses (focus on the primary, Cancel cancels) and the "same read-before-approve rule" on a phone (AC-F18-5.1). It never approves anything itself.
+- **I. An approval means a person read the change**: the shell hosts the confirmation dialog an approval uses (focus on the primary, Cancel cancels). It never approves anything itself.
 - **II. AI is advisory**: N/A. The shell shows no AI result; the states and the About text never describe a PR as "clean".
 - **III. GitHub holds the scope; the loop closes there**: the ACs below are the epic's, with its IDs and wording. Where the epic is silent or two parts disagree, the spec lists it under the open questions and the owner fixes the epic first. No sub-issue is created or changed by this plan.
 - **IV. Nothing posts without a click**: About says so (AC-F18-6.1). The shell has no write path of its own.
@@ -138,11 +138,11 @@ The layout is fluid from a 360 px phone to a wide monitor, and the user can tria
 
 **Why this priority**: the owner decided that review happens on a phone too (2026-12-16).
 
-**Independent Test**: at 390 px, open Focus, a PR and its review, and do each of those things by touch.
+**Independent Test**: at 390 px, open Focus and a PR, and do each of those things by touch.
 
 **Acceptance Scenarios**:
 
-- **AC-F18-5.1** **Given** a 390 px phone, **when** the user opens Focus, a PR and its review, **then** they can triage, read every file, comment on a line, and approve once every file is viewed, using touch targets of at least 44 px.
+- **AC-F18-5.1** **Given** a 390 px phone, **when** the user opens Focus and a PR, **then** they can triage and read its details, using touch targets of at least 44 px. (Owner, 2026-12-17: full review on a phone is out of scope until there is a secure way to connect one.)
 - **AC-F18-5.2** **Given** a phone, **when** the user goes from list to PR to review, **then** the header's Back and the browser's Back return them step by step.
 - **AC-F18-5.3** **Given** any width from 360 to 1920 px, **when** the window is resized, **then** the layout reflows without a reload and keeps the current place.
 
@@ -169,11 +169,11 @@ The shell works the same in the browsers people use; Safari's own habits do not 
 
 **Why this priority**: the owner asked for Chromium, Firefox and WebKit runs in CI (#205), and a first WebKit run found real gaps (the plan's convergence section).
 
-**Independent Test**: run the shell's specs on the three engines.
+**Independent Test**: run the shell's specs in Chromium; on the three engines at the cross-browser pass (#442).
 
 **Added to the epic on 2026-12-16** (PO decision, question 7; re-pulled into `github/`):
 
-- **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, Firefox and WebKit, **then** all pass; and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser.
+- **AC-F18-7.1** **Given** the app, **when** the shell's proof suites run in Chromium, **then** all pass, and in Firefox and WebKit at the cross-browser pass (#442); and Safari's Tab gap (Tab skipping buttons unless the user changes a Safari setting) is fixed in the app by a managed focus order, not left to the browser.
 
 ---
 
@@ -205,7 +205,7 @@ The shell works the same in the browsers people use; Safari's own habits do not 
 - **FR-012**: Reversible actions (snooze, hide, reassign, close from list, local settings actions) MUST offer Undo in a toast for 6 seconds; irreversible ones MUST confirm first (AC-F18-3.6).
 - **FR-013**: About MUST state what the app is and is not (AC-F18-6.1) and list version, data folder, sources, engines, licence and links (AC-F18-6.2).
 - **FR-014**: When the Full queue's middle column narrows, its rows MUST hide the lowest-priority cells first (labels, then size, then age) and never hide title, status or AI state; on a phone the rows are cards (AC-F18-3.5; PO decision, question 3).
-- **FR-015**: The shell MUST be supported and proven in Chromium, Firefox and WebKit, and Safari's native Tab gap MUST be closed by a managed focus order in the app (AC-F18-7.1).
+- **FR-015**: The shell MUST be supported and proven in Chromium, and in Firefox and WebKit at the cross-browser pass (#442), and Safari's native Tab gap MUST be closed by a managed focus order in the app (AC-F18-7.1).
 
 ### Key Entities
 
@@ -217,7 +217,7 @@ Client state only, no server table: see [data-model.md](data-model.md): the plac
 
 - **SC-F18-1** Zero "no way back" screens in the e2e navigation suite.
 - **SC-F18-2** Zero axe AA violations on every screen in both themes.
-- **SC-F18-3** The shell's proof suites pass on Chromium, Firefox and WebKit (the epic's, with AC-F18-7.1).
+- **SC-F18-3** The shell's proof suites pass on Chromium, and on Firefox and WebKit at the cross-browser pass, #442 (the epic's, with AC-F18-7.1).
 
 ## Platform notes *(when GitHub and Azure DevOps differ)*
 
@@ -248,7 +248,7 @@ No sub-issue covers AC-F18-3.5 (resizable columns), AC-F18-5.1 to 5.3 (phones), 
 
 - The primitives (`AppFrame`, `SplitView`, `Sheet`, `CardList`, `Menu`, `Popover`, `Tooltip`, `Toggle`, `Button`, `Tag`, states) are F00 T059's and are done; this feature is how they are used and what the shell adds.
 - A screen's place is its tab plus parameters in the address; per-entry state (scroll) is held in memory for the session, and drafts are held by the screen that owns the composer (data-model).
-- The browsers supported are Chromium, Firefox and WebKit (owner's decision on #205); the shell's specs avoid assumptions that hold in one only.
+- The browsers supported are Chromium now, and Firefox and WebKit after the cross-browser pass (owner, 2026-12-17, amending the decision on #205); the shell's specs avoid assumptions that hold in one only.
 
 ## Decisions *(the PO's answers to the ten open questions, PR #248, 2026-12-16)*
 
@@ -267,4 +267,4 @@ Engineering and process decisions, taken by the PO. None waits for the owner.
 
 ## Open questions
 
-None for the owner. The ten questions this spec carried were answered by the PO (see Decisions). The epic's own open question (minimum width) was decided earlier: fluid down to 360 px, full review on a phone. The epic carries the new ACs (3.6, 3.7, 3.8, 7.1) and SC-F18-3; only the extra visuals (decision 9) are not in its table yet.
+None for the owner. The ten questions this spec carried were answered by the PO (see Decisions). The epic's own open question (minimum width) was decided earlier: fluid down to 360 px (full review on a phone was dropped by the owner on 2026-12-17). The epic carries the new ACs (3.6, 3.7, 3.8, 7.1) and SC-F18-3; only the extra visuals (decision 9) are not in its table yet.

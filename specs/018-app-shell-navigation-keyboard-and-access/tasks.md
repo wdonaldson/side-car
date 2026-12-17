@@ -66,7 +66,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 
 ## Phase 4: User Story 5 - Phones and tablets (P1)
 
-- [ ] T020 [US5] Review on a phone: at 390 px open Focus, a PR and its review, triage, read every file, comment on a line, and approve once every file is viewed, with 44 px targets. Blocked by F03, F06, F05. Proof `@AC-F18-5.1`. (#279)
+- [ ] T020 [US5] Triage on a phone: at 390 px open Focus and a PR, triage and read its details, with 44 px targets (owner, 2026-12-17: no full review on a phone yet). Blocked by F03. Proof `@AC-F18-5.1`. (#279)
 - [ ] T021 [US5] List to PR to review, step by step: the header Back and the browser Back return one step at a time. **Partial**: the push navigation and both Backs work for the screens that exist (History and the queue draft on a phone); the review step needs F06. Proof `@AC-F18-5.2`. (#124)
 - [x] T022 [US5] Resizing reflows without a reload and keeps the place, 360 to 1920 px. Merged in #207. Proves AC-F18-5.3. (#127)
 
@@ -81,7 +81,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 ## Phase 6: Browsers
 
 - [x] T024 [US2] Safari does not focus a clicked button, so a sheet or drawer could not return focus to its opener; the last pressed control stands in, and `Sheet` steps focus itself because Safari's own Tab skips buttons. Merged in #214 (Refs #148). Proof `@AC-F18-2.2` on WebKit. (#281)
-- [ ] T025 [US3] The shell's specs pass on Chromium, Firefox and WebKit (the matrix job, #205), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **In progress**: the flakes WebKit showed on main are fixed one at a time, in `e2e/shell` and in `e2e/ranking` where the Full queue's tests run (the resize test, the scroll-back test and the source filter test wait on state, not timing). (#281)
+- [ ] T025 [US3] The shell's specs pass on Chromium, and on Firefox and WebKit at the cross-browser pass (#442), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **In progress**: the flakes WebKit showed on main are fixed one at a time, in `e2e/shell` and in `e2e/ranking` where the Full queue's tests run (the resize test, the scroll-back test and the source filter test wait on state, not timing). (#281)
 
 ---
 
