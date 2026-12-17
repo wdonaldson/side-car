@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import type { QueueItem } from '@prdash/shared';
+import { safeHref, type QueueItem } from '@prdash/shared';
 import { Button, EmptyState, Icon, OpenInPlatform, Tag, type LayoutMode } from '../../ui/index.js';
-import { aiSentence, authorLabel, detailModel, hoursAgo, platformName, safeHref } from './queue-model.js';
+import { aiSentence, authorLabel, detailModel, hoursAgo, platformName } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
 const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;

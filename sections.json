@@ -216,7 +216,7 @@
       "id": "ranking",
       "tier": 6,
       "paths": ["server/src/sections/ranking", "web/src/sections/ranking", "e2e/ranking"],
-      "dependsOn": ["sync", "facts", "conversations", "agent-runner", "metrics", "directory", "criteria", "settings", "ui"],
+      "dependsOn": ["connectors", "sync", "facts", "conversations", "agent-runner", "metrics", "directory", "criteria", "settings", "ui"],
       "epics": ["F02", "F08"],
       "namespace": "prdash:ranking",
       "suites": {

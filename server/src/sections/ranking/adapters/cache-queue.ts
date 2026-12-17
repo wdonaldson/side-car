@@ -3,8 +3,9 @@
 // marked unknown, never guessed, never zero and never a good state; the scorer and the views leave an unknown out and say so.
 // Nothing here writes, and nothing from a PR (a title, a comment) is logged.
 
-import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceRow, SourceStore, Vote } from '@prdash/contracts';
+import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore, Vote } from '@prdash/contracts';
 import type { QueueAuthor, QueueItem } from '@prdash/shared';
+import { webUrlOf } from '../../connectors/index.js';
 import { currentFiles, fileKind } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
 import { mentions, type IdentityReader, type SourceIdentityView, type VisiblePrs } from '../../sync/index.js';
@@ -40,14 +41,6 @@ function linesOf(files: readonly { additions?: number; deletions?: number }[]): 
 }
 
 const orgOf = (repo: string): string => repo.split('/')[0] ?? repo;
-
-/** Where the PR is on the platform, from the source's address and the repo's name. */
-export function prUrl(source: Pick<SourceRow, 'platform' | 'baseUrl'>, repo: string, number: number): string {
-  const base = source.baseUrl.replace(/\/+$/, '');
-  if (source.platform === 'github') return `${base}/${repo}/pull/${number}`;
-  const [project, name] = repo.split('/');
-  return `${base}/${encodeURIComponent(project ?? repo)}/_git/${encodeURIComponent(name ?? repo)}/pullrequest/${number}`;
-}
 
 function authorOf(detail: PullRequestDetail): QueueAuthor {
   const { author } = detail;
@@ -169,7 +162,7 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               repo: detail.repo,
               number: detail.number,
               title: detail.title,
-              url: prUrl(source, detail.repo, detail.number),
+              url: webUrlOf(source, detail.repo, detail.number),
               author: authorOf(detail),
               waitHours: 0,
               ...withHeldTo(undefined, defaultP75),

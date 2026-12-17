@@ -57,6 +57,7 @@ export interface PullRequest {
     mergedAt?: number;
     mergeable?: 'mergeable' | 'conflicting' | 'unknown';
     labels: readonly string[];
+    assignees?: readonly AccountRef[];
 }
 export interface Comment {
     platformId: string;
@@ -110,6 +111,21 @@ export interface PolicyRequirement {
     state: 'satisfied' | 'pending' | 'failing' | 'not-applicable';
     blocking: boolean;
     requiredPaths?: readonly string[];
+    approvalsRequired?: number;
+    authorCounts?: boolean;
+    codeOwnerReview?: boolean;
+    requiredReviewers?: readonly {
+        reviewerRef: string;
+        login: string;
+    }[];
+}
+export type MergeRulesCause = 'no-access' | 'not-found' | 'not-supported' | 'failed';
+export interface MergeRules {
+    state: 'read' | 'partial' | 'unreadable';
+    cause?: MergeRulesCause;
+    staleApprovalsDismissed?: boolean;
+    upToDateRequired?: boolean;
+    threadResolutionRequired?: boolean;
 }
 export interface Iteration {
     revisionId: string;
@@ -144,6 +160,8 @@ export interface PullRequestDetail extends PullRequest {
     revisions: readonly Iteration[];
     files: readonly ChangedPath[];
     workItems: readonly WorkItemLink[];
+    commitTrailers?: readonly string[];
+    mergeRules?: MergeRules;
 }
 export type InvolvementReason = 'review-requested' | 'team-review-requested' | 'author' | 'mentioned' | 'code-owner' | 'involved';
 export interface InvolvementHit {
