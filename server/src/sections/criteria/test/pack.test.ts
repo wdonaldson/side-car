@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { criterionProblems } from '@prdash/contracts/kits/extension-shapes';
 import type { Criterion } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { LIMITS, factsUsed, validateCriterion, validatePack } from '../index.js';
+import { LIMITS, factsUsed, validateCriterion, validatePack } from './internal.js';
 
 // @AC-F00-2.5: views, urgency criteria, auto-review rules, risk tiers, bulk pre-filters and agent detectors are data, held to
 // one schema and one validator, and the built-in defaults are a pack of them (packs/builtin.json). This section ships the

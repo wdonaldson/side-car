@@ -1,6 +1,6 @@
 import type { Condition, Criterion, Tri } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { compile, evaluate } from '../index.js';
+import { compile, evaluate } from './internal.js';
 import { GLOBAL, criterion, rng, snap } from './helpers.js';
 
 // F17 T003 (AC-F17-5.3's engine half): three-valued evaluation, the file quantifiers, and the algebra as property tests.

@@ -180,9 +180,9 @@ Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the post
 
 ## Open questions *(carried from the epic, and new)*
 
-Questions 3, 5 and 6 were decided at the gate review. Questions 1, 2 and 4 change scope or security policy and wait for the owner; none blocks the plan, and each has the answer the plan assumes.
+Questions 1, 3, 5 and 6 are decided. Questions 2 and 4 change scope and wait for the owner's confirmation; neither blocks the plan, and each has the answer the plan assumes.
 
-1. **Pasted keys, ADR-0005 versus AC-F12-1.2.** ADR-0005 says a key pasted in the UI is written straight to the keychain; the epic's AC says no field accepts a pasted secret and the OS creates the entry. The plan follows the AC (and the epic's US1) and treats the ADR line as superseded. Should ADR-0005 be amended?
+1. **Pasted keys, ADR-0005 versus AC-F12-1.2.** ADR-0005 says a key pasted in the UI is written straight to the keychain; the epic's AC says no field accepts a pasted secret and the OS creates the entry. **Decided by the owner (2026-12-17):** no field accepts a pasted secret; AC-F12-1.2 stands and ADR-0005 is amended to match (done in the first build PR, T001).
 2. **The GitHub App.** AC-F12-1.1 lists it; the platform note says "later". The plan builds it last in Phase 3 (the reference kind, the installation-token exchange against the mock) and it can be cut from v0.1 if the owner prefers; the AC would then be proved without it and the epic edited.
 3. **Browse for files.** **Decided at the gate review (2026-12-17):** v0.1 has a path field with live checks (exists, readable, mode); a picker comes later. #30's "Browse for files" criterion is met by the live checks until then.
 4. **Environment variables as a kind.** ADR-0005 and the data model list `env`; the epic's Behaviour does not. The plan leaves it out of v0.1 (no AC asks for it) and keeps the kind in the schema.

@@ -65,6 +65,15 @@ function requireContext(ctx: Ctx | undefined, op: string): void {
  * change hints and involvement (T010). Ownership rules come with a later task and posting with F05; until then they say
  * `unsupported` and send nothing, and the contract kit is told they are unfinished.
  */
+/** GitHub sends `2026-12-31 12:00:00 UTC` for a token that expires; a token that does not expire sends nothing. */
+function tokenExpiry(header: string | null): number | undefined {
+  if (header === null) return undefined;
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/.exec(header.trim());
+  if (m === null) return undefined;
+  const t = Date.parse(`${m[1] ?? ''}T${m[2] ?? ''}Z`);
+  return Number.isFinite(t) ? t : undefined;
+}
+
 export function createGithubConnector(options: GithubConnectorOptions = {}): SourceConnector {
   const now = options.now ?? Date.now;
   const log = options.logs?.log('prdash:connectors:github') ?? silent;
@@ -176,12 +185,17 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
       // Classic tokens say what they can do; a fine-grained token says nothing, and then we do not claim either way.
       const scopes = res.headers.get('x-oauth-scopes');
       const groupsReadable = scopes === null ? undefined : /(?:^|,\s*)(?:read|write|admin):org(?:,|$)/.test(scopes);
+      // Names only: the header lists what the token may do, never the token. A fine-grained token sends none.
+      const scopeNames = scopes === null ? [] : scopes.split(',').map((s) => s.trim()).filter((s) => s !== '');
+      const expiresAt = tokenExpiry(res.headers.get('github-authentication-token-expiration'));
       const id: IdentityDto = {
         platformUserId: u.node_id,
         login: u.login,
         kind: u.type === 'Bot' ? 'bot' : 'person',
         ...(typeof u.name === 'string' && u.name !== '' ? { displayName: u.name } : {}),
         ...(groupsReadable === undefined ? {} : { groupsReadable }),
+        ...(scopes === null ? {} : { scopes: scopeNames }),
+        ...(expiresAt === undefined ? {} : { tokenExpiresAt: expiresAt }),
       };
       // Only /user/emails vouches for an address; a public profile email is kept, but not as verified.
       const verified = await primaryVerifiedEmail(client);

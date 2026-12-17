@@ -2,7 +2,7 @@
 // Azure DevOps and the fake platform. It imports vitest, so only test files import it: it is
 // not exported from the barrel and is reachable as `@prdash/contracts/kits/source-connector`.
 
-import { Secret } from '@prdash/core';
+import { Secret, TOKEN_PATTERNS } from '@prdash/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionContext } from './actions.js';
 import { collect, expectRegistersAtHostVersion, isAsyncIterable } from './kit-support.js';
@@ -190,6 +190,21 @@ export function sourceConnectorContract(name: string, factory: ConnectorFactory)
         const id = await reads.getIdentity();
         for (const k of ['email', 'displayName'] as const) if (id[k] !== undefined) expect(typeof id[k], k).toBe('string');
         for (const k of ['emailVerified', 'groupsReadable'] as const) if (id[k] !== undefined) expect(typeof id[k], k).toBe('boolean');
+      });
+
+      it('gives scopes as names and an expiry as a time, and nothing that looks like a credential', async () => {
+        const id = await reads.getIdentity();
+        if (id.scopes !== undefined) {
+          expect(Array.isArray(id.scopes)).toBe(true);
+          for (const s of id.scopes) {
+            expect(typeof s).toBe('string');
+            expect(s).toMatch(/^\S{1,64}$/);
+          }
+        }
+        if (id.tokenExpiresAt !== undefined) expect(Number.isFinite(id.tokenExpiresAt) && id.tokenExpiresAt > 0).toBe(true);
+        const text = JSON.stringify(id);
+        expect(text).not.toContain(canary);
+        for (const { name, pattern } of TOKEN_PATTERNS) expect(text.match(new RegExp(pattern.source, pattern.flags)), name).toBeNull();
       });
 
       it('gives a change source that stops when aborted', async (t) => {
