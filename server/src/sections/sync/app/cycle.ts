@@ -254,7 +254,9 @@ export function createCycle(deps: CycleDeps): Cycle {
       const newest = queue.reduce((m, f) => Math.max(m, f.at), 0);
       cursorAt = Math.max(row?.cursorAt ?? 0, newest) || startedAt;
     } else if (unfetched.length > 0) {
-      cursorAt = Math.min(...unfetched.map((f) => f.at));
+      // One millisecond short of the first change not read, so a cursor at or past a change's time says it was stored (a connector that
+      // holds a change until then, as the Azure DevOps one does, relies on that): a stopped cycle never leaves the cursor at an unread change.
+      cursorAt = Math.min(...unfetched.map((f) => f.at)) - 1;
     }
 
     const finishedAt = now();
