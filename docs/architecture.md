@@ -171,6 +171,20 @@ flowchart TB
 
 The tiers are drawn as groups because each section depends on a different subset of the tiers below it; the table lists them one by one. [ADR-0007](adr/0007-sections-and-dependency-rule.md).
 
+### The shell's keys, confirmations, toasts and drafts
+
+Four small pieces carry the behaviour every screen shares (F18). A section uses them and never builds its own.
+
+| Piece | Where | What it does and why it is one thing |
+|---|---|---|
+| Shortcut table | `web/src/shell/app/shortcut-table.ts` | Every key the app answers to, as `{ screen, keys, label, available }`. The `?` list and the footer hints read it, so what the app does and what it says it does cannot drift. The shell owns the rows that work everywhere; a screen adds its own while it is mounted (`registerShortcuts`) and a row that does nothing yet is listed with its reason. |
+| Key routing and the Esc ladder | `web/src/shell/app/keys.ts`, `esc-layers.ts` | A single-key shortcut acts only when focus is not on something with keys of its own; Enter is never a shortcut. Esc closes the innermost thing first (a menu or dialog, which close themselves, then a composer, the search text, a multi-selection) and goes Back last. A composer registers as a layer with `useEscLayer`. |
+| `ConfirmDialog` | `web/src/ui/ConfirmDialog.tsx` | The one confirmation: a `Sheet` with the action-named button focused first, Cancel beside it, focus trapped and returned to the opener. Approve, merge and delete confirm through it; it never confirms by itself. |
+| `Toast` | `web/src/ui/Toast.tsx` | The one undo toast for a reversible action that has already happened (`useToast().show`, one at a time, six seconds). An irreversible action asks first with `ConfirmDialog` instead. |
+| `useDraft` | `web/src/shell/useDraft.ts` | A comment being typed, kept in memory under its place and anchor so leaving a review and coming Back returns it. It is never written to browser storage and never sent anywhere (ADR-0004), and Esc on a composer with text asks "Discard?" through `ConfirmDialog`. |
+
+`ConfirmDialog` and `Toast` are in `ui` (tier web, imports no section); the table, the key routing and `useDraft` are in `shell`, which sections reach through the screen seam and the shell's exports, not by importing its files.
+
 ## The dependency rule
 
 1. **Tiers point down.** A section imports only lower tiers (plus `core`, `contracts`, `shared`). Same-tier edges only where the table lists them, and never in a cycle. `service` composes everything; nothing imports it.
