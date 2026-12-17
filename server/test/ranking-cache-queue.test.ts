@@ -184,6 +184,38 @@ describe('waiting on me, from the cache (T022)', () => {
   });
 });
 
+describe('what a PR works out to is kept between reads (T045, #611)', () => {
+  it('reads a PR in full only when it, who I am, or its size budget changed, and the wait still moves with the clock', async () => {
+    const visible = createVisiblePrs({ cache, excluded: () => Promise.resolve(false) });
+    let gets = 0;
+    let now = T0;
+    const kept = createCacheQueuePort({ ...portDeps(), sizeBudgetFor: (_who, scopeKey) => Promise.resolve(budgets.get(scopeKey) ?? 400), prs: { list: (q) => visible.list(q), get: (k) => { gets += 1; return visible.get(k); } }, now: () => now });
+    await put(detail(40, { reviewers: [{ reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false, requestedAt: T0 - 2 * HOUR }] }));
+    await put(detail(41));
+    const first = await kept.list(who);
+    expect(gets).toBe(2);
+    await kept.list(who);
+    expect(gets).toBe(2);
+    // Two hours on: nothing is read again, yet the wait is two hours longer.
+    now = T0 + 2 * HOUR;
+    const later = await kept.list(who);
+    expect(gets).toBe(2);
+    expect(later.find((r) => r.number === 40)?.waitHours).toBe((first.find((r) => r.number === 40)?.waitHours ?? 0) + 2);
+    // The PR is fetched again with changes: that one is read, the other is not.
+    await cache.ingest({ detail: detail(41, { title: 'Renamed' }), sourceId: SRC, fetchedAt: T0 + 1 });
+    expect((await kept.list(who)).find((r) => r.number === 41)?.title).toBe('Renamed');
+    expect(gets).toBe(3);
+    // A repo's size budget changes: its PRs are worked out again with it.
+    budgets.set(REPO, 50);
+    expect((await kept.list(who)).find((r) => r.number === 40)?.size.budget).toBe(50);
+    expect(gets).toBe(5);
+    // I leave the team: the PR that asked it is no longer a team request, with no PR changed.
+    expect((await kept.list(who)).find((r) => r.number === 40)?.facts.requestedTeam).toBe(true);
+    await createSqliteSourceIdentityStore({ db }).replaceGroups(SRC, []);
+    expect((await kept.list(who)).find((r) => r.number === 40)?.facts.requestedTeam).toBe(false);
+  });
+});
+
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
     await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
