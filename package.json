@@ -53,6 +53,7 @@
     "ac-owners:refresh": "tsx scripts/ac-owners.ts --refresh",
     "ci": "npm run ci:core && npm run test:stories",
     "ci:core": "npm run lint && npm run typecheck && npm run check:sections && npm run check:adrs && npm run check:docs && npm run check:skills && npm run check:deps && npm run check:styles && npm run check:secrets && npm run check:licences && npm run check:contracts && npm run check:budgets && npm run check:workflows && npm run check:ac && npm run eval:agent -- --check && npm run test:affected",
+    "test:section": "tsx scripts/test-section.ts",
     "test:affected": "tsx scripts/affected.ts --run vitest",
     "perf": "npm run build:harness && npm run perf:queue-render && npm run perf:cold-start && npm run perf:memory",
     "perf:queue-render": "playwright test --config playwright.perf.config.ts queue-render",
