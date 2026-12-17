@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AppFrame } from './AppFrame.js';
-import { useLayoutMode } from './layout-mode.js';
+import { useLayoutMode } from '../ui/index.js';
 
 function Mode() {
   return <p>mode: {useLayoutMode()}</p>;

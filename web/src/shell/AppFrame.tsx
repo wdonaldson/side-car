@@ -1,7 +1,6 @@
 import { useContext, useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { LayoutModeContext, useWindowLayoutMode, type LayoutMode } from './layout-mode.js';
-import { manageTabOrder } from './focus.js';
-import './ui.css';
+import { LayoutModeContext, useWindowLayoutMode, type LayoutMode } from '../ui/index.js';
+import { manageTabOrder } from '../ui/index.js';
 import './AppFrame.css';
 
 export interface AppFrameProps {

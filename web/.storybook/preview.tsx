@@ -1,6 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import { useEffect } from 'react';
-import { LayoutModeContext, type LayoutMode } from '../src/shell/layout-mode.js';
+import { LayoutModeContext, type LayoutMode } from '../src/ui/index.js';
 import '../src/theme/tokens.css';
 
 // Viewports are the three Playwright projects (phone 390, tablet 768, desktop 1440; constitution XII).

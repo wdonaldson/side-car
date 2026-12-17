@@ -1,4 +1,4 @@
-import { Sheet } from '../Sheet.js';
+import { Sheet } from '../../ui/index.js';
 import type { ShortcutRow } from './shortcut-table.js';
 
 /** The keys that work on this screen (`?`), from the one shortcut table. */

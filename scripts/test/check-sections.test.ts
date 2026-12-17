@@ -36,6 +36,8 @@ const TABLE = `
 | web | \`theming\` | Tokens | pack | F16 | shared | contrast | \`e2e/theming\` (pixel diffs) | \`prdash:theming\` |
 `;
 
+const withWebDependingOn = (dep: string) => section('ranking', { dependsOn: [dep], paths: ['server/src/sections/ranking', 'web/src/sections/ranking'] });
+
 describe('parseArchitectureTable', () => {
   const rows = parseArchitectureTable(`# Architecture\n\n## Sections\n\nIntro.\n\n${TABLE}\n## Next\n\n| Tier | Section |\n|---|---|\n| 9 | \`other\` |\n`);
 
@@ -162,6 +164,16 @@ describe('checkGraph', () => {
     expect(checkGraph(bad)[0]).toMatch(/web section "shell".*"storage".*only shared/);
   });
 
+  it('lets a section with a web folder depend on the web ui section, and no other web section (ADR-0023)', () => {
+    const ui = section('ui', { tier: 'web', dependsOn: [] });
+    const withWeb = section('ranking', { dependsOn: ['ui'], paths: ['server/src/sections/ranking', 'web/src/sections/ranking'] });
+    expect(checkGraph(manifest(ui, withWeb))).toEqual([]);
+    const serverOnly = section('storage', { dependsOn: ['ui'], paths: ['server/src/sections/storage'] });
+    expect(checkGraph(manifest(ui, serverOnly))[0]).toMatch(/section "storage".*web section "ui"/);
+    const other = section('theming', { tier: 'web', dependsOn: ['shared'] });
+    expect(checkGraph(manifest(other, withWebDependingOn('theming')))[0]).toMatch(/section "ranking".*web section "theming"/);
+  });
+
   it('rejects a server section that depends on a web section', () => {
     const bad = manifest(section('theming', { tier: 'web' }), section('storage', { dependsOn: ['theming'] }));
     expect(checkGraph(bad)[0]).toMatch(/section "storage".*web section "theming"/);
@@ -274,9 +286,9 @@ describe('the repository', () => {
     expect(problems).toEqual([]);
   });
 
-  it('declares the 21 sections of ADR-0007', () => {
+  it('declares the sections of ADR-0007 and the web ui section of ADR-0023', () => {
     const m = JSON.parse(read('sections.json')) as Manifest;
-    expect(m.sections).toHaveLength(21);
-    expect(m.sections.filter((s) => s.tier === 'web').map((s) => s.id)).toEqual(['theming', 'shell']);
+    expect(m.sections).toHaveLength(22);
+    expect(m.sections.filter((s) => s.tier === 'web').map((s) => s.id)).toEqual(['ui', 'theming', 'shell']);
   });
 });
