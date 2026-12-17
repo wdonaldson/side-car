@@ -1,6 +1,7 @@
 import { QUEUE_VIEW_IDS, type QueueAi, type QueueItem } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, hoursAgo, plusMinus, readParams, safeHref, toPlace, toQuery } from './queue-model.js';
+import { ITEMS } from './queue-fixtures.js';
+import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, sizeText, changedLines, hoursAgo, plusMinus, readParams, safeHref, toPlace, toQuery } from './queue-model.js';
 
 // The Full queue screen's logic without React (F02 T011 to T013): what the address says, what is asked of the service, and
 // the words a row and the details use. The words are the spec's: AI never "clean", a person reads the change.
@@ -148,5 +149,18 @@ describe('the hidden-drafts line', () => {
   it('@AC-F02-1.5 says how many drafts are left out and where to show them, in the singular and the plural', () => {
     expect(hiddenDraftsLine(1)).toBe('1 draft PR hidden. Turn on Show draft PRs in Settings to list it.');
     expect(hiddenDraftsLine(3)).toBe('3 draft PRs hidden. Turn on Show draft PRs in Settings to list them.');
+  });
+});
+
+describe('a size that is not known (#651)', () => {
+  const item = (over: Pick<QueueItem, 'size'>): QueueItem => ({ ...ITEMS[0] as QueueItem, ...over });
+  const noCounts = item({ size: { added: 'unknown', deleted: 'unknown', files: 3, budget: 10 } });
+  it('says the size is not known with the files, is not 0 lines, and is not over any budget', () => {
+    expect(sizeText(noCounts)).toBe('size not known, 3 files');
+    expect(changedLines(noCounts)).toBeUndefined();
+    expect(detailModel(noCounts).sizeLine).toBe('size not known, 3 files');
+    expect(detailModel(noCounts).overBudget).toBe(false);
+    expect(sizeText(item({ size: { added: 4, deleted: 1, files: 1, budget: 10 } }))).toBe('+4 −1 in 1 file');
+    expect(changedLines(item({ size: { added: 4, deleted: 1, files: 1, budget: 10 } }))).toBe(5);
   });
 });

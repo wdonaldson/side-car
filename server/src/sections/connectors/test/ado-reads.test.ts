@@ -193,7 +193,8 @@ describe.each<Flavor>(['services', 'server'])('pull request detail, %s flavour',
       ['src/Billing/Totals.cs', 'renamed', 'src/Billing/Sum.cs'],
       ['src/Old.cs', 'removed', undefined],
     ]);
-    expect(d.files.every((f) => f.additions === 0 && f.deletions === 0 && f.revisionId === '2')).toBe(true);
+    // The service gives no line counts: they are absent (unknown), never 0.
+    expect(d.files.every((f) => f.additions === undefined && f.deletions === undefined && !('additions' in f) && !('deletions' in f) && f.revisionId === '2')).toBe(true);
   });
 
   it('pages the changes however small the server makes a page', async () => {

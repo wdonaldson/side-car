@@ -33,6 +33,12 @@ export interface CacheQueueDeps {
 
 type Me = SourceIdentityView;
 
+/** The changed lines of a PR's files; unknown for both when any file has no count (a platform that gives none), never a partial sum or zero. */
+function linesOf(files: readonly { additions?: number; deletions?: number }[]): { added: number | 'unknown'; deleted: number | 'unknown' } {
+  if (files.some((f) => f.additions === undefined || f.deletions === undefined)) return { added: 'unknown', deleted: 'unknown' };
+  return { added: files.reduce((n, f) => n + (f.additions ?? 0), 0), deleted: files.reduce((n, f) => n + (f.deletions ?? 0), 0) };
+}
+
 const orgOf = (repo: string): string => repo.split('/')[0] ?? repo;
 
 /** Where the PR is on the platform, from the source's address and the repo's name. */
@@ -167,7 +173,7 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               author: authorOf(detail),
               waitHours: 0,
               ...withHeldTo(undefined, defaultP75),
-              size: { added: files.reduce((n, f) => n + f.additions, 0), deleted: files.reduce((n, f) => n + f.deletions, 0), files: files.length, budget },
+              size: { ...linesOf(files), files: files.length, budget },
               risk: 'unknown',
               riskFrom: 'not assessed yet',
               ai: { state: 'not-run' },

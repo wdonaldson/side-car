@@ -139,3 +139,19 @@ describe('drafts in the queue, on both platforms', () => {
     expect(row?.draft).toBeUndefined();
   });
 });
+
+// #651 (F02 plan D5a): Azure DevOps gives the changed files with no line counts, so its PRs have no size, said so and never "+0 -0"; GitHub's do.
+describe('size on each platform', () => {
+  it('@AC-F02-1.3 is unknown on Azure DevOps with its file count, never over the budget or in the fast path, and known on GitHub', async () => {
+    const rig = await connect();
+    const all = await rig.queue.select(who, { view: 'all', limit: '500' });
+    const ado = all.items.filter((i) => i.source === 'ado');
+    const gh = all.items.filter((i) => i.source === 'github');
+    expect(ado.length).toBeGreaterThan(0);
+    for (const i of ado) expect(i.size, i.prKey).toMatchObject({ added: 'unknown', deleted: 'unknown' });
+    expect(ado.some((i) => i.size.files > 0)).toBe(true);
+    for (const i of gh) expect(typeof i.size.added, i.prKey).toBe('number');
+    for (const view of ['big', 'fast'] as const) expect((await rig.numbers(view)).filter((n) => n.startsWith('ado#')), view).toEqual([]);
+    expect(all.views.find((v) => v.id === 'big')?.hint).toMatch(/not judged: their size is not known/);
+  });
+});
