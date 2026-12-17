@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { shot } from '../support/shots.js';
 
 // @AC-F17-1.1 (F17 T018): the queue follows the live channel. The real service and worker over the mock's `fast-path` scenario; a
@@ -10,6 +10,18 @@ test.use({ reducedMotion: 'reduce' });
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const LAUNCH = 'e2e-views-criteria-launch-token';
+
+type Json = Record<string, unknown>;
+type Item = Json & { when: { all: { fact: string }[] } };
+const GLOBAL = { level: 'global', key: 'global' };
+
+/** One call to the service's API from the open page, which carries the session cookie. */
+const call = (page: Page, method: 'GET' | 'POST', path: string, body?: unknown): Promise<Json> =>
+  page.evaluate(
+    async ([m, pth, b]) => (await (await fetch(`/api/v1${String(pth)}`, { method: String(m), ...(b === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }) })).json()) as Json,
+    [method, path, body] as const,
+  );
+const itemOf = async (page: Page, id: string): Promise<Item> => ((await call(page, 'GET', `/criteria/item?id=${id}&level=global&key=global`))['item'] as { criterion: Item }).criterion;
 
 let stack: ChildProcess;
 let url: string;
@@ -50,24 +62,15 @@ test.describe('The queue follows the criteria', () => {
     await shot(page, testInfo, 'AC-F17-1.1', 'views-criteria-before');
 
     // The fast-path rule's line cap goes from 300 to 33: the 35-line docs PR leaves the view; the header still names the same view criterion.
-    const saved = await page.evaluate(async () => {
-      const get = async (path: string) => (await (await fetch(`/api/v1${path}`)).json()) as Record<string, any>;
-      const post = async (path: string, body: unknown) => (await (await fetch(`/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as Record<string, any>;
-      const item = (await get('/criteria/item?id=fastpath.default&level=global&key=global'))['item'].criterion;
-      const when = { all: item.when.all.map((c: any) => (c.fact === 'size.linesChanged' ? { ...c, value: 33 } : c)) };
-      return post('/criteria/save', { criterion: { ...item, when }, scope: { level: 'global', key: 'global' }, fromVersion: 0 });
-    });
+    const item = await itemOf(page, 'fastpath.default');
+    const when = { all: item.when.all.map((c) => (c.fact === 'size.linesChanged' ? { ...c, value: 33 } : c)) };
+    const saved = await call(page, 'POST', '/criteria/save', { criterion: { ...item, when }, scope: GLOBAL, fromVersion: 0 });
     expect(saved['ok']).toBe(true);
     await expect(page.getByTestId('queue-count')).toHaveText('1 PR');
     await expect(page.getByRole('listbox', { name: 'Pull requests' }).getByRole('option')).toHaveCount(1);
 
     // The view's own criterion is renamed: the name and the version in the header change, and the link keeps pointing at it.
-    const renamed = await page.evaluate(async () => {
-      const get = async (path: string) => (await (await fetch(`/api/v1${path}`)).json()) as Record<string, any>;
-      const post = async (path: string, body: unknown) => (await (await fetch(`/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as Record<string, any>;
-      const item = (await get('/criteria/item?id=view.low-risk-fast-path&level=global&key=global'))['item'].criterion;
-      return post('/criteria/save', { criterion: { ...item, label: 'Quick wins' }, scope: { level: 'global', key: 'global' }, fromVersion: 0 });
-    });
+    const renamed = await call(page, 'POST', '/criteria/save', { criterion: { ...(await itemOf(page, 'view.low-risk-fast-path')), label: 'Quick wins' }, scope: GLOBAL, fromVersion: 0 });
     expect(renamed['ok']).toBe(true);
     await expect(name.locator('strong')).toHaveText('Quick wins');
     const link = name.getByRole('link', { name: /Quick wins, criterion version/ });
@@ -78,13 +81,13 @@ test.describe('The queue follows the criteria', () => {
     await shot(page, testInfo, 'AC-F17-1.1', 'views-criteria-after');
   });
 
-  test('@AC-F17-1.1 turning a view off removes it, and the screen falls back with no reload', async ({ page }) => {
+  test('@AC-F17-1.1 turning a view off removes it from the queue's views with no reload', async ({ page }) => {
     await page.goto(`${url}#tab=queue&view=stale`);
     await expect(page.locator('.queue-view-name strong')).toHaveText('Past p75 wait');
     await page.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1));
-    const off = await page.evaluate(async () => (await (await fetch('/api/v1/criteria/disable', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ criterionId: 'view.past-p75-wait', scope: { level: 'global', key: 'global' }, fromVersion: 0 }) })).json()) as { ok: boolean });
-    expect(off.ok).toBe(true);
-    await expect.poll(async () => page.evaluate(async () => ((await (await fetch('/api/v1/queue?view=all')).json()) as { views: { id: string }[] }).views.some((v) => v.id === 'stale'))).toBe(false);
+    const off = await call(page, 'POST', '/criteria/disable', { criterionId: 'view.past-p75-wait', scope: GLOBAL, fromVersion: 0 });
+    expect(off['ok']).toBe(true);
+    await expect.poll(async () => ((await call(page, 'GET', '/queue?view=all'))['views'] as { id: string }[]).some((v) => v.id === 'stale')).toBe(false);
     expect(await page.evaluate(() => (window as unknown as { __kept?: number }).__kept)).toBe(1);
   });
 });
