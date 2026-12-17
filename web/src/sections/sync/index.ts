@@ -5,6 +5,7 @@ export { ADO_SOURCE, GITHUB_SOURCE, NOW as FIXTURE_NOW, UNREACHABLE_SOURCE, fake
 export { SyncChip } from './SyncChip.js';
 export type { SyncApi, SyncChipProps } from './SyncChip.js';
 export { chipView } from './chip-state.js';
+export { browserLive } from './live.js';
 export type { LiveSubscribe } from './live.js';
 export { SyncBanner } from './SyncBanner.js';
 export type { SyncBannerProps } from './SyncBanner.js';

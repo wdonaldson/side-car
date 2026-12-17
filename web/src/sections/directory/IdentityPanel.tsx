@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { ApiError, type ApiClient, type DirectoryAccount, type DirectoryResponse, type DirectorySource } from '@prdash/shared';
+import { ApiError, LIVE_KEY_DIRECTORY, type ApiClient, type DirectoryAccount, type DirectoryResponse, type DirectorySource } from '@prdash/shared';
 import { Button, EmptyState, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
 import './identity.css';
 
@@ -142,8 +142,13 @@ function LinkForm({ data, onLink }: { data: DirectoryResponse; onLink: (a: Key, 
   );
 }
 
+/** Tells `listener` which keys the service says to read again; returns the way to stop listening. The composition root passes the browser's live channel. */
+export type LiveSubscribe = (listener: (keys: readonly string[]) => void) => () => void;
+
 export interface IdentityPanelProps {
   api: IdentityApi;
+  /** Where "read again" comes from. Without it the panel reads once when it opens. Tests and stories pass their own. */
+  live?: LiveSubscribe;
 }
 
 /**
@@ -151,7 +156,7 @@ export interface IdentityPanelProps {
  * what each credential cannot do. Accounts link by a verified email or by you, never by a name; an unlink is remembered. Nothing
  * here holds a secret.
  */
-export function IdentityPanel({ api }: IdentityPanelProps) {
+export function IdentityPanel({ api, live }: IdentityPanelProps) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [status, setStatus] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
@@ -165,6 +170,18 @@ export function IdentityPanel({ api }: IdentityPanelProps) {
     );
   }, [api]);
   useEffect(read, [read]);
+
+  // The service says the directory changed (an account appeared, two were linked): read it again in place, with no loading flash.
+  useEffect(() => {
+    if (live === undefined) return undefined;
+    return live((keys) => {
+      if (!keys.includes(LIVE_KEY_DIRECTORY)) return;
+      api.directory().then(
+        (data) => setLoad({ state: 'ready', data }),
+        () => undefined, // keep what is shown; the next change or a reopen reads again
+      );
+    });
+  }, [api, live]);
 
   const ready = load.state === 'ready' ? load.data : undefined;
   const find = (k: Key): DirectoryAccount | undefined => ready?.accounts.find((a) => same(a, k));

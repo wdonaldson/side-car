@@ -4,7 +4,7 @@ import './theme/tokens.css';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { queueScreen } from './sections/ranking/index.js';
-import { SourcesPanel, SyncBanner, SyncChip } from './sections/sync/index.js';
+import { SourcesPanel, SyncBanner, SyncChip, browserLive } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
 
 // The screens the sections give the shell (F02 decision 13): the composition root is the one place that knows them all.
@@ -17,7 +17,7 @@ createRoot(root).render(
     <Shell screens={SCREENS} settingsPanels={(api) => (
       <>
         <SourcesPanel api={api} />
-        <IdentityPanel api={api} />
+        <IdentityPanel api={api} live={browserLive} />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />
   </StrictMode>,

@@ -3,9 +3,9 @@ import './test-setup.js';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@prdash/shared';
-import { describe, expect, it } from 'vitest';
-import { IdentityPanel } from './IdentityPanel.js';
-import { APART, LIMITED, NONE, SUGGESTED, fakeIdentityApi } from './identity-fixtures.js';
+import { describe, expect, it, vi } from 'vitest';
+import { IdentityPanel, type LiveSubscribe } from './IdentityPanel.js';
+import { APART, LIMITED, LINKED, NONE, SUGGESTED, fakeIdentityApi } from './identity-fixtures.js';
 
 // F01 T030: the identity panel. Fictional data; the service is faked at the three directory routes.
 
@@ -143,5 +143,54 @@ describe('the states', () => {
   it('shows a loading state first', () => {
     show();
     expect(screen.getByText('Loading your accounts')).toBeInTheDocument();
+  });
+});
+
+describe('reading again when the service says the directory changed', () => {
+  /** A live channel the test pushes keys into. */
+  const channel = () => {
+    const listeners = new Set<(keys: readonly string[]) => void>();
+    const live: LiveSubscribe = (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    return { live, push: (keys: string[]) => listeners.forEach((l) => l(keys)), count: () => listeners.size };
+  };
+
+  it('shows a new account in place, without a loading state, when the directory key comes', async () => {
+    const api = fakeIdentityApi({ directory: APART });
+    const c = channel();
+    const { unmount } = render(<IdentityPanel api={api} live={c.live} />);
+    expect(await screen.findByText('No account is linked to another yet.')).toBeInTheDocument();
+    // The worker links the two accounts: the panel is told to read again.
+    await api.linkAccounts({ a: { sourceId: 'gh:github.com', platformUserId: 'U_priya' }, b: { sourceId: 'ado:dev.azure.com/contoso', platformUserId: 'A_priya' } });
+    c.push(['directory']);
+    expect(await screen.findByRole('listitem', { name: 'Priya Raman' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading your accounts')).toBeNull();
+    unmount();
+    expect(c.count()).toBe(0);
+  });
+
+  it('ignores keys that are not the directory', async () => {
+    const api = fakeIdentityApi({ directory: APART });
+    const c = channel();
+    render(<IdentityPanel api={api} live={c.live} />);
+    await screen.findByText('No account is linked to another yet.');
+    const reads = vi.spyOn(api, 'directory');
+    c.push(['sync.status', 'pull-requests']);
+    await Promise.resolve();
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is shown when the read fails', async () => {
+    const api = fakeIdentityApi({ directory: LINKED });
+    const c = channel();
+    render(<IdentityPanel api={api} live={c.live} />);
+    await screen.findByRole('listitem', { name: 'Priya Raman' });
+    vi.spyOn(api, 'directory').mockRejectedValue(new ApiError(500, 'internal', 'The service had a problem.'));
+    c.push(['directory']);
+    await waitFor(() => expect(api.directory).toHaveBeenCalled());
+    expect(screen.getByRole('listitem', { name: 'Priya Raman' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
