@@ -164,6 +164,21 @@ describe('Settings → Sources routes', () => {
     expect((await api.sources()).sources[0]).toEqual(again);
   });
 
+  it('answers 409 key-clash, with the reason, when two repositories swap names, and keeps the tree', async () => {
+    const url = await start();
+    const api = client();
+    const added = await api.addSource({ platform: 'github', edition: 'ghes', url });
+    now += 3_600_000;
+    mock.loadScenario(scenario((s) => {
+      // The mock numbers repos by position: swapping the names of the first two swaps what each key means.
+      const [a, b] = [s.repos[0], s.repos[1]];
+      s.repos[0] = { ...a, name: b.name };
+      s.repos[1] = { ...b, name: a.name };
+    }));
+    await expect(api.rediscoverSource({ id: added.id })).rejects.toMatchObject({ status: 409, code: 'key-clash', message: expect.stringContaining('Nothing was changed') });
+    expect((await api.sources()).sources[0]).toEqual(added);
+  });
+
   it('removes a source and everything under it, and says not-found the second time', async () => {
     const url = await start();
     const api = client();
