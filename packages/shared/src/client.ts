@@ -3,8 +3,29 @@
  * the response its schema promises, checked at run time; anything else is an `ApiError`. It uses the browser's
  * same-origin cookie, so it holds no token.
  */
+import type { Static, TSchema } from '@sinclair/typebox';
+import { TypeCompiler, type TypeCheck } from '@sinclair/typebox/compiler';
 import { Value } from '@sinclair/typebox/value';
 import { ErrorResponse, routes, type BodyOf, type QueryOf, type ResponseOf, type RouteDef } from './api.js';
+
+/**
+ * Checks a reply against its schema. A response is checked on every read, and the Full queue's has 500 rows, so the check is
+ * compiled once per schema (several times faster than walking the schema each time). Where the browser forbids compiling code, or the
+ * schema cannot be compiled, it falls back to the slower walk with the same answer.
+ */
+const compiled = new WeakMap<TSchema, TypeCheck<TSchema> | null>();
+function conforms<S extends TSchema>(schema: S, value: unknown): value is Static<S> {
+  let check = compiled.get(schema);
+  if (check === undefined) {
+    try {
+      check = TypeCompiler.Compile(schema);
+    } catch {
+      check = null;
+    }
+    compiled.set(schema, check);
+  }
+  return check === null ? Value.Check(schema, value) : check.Check(value);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -70,10 +91,10 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       throw new ApiError(res.status, 'bad-response', `${def.method} ${def.path}: the reply is not JSON`);
     }
     if (!res.ok) {
-      const err = Value.Check(ErrorResponse, json) ? json : undefined;
+      const err = conforms(ErrorResponse, json) ? json : undefined;
       throw new ApiError(res.status, err?.error ?? 'error', err?.detail ?? `${def.method} ${def.path} answered ${res.status}`);
     }
-    if (!Value.Check(def.response, json)) {
+    if (!conforms(def.response, json)) {
       throw new ApiError(res.status, 'bad-response', `${def.method} ${def.path}: the reply does not match its schema`);
     }
     return json as ResponseOf<R>;
