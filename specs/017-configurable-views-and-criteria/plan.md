@@ -22,7 +22,7 @@ What exists: the criterion schema and validator, the pack validator and `packs/b
 
 **Language/Version**: TypeScript 5.x strict on Node.js 22; the existing npm workspace.
 
-**Primary Dependencies**: one new runtime dependency, `picomatch` (MIT, already in the lockfile through a dev tool) for the `glob` operator, compiled once per criterion; `check:licences` and `check:deps` are expected to pass unchanged. No regular expressions and no scripting in criteria, by design.
+**Primary Dependencies**: none new. The `glob` operator uses the section's own matcher (`domain/glob.ts`, a dynamic program: work is pattern length times text length), because a library's glob-to-regex translation backtracked for minutes on a hostile pattern in a trial. No regular expressions and no scripting in criteria, by design.
 
 **Storage**: SQLite through the storage ports. Two tables in one migration owned by `criteria` (`criterion_version`, `criterion_seen`), behind a new `CriteriaHistoryStore` contract; the criteria themselves live in `setting_override`. See [data-model.md](data-model.md).
 
