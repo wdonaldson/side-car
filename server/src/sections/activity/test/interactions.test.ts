@@ -47,7 +47,7 @@ describe('the table the SQLite adapter implements', () => {
   });
 });
 
-describe('[AC-F02-7.1] the recording port and History', () => {
+describe('the recording port and History @AC-F02-7.1', () => {
   const clock: Clock = { now: () => NOW, localDay: () => '2026-12-16' };
   let n = 0;
   const ids: Ids = { ulid: () => `ID${String((n += 1)).padStart(24, '0')}` as Ulid };

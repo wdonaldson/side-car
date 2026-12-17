@@ -95,7 +95,7 @@ describe('score and factors', () => {
     newCommits: 3,
   });
 
-  it('[AC-F02-2.1] a busy PR lists every signal that contributed with its points, in the order of the signals', () => {
+  it('@AC-F02-2.1 a busy PR lists every signal that contributed with its points, in the order of the signals', () => {
     expect(score(busy, W)).toMatchInlineSnapshot(`
       {
         "factors": [
@@ -140,7 +140,7 @@ describe('score and factors', () => {
     `);
   });
 
-  it('[AC-F02-2.1] the score is the sum of the factors, for a spread of PRs and random weights', () => {
+  it('@AC-F02-2.1 the score is the sum of the factors, for a spread of PRs and random weights', () => {
     let seed = 20261216;
     const rand = (): number => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
     const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;

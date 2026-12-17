@@ -23,13 +23,13 @@ function record(over: Partial<QueueRecord> & { prKey: string }): QueueRecord {
 const ids = (rows: readonly QueueRecord[], view: QueueViewId): string[] => selectQueue(rows, { view, limit: '500' }).items.map((i) => i.prKey).sort();
 
 describe('Waiting on me (the owner\'s decision 2)', () => {
-  it('[AC-F02-3.1] is a requested reviewer, or a team I am in, who has not responded since the last push', () => {
+  it('@AC-F02-3.1 is a requested reviewer, or a team I am in, who has not responded since the last push', () => {
     expect(waitingOnMe(facts({ requestedMe: true }))).toBe(true);
     expect(waitingOnMe(facts({ requestedTeam: true }))).toBe(true);
     expect(waitingOnMe(facts())).toBe(false);
   });
 
-  it('[AC-F02-3.1] stops once I have responded after the last push, and comes back after a push or a re-request', () => {
+  it('@AC-F02-3.1 stops once I have responded after the last push, and comes back after a push or a re-request', () => {
     const asked = { requestedMe: true };
     expect(waitingOnMe(facts({ ...asked, myLastResponseAt: PUSH - HOUR }))).toBe(true);
     expect(waitingOnMe(facts({ ...asked, myLastResponseAt: PUSH + HOUR }))).toBe(false);
@@ -38,7 +38,7 @@ describe('Waiting on me (the owner\'s decision 2)', () => {
     expect(waitingOnMe(facts({ ...asked, myLastResponseAt: PUSH + 3 * HOUR, reRequestedAt: PUSH + 2 * HOUR }))).toBe(false);
   });
 
-  it('[AC-F02-3.1] leaves mentions and unanswered replies to "Replies waiting on me"', () => {
+  it('@AC-F02-3.1 leaves mentions and unanswered replies to "Replies waiting on me"', () => {
     const mention = record({ prKey: 'm', facts: facts({ mentionsMe: true }) });
     const reply = record({ prKey: 'r', repliesWaiting: 1 });
     expect(membership(mention)).toContain('convo');
@@ -51,7 +51,7 @@ describe('Waiting on me (the owner\'s decision 2)', () => {
 describe('every other predicate, as the spec\'s table says', () => {
   const at = (view: QueueViewId, r: QueueRecord): boolean => membership(r).includes(view);
 
-  it('[AC-F02-3.1] My queue', () => {
+  it('@AC-F02-3.1 My queue', () => {
     expect(at('raised', record({ prKey: 'a', ai: { state: 'findings', high: 0, medium: 1, low: 0, raised: true } }))).toBe(true);
     expect(at('raised', record({ prKey: 'a', ai: { state: 'findings', high: 0, medium: 1, low: 0, raised: false } }))).toBe(false);
     expect(at('raised', record({ prKey: 'a', ai: { state: 'none' } }))).toBe(false);
@@ -65,7 +65,7 @@ describe('every other predicate, as the spec\'s table says', () => {
     expect(at('authored', record({ prKey: 'a', openThreads: 3 }))).toBe(false);
   });
 
-  it('[AC-F02-3.1] the low-risk fast path is low risk with green checks, small, and never lowered by AI', () => {
+  it('@AC-F02-3.1 the low-risk fast path is low risk with green checks, small, and never lowered by AI', () => {
     const low = { risk: 'low' as const, checks: 'pass' as const };
     expect(at('fast', record({ prKey: 'a', ...low }))).toBe(true);
     expect(at('fast', record({ prKey: 'a', ...low, risk: 'medium' }))).toBe(false);
@@ -76,7 +76,7 @@ describe('every other predicate, as the spec\'s table says', () => {
     expect(at('fast', record({ prKey: 'a', checks: 'pass', ai: { state: 'none' } }))).toBe(false);
   });
 
-  it('[AC-F02-3.1] Attention: past p75, unowned agent, over size budget, ready to merge', () => {
+  it('@AC-F02-3.1 Attention: past p75, unowned agent, over size budget, ready to merge', () => {
     expect(at('stale', record({ prKey: 'a', waitHours: 25, p75Hours: 24 }))).toBe(true);
     expect(at('stale', record({ prKey: 'a', waitHours: 24, p75Hours: 24 }))).toBe(false);
     expect(at('unowned', record({ prKey: 'a', author: { kind: 'agent', agent: 'Codex' } }))).toBe(true);
@@ -92,7 +92,7 @@ describe('every other predicate, as the spec\'s table says', () => {
     expect(at('ready', record({ prKey: 'a', ...done, conflict: true }))).toBe(false);
   });
 
-  it('[AC-F02-3.1] Sources: GitHub, Azure DevOps, agent-authored, all open', () => {
+  it('@AC-F02-3.1 Sources: GitHub, Azure DevOps, agent-authored, all open', () => {
     const gh = record({ prKey: 'g' });
     const ado = record({ prKey: 'd', source: 'ado', author: { kind: 'agent', agent: 'Codex' } });
     expect(membership(gh)).toEqual(expect.arrayContaining(['gh', 'all']));
@@ -103,14 +103,14 @@ describe('every other predicate, as the spec\'s table says', () => {
 });
 
 describe('the views as data', () => {
-  it('[AC-F02-3.1] has all fourteen, in the sidebar order, each with a label, a group, a hint and a predicate', () => {
+  it('@AC-F02-3.1 has all fourteen, in the sidebar order, each with a label, a group, a hint and a predicate', () => {
     expect(Object.keys(VIEWS)).toEqual([...QUEUE_VIEW_IDS]);
     expect(QUEUE_VIEW_IDS).toHaveLength(14);
     for (const id of QUEUE_VIEW_IDS) expect([VIEWS[id].label, VIEWS[id].hint].every((t) => t.length > 0), id).toBe(true);
     expect([...new Set(QUEUE_VIEW_IDS.map((id) => VIEWS[id].group))]).toEqual(['My queue', 'Attention', 'Sources']);
   });
 
-  it('[AC-F02-3.1] a view\'s count is the length of its rows, over the 50-PR fixture, for every view', async () => {
+  it('@AC-F02-3.1 a view\'s count is the length of its rows, over the 50-PR fixture, for every view', async () => {
     const rows = await createFixtureQueuePort(Date.UTC(2026, 11, 16, 12, 0, 0)).list({ id: 'u' as never, kind: 'local' });
     const page = selectQueue(rows, {});
     for (const v of page.views) {
@@ -120,7 +120,7 @@ describe('the views as data', () => {
     expect(page.views.find((v) => v.id === 'all')?.count).toBe(50);
   });
 
-  it('[AC-F02-3.1] every view of the fixture holds a PR, and each holds only what its predicate says', async () => {
+  it('@AC-F02-3.1 every view of the fixture holds a PR, and each holds only what its predicate says', async () => {
     const rows = await createFixtureQueuePort(Date.UTC(2026, 11, 16, 12, 0, 0)).list({ id: 'u' as never, kind: 'local' });
     for (const id of QUEUE_VIEW_IDS) {
       expect(rows.filter(VIEWS[id].matches).length, id).toBeGreaterThan(0);
@@ -128,7 +128,7 @@ describe('the views as data', () => {
     }
   });
 
-  it('[AC-F02-3.1] the fixture has PRs asked of me that are not waiting (answered after the push), and re-requests that are', async () => {
+  it('@AC-F02-3.1 the fixture has PRs asked of me that are not waiting (answered after the push), and re-requests that are', async () => {
     const rows = await createFixtureQueuePort(Date.UTC(2026, 11, 16, 12, 0, 0)).list({ id: 'u' as never, kind: 'local' });
     const asked = rows.filter((r) => r.facts.requestedMe);
     expect(asked.some((r) => !waitingOnMe(r.facts))).toBe(true);
@@ -136,7 +136,7 @@ describe('the views as data', () => {
     expect(rows.some((r) => r.facts.mentionsMe)).toBe(true);
   });
 
-  it('[AC-F02-3.2] Past p75 wait lists each PR with its wait and the threshold', async () => {
+  it('@AC-F02-3.2 Past p75 wait lists each PR with its wait and the threshold', async () => {
     const rows = await createFixtureQueuePort(Date.UTC(2026, 11, 16, 12, 0, 0)).list({ id: 'u' as never, kind: 'local' });
     const stale = selectQueue(rows, { view: 'stale', limit: '500' }).items;
     expect(stale.length).toBeGreaterThan(0);
