@@ -10,7 +10,7 @@ afterEach(() => clearDrafts());
 
 const opts = (onClose = vi.fn()) => ({ onClose });
 
-describe('useDraft (AC-F18-2.4, AC-F18-1.2)', () => {
+describe('useDraft @AC-F18-2.4', () => {
   it('keeps the typed text and says whether there is anything to lose', () => {
     const { result } = renderHook(() => useDraft('review/7|file/a.ts:12', opts()));
     expect(result.current.text).toBe('');
@@ -22,7 +22,7 @@ describe('useDraft (AC-F18-2.4, AC-F18-1.2)', () => {
     expect(result.current.dirty).toBe(false);
   });
 
-  it('gives the text back when the place is restored, and not to another place or anchor (AC-F18-1.2)', () => {
+  it('gives the text back when the place is restored, and not to another place or anchor (the draft half of AC-F18-1.2; the review half is T004)', () => {
     const key = draftKey('#review=7', 'file/a.ts:12');
     const first = renderHook(() => useDraft(key, opts()));
     act(() => first.result.current.setText('half a thought'));

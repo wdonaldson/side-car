@@ -7,7 +7,7 @@ import { SyncNotice, type SyncNoticeKind } from './SyncNotice.js';
 
 const KINDS: SyncNoticeKind[] = ['syncing', 'failed', 'rate-limited', 'expired', 'offline', 'partial'];
 
-describe('SyncNotice (AC-F18-3.3, AC-F18-3.8)', () => {
+describe('SyncNotice @AC-F18-3.3 @AC-F18-3.8', () => {
   it.each(KINDS)('%s says what is happening and keeps what is cached readable', (kind) => {
     const { container } = render(<SyncNotice kind={kind} source="GitHub (contoso)" cachedAgo="14 minutes ago" missing="3 repositories" retryIn="in 8 minutes" />);
     const notice = container.querySelector('.ui-notice');

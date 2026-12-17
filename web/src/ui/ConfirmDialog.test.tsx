@@ -37,7 +37,7 @@ const open = async () => {
 };
 
 describe('ConfirmDialog', () => {
-  it('renders nothing while closed and a named modal dialog with the message when open (AC-F18-2.2)', async () => {
+  it('renders nothing while closed and a named modal dialog with the message when open @AC-F18-2.2', async () => {
     render(<Harness />);
     expect(screen.queryByRole('dialog')).toBeNull();
     await open();

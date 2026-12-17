@@ -437,6 +437,25 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     expect(await screen.findByText('A section panel')).toBeInTheDocument();
   });
 
+  it('shows the notice the app passes in above every screen, and hands it a way to Settings @AC-F18-3.3', async () => {
+    startAt('#tab=queue');
+    const user = userEvent.setup();
+    render(
+      <Shell
+        api={withSchema(schema())}
+        notice={(_api, { openSettings }) => (
+          <button type="button" onClick={openSettings}>
+            Reconnect now
+          </button>
+        )}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Reconnect now' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#tab=settings');
+    expect(screen.getByRole('button', { name: 'Reconnect now' })).toBeInTheDocument();
+  });
+
   it('Settings says the version could not be read, and tries again', async () => {
     startAt('#tab=settings');
     const version = vi.fn().mockRejectedValueOnce(new ApiError(503, 'unavailable', 'GET /api/v1/version answered 503')).mockResolvedValue({ ...info, schema: schema() });
