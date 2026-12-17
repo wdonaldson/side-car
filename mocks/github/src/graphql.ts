@@ -2,8 +2,9 @@ import type { World, WorldPr, WorldRepo } from './world.js';
 
 /**
  * The GraphQL the mock answers: one PR's `repository { pullRequest { ... } }` with whichever of these the query names,
- * `reviewThreads` (paged with `first` and `after`), `closingIssuesReferences`, `timelineItems` (force pushes of the head
- * branch), plus `rateLimit`. Any other operation is a loud 501 naming it, so a connector that needs more fails a test
+ * `reviewThreads` (paged with `first` and `after`; a thread's `comments` come at most 100 at a time, as GitHub gives them),
+ * `closingIssuesReferences`, `timelineItems` (force pushes of the head branch), plus `rateLimit`. One thread's further
+ * comments are read with `node(id:)` on a `PullRequestReviewThread` and `comments(first:, after:)`. Any other operation is a loud 501 naming it, so a connector that needs more fails a test
  * instead of silently getting nothing.
  */
 
@@ -16,12 +17,39 @@ const decode = (c: unknown): number => {
   return m?.[1] === undefined ? -1 : Number(m[1]);
 };
 
+const COMMENT_PAGE = 100;
+
 interface Thread { root: WorldPr['reviewComments'][number]; comments: WorldPr['reviewComments'] }
 
 /** A comment's author as the GraphQL `Actor` the connector reads: its type, login and node id (the same id REST gives). */
 function actor(world: World, login: string): Record<string, unknown> {
   const u = world.users.get(login);
   return { __typename: u?.type ?? 'User', login, id: `U_${u?.id ?? 0}` };
+}
+
+type ReviewComment = WorldPr['reviewComments'][number];
+
+function commentNode(world: World, pr: WorldPr, c: ReviewComment): Record<string, unknown> {
+  return {
+    id: `PRRC_${c.id}`,
+    databaseId: c.id,
+    author: actor(world, c.user),
+    body: c.body,
+    createdAt: c.createdAt,
+    lastEditedAt: null,
+    originalCommit: { oid: pr.headSha },
+    path: c.path,
+    line: c.line,
+    replyTo: c.replyTo === undefined ? null : { id: `PRRC_${c.replyTo}`, databaseId: c.replyTo },
+  };
+}
+
+/** A page of a thread's comments, `first` at most 100, after the cursor. */
+function commentPage(world: World, pr: WorldPr, comments: readonly ReviewComment[], first: number, after: unknown): Record<string, unknown> {
+  const start = decode(after) + 1;
+  const page = comments.slice(start, start + Math.min(first, COMMENT_PAGE));
+  const end = start + page.length;
+  return { totalCount: comments.length, pageInfo: { hasNextPage: end < comments.length, endCursor: encode(Math.max(end - 1, 0)) }, nodes: page.map((c) => commentNode(world, pr, c)) };
 }
 
 function threadsOf(pr: WorldPr): Thread[] {
@@ -61,6 +89,16 @@ function setResolved(world: World, query: string, v: Record<string, unknown>, lo
   return { status: 200, body: { data: { [field]: { thread: { id: `PRRT_${found.root.id}`, isResolved: resolved } } } } };
 }
 
+/** `node(id: $id) { ... on PullRequestReviewThread { comments(first, after) } }`: the rest of one long thread. */
+function threadComments(world: World, v: Record<string, unknown>, query: string, now: string): GraphqlResult {
+  const id = String(v['id'] ?? '');
+  const rootId = /^PRRT_(\d+)$/.exec(id)?.[1];
+  const found = rootId === undefined ? undefined : world.repos.flatMap((r) => r.prs).map((pr) => ({ pr, thread: threadsOf(pr).find((t) => t.root.id === Number(rootId)) })).find((x) => x.thread);
+  const data: Record<string, unknown> = { node: found === undefined ? null : { comments: commentPage(world, found.pr, found.thread?.comments ?? [], Number(v['first'] ?? COMMENT_PAGE) || COMMENT_PAGE, v['after']) } };
+  if (/\brateLimit\b/.test(query)) data['rateLimit'] = { cost: 1, limit: 5000, remaining: 4999, resetAt: new Date(Date.parse(now) + 3_600_000).toISOString() };
+  return { status: 200, body: found === undefined ? { data, errors: [{ type: 'NOT_FOUND', path: ['node'], message: `Could not resolve to a node with the global id of '${id}'.` }] } : { data } };
+}
+
 /** `now` is the mock clock as `YYYY-MM-DDTHH:MM:SSZ`, for the time a write is stamped with. */
 export function handleGraphql(world: World, body: unknown, login = '', now = world.now): GraphqlResult {
   const b = (typeof body === 'object' && body !== null ? body : {}) as { query?: unknown; variables?: Record<string, unknown> };
@@ -68,6 +106,8 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
   const mutation = MUTATION.exec(query)?.[1];
 
   if (isMutation(b) && mutation !== undefined) return setResolved(world, query, b.variables ?? {}, login, mutation === 'resolveReviewThread', now);
+
+  if (!isMutation(b) && /\bnode\s*\(/.test(query) && /\bcomments\b/.test(query)) return threadComments(world, b.variables ?? {}, query, now);
 
   if (isMutation(b) || !/\b(reviewThreads|closingIssuesReferences|timelineItems)\b/.test(query)) {
     const name = OPERATION.exec(query)?.[1] ?? 'anonymous';
@@ -107,21 +147,7 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
       originalLine: t.root.line,
       diffSide: 'RIGHT',
       resolvedBy: t.root.resolved ? actor(world, t.root.resolvedBy ?? t.comments.at(-1)?.user ?? t.root.user) : null,
-      comments: {
-        totalCount: t.comments.length,
-        nodes: t.comments.map((c) => ({
-          id: `PRRC_${c.id}`,
-          databaseId: c.id,
-          author: actor(world, c.user),
-          body: c.body,
-          createdAt: c.createdAt,
-          lastEditedAt: null,
-          originalCommit: { oid: pr.headSha },
-          path: c.path,
-          line: c.line,
-          replyTo: c.replyTo === undefined ? null : { id: `PRRC_${c.replyTo}`, databaseId: c.replyTo },
-        })),
-      },
+      comments: commentPage(world, pr, t.comments, COMMENT_PAGE, undefined),
     }));
     const end = start + page.length;
     out['reviewThreads'] = { totalCount: all.length, pageInfo: { hasNextPage: end < all.length, endCursor: encode(Math.max(end - 1, 0)) }, nodes };

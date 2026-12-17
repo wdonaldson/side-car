@@ -141,7 +141,7 @@ Appended by `/speckit-converge` on the first story. Checked: the four acceptance
 
 - [x] T035 Adding or rediscovering a source answers 500 when a scope key is held by another platform id; answer 409 `key-clash` with a reason, keep the stored tree, test first per AC-F01-1.1 (contradicts). Done: the clash is found before any write (`findKeyClash`), so the stored tree is untouched; a repository deleted and created again under the old name is not a clash. (#305)
 - [ ] T036 Mount the sources routes in `server/src/bin/` with the credentials section's token source once #29 lands, per AC-F01-1.1 (partial). (#306)
-- [ ] T037 GitHub: page review-thread comments past the first 100 per FR-004 (partial). (#307)
+- [x] T037 GitHub: page review-thread comments past the first 100 per FR-004 (partial). Done: a follow-up query per 100 comments (`node(id:)`, with its cost reported), up to 50 pages a thread with a warning past that; the mock pages comments 100 at a time as GitHub does. (#307)
 - [x] T038 GitHub: verify the `user:` and `repo:` search scopes against a live GitHub, or record why not, per plan: involvement searches (partial). Done: checked live once on github.com (owner decision); result in the spec's Platform notes and the connectors skill. (#308)
 - [ ] T039 Azure DevOps: external PR statuses, thread `outdated`, vote time, and the recorded cost of the change hints per FR-004 (partial). (#309)
 - [x] T040 Azure DevOps: security groups and their members through the Graph API per FR-009 (partial). Done: the hosted service's Graph API (own host, `graphRoot`) for a project's security groups and their members; `groupsReadable` from one Graph read; the mock gains groups, the Graph routes and a PAT without the scope. (#310)
