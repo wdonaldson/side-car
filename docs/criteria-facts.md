@@ -90,7 +90,7 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `baseBranch` | string | platform | 0 | GitHub, Azure DevOps |  | The branch the PR merges into. Matched with glob. |
 | `checks.failingNames` | string[] | platform | 0 | GitHub, Azure DevOps |  | The names of the required checks that fail. |
 | `checks.required` | enum: passing, failing, pending, none | platform | 0 | GitHub, Azure DevOps |  | The state of the required checks: GitHub required status checks, Azure DevOps policies. none: nothing is required. |
-| `commits.trailers` | string[] | platform | 0 | GitHub, Azure DevOps |  | The trailer lines of the PR commits (for example Co-Authored-By). Matched with containsAny on literal strings. |
+| `commits.trailers` | string | platform | 0 | GitHub, Azure DevOps |  | The trailer lines of the PR commits (for example Co-Authored-By), one per line. Matched with containsAny on literal text. |
 | `createdAt` | int (ms) | platform | 0 | GitHub, Azure DevOps |  | When the PR was opened, UTC milliseconds. |
 | `event.backfill` | bool | platform | 0 | GitHub, Azure DevOps |  | The event comes from a backfill of old PRs, not from something that just happened. |
 | `event.forcePush` | bool | platform | 0 | GitHub, Azure DevOps |  | The event was a force push. |
