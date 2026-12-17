@@ -24,6 +24,13 @@ export interface ScreenProps {
   readonly go: (place: ScreenPlace) => void;
   /** `replace: true` changes the address without a new history entry (typing in a filter). */
   readonly replace: (place: ScreenPlace) => void;
+  /**
+   * "← Back": the previous entry when the user came from inside the app. A screen that pushes an entry to open a detail
+   * (a phone) closes it with this, so the browser's history does not grow with every open and close.
+   */
+  readonly back?: () => void;
+  /** The name of the place `back` returns to (its tab's label), or null when the user did not come from inside the app. */
+  readonly backTo?: string | null;
 }
 
 /** One key a screen answers to: listed in the `?` sheet, and in the footer hints when `hint` is set. */

@@ -3,7 +3,6 @@ import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/share
 import { AppFrame } from './AppFrame.js';
 import { ToastProvider, useLayoutMode } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
-import { HistoryScreen } from './app/HistoryScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
@@ -131,7 +130,7 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
       {registered !== undefined ? (
         <section className={registered.layout === 'panes' ? 'app-screen app-screen--panes' : 'app-screen'}>
           <ScreenHeader title={registered.label} titleRef={title} {...(HAS_BACK.includes(place.tab) ? { backTo, onBack: back } : {})} />
-          <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} />
+          <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} back={back} backTo={backTo} />
         </section>
       ) : place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
@@ -139,8 +138,6 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
         <SettingsScreen api={client} panels={settingsPanels} {...screen} />
       ) : place.tab === 'health' ? (
         <HealthScreen {...screen} />
-      ) : place.tab === 'history' ? (
-        <HistoryScreen api={client} place={place} go={go} back={back} backTo={backTo} titleRef={title} />
       ) : place.tab === 'queue' ? (
         <QueueScreen {...screen} />
       ) : (
