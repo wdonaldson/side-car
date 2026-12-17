@@ -60,6 +60,14 @@ export function teamJson(ctx: Ctx, org: WorldOrg, team: WorldTeam): Json {
   };
 }
 
+/** A repo's owner: an organisation, or a user for a repo in their own namespace. */
+function ownerJson(ctx: Ctx, login: string): Json {
+  const org = ctx.world.orgs.get(login);
+  if (org) return { login, id: org.id, node_id: `O_${org.id}`, type: 'Organization', url: `${ctx.api}/users/${login}` };
+  const user = ctx.world.users.get(login);
+  return { login, id: user?.id ?? 0, node_id: `U_${user?.id ?? 0}`, type: 'User', url: `${ctx.api}/users/${login}` };
+}
+
 export function repoJson(ctx: Ctx, repo: WorldRepo): Json {
   return {
     id: repo.id,
@@ -67,7 +75,7 @@ export function repoJson(ctx: Ctx, repo: WorldRepo): Json {
     name: repo.name,
     full_name: repo.fullName,
     private: repo.private,
-    owner: { login: repo.org, id: ctx.world.orgs.get(repo.org)?.id ?? 0, type: 'Organization', url: `${ctx.api}/users/${repo.org}` },
+    owner: ownerJson(ctx, repo.org),
     html_url: `${ctx.web}/${repo.fullName}`,
     description: repo.description,
     url: `${ctx.api}/repos/${repo.fullName}`,
