@@ -40,6 +40,9 @@ export function Shell(props: ShellProps) {
   );
 }
 
+/** How long typing in the search pauses before the queue lists the matches. */
+const SEARCH_DELAY_MS = 200;
+
 function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
@@ -73,8 +76,37 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
 
   // The search box shows the search of the place: it follows Back, Forward and a copied link.
   useEffect(() => {
-    setSearchText(place.tab === 'queue' ? (place.params['q'] ?? '') : '');
+    const q = place.tab === 'queue' ? (place.params['q'] ?? '') : '';
+    // Text the user is typing (a trailing space, say) is not overwritten by the same search read back from the address.
+    setSearchText((typed) => (typed.trim() === q ? typed : q));
   }, [place]);
+
+  // On the Full queue, typing lists the matches as you go (AC-F02-4.1); on any other screen the search waits for Enter.
+  const liveSearch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(liveSearch.current), []);
+  const searchQueue = useCallback(
+    (text: string, now: boolean) => {
+      clearTimeout(liveSearch.current);
+      const q = text.trim();
+      const run = (): void => {
+        const { sel: _selection, q: _was, ...rest } = place.params;
+        void _selection;
+        void _was;
+        if (q === (place.params['q'] ?? '')) return;
+        go({ tab: 'queue', params: q === '' ? rest : { ...rest, q } }, { replace: true });
+      };
+      if (now) run();
+      else liveSearch.current = setTimeout(run, SEARCH_DELAY_MS);
+    },
+    [place, go],
+  );
+  const typeSearch = useCallback(
+    (text: string) => {
+      setSearchText(text);
+      if (place.tab === 'queue') searchQueue(text, false);
+    },
+    [place.tab, searchQueue],
+  );
 
   useEffect(() => {
     document.title = titleOf(place);
@@ -107,11 +139,14 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
         setSaid('Selection cleared.');
       } else if (action === 'focus-search') search.current?.focus();
       else if (action === 'shortcuts') setKeysOpen(true);
-      else if (action === 'clear-search') setSearchText('');
+      else if (action === 'clear-search') {
+        setSearchText('');
+        if (place.tab === 'queue') searchQueue('', true);
+      }
       else if (action === 'blur') (document.activeElement as HTMLElement | null)?.blur();
       else back();
     },
-    [keysOpen, canGoBack, back],
+    [keysOpen, canGoBack, back, place.tab, searchQueue],
   );
   // On the window, after the document: a menu or sheet that handled Esc has already said so (defaultPrevented).
   useEffect(() => {
@@ -125,7 +160,7 @@ function ShellFrame({ api, settingsPanels, barStatus, screens }: ShellProps) {
   return (
     <AppFrame
       mainRef={main}
-      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
