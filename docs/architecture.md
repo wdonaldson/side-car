@@ -65,7 +65,7 @@ C4Container
     Rel(worker, engine, "Spawns a fresh process per run")
 ```
 
-- **PM2** runs two apps in fork mode, one instance each: `prdash-service` and `prdash-worker` ([ADR-0008](adr/0008-process-model-and-job-queue.md)). `prdash run` runs both in one process without PM2.
+- **PM2** runs two apps in fork mode, one instance each: `prdash-service` and `prdash-worker` ([ADR-0008](adr/0008-process-model-and-job-queue.md)). Foreground mode, `npm start` or `prdash run` with no pull request, runs both in one process without PM2 (`prdash run <pr>` queues one manual review).
 - **SQLite is the only channel** between them: the service enqueues jobs; the worker writes change events; the service tails the event log every 250 ms and pushes invalidations over the WebSocket.
 - **Background work** (sync, auto-reviews, digest, cleanup) has its own lifecycle: start at login (opt-in), single instance, catch-up after sleep, Pause all, drain on upgrade, cleanup on start, heartbeat banner ([ADR-0009](adr/0009-background-operations-lifecycle.md)). Nothing unattended ever posts.
 
