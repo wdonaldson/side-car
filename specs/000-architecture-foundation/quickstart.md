@@ -33,7 +33,7 @@ Touching `package.json`, the lockfile, `sections.json`, test config, `packages/s
 ## 2. One section at a time
 
 ```bash
-npx vitest run --project <section>     # its Vitest project (one project per section with code, generated from sections.json)
+npm run test:section -- <section>    # its Vitest project (one per section with code, generated from sections.json; an unknown name lists them)
 npm run e2e -- --project "<section>-*" # its Playwright suite at phone, tablet and desktop (one project per viewport, `<section>-desktop` for one)
 npm run e2e -- --grep @AC-F03-1.2      # one acceptance criterion
 ```
