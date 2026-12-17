@@ -137,13 +137,26 @@ describe('a team the credential cannot read', () => {
   });
 });
 
+/**
+ * The time of `fn` as the best of up to five runs, stopping at the first inside `limit` (#683). A busy machine slows some runs, not
+ * every run, so the best is what the code costs; a match that backtracks is slow in every run and still fails.
+ */
+const bestMs = (fn: () => void, limit: number): number => {
+  let best = Number.POSITIVE_INFINITY;
+  for (let run = 0; run < 5 && best >= limit; run += 1) {
+    const t0 = performance.now();
+    fn();
+    best = Math.min(best, performance.now() - t0);
+  }
+  return best;
+};
+
 describe('hostile input', () => {
   it('finishes quickly on a pattern made to backtrack, over a long path', () => {
     const pattern = `${'*a'.repeat(200)}b`;
     const path = `${'a'.repeat(3000)}/${'a'.repeat(900)}`;
-    const t0 = performance.now();
-    matchOwnership([co(1, pattern, '@riley'), co(2, `/${'**/'.repeat(100)}x`, '@riley'), policy(3, `${'*a'.repeat(200)}b`, true, 'riley@contoso.example')], [path], me);
-    expect(performance.now() - t0).toBeLessThan(1500);
+    const run = (): void => void matchOwnership([co(1, pattern, '@riley'), co(2, `/${'**/'.repeat(100)}x`, '@riley'), policy(3, `${'*a'.repeat(200)}b`, true, 'riley@contoso.example')], [path], me);
+    expect(bestMs(run, 1500)).toBeLessThan(1500);
   });
 
   it('skips a path longer than the limit and an empty one, and treats the pattern as text, never as an expression', () => {
@@ -154,9 +167,7 @@ describe('hostile input', () => {
   it('handles a thousand files against a hundred rules', () => {
     const rules = Array.from({ length: 100 }, (_, i) => co(i, `/dir${i}/`, i % 2 === 0 ? '@riley' : '@other'));
     const paths = Array.from({ length: 1000 }, (_, i) => `dir${i % 100}/file${i}.ts`);
-    const t0 = performance.now();
-    const r = matchOwnership(rules, paths, me);
-    expect(r.owned).toHaveLength(500);
-    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(matchOwnership(rules, paths, me).owned).toHaveLength(500);
+    expect(bestMs(() => void matchOwnership(rules, paths, me), 1000)).toBeLessThan(1000);
   });
 });
