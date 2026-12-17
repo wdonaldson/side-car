@@ -5,7 +5,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine, type Ulid } from '@p
 import { Secret, createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { TOKEN_COOKIE, createApiClient } from '@prdash/shared';
+import { LIVE_KEY_DIRECTORY, LIVE_PATH, LOOPBACK_HOST, TOKEN_COOKIE, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
@@ -151,6 +151,24 @@ describe('the running service, with a worker on the same data directory', () => 
     expect(view.people).toHaveLength(1);
     expect(view.people[0]?.accounts).toHaveLength(2);
     expect(view.accounts.every((a) => a.isMe && a.emailVerified === true && a.personId === view.people[0]?.id)).toBe(true);
+  });
+
+  it('tells an open browser to read the directory again when the worker changes it, and not when nothing changed @AC-F01-6.1', async () => {
+    const r = await rig();
+    const port = new URL(r.base).port;
+    const socket = new WebSocket(`ws://${LOOPBACK_HOST}:${port}${LIVE_PATH}?${TOKEN_PARAM}=${TOKEN}`);
+    const messages: LiveMessage[] = [];
+    socket.addEventListener('message', (e) => messages.push(JSON.parse(String(e.data)) as LiveMessage));
+    await expect.poll(() => messages.some((m) => m.type === 'hello')).toBe(true);
+    const asked = (): number => messages.filter((m) => m.type === 'invalidate' && m.keys.includes(LIVE_KEY_DIRECTORY)).length;
+    await r.settle();
+    await expect.poll(asked, { timeout: 2000 }).toBe(1);
+    // The job runs again with nothing new: the browser is told nothing.
+    await r.settle();
+    await r.settle();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(asked()).toBe(1);
+    socket.close();
   });
 
   it('serves the directory only with the launch token, and holds no secret in a reply @AC-F01-6.1', async () => {
