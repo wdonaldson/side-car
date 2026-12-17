@@ -426,6 +426,16 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     expect(screen.getByText('No migrations are recorded yet.')).toBeInTheDocument();
   });
 
+  it('Settings shows the panels the app passes in, and none when it passes none', async () => {
+    startAt('#tab=settings');
+    const { unmount } = render(<Shell api={withSchema(schema())} />);
+    expect(await screen.findByText('Running version')).toBeInTheDocument();
+    expect(screen.queryByText('A section panel')).toBeNull();
+    unmount();
+    render(<Shell api={withSchema(schema())} settingsPanels={() => <p>A section panel</p>} />);
+    expect(await screen.findByText('A section panel')).toBeInTheDocument();
+  });
+
   it('Settings says the version could not be read, and tries again', async () => {
     startAt('#tab=settings');
     const version = vi.fn().mockRejectedValueOnce(new ApiError(503, 'unavailable', 'GET /api/v1/version answered 503')).mockResolvedValue({ ...info, schema: schema() });

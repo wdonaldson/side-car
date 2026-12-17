@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectNoAxeViolations } from '../support/a11y.js';
 import { noSidewaysScroll, open, shot } from './helpers.js';
 
 // The confirmation dialog (F18, AC-F18-2.2) rendered by the dev harness at /__dev/primitives/: focus on the action-named
@@ -7,7 +7,6 @@ import { noSidewaysScroll, open, shot } from './helpers.js';
 // desktop (1440), both themes. No animation, so measured boxes are the settled ones.
 test.use({ reducedMotion: 'reduce' });
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const opener = (page: Page) => page.getByRole('button', { name: 'Approve', exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Approve billing-api#412?' });
 const result = (page: Page) => page.getByTestId('confirm-result');
@@ -73,8 +72,7 @@ test.describe('confirmation dialog @AC-F18-2.2', () => {
   for (const theme of ['light', 'dark']) {
     test(`passes axe, ${theme}`, async ({ page }) => {
       await show(page, `&theme=${theme}`);
-      const found = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+      await expectNoAxeViolations(page, `confirmation dialog, ${theme}`);
     });
   }
 });

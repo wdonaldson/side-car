@@ -12,12 +12,13 @@
  *   - A section whose epics are not pulled gets "not pulled through spec-kit": run /speckit-github-pull first.
  *   - A bug fix may instead say `Bug: AC-Fnn-x.y` (the AC it breaks, which must exist in a pulled spec.md) and name its issue.
  *
+ * Only the task a PR delivers is judged (the one whose issue the PR names); another task's id in the text is a mention.
  * The CI job (pr-checks.yml) runs it on the PR: TITLE and BODY from the environment, the files from `git diff` against BASE
  * (default origin/main). It uses only Node built-ins so the workflow can run it without installing the repo.
  * Every problem ends with the fix.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export interface SectionInfo {
@@ -121,19 +122,23 @@ export function checkSpeckit(input: SpeckitInput): SpeckitResult {
     return { touched: [...touched], exempt: false, problems };
   }
 
+  // A PR delivers the task whose issue it names. Other task ids in the text are mentions ("the ownership task, T012, follows")
+  // and are not judged: an id is only a problem when no task the PR names is one it delivers.
   const named = [...new Set([...input.title.matchAll(/\bT\d{3}\b/g), ...input.body.matchAll(/\bT\d{3}\b/g)].map((m) => m[0]))];
   const valid: TaskInfo[] = [];
+  const unmatched: string[] = [];
   for (const id of named) {
     const found = tasks.get(id);
     if (found === undefined) {
-      problems.push(`${id} is not in any pulled specs/*/tasks.md. Fix: name a task that exists (it must come from /speckit-tasks and /speckit-github-sync), not a made-up id.`);
+      unmatched.push(`${id} is not in any pulled specs/*/tasks.md. Fix: name the task you deliver (it must come from /speckit-tasks and /speckit-github-sync), not a made-up id.`);
       continue;
     }
     const matching = found.filter((t) => t.issues.length > 0 && t.issues.some((n) => prIssues.includes(n)));
     if (matching.length > 0) valid.push(...matching);
-    else if (found.every((t) => t.issues.length === 0)) problems.push(`${id} (${found[0]?.dir ?? ''}) has no issue in tasks.md. Fix: run /speckit-github-sync so the task ends with its issue (#N), then name that issue in the PR.`);
-    else problems.push(`${id} is issue ${[...new Set(found.flatMap((t) => t.issues))].map((n) => `#${n}`).join(' or ')} in tasks.md, but the PR names ${prIssueText}. Fix: name that issue ("Closes #N", or "Refs #N") in the title and body.`);
+    else if (found.every((t) => t.issues.length === 0)) unmatched.push(`${id} (${found[0]?.dir ?? ''}) has no issue in tasks.md. Fix: run /speckit-github-sync so the task ends with its issue (#N), then name that issue in the PR ("Closes #N" or "Refs #N").`);
+    else unmatched.push(`${id} is issue ${[...new Set(found.flatMap((t) => t.issues))].map((n) => `#${n}`).join(' or ')} in tasks.md, but the PR names ${prIssueText}. Fix: name that issue ("Closes #N" or "Refs #N") in the title and body, or name the task whose issue the PR closes.`);
   }
+  if (valid.length === 0) problems.push(...unmatched);
 
   const notPulled = (id: string): string | undefined => {
     const s = input.sections.find((x) => x.id === id);
@@ -160,6 +165,14 @@ export function checkSpeckit(input: SpeckitInput): SpeckitResult {
     }
   }
   return { touched: [...touched], exempt: false, problems: [...new Set(problems)] };
+}
+
+/** One line saying what the check found, for the log and the job summary: a PR the check exempts passes with it, not silently. */
+export function summaryOf(result: SpeckitResult, fileCount: number): string {
+  if (result.problems.length > 0) return `check:speckit failed with ${result.problems.length} problem${result.problems.length === 1 ? '' : 's'}.`;
+  return result.exempt
+    ? `check:speckit: ${fileCount} changed file${fileCount === 1 ? '' : 's'}, none in a section's code (docs, specs, skills, mocks, packages, scripts and config are exempt): no task needed.`
+    : `check:speckit: the change touches ${result.touched.join(', ')} and names a pulled spec-kit task with its issue.`;
 }
 
 function loadSpecs(root: string): PulledSpec[] {
@@ -194,11 +207,14 @@ function main(): number {
     process.stderr.write(`check:speckit failed with ${result.problems.length} problem${result.problems.length === 1 ? '' : 's'}:\n${result.problems.map((p) => `  - ${p}`).join('\n')}\n`);
     return 1;
   }
-  process.stdout.write(
-    result.exempt
-      ? `check:speckit: ${files.length} changed file${files.length === 1 ? '' : 's'}, none in a section's code (docs, specs, skills, mocks, packages, scripts and config are exempt): no task needed.\n`
-      : `check:speckit: the change touches ${result.touched.join(', ')} and names a pulled spec-kit task with its issue.\n`,
-  );
+  const line = summaryOf(result, files.length);
+  process.stdout.write(`${line}\n`);
+  // On GitHub Actions, say it on the check's page too, so an exempt PR shows a pass with its reason rather than a bare tick.
+  if (process.env['GITHUB_ACTIONS'] === 'true') {
+    process.stdout.write(`::notice title=spec-kit task::${line}\n`);
+    const summary = process.env['GITHUB_STEP_SUMMARY'];
+    if (summary !== undefined && summary !== '') appendFileSync(summary, `${line}\n`);
+  }
   return 0;
 }
 
