@@ -25,6 +25,14 @@ export interface HostEnvironment {
   network(): Promise<NetworkState>;
 }
 
+/**
+ * The launcher environment variable that switches host reading off: `none` and nothing reads the machine, so power and
+ * network are "not detected" and no hold is ever applied. The test runner sets it for every project (vitest.config.ts), so a
+ * test never depends on whether the laptop it runs on is on battery (#212); a test that wants a state injects a fake
+ * environment. Read in the worker's launcher (`bin/worker.ts`), the one place that builds the real reader.
+ */
+export const HOST_ENVIRONMENT_VAR = 'PRDASH_HOST_ENVIRONMENT';
+
 export type Exec = (cmd: string, args: readonly string[]) => Promise<string>;
 
 const run = promisify(execFile);
@@ -75,6 +83,10 @@ export const notDetectedEnvironment: HostEnvironment = {
 };
 
 export const detectEnvironment = (platform: NodeJS.Platform = process.platform): HostEnvironment => (platform === 'darwin' ? createMacEnvironment() : notDetectedEnvironment);
+
+/** The reader for a launcher's environment: the host's, unless `PRDASH_HOST_ENVIRONMENT=none` says not to read it. */
+export const hostEnvironmentFrom = (env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform = process.platform): HostEnvironment =>
+  env[HOST_ENVIRONMENT_VAR] === 'none' ? notDetectedEnvironment : detectEnvironment(platform);
 
 export interface FakeEnvironment extends HostEnvironment {
   setPower(p: PowerState): void;

@@ -5,7 +5,7 @@ import { ACTIVITY_RETENTION_KEY, createActivity, pruneActivity } from './section
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
 import { describeAgeTrim, describeTrim, enforceAge, enforceQuota, type ItemKind, type QuotaResult } from './sections/service/quota.js';
 import { recurringHandler, type RecurringSpec } from './sections/service/recurring.js';
-import { detectEnvironment, type HostEnvironment } from './sections/service/environment.js';
+import { notDetectedEnvironment, type HostEnvironment } from './sections/service/environment.js';
 import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
@@ -23,7 +23,7 @@ export interface WorkerWiring {
   /** The registered settings keys (`registrations.ts`): the resolver reads defaults and schemas from it. */
   settingKeys: SettingsRegistry;
   now: () => number;
-  /** What the machine says about power and network. Default: the real one for this system (macOS reads `pmset`; others say not detected). */
+  /** What the machine says about power and network. Default: not detected, so nothing here reads the host; only `bin/worker.ts` passes the real reader (#212). */
   environment?: HostEnvironment;
 }
 
@@ -131,7 +131,7 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     // Resources: pause on battery and metered networks, engine priority (the nice level is read with the same pass).
     let nice: number = SERVICE_DEFAULTS.engineNice;
     const guard = createResourceGuard({
-      environment: wiring.environment ?? detectEnvironment(),
+      environment: wiring.environment ?? notDetectedEnvironment, // only the worker's launcher passes the real reader (#212)
       policy: async () => {
         nice = await readServiceSetting<number>(settings.resolver, principal, SERVICE_KEYS.engineNice);
         return readResourcePolicy(settings.resolver, principal);
