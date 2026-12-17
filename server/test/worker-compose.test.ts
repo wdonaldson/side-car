@@ -6,12 +6,13 @@ import { createLoggerFactory, createRegistry, memoryDestination } from '@prdash/
 import { createMockEngine } from '@prdash/mock-engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
+import { createGithubConnector } from '../src/sections/connectors/index.js';
 import { ACTIVITY_RETENTION_KEY, createActivity } from '../src/sections/activity/index.js';
 import { CAP_SETTING_KEYS, BREAKER_FAILURES_KEY } from '../src/sections/agent-runner/index.js';
 import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/sections/settings/index.js';
 import { SYNC_KEYS } from '../src/sections/sync/index.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
-import { MIGRATIONS, createSqliteActivityStore, createSqliteEventLog, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
+import { MIGRATIONS, createSqliteActivityStore, createSqliteEventLog, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
 import { createFakeEnvironment } from '../src/sections/service/environment.js';
 import { SERVICE_KEYS } from '../src/sections/service/settings.js';
 import { workerCompose } from '../src/worker-handlers.js';
@@ -55,7 +56,7 @@ async function rig(start: number, environment = createFakeEnvironment()) {
   engines.register(createMockEngine({ scenario, stepMs: 0 }));
   const dest = memoryDestination();
   let db!: Db;
-  const compose = workerCompose({ engines, settingKeys, now: () => clock.now, environment });
+  const compose = workerCompose({ engines, settingKeys, connectors: { list: () => [createGithubConnector()] }, now: () => clock.now, environment });
   let parts!: ReturnType<typeof compose>;
   const worker = await startWorker({
     dataDir: dir, appVersion: '0.0.1', now: () => clock.now, logs: createLoggerFactory({ destination: dest }),
@@ -71,8 +72,8 @@ async function rig(start: number, environment = createFakeEnvironment()) {
   });
   const activity = createActivity({ store: createSqliteActivityStore(db), clock: { now: () => clock.now, localDay: () => '' }, ids: { ulid: createUlids({ now: () => clock.now }) } });
   const enqueue = (over: object = {}) => worker.queue.enqueue('review.run', 1, payload(over), principal);
-  // A pass leases up to the concurrency (1): a few passes let every due job, housekeeping included, run.
-  const settle = async (): Promise<void> => { for (let i = 0; i < 3; i++) { await worker.poll(); await worker.idle(); } };
+  // A pass leases up to the concurrency (1): a few passes let every due job, housekeeping and the sync reconcile included, run.
+  const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) { await worker.poll(); await worker.idle(); } };
   const entries = () => activity.query.list(principal, { limit: 50 });
   return { environment, parts, dir, db, clock, worker, principal, settings, enqueue, settle, entries, dest };
 }
@@ -376,5 +377,48 @@ describe('housekeeping by age: logs 7 days, run folders 30 days or 500 MB (ADR-0
     expect(existsSync(join(runs, '2026-02-20'))).toBe(false);
     expect(existsSync(join(runs, '2026-02-26', '01HB'))).toBe(true);
     expect(await trims(r)).toEqual(['quota-trimmed: Run folders were over their 500 MB limit (650 MB): removed 1 oldest idle item, freeing 300 MB. Now 350 MB.']);
+  });
+});
+
+describe('sync: one poll job per source (F01 T017)', () => {
+  const source = (id: string, ownerId: string) => ({ id, ownerId, platform: 'github' as const, baseUrl: 'https://github.com', edition: 'github.com', displayName: id, addedAt: WED_10_ET, lastDiscoveredAt: WED_10_ET, access: 'ok' as const });
+
+  it('makes sure each source has its one poll row, even one added after the worker started, and never a second', async () => {
+    const r = await rig(WED_10_ET);
+    const sources = createSqliteSourceStore({ db: r.db });
+    await sources.put(source('gh:github.com', r.principal.id));
+    r.clock.now += 61_000;
+    await r.settle();
+    await sources.put(source('gh:ghe.contoso.test', r.principal.id));
+    r.clock.now += 61_000;
+    await r.settle();
+    const rows = await r.worker.queue.list({ kind: 'sync.poll' });
+    expect(rows.map((j) => (j.payload as { sourceId: string }).sourceId).sort()).toEqual(['gh:ghe.contoso.test', 'gh:github.com']);
+  });
+
+  it('waits for a credential while none is set up: the poll asks the platform nothing and records no cycle', async () => {
+    const r = await rig(WED_10_ET);
+    await createSqliteSourceStore({ db: r.db }).put(source('gh:github.com', r.principal.id));
+    r.clock.now += 61_000;
+    await r.settle();
+    r.clock.now += 40_000; // past the first poll's spread
+    await r.settle();
+    const [row] = await r.worker.queue.list({ kind: 'sync.poll' });
+    expect(row).toMatchObject({ state: 'waiting', reason: expect.stringMatching(/credential/i) });
+    expect(await createSqliteSyncStateStore({ db: r.db }).latestCycle('gh:github.com')).toBeUndefined();
+  });
+
+  it('is held to active hours: a Saturday poll waits for the window, and a manual one does not', async () => {
+    const r = await rig(SAT_10_ET);
+    await createSqliteSourceStore({ db: r.db }).put(source('gh:github.com', r.principal.id));
+    r.clock.now += 61_000;
+    await r.settle();
+    r.clock.now += 40_000;
+    await r.settle();
+    const [row] = await r.worker.queue.list({ kind: 'sync.poll' });
+    expect(row).toMatchObject({ state: 'deferred', reason: 'outside active hours' });
+    const manual = await r.worker.queue.enqueue('sync.poll', 1, { sourceId: 'gh:github.com', manual: true }, r.principal);
+    await r.settle();
+    expect((await r.worker.queue.get(manual.id))?.state).toBe('waiting'); // it ran past the gate, and found no credential
   });
 });

@@ -14,3 +14,7 @@ export type { IngestInput, IngestOptions, IngestResult, InvolvementEntry, PrCach
 export { keepEarlierRevisions, scopeKeyOf } from './domain/pr-cache.js';
 export { deriveEvents, mentions } from './domain/derive-events.js';
 export type { DeriveInput, DerivedEvent, MeAccount } from './domain/derive-events.js';
+export { createCycle, CycleError, DEFAULT_OVERLAP_MS } from './app/cycle.js';
+export type { Cycle, CycleDeps, CycleOptions, CycleResult } from './app/cycle.js';
+export { createPollHandler, parsePollPayload, POLL_KIND, POLL_PAYLOAD_VERSION } from './app/poll-handler.js';
+export type { PollHandler, PollHandlerDeps, PollPayload } from './app/poll-handler.js';
