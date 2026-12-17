@@ -1,0 +1,29 @@
+{
+ "findings": [
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 75,
+   "severity": "medium",
+   "title": "Auto-review floor lets an unknown backfill state start a run",
+   "why": "The check is `o.backfillOptIn === true || !is(s, 'event.backfill', true)`. When `event.backfill` is missing or 'unknown', `is(...)` is false, so the floor holds and the auto-review match queues an AI run. The floor's job is to start no backfill run unless backfill is on, so a missing fact should refuse. This breaks the rule the same file and D8 set for the bulk floor: a PR never passes a floor because a fact is missing. As written, an event with no backfill flag starts paid AI runs on old PRs.",
+   "evidence": "floors.ts:75 uses a negated equality, so 'unknown' passes. The header comment at lines 8-9 says 'An unknown among these refuses'. ADR-0014 line 19 says 'auto-review (only queues a run; backfill off ...)'. The tests at floors.test.ts cover only `event.backfill` true and false, never a missing value."
+  },
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 146,
+   "severity": "low",
+   "title": "`floorTier` and the risk-tier floor check nothing, yet the test claims the guarantee",
+   "why": "`floorTier` is `aiSuggested.length >= 0 ? ruleTier : ruleTier`, a tautology that returns its first argument. The risk-tier floor has no `check`, so `applyFloor('risk-tier', ...)` passes any answer through. Nothing in the floors code enforces 'AI never sets or lowers a tier', even though T005 is marked done for it. The test 'risk tier: the AI suggestion is ignored' only shows that an identity function returns its input. Nothing calls `floorTier`, so no tier path uses it.",
+   "evidence": "floors.ts:70 defines the risk-tier floor with no check, and line 146 defines `floorTier`. tasks.md T005 lists `risk-tier` (AI never lowers a tier) and marks it [x]. floors.test.ts asserts `floorTier('high','low')` is 'high'."
+  },
+  {
+   "file": "server/src/sections/criteria/domain/floors.ts",
+   "line": 133,
+   "severity": "low",
+   "title": "withFloor says the floor left a PR out when the user's criterion had already excluded it",
+   "why": "When `userTrace.result` is false and the floor also fails, `withFloor` adds 'Left out: ...' to the text and sets `floor` on the root node. The explanation then says the code floor decided, when the user's criterion already excluded the PR. `applyFloor` treats this case as the user's answer (it returns false before checking the floor). The two disagree about who decided, and the card's 'why' shows the wrong reason.",
+   "evidence": "floors.ts:118 `if (user === false) return false;` returns before the floor is checked. floors.ts:128-135 still adds the floor's 'Left out' text and sets `floor` whenever `!f.holds`, whatever `userTrace.result` is. T004 says the trace has 'a floor node when a code floor decided'."
+  }
+ ],
+ "summary": "The floors are mostly sound, but the auto-review floor lets a missing backfill fact start a run, the risk-tier 'floor' is an identity function with nothing enforcing it, and withFloor can blame the floor for an exclusion the user's criterion made."
+}

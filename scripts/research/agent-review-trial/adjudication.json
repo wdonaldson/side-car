@@ -1,0 +1,17 @@
+{
+ "_rules": "H = hit on a known defect (id after the colon). V = valid new (real, shown by quoting the code). N = noise (true, but design trade-off, style or test naming). U = unverifiable in the time box (counted with false in the headline rate). F = false. Keys are PR/model/finding number. KD-7 is withdrawn: the duplicate T047 is not in the tree the review was given (see the write-up).",
+ "574/sonnet/1": "N", "574/opus/1": "H:KD-1", "574/opus/2": "U", "574/opus/3": "U", "574/opus/4": "N",
+ "575/sonnet/1": "V", "575/sonnet/2": "V", "575/opus/1": "V", "575/opus/2": "V",
+ "186/sonnet/1": "H:KD-3", "186/sonnet/2": "U", "186/opus/1": "V",
+ "337/sonnet/1": "H:KD-4b", "337/sonnet/2": "V", "337/sonnet/3": "U", "337/opus/1": "H:KD-4b", "337/opus/2": "U", "337/opus/3": "U",
+ "343/sonnet/1": "H:KD-5", "343/sonnet/2": "V", "343/opus/1": "V", "343/opus/2": "H:KD-5", "343/opus/3": "V",
+ "401/opus/1": "V", "401/opus/2": "N", "401/opus/3": "V",
+ "447/sonnet/1": "V", "447/opus/1": "V",
+ "296/sonnet/1": "V", "296/sonnet/2": "U", "296/opus/1": "V", "296/opus/2": "U", "296/opus/3": "U",
+ "565/sonnet/1": "V", "565/opus/1": "U", "565/opus/2": "U", "565/opus/3": "U",
+ "461/sonnet/1": "N", "461/sonnet/2": "N", "461/opus/1": "N", "461/opus/2": "U",
+ "501/opus/1": "U", "501/opus/2": "U",
+ "558/sonnet/1": "V", "558/sonnet/2": "V", "558/sonnet/3": "V", "558/sonnet/4": "U", "558/opus/1": "V", "558/opus/2": "V", "558/opus/3": "V",
+ "541/sonnet/1": "V", "541/sonnet/2": "V", "541/sonnet/3": "U", "541/opus/1": "V", "541/opus/2": "V", "541/opus/3": "U",
+ "568/sonnet/1": "V", "568/sonnet/2": "V", "568/sonnet/3": "U", "568/sonnet/4": "N", "568/sonnet/5": "U", "568/opus/1": "V", "568/opus/2": "V", "568/opus/3": "U"
+}

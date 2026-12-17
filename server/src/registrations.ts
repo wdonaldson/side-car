@@ -6,7 +6,6 @@
 import {
   REVIEW_ENGINE_CONTRACT_VERSION,
   type Extension,
-  type FactProvider,
   SOURCE_CONNECTOR_CONTRACT_VERSION,
   type ReviewEngine,
   type SourceConnector,
@@ -19,8 +18,7 @@ import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
 import { registerFocusSettings } from './sections/focus/index.js';
 import { registerRankingSettings } from './sections/ranking/index.js';
-import { registerSyncSettings, type PrCache } from './sections/sync/index.js';
-import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
+import { registerSyncSettings } from './sections/sync/index.js';
 import { createSettingsRegistry, detectEnvironment, registerExtension, registerTimeSettings } from './sections/settings/index.js';
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -100,23 +98,7 @@ export async function createRegistrations(env: Env, logs?: LoggerFactory) {
   return { connectors, engines, settingKeys };
 }
 
-/**
- * The fact providers of the built-in sections, one line each (ADR-0013, ADR-0014). The criteria engine registers what this returns;
- * a provider of a section not built yet is added here when it is. They need the PR cache and the connectors' reads, which exist only
- * once a service or a worker is composed, so the composition root calls this with them instead of it being a constant.
- */
-export interface FactProviderDeps {
-  prs: Pick<PrCache, 'get'>;
-  /** The reads of a source's connector, for the content check's blobs; nothing when the source has none now. */
-  blobReader: ManifestBlobsDeps['reader'];
-  /** Sync's rate-reserve rule with the `sync.rateReservePercent` setting read when asked. */
-  belowReserve: ManifestBlobsDeps['belowReserve'];
-}
-
-export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
-  const blobs = createManifestBlobs({ prs: deps.prs, reader: deps.blobReader, belowReserve: deps.belowReserve });
-  return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
-}
+export { createFactProviders, type FactProviderDeps } from './fact-providers.js';
 
 /** Where the registered connectors log: each bin attaches its own log files (`connectorLogs.attach(factory)`). */
 export const connectorLogs = createConnectorLogs();

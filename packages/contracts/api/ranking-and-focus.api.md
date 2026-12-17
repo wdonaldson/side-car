@@ -4,7 +4,7 @@
 
 ```ts
 export const RANKING_SIGNAL_CONTRACT_VERSION = '1.0.0';
-export const FOCUS_REASON_CONTRACT_VERSION = '2.0.0';
+export const FOCUS_REASON_CONTRACT_VERSION = '1.0.0';
 export interface RankingSignal extends Extension {
     readonly contract: 'ranking-signal';
     readonly usesAi: boolean;

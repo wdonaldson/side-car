@@ -1,3 +1,4 @@
+import { checkQuery } from './graphql-schema.js';
 import type { World, WorldPr, WorldRepo } from './world.js';
 
 /**
@@ -104,6 +105,11 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
   const b = (typeof body === 'object' && body !== null ? body : {}) as { query?: unknown; variables?: Record<string, unknown> };
   const query = typeof b.query === 'string' ? b.query : '';
   const mutation = MUTATION.exec(query)?.[1];
+
+  // github.com validates a query before it runs it, and answers an invalid one with 200 and `errors` and no `data`. So does the mock, against
+  // the part of GitHub's schema we use (graphql-schema.ts): a query github.com would refuse is refused here, whatever else it asks for.
+  const problems = query === '' ? [] : checkQuery(query);
+  if (problems.length > 0) return { status: 200, body: { errors: problems } };
 
   if (isMutation(b) && mutation !== undefined) return setResolved(world, query, b.variables ?? {}, login, mutation === 'resolveReviewThread', now);
 

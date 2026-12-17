@@ -4,6 +4,7 @@ import { asPromise } from './as-promise.js';
 import { createSqliteActivityTx } from './sqlite-activity-store.js';
 import { createSqliteCredentialTx } from './sqlite-credential-store.js';
 import { createSqliteCriteriaHistoryTx } from './sqlite-criteria-history-store.js';
+import { createSqliteClosedPrTx } from './sqlite-closed-pr-store.js';
 import { createSqliteFocusStateTx } from './sqlite-focus-state-store.js';
 import { createSqliteDirectoryTx } from './sqlite-directory-store.js';
 import { createSqliteEventLogTx } from './sqlite-event-log.js';
@@ -81,7 +82,7 @@ export function createUnitOfWork(db: Database.Database): UnitOfWorkRegistry {
 export const REPOSITORIES = {
   jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity',
   sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement', directory: 'directory',
-  credentials: 'credentials', criteriaHistory: 'criteria-history', focusState: 'focus-state',
+  credentials: 'credentials', criteriaHistory: 'criteria-history', closedPrs: 'closed-prs', focusState: 'focus-state',
 } as const;
 
 export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
@@ -92,8 +93,7 @@ export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
 /**
  * Registers the repositories that exist as SQLite tables today: the job queue and the event log (storage), the cost ledger
  * (agent-runner), settings overrides (settings), the Activity log (activity) and the sync tables: sources and identities,
- * cursors and budgets, cached pull requests and involvement (sync), the directory's accounts, people and teams (directory) and the criteria history (criteria). The closed-PR history registers the same way when its
- * table exists (it has only an in-memory store today).
+ * cursors and budgets, cached pull requests and involvement (sync), the directory's accounts, people and teams (directory) and the criteria history (criteria). The closed-PR rows (activity) are registered too, so sync writes one in the unit of work that stores the PR.
  */
 export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: StorageRepositoryDeps): void {
   registry.register('storage', REPOSITORIES.jobs, (db) => createSqliteJobStore(db).read((t) => t));
@@ -109,5 +109,6 @@ export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: 
   registry.register('directory', REPOSITORIES.directory, (db) => createSqliteDirectoryTx(db));
   registry.register('credentials', REPOSITORIES.credentials, (db) => createSqliteCredentialTx(db));
   registry.register('criteria', REPOSITORIES.criteriaHistory, (db) => createSqliteCriteriaHistoryTx(db));
+  registry.register('activity', REPOSITORIES.closedPrs, (db) => createSqliteClosedPrTx(db));
   registry.register('focus', REPOSITORIES.focusState, (db) => createSqliteFocusStateTx(db));
 }
