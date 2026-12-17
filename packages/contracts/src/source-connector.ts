@@ -134,6 +134,33 @@ export interface PolicyRequirement {
   blocking: boolean;
   /** Path filters the requirement applies to (Azure DevOps required reviewers); absent means everywhere. */
   requiredPaths?: readonly string[];
+  /** On `min-reviewers`: how many approvals are required (GitHub required approving review count, Azure DevOps minimum approver count). Absent means the platform did not say. */
+  approvalsRequired?: number;
+  /** On `min-reviewers`: whether the author's own vote counts (Azure DevOps). Absent means not known. */
+  authorCounts?: boolean;
+  /** On `min-reviewers` (GitHub): a code owner's approval is required. */
+  codeOwnerReview?: boolean;
+  /** On `required-reviewers` (Azure DevOps): who must approve; the path filter is `requiredPaths`. */
+  requiredReviewers?: readonly { reviewerRef: string; login: string }[];
+}
+
+/** Why the connector could not read the rules for a branch, in the connectors' own error codes. */
+export type MergeRulesCause = 'no-access' | 'not-found' | 'not-supported' | 'failed';
+
+/**
+ * What the connector could read of the rules for the PR's target branch. `read`: every source of rules the platform has answered
+ * (a branch with no rules is `read` with nothing required). `partial`: one source answered and another could not. `unreadable`:
+ * none answered, which is not the same as "nothing is required".
+ */
+export interface MergeRules {
+  state: 'read' | 'partial' | 'unreadable';
+  cause?: MergeRulesCause;
+  /** The branch dismisses approvals when new commits are pushed. Absent means not known. */
+  staleApprovalsDismissed?: boolean;
+  /** The branch must be up to date before merge. Absent means not known. */
+  upToDateRequired?: boolean;
+  /** Unresolved threads block the merge. Absent means not known. */
+  threadResolutionRequired?: boolean;
 }
 
 /** A revision of the PR's code: a head commit (GitHub) or an iteration (Azure DevOps). */
@@ -177,6 +204,8 @@ export interface PullRequestDetail extends PullRequest {
   revisions: readonly Iteration[];
   files: readonly ChangedPath[];
   workItems: readonly WorkItemLink[];
+  /** What the connector could read of the target branch's rules. Absent: a row cached before this was read, treated as not read yet. */
+  mergeRules?: MergeRules;
 }
 
 /** Why a PR is in the user's world: the involvement searches of the Platform notes. */
