@@ -135,18 +135,20 @@ Needs a server, a collection URL, an account on it and a PAT with the same read-
 
 | Part | Run? | PAT scope used | Requests | Cycle duration | PRs / events | Differs from the mock? |
 | --- | --- | --- | --- | --- | --- | --- |
-| Setup and first sync | | | | | | |
-| 1 PAT from a file, scope removal, revocation | | | | | | |
-| 2 Identity | | | | | | |
-| 3 Projects and repositories | | | | | | |
-| 4 PR list and detail | | | | | | |
-| 5 Threads | | | | | | |
-| 6 Votes and required reviewers | | | | | | |
-| 7 Policy evaluations | | | | | | |
-| 8 Drafts | | | | | | |
-| 9 Completed and abandoned | | | | | | |
-| 10 A late comment | | | | | | |
-| 11 Rate-limit headers | | | | | | |
-| 12 Azure DevOps Server | | | | | | |
+| Setup and first sync | yes | one token, scopes not varied | 5, then 6 | 5.2 s on the first run; not timed on the second | 5 PRs, 5 events | yes: #650 (fixed), #652 (fixed) |
+| 1 PAT from a file, scope removal, revocation | file only | as above | | | | no; the token was in none of the 10 files of the data folder and the log. Scope removal and revocation not run: they need the owner to edit the token |
+| 2 Identity | yes | as above | | | | yes: the groups were not read at all (#650, fixed: 13 of 13 groups read), and a group reached through a team shows no members (#670) |
+| 3 Projects and repositories | yes | as above | | | 2 projects, 2 repositories | no. Rename not run |
+| 4 PR list and detail | yes | as above | | | 5 of 5 active PRs; the completed one stayed out | yes: no line counts, shown as +0 -0 (#651) |
+| 5 Threads | in part | as above | | | 2 open threads on one PR, as made | no. Replies by several people, outdated and resolved threads not run |
+| 6 Votes and required reviewers | in part | as above | | | 1 PR with the user as required reviewer, listed as waiting on them | no. Votes and group reviewers not run: one account only |
+| 7 Policy evaluations | in part | as above | | | one passing and one failing status, both right | no. Build policies not run |
+| 8 Drafts | yes | as above | | | 1 draft, hidden by default and counted as hidden | no. Marking it ready not run |
+| 9 Completed and abandoned | in part | as above | | | 1 completed PR, kept out of the queue | no. Closing during the run not run |
+| 10 A late comment | no | | | | | not run: needs a second person |
+| 11 Rate-limit headers | no | | | | | not run |
+| 12 Azure DevOps Server | no | | | | | not run: no server |
 
-File each difference from the mock as a `type:bug` issue under #2 (title says what differs; the body has the steps and the counts, no payloads), link it from the table, and add what the mock should have said to the mock's own issue. Put the filled table below this line with the date, in a commit of its own.
+Filled on 2026-12-17 from two runs on a test organisation with six made-up PRs and one account: the first found #650, #651 and #652, and the second was on main after the fixes for #650 and #652. The parts marked as not run are still open (T058).
+
+File each difference from the mock as a `type:bug` issue under #2 (title says what differs; the body has the steps and the counts, no payloads), link it from the table, and add what the mock should have said to the mock's own issue.
