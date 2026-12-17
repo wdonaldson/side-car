@@ -88,7 +88,18 @@ export async function keyboardReach(page: Page, scope: A11yScope = {}): Promise<
   let trapped: string | undefined;
   let stuck = 0;
   let last = -1;
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // axe analyzes in a page of its own, which in Firefox takes the window's focus: bring this page back, then put the focus
+  // starting point at the top of the document, so the first Tab lands on the first control in every browser.
+  await page.bringToFront();
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    const body = document.body;
+    const had = body.getAttribute('tabindex');
+    body.setAttribute('tabindex', '-1');
+    body.focus({ preventScroll: true });
+    if (had === null) body.removeAttribute('tabindex');
+    else body.setAttribute('tabindex', had);
+  });
   for (let i = 0; i < found.candidates * 2 + 10 && seen.size < found.candidates; i++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => {
