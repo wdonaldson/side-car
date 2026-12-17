@@ -1,6 +1,6 @@
 import type { OverrideRow, ScopeLevel, SettingsStore } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
-import { asPromise } from './as-promise.js';
+import { promisified, type Sync } from './as-promise.js';
 
 interface Raw {
   id: string; owner_id: string; scope_ref: string; layer: string; key: string; item_id: string; value: string; updated_at: number; updated_by: string;
@@ -16,6 +16,11 @@ const toRow = (r: Raw): OverrideRow => ({
  * on an existing row updates it in place, so it keeps its id and its place in `listAll`'s order.
  */
 export function createSqliteSettingsStore(db: Database.Database): SettingsStore {
+  return promisified<SettingsStore>(createSqliteSettingsTx(db));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqliteSettingsTx(db: Database.Database): Sync<SettingsStore> {
   const one = db.prepare('SELECT * FROM setting_override WHERE owner_id = ? AND scope_ref = ? AND key = ? AND item_id = ?');
   const all = db.prepare('SELECT * FROM setting_override WHERE owner_id = ? ORDER BY rowid');
   const insert = db.prepare(
@@ -40,15 +45,14 @@ export function createSqliteSettingsStore(db: Database.Database): SettingsStore 
   });
 
   return {
-    list: (ownerId, key, scopeKeys) =>
-      asPromise(() => {
-        if (scopeKeys.length === 0) return [];
-        const marks = scopeKeys.map(() => '?').join(', ');
-        const rows = db.prepare(`SELECT * FROM setting_override WHERE owner_id = ? AND key = ? AND scope_ref IN (${marks}) ORDER BY rowid`).all(ownerId, key, ...scopeKeys) as Raw[];
-        return rows.map(toRow);
-      }),
-    listAll: (ownerId) => asPromise(() => (all.all(ownerId) as Raw[]).map(toRow)),
-    put: (row) => asPromise(() => put.immediate(row)),
-    remove: (ownerId, scopeKey, key, itemId) => asPromise(() => remove.immediate(ownerId, scopeKey, key, itemId)),
+    list: (ownerId, key, scopeKeys) => {
+      if (scopeKeys.length === 0) return [];
+      const marks = scopeKeys.map(() => '?').join(', ');
+      const rows = db.prepare(`SELECT * FROM setting_override WHERE owner_id = ? AND key = ? AND scope_ref IN (${marks}) ORDER BY rowid`).all(ownerId, key, ...scopeKeys) as Raw[];
+      return rows.map(toRow);
+    },
+    listAll: (ownerId) => (all.all(ownerId) as Raw[]).map(toRow),
+    put: (row) => put.immediate(row),
+    remove: (ownerId, scopeKey, key, itemId) => remove.immediate(ownerId, scopeKey, key, itemId),
   };
 }
