@@ -12,6 +12,7 @@ const VERSIONS = {
   'change-events': ['CHANGE_EVENTS_CONTRACT_VERSION'],
   'cost-ledger-store': ['COST_LEDGER_STORE_CONTRACT_VERSION'],
   criteria: ['CRITERIA_SCHEMA_VERSION', 'FACT_CATALOG_VERSION'],
+  'credential-store': ['CREDENTIAL_STORE_CONTRACT_VERSION'],
   'criteria-history-store': ['CRITERIA_HISTORY_STORE_CONTRACT_VERSION'],
   'directory-store': ['DIRECTORY_STORE_CONTRACT_VERSION'],
   'history-store': ['HISTORY_STORE_CONTRACT_VERSION'],

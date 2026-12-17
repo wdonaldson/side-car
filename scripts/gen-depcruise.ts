@@ -93,9 +93,9 @@ export function buildConfig(manifest: Manifest): Config {
     },
     {
       name: 'processes-only-in-workspace-and-engines',
-      comment: 'Only workspace, agent-runner and service start processes (ADR-0003, ADR-0016). Fix: ask workspace to run it.',
+      comment: 'Only workspace, agent-runner and service start processes, and credentials in one file for its token tools (ADR-0003, ADR-0016, ADR-0005). Fix: ask workspace to run it.',
       severity: 'error',
-      from: { path: '^server/src/', pathNot: ['^server/src/sections/(workspace|agent-runner|service)/', '^server/src/bin/', '(^|/)test/'] },
+      from: { path: '^server/src/', pathNot: ['^server/src/sections/(workspace|agent-runner|service)/', '^server/src/sections/credentials/adapters/run-tool\\.ts$', '^server/src/bin/', '(^|/)test/'] },
       to: { path: '^(node:)?child_process$' },
     },
     {

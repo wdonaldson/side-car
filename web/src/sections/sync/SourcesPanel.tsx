@@ -3,8 +3,8 @@ import { ApiError, type ApiClient, type ScopeNodeView, type SourceView } from '@
 import { EDITION_NAME, NODE_ACCESS_TEXT, OFFERED, PLATFORM_NAME, SOURCE_ACCESS_TEXT, ago, describeTree, type Tone } from './labels.js';
 import './sources.css';
 
-/** What the panel needs of the API client: the four Sources routes. */
-export type SourcesApi = Pick<ApiClient, 'sources' | 'addSource' | 'rediscoverSource' | 'removeSource'>;
+/** What the panel needs of the API client: the Sources routes. */
+export type SourcesApi = Pick<ApiClient, 'sources' | 'addSource' | 'rediscoverSource' | 'removeSource' | 'setExclusion'>;
 
 type Load = { state: 'loading' } | { state: 'ready'; sources: SourceView[] } | { state: 'failed'; message: string };
 
@@ -27,11 +27,42 @@ function Button({ variant = 'default', busy = false, ...rest }: { variant?: 'def
   );
 }
 
-/** The discovered tree of one source: organisations or projects, with their repositories under them and the access state of each. */
-function Tree({ nodes }: { nodes: readonly ScopeNodeView[] }) {
+/** What a node says about itself being left out of sync: nothing when it is read as usual. */
+function exclusionText(n: ScopeNodeView): string | undefined {
+  const x = n.exclusion;
+  if (x.excluded) return x.own || x.by === undefined ? 'Excluded' : `Excluded by ${x.by.name}`;
+  return x.own ? 'Included here' : undefined;
+}
+
+/**
+ * The discovered tree of one source: organisations or projects, with their repositories under them, the access state of each, and
+ * a button to leave one out of sync. A repo takes its organisation's choice unless it is set on the repo itself.
+ */
+function Tree({ nodes, busyKey, onToggle }: { nodes: readonly ScopeNodeView[]; busyKey: string | undefined; onToggle: (n: ScopeNodeView) => void }) {
   const keys = new Set(nodes.map((n) => n.key));
   const top = nodes.filter((n) => n.parent === undefined || !keys.has(n.parent));
   const childrenOf = (key: string) => nodes.filter((n) => n.parent === key);
+  const state = (n: ScopeNodeView): ReactNode => {
+    const text = n.access === 'ok' ? exclusionText(n) : undefined;
+    return text === undefined ? null : <span className="sync-node__state" data-excluded={n.exclusion.excluded || undefined}>{text}</span>;
+  };
+  const button = (n: ScopeNodeView): ReactNode => {
+    // A node the credential cannot read has nothing to leave out.
+    if (n.access !== 'ok') return null;
+    const out = n.exclusion.excluded;
+    return (
+      <button
+        type="button"
+        className="sync-btn sync-btn--ghost sync-node__toggle"
+        aria-pressed={out}
+        aria-busy={busyKey === n.key || undefined}
+        aria-label={`${out ? 'Include' : 'Exclude'} ${n.name}`}
+        onClick={() => onToggle(n)}
+      >
+        {out ? 'Include' : 'Exclude'}
+      </button>
+    );
+  };
   const label = (n: ScopeNodeView): ReactNode => (
     <>
       <span className="sync-node__name">{n.name}</span>
@@ -46,14 +77,17 @@ function Tree({ nodes }: { nodes: readonly ScopeNodeView[] }) {
         return (
           <li key={n.key}>
             {kids.length === 0 ? (
-              <div className="sync-node">{label(n)}</div>
+              <div className="sync-node">{label(n)}{state(n)}{button(n)}</div>
             ) : (
               <details open>
-                <summary className="sync-node">{label(n)}<span className="sync-node__count">{kids.length}</span></summary>
+                <summary className="sync-node">{label(n)}<span className="sync-node__count">{kids.length}</span>{state(n)}</summary>
+                <div className="sync-node sync-node--own">{button(n)}</div>
                 <ul>
                   {kids.map((r) => (
                     <li key={r.key} className="sync-node">
                       {label(r)}
+                      {state(r)}
+                      {button(r)}
                     </li>
                   ))}
                 </ul>
@@ -66,8 +100,9 @@ function Tree({ nodes }: { nodes: readonly ScopeNodeView[] }) {
   );
 }
 
-function SourceCard({ source, now, onRediscover, onRemove }: { source: SourceView; now: number; onRediscover: (s: SourceView) => Promise<string | undefined>; onRemove: (s: SourceView) => Promise<string | undefined> }) {
+function SourceCard({ source, now, onRediscover, onRemove, onExclude }: { source: SourceView; now: number; onExclude: (s: SourceView, n: ScopeNodeView) => Promise<string | undefined>; onRediscover: (s: SourceView) => Promise<string | undefined>; onRemove: (s: SourceView) => Promise<string | undefined> }) {
   const [busy, setBusy] = useState<'rediscover' | 'remove' | undefined>();
+  const [toggling, setToggling] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const headingId = useId();
@@ -101,7 +136,21 @@ function SourceCard({ source, now, onRediscover, onRemove }: { source: SourceVie
         <p className="sync-hint">This credential cannot read teams or groups, so reviews requested from a team and team code owners are not recognised as yours.</p>
       ) : null}
       <p className="sync-meta">{source.nodes.length === 0 ? 'Nothing discovered under this source.' : `Found ${describeTree(source)}.`}</p>
-      {source.nodes.length === 0 ? null : <Tree nodes={source.nodes} />}
+      {source.nodes.length === 0 ? null : (
+        <Tree
+          nodes={source.nodes}
+          busyKey={toggling}
+          onToggle={(n) => {
+            if (toggling !== undefined) return;
+            setToggling(n.key);
+            setProblem(undefined);
+            void onExclude(source, n).then((failure) => {
+              setToggling(undefined);
+              if (failure !== undefined) setProblem(failure);
+            });
+          }}
+        />
+      )}
       {problem === undefined ? null : (
         <p className="sync-error" role="alert">
           {problem}
@@ -253,6 +302,17 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
     }
   };
 
+  const exclude = async (s: SourceView, n: ScopeNodeView): Promise<string | undefined> => {
+    const leaving = !n.exclusion.excluded;
+    try {
+      replace(await api.setExclusion({ id: s.id, key: n.key, excluded: leaving }));
+      setStatus(leaving ? `Excluded ${n.name}: sync no longer reads it, and its pull requests leave every view.` : `Included ${n.name}: sync reads it again.`);
+      return undefined;
+    } catch (e) {
+      return messageOf(e, 'The service did not answer. Nothing was changed.');
+    }
+  };
+
   const remove = async (s: SourceView): Promise<string | undefined> => {
     try {
       await api.removeSource({ id: s.id });
@@ -311,7 +371,7 @@ export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
       ) : (
         <ul className="sync-sources" aria-label="Connected sources">
           {load.sources.map((s) => (
-            <SourceCard key={s.id} source={s} now={now()} onRediscover={rediscover} onRemove={remove} />
+            <SourceCard key={s.id} source={s} now={now()} onRediscover={rediscover} onRemove={remove} onExclude={exclude} />
           ))}
         </ul>
       )}

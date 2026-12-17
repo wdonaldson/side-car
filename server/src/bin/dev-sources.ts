@@ -1,17 +1,17 @@
 import { Secret, createLoggerFactory } from '@prdash/core';
-import { LIVE_KEY_CRITERIA, LOOPBACK_HOST } from '@prdash/shared';
+import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY, LOOPBACK_HOST } from '@prdash/shared';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
 import type { Principal, Ulid } from '@prdash/contracts';
 import type { LiveDeps } from '../sections/service/index.js';
-import { createSqliteDirectoryStore, createSqliteEventLog, createSqliteSettingsStore, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
+import { createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
 import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
-import { createSettings, createSettingsRegistry } from '../sections/settings/index.js';
+import { GLOBAL, createSettings, createSettingsRegistry } from '../sections/settings/index.js';
 import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
 import type { DirectoryHandlerDeps } from '../sections/directory/index.js';
-import { POLL_KIND, createIdentityReader, adoPlatform, createCycle, createScopeNodeTree, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
+import { POLL_KIND, SYNC_KEYS, createExclusions, createScopeNodeTree, createIdentityReader, registerSyncSettings, adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type Exclusions, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
 
 /**
  * The Sources service for the development server and the e2e run: an in-memory database, the real GitHub and Azure DevOps
@@ -21,6 +21,8 @@ import { POLL_KIND, createIdentityReader, adoPlatform, createCycle, createScopeN
  */
 export interface DevSources {
   service: SourcesService;
+  /** What each node's Exclude button shows and does: the `sync.excluded` setting. */
+  exclusions: Exclusions;
   /** Sync status and Sync now, and the live channel, on the same database: a poll runs in this process, at once, when asked. */
   sync: SyncHandlerDeps;
   live: LiveDeps;
@@ -71,7 +73,18 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const ulid = (): Ulid => `DEV${now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase() as Ulid;
   const credentials = { tokenSource: (src: { sourceId: string }) => ({ getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? MOCK_ADO_TOKEN : MOCK_GITHUB_TOKEN)) }) };
   const connectors = { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] };
-  const service = createSourcesService({
+  // `sync.excluded` through the settings cascade, as in the real service: the buttons in the panel set it and the cycle reads it.
+  const principal: Principal = { id: 'dev-owner' as Ulid, kind: 'local' };
+  const settingKeys = createSettingsRegistry();
+  registerSyncSettings(settingKeys);
+  const builtin = loadBuiltinPack();
+  registerCriteriaSettings(settingKeys, builtin);
+  const settings = createSettings({
+    registry: settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: createSqliteSourceStore({ db }), ownerId: principal.id }),
+    clock: { now, localDay: () => new Date().toISOString().slice(0, 10) }, ids: { ulid },
+  });
+  const exclusions = createExclusions({ settings, principal, sources: createSqliteSourceStore({ db }) });
+  const sourcesService = createSourcesService({
     stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) },
     unitOfWork: registry.forSection('sync'),
     connectors,
@@ -80,6 +93,15 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     ownerId: 'dev-owner',
     now,
   });
+  // The real worker says the directory changed when it rebuilds it (`directory.changed`). No worker here, so say so when the list of sources changes.
+  const events = createSqliteEventLog({ db, now, ulid });
+  const directoryChanged = (): Promise<unknown> => Promise.resolve(events.append([{ sourceId: 'directory', eventKey: `directory:${ulid()}`, kind: 'directory.changed', backfill: false, payload: {} }]));
+  const service: SourcesService = {
+    ...sourcesService,
+    add: async (input) => { const added = await sourcesService.add(input); await directoryChanged(); return added; },
+    rediscover: async (id) => { const found = await sourcesService.rediscover(id); await directoryChanged(); return found; },
+    remove: async (id) => { await sourcesService.remove(id); await directoryChanged(); },
+  };
 
   // Sync, in this process: no worker and no job queue here, so Sync now runs the poll itself, in the background, and the queue the
   // handlers see says whether one is running. The real service enqueues a job the worker leases (T018).
@@ -87,7 +109,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const cycle = createCycle({
     stores, unitOfWork: registry.unitOfWork(), connectors, credentials,
     cache: createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
-    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), now, ulid,
+    excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value, reservePercent: () => Promise.resolve(5), fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value, now, ulid,
   });
   const running = new Map<string, number>();
   const aborter = new AbortController();
@@ -100,13 +122,8 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     },
     list: () => Promise.resolve([...running.keys()].map((sourceId) => ({ id: `dev-${sourceId}`, kind: POLL_KIND, state: 'running', payload: { sourceId, manual: true } }))),
   } as unknown as Pick<JobQueueAdmin, 'enqueue' | 'list'>;
-  const principal: Principal = { id: 'dev-owner' as Ulid, kind: 'local' };
   const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
-  const live: LiveDeps = { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)), pollMs: 100 };
-  const settingKeys = createSettingsRegistry();
-  const builtin = loadBuiltinPack();
-  registerCriteriaSettings(settingKeys, builtin);
-  const settings = createSettings({ registry: settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: stores.sources, ownerId: principal.id }), clock: { now, localDay: () => new Date(now()).toISOString().slice(0, 10) }, ids: { ulid } });
+  const live: LiveDeps = { events, keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)), pollMs: 100 };
   const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, builtin }).handlers;
   const directoryStore = createSqliteDirectoryStore(db);
   const reader = createIdentityReader({ stores: { sources: stores.sources, identities: stores.identities } });
@@ -123,6 +140,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   };
   return {
     service,
+    exclusions,
     sync,
     live,
     directory,

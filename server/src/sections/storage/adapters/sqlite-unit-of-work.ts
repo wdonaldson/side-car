@@ -2,6 +2,7 @@ import type { Clock, TxHandles, Ulid, UnitOfWork } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
 import { asPromise } from './as-promise.js';
 import { createSqliteActivityTx } from './sqlite-activity-store.js';
+import { createSqliteCredentialTx } from './sqlite-credential-store.js';
 import { createSqliteCriteriaHistoryTx } from './sqlite-criteria-history-store.js';
 import { createSqliteDirectoryTx } from './sqlite-directory-store.js';
 import { createSqliteEventLogTx } from './sqlite-event-log.js';
@@ -78,7 +79,8 @@ export function createUnitOfWork(db: Database.Database): UnitOfWorkRegistry {
 /** The names the storage repositories are registered under. */
 export const REPOSITORIES = {
   jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity',
-  sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement', directory: 'directory', criteriaHistory: 'criteria-history',
+  sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement', directory: 'directory',
+  credentials: 'credentials', criteriaHistory: 'criteria-history',
 } as const;
 
 export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
@@ -104,5 +106,6 @@ export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: 
   registry.register('sync', REPOSITORIES.pullRequests, (db) => createSqlitePullRequestTx({ db, now: deps.now }));
   registry.register('sync', REPOSITORIES.involvement, (db) => createSqliteInvolvementTx({ db }));
   registry.register('directory', REPOSITORIES.directory, (db) => createSqliteDirectoryTx(db));
+  registry.register('credentials', REPOSITORIES.credentials, (db) => createSqliteCredentialTx(db));
   registry.register('criteria', REPOSITORIES.criteriaHistory, (db) => createSqliteCriteriaHistoryTx(db));
 }

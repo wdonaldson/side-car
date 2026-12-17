@@ -7,7 +7,7 @@
  *   tsx scripts/build-mock-repos.ts          # write the files
  *   tsx scripts/build-mock-repos.ts --check  # fail when a file differs from what this would write
  *
- * The other scenarios (`rate-limited`, `offline`, `token-expired`) are small hand-written files that `extends` default.
+ * The other scenarios (`rate-limited`, `offline`, `token-expired`, `token-expiring`) are small hand-written files that `extends` default.
  * Everything is synthetic: made-up people on example domains, made-up code.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
