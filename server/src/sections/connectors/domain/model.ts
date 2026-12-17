@@ -76,6 +76,21 @@ const Policy = Type.Object(
     state: Enum('satisfied', 'pending', 'failing', 'not-applicable'),
     blocking: Type.Boolean(),
     requiredPaths: Type.Optional(Type.Array(Str)),
+    approvalsRequired: Type.Optional(Type.Integer({ minimum: 1 })),
+    authorCounts: Type.Optional(Type.Boolean()),
+    codeOwnerReview: Type.Optional(Type.Boolean()),
+    requiredReviewers: Type.Optional(Type.Array(Type.Object({ reviewerRef: Str, login: Str }, closed))),
+  },
+  closed,
+);
+
+const MergeRulesSchema = Type.Object(
+  {
+    state: Enum('read', 'partial', 'unreadable'),
+    cause: Type.Optional(Enum('no-access', 'not-found', 'not-supported', 'failed')),
+    staleApprovalsDismissed: Type.Optional(Type.Boolean()),
+    upToDateRequired: Type.Optional(Type.Boolean()),
+    threadResolutionRequired: Type.Optional(Type.Boolean()),
   },
   closed,
 );
@@ -122,6 +137,7 @@ export const PullRequestDetailSchema = Type.Object(
     mergedAt: Type.Optional(Time),
     mergeable: Type.Optional(Enum('mergeable', 'conflicting', 'unknown')),
     labels: Type.Array(Type.String()),
+    assignees: Type.Optional(Type.Array(Account)),
     reviewers: Type.Array(Reviewer),
     threads: Type.Array(Thread),
     votes: Type.Array(Vote),
@@ -130,6 +146,8 @@ export const PullRequestDetailSchema = Type.Object(
     revisions: Type.Array(Iteration),
     files: Type.Array(ChangedPath),
     workItems: Type.Array(WorkItem),
+    commitTrailers: Type.Optional(Type.Array(Type.String({ maxLength: 200 }), { maxItems: 50 })),
+    mergeRules: Type.Optional(MergeRulesSchema),
   },
   closed,
 );

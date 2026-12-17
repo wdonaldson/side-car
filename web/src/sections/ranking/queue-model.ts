@@ -69,9 +69,6 @@ export const sizeText = (item: Pick<QueueItem, 'size'>): string =>
 
 export const plusMinus = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0 ? `−${String(Math.abs(n))}` : '0');
 
-/** A link is shown only for a web address: a value that is not one (a script, a data URL, plain http) is never made clickable. */
-export const safeHref = (url: string): string | undefined => (/^https:\/\//i.test(url) ? url : undefined);
-
 export function authorLabel(a: QueueItem['author']): { name: string; note: string } {
   if (a.kind === 'human') return { name: a.name, note: 'human' };
   return { name: a.agent, note: a.directedBy === undefined ? (a.ownerUnknown === true ? 'agent, owner not known yet' : 'agent, no owner') : `agent, directed by ${a.directedBy}` };

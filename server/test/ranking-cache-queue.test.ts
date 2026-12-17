@@ -126,9 +126,9 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await row(11)).author).toEqual({ kind: 'agent', agent: 'build-bot[bot]', ownerUnknown: true });
   });
 
-  it('builds the address of an Azure DevOps PR from its project and repository', () => {
-    expect(prUrl({ platform: 'ado', baseUrl: 'https://dev.azure.com/contoso' }, 'Payments/ledger', 7)).toBe('https://dev.azure.com/contoso/Payments/_git/ledger/pullrequest/7');
-    expect(prUrl({ platform: 'github', baseUrl: 'https://ghe.contoso.test/' }, 'acme/api', 3)).toBe('https://ghe.contoso.test/acme/api/pull/3');
+  it('gives each row the address of the PR on its platform, from the one builder', async () => {
+    await put(detail(13));
+    expect((await row(13)).url).toBe('https://github.com/acme/api/pull/13');
   });
 
   it('uses the size budget in force for the PR\'s repo', async () => {

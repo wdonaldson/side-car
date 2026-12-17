@@ -16,6 +16,3 @@ export const SOURCE_NAME: Readonly<Record<string, string>> = { github: 'GitHub',
 
 const STATE_NAME: Readonly<Record<string, string>> = { merged: 'Merged', closed: 'Closed', completed: 'Completed', abandoned: 'Abandoned' };
 export const stateName = (finalState: string): string => STATE_NAME[finalState] ?? finalState;
-
-/** A link is shown only for a web address: a value that is not one (a script, a data URL) is never made clickable. */
-export const safeHref = (url: string): string | undefined => (/^https:\/\//i.test(url) ? url : undefined);
