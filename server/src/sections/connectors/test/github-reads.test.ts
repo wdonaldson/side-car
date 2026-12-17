@@ -547,3 +547,92 @@ describe('the PR detail query against what github.com validates', () => {
     expect(resolvedBy).not.toMatch(/on\s+Bot/);
   });
 });
+
+// F04 T004 (#49): who the platform lists as assigned, and the trailer lines of the PR's commits.
+describe.each<Layout>(['github.com', 'ghes'])('assignees and commit trailers, %s layout', (layout) => {
+  const AGENT = 'Add the filter\n\nCo-Authored-By: Autofix Agent <agent@example.test>\nSigned-off-by: Priya Raman';
+  const withProvenance = (tweak: (pr: any) => void = () => undefined) => scenario((s) => {
+    const pr = s.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101);
+    pr.assignees = ['priya-raman', 'autofix-agent[bot]'];
+    pr.commitMessages = ['Start the filter', AGENT];
+    tweak(pr);
+  });
+  const commitReads = (mock: MockGithub): number => mock.requestLog.list().filter((r) => /\/pulls\/101\/commits/.test(r.path)).length;
+
+  it('maps the assignees with their kinds, in order, and an empty list when there are none', async () => {
+    const { reads, key } = await start(layout, withProvenance());
+    expect((await reads.getPrDetail(key('web-app', 101))).assignees).toEqual([
+      { platformUserId: expect.stringMatching(/\S/), login: 'priya-raman', kind: 'person' },
+      { platformUserId: expect.stringMatching(/\S/), login: 'autofix-agent[bot]', kind: 'bot' },
+    ]);
+    const none = await start(layout);
+    expect((await none.reads.getPrDetail(none.key('web-app', 102))).assignees).toEqual([]);
+  });
+
+  it('keeps the trailer lines of the commits, in commit order, and nothing else of the messages', async () => {
+    const { reads, key } = await start(layout, withProvenance());
+    expect((await reads.getPrDetail(key('web-app', 101))).commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Priya Raman']);
+  });
+
+  it('says none, not unknown, for commits that were read and carry none', async () => {
+    const { reads, key } = await start(layout);
+    expect((await reads.getPrDetail(key('web-app', 101))).commitTrailers).toEqual([]);
+  });
+
+  it('reads the commits again only when the head moved, however often the PR is read', async () => {
+    const { reads, key, mock } = await start(layout, withProvenance());
+    mock.requestLog.clear();
+    await reads.getPrDetail(key('web-app', 101));
+    const again = await reads.getPrDetail(key('web-app', 101));
+    expect(commitReads(mock)).toBe(1);
+    expect(again.commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Priya Raman']);
+    // The head moves: the next read asks again.
+    const pr = mock.world.repo('contoso', 'web-app')?.prs.find((p) => p.number === 101);
+    expect(pr).toBeDefined();
+    (pr as { headSha: string }).headSha = 'c'.repeat(40);
+    await reads.getPrDetail(key('web-app', 101));
+    expect(commitReads(mock)).toBe(2);
+  });
+
+  it('leaves the trailers absent, and the rest of the PR read, when the rate reserve is nearly gone', async () => {
+    const real = globalThis.fetch;
+    const low: typeof fetch = async (input, init) => {
+      const res = await real(input, init);
+      const headers = new Headers(res.headers);
+      headers.set('x-ratelimit-remaining', '100');
+      headers.set('x-ratelimit-limit', '5000');
+      return new Response(res.body, { status: res.status, headers });
+    };
+    const { reads, key, mock } = await start(layout, withProvenance(), { fetch: low });
+    mock.requestLog.clear();
+    const d = await reads.getPrDetail(key('web-app', 101));
+    expect(d).not.toHaveProperty('commitTrailers');
+    expect(d.assignees).toHaveLength(2);
+    expect(d.files.length).toBeGreaterThan(0);
+    expect(commitReads(mock)).toBe(0);
+  });
+
+  it('leaves them absent, and the PR read, when the token cannot read the commits', async () => {
+    const real = globalThis.fetch;
+    const refuse: typeof fetch = async (input, init) => (/\/pulls\/101\/commits/.test(String(input instanceof Request ? input.url : input)) ? new Response('{"message":"Forbidden"}', { status: 403, headers: { 'content-type': 'application/json' } }) : real(input, init));
+    const { reads, key } = await start(layout, withProvenance(), { fetch: refuse });
+    const d = await reads.getPrDetail(key('web-app', 101));
+    expect(d).not.toHaveProperty('commitTrailers');
+    expect(d.reviewers).toBeDefined();
+  });
+
+  it('keeps what the first hundred commits carry when there are more, and says unknown when they carry nothing', async () => {
+    const many = (last: string) => withProvenance((pr) => { pr.commitMessages = [...Array.from({ length: 120 }, (_, i) => `Part ${i}`).slice(0, 119), last]; });
+    const none = await start(layout, many('Part 119'));
+    await expect(none.reads.getPrDetail(none.key('web-app', 101))).resolves.not.toHaveProperty('commitTrailers');
+    const early = await start(layout, withProvenance((pr) => { pr.commitMessages = [AGENT, ...Array.from({ length: 150 }, (_, i) => `Part ${i}`)]; }));
+    expect((await early.reads.getPrDetail(early.key('web-app', 101))).commitTrailers).toEqual(['Co-Authored-By: Autofix Agent <agent@example.test>', 'Signed-off-by: Priya Raman']);
+  });
+
+  it('reads only: the commits are a GET', async () => {
+    const { reads, key, mock } = await start(layout, withProvenance());
+    await reads.getPrDetail(key('web-app', 101));
+    expect(mock.requestLog.list().filter((r) => /commits/.test(r.path)).every((r) => r.method === 'GET')).toBe(true);
+    expect(mock.writeLog.list()).toEqual([]);
+  });
+});

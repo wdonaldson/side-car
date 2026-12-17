@@ -17,7 +17,7 @@ import { ConnectorFailure } from '../../domain/errors.js';
 import { createGithubClient, type GithubClient } from './client.js';
 import { isRepo } from './names.js';
 import { readOwnershipRules } from './ownership.js';
-import { readPullRequest } from './pull-request.js';
+import { readPullRequest, type TrailerMemory } from './pull-request.js';
 import { changeSource, involvement, type SearchDeps } from './search.js';
 import { EmailList, MemberList, OrgList, RepoList, TeamList, UserResponse, parseResponse } from './schema.js';
 
@@ -90,12 +90,13 @@ export function createGithubConnector(options: GithubConnectorOptions = {}): Sou
       const graphql = options.endpoints?.(src.baseUrl).graphql ?? edition.graphql(src.baseUrl);
       const host = edition.host(src.baseUrl);
       const client = createGithubClient({ rest, graphql, tokens, fetch: options.fetch ?? fetch, log, now });
-      return { reads: reads(client, host, log), writes: writes() };
+      const trailers: TrailerMemory = new Map();
+      return { reads: reads(client, host, log, trailers), writes: writes() };
     },
   };
 }
 
-function reads(client: GithubClient, host: string, log: Logger): ConnectorReads {
+function reads(client: GithubClient, host: string, log: Logger, trailers: TrailerMemory): ConnectorReads {
   const searches = (): SearchDeps => ({ client, host, log });
   const orgKey = (login: string): string => `gh:${host}/${login}`;
 
@@ -166,7 +167,7 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
 
     involvement: (_src, scopes, signal, options): AsyncIterable<InvolvementHit> => involvement(searches(), scopes, signal, options?.excluded),
 
-    getPrDetail: (prKey) => readPullRequest(client, host, prKey, log),
+    getPrDetail: (prKey) => readPullRequest(client, host, prKey, log, trailers),
 
     async getFileContent(repo, sha, path) {
       if (!isRepo(repo)) throw new Error(`getFileContent: repo must be owner/name`);
