@@ -11,7 +11,7 @@ Code is built through [spec-kit](https://github.com/github/spec-kit): `/speckit-
 | F02 | [Full queue and ranking](https://github.com/wdonaldson/side-car/issues/3) | M1 | [visuals](../visuals/F02-full-queue-and-ranking/) | [`specs/002-full-queue-and-ranking/`](../../specs/002-full-queue-and-ranking/) |
 | F03 | [Focus](https://github.com/wdonaldson/side-car/issues/4) | M1, M3 | [visuals](../visuals/F03-focus/) | `specs/003-…` once pulled |
 | F04 | [Provenance and ownership](https://github.com/wdonaldson/side-car/issues/5) | M1 | [visuals](../visuals/F04-provenance-and-ownership/) | `specs/004-…` once pulled |
-| F05 | [Merge readiness and PR actions](https://github.com/wdonaldson/side-car/issues/6) | M1, M2 | [visuals](../visuals/F05-merge-readiness-and-actions/) | `specs/005-…` once pulled |
+| F05 | [Merge readiness and PR actions](https://github.com/wdonaldson/side-car/issues/6) | M1, M2 | [visuals](../visuals/F05-merge-readiness-and-actions/) | [`specs/005-merge-readiness-and-pr-actions/`](../../specs/005-merge-readiness-and-pr-actions/) |
 | F06 | [In-app review](https://github.com/wdonaldson/side-car/issues/7) | M2 | [visuals](../visuals/F06-in-app-review/) | `specs/006-…` once pulled |
 | F07 | [Conversations](https://github.com/wdonaldson/side-car/issues/8) | M2 | [visuals](../visuals/F07-conversations/) | `specs/007-…` once pulled |
 | F08 | [Grouping and bulk actions](https://github.com/wdonaldson/side-car/issues/9) | M4 | [visuals](../visuals/F08-bulk-actions/) | `specs/008-…` once pulled |
