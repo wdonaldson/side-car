@@ -63,7 +63,7 @@ test.describe('the sync notice on the Full queue', () => {
   });
 
   test('@AC-F18-3.3 Reconnect takes the user to Settings, where the credential is set, and posts nothing', async ({ page }) => {
-    await answer(page, STATES[1]!.sources);
+    await answer(page, [source('failed', { reason: 'credential rejected' })]);
     let polled = 0;
     await page.route('**/api/v1/sync/now', (route) => {
       polled += 1;
@@ -102,7 +102,7 @@ test.describe('the sync notice on the Full queue', () => {
 
 test.describe('the sync notice on Sources', () => {
   test('@AC-F18-3.3 a failing source is said above the Sources panel, and the panel stays usable', async ({ page }, testInfo) => {
-    await answer(page, STATES[0]!.sources);
+    await answer(page, [source('failed', { reason: 'platform unreachable' })]);
     await openSources(page);
     await expect(notice(page)).toHaveAttribute('data-kind', 'failed');
     await expect(page.getByRole('heading', { level: 2, name: 'Sources' })).toBeVisible();
