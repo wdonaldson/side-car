@@ -410,7 +410,7 @@ export const QueueQuery = Type.Object(
   {
     /** Default: Waiting on me. */
     view: Type.Optional(QueueViewIdSchema),
-    /** Words in the title, repo, author, number or work item; every word must appear, any case. */
+    /** Words in the title, repo, author, number, work item or cached comments; every word must appear, any case. A search covers every open PR, whatever the view. */
     q: Type.Optional(Type.String({ minLength: 1 })),
     source: Type.Optional(Type.Union(HISTORY_SOURCES.map((s) => Type.Literal(s)))),
     risk: Type.Optional(Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r)))),

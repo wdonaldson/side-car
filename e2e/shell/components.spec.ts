@@ -128,8 +128,10 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
   test('choosing a menu item closes the menu', async ({ page }) => {
     await open(page, GALLERY);
     await page.getByRole('button', { name: 'Actions', exact: true }).click();
-    await page.getByText('Open in GitHub').click();
-    await expect(page.getByText('Open in GitHub')).toBeHidden();
+    // Not the Open in GitHub links lower on the page: the menu's own row.
+    const row = page.locator('button, [role="menuitem"]').filter({ hasText: 'Open in GitHub' });
+    await row.click();
+    await expect(row).toBeHidden();
   });
 
   test('a menu and a popover stay inside the viewport and pass axe while open', async ({ page }, testInfo) => {
@@ -152,5 +154,20 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
     await expect(alerts.first()).toContainText('Could not load pull requests');
     const retry = await page.getByRole('button', { name: 'Retry' }).boundingBox();
     expect(retry?.height).toBeGreaterThanOrEqual(43.5);
+  });
+
+  // F18 T018 (UX-24): leaving for the platform is one link, named the same, at the right end of the header row.
+  test('Open in the platform is one link with one name, at the right end of the header row @AC-F18-2.3', async ({ page }) => {
+    await open(page, GALLERY);
+    for (const [name, compact] of [['Open in GitHub', false], ['Open in Azure DevOps', false], ['Open in GitHub', true]] as const) {
+      const link = page.getByRole('link', { name }).nth(name === 'Open in GitHub' && compact ? 1 : 0);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
+      if (compact) expect((await link.textContent()) ?? '').toBe('');
+      const head = link.locator('xpath=ancestor::div[contains(@class,"app-screen__head")]');
+      const [l, h] = [await link.boundingBox(), await head.boundingBox()];
+      expect(l && h && Math.abs(l.x + l.width - (h.x + h.width)) < 1, `${name} sits at the right end of its header row`).toBe(true);
+      expect(l?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
   });
 });

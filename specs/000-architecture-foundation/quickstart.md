@@ -129,7 +129,7 @@ Expected: starting a newer build on a fixture DB from the previous release drain
 
 1. Write the test first, titled or tagged with the AC ID; see it fail on an assertion.
 2. Implement until green; run `npm run ci` and `npm run e2e:affected`.
-3. Set `PRDASH_EVIDENCE` so `shot()` writes the screenshots, and paste them under the AC in the PR's Evidence block (`npm run evidence`, which would build that block, is not built yet; see the result below).
+3. Take the shots with `shot(page, testInfo, 'AC-Fnn-x.y', 'name')` from `e2e/support/shots.ts`, run the tests with `PRDASH_EVIDENCE=1`, then `npm run evidence` writes the PR's Evidence block (grouped by AC, a column per viewport) to `reports/evidence/EVIDENCE.md`. Attach the pictures to the PR; do not commit them. `npm run shots:spec -- F02` re-takes the committed spec visuals in `docs/visuals/F02-*`.
 4. If the AC has nothing to drive in a browser, declare its proof type in `specs/<feature>/ac-proof.json` (pending owner decision 3).
 
 See [ADR-0018](../../docs/adr/0018-testing-by-section-and-ac-traceability.md) for the rules and [contracts/](contracts/) for the interfaces each suite exercises.
@@ -150,4 +150,4 @@ Run in a clean worktree, command by command, with the launcher on a scratch data
 | 7. Upgrades | Works: `npm run e2e -- --project "storage-*" --grep @AC-F00-6.1` passes at all three viewports. |
 | 8. Proving an AC in a PR | Steps 1, 2 and 4 work. `npm run evidence` and `npm run shots:spec` (ADR-0018) do not exist. |
 
-Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec`; `logs --ns` (the `prdash` command by name is built since: T077); `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).
+Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec` (built since, T076); `logs --ns` (the `prdash` command by name is built since: T077); `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).

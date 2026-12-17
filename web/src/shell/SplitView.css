@@ -146,8 +146,10 @@
   background: var(--surface);
 }
 
+/* Both rules: the closed state has its own, more specific transition, which would otherwise still slide the drawer out. */
 @media (prefers-reduced-motion: reduce) {
-  .split-view[data-mode='medium'] .split-right {
+  .split-view[data-mode='medium'] .split-right,
+  .split-view[data-mode='medium'] .split-right[data-open='false'] {
     transition: none;
   }
 }
