@@ -13,6 +13,7 @@ const VERSIONS = {
   'cost-ledger-store': ['COST_LEDGER_STORE_CONTRACT_VERSION'],
   criteria: ['CRITERIA_SCHEMA_VERSION', 'FACT_CATALOG_VERSION'],
   'history-store': ['HISTORY_STORE_CONTRACT_VERSION'],
+  'search-index': ['SEARCH_INDEX_CONTRACT_VERSION'],
   extension: ['EXTENSION_CONTRACT_VERSION'],
   'job-queue': ['JOB_QUEUE_CONTRACT_VERSION'],
   logger: ['LOGGER_CONTRACT_VERSION'],
