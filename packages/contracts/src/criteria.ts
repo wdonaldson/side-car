@@ -6,7 +6,7 @@ import type { Extension, Explanation } from './extension.js';
 import type { ScopeRef } from './settings.js';
 import type { PrKey, Principal } from './storage.js';
 
-export const CRITERIA_SCHEMA_VERSION = '1.0.0';   // the criteria language
+export const CRITERIA_SCHEMA_VERSION = '1.1.0';   // the criteria language
 export const FACT_CATALOG_VERSION = '1.0.0';      // facts are deprecated, never silently removed
 
 export type Tri = true | false | 'unknown';
@@ -22,6 +22,10 @@ export interface FactDefinition {
   section: string;               // owning section
   viewerRelative: boolean;       // results keyed by principal
   platforms: readonly ('github' | 'ado')[]; // a fact a platform lacks is 'unknown' there
+  /** The catalogue version that deprecated the fact. Facts are deprecated, never silently removed; criteria that use one keep working. */
+  deprecated?: string;
+  /** The fact is about one changed file and is read inside anyFile, allFiles or noFile. */
+  perFile?: boolean;
 }
 
 export interface FactSnapshot {

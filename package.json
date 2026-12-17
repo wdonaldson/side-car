@@ -42,6 +42,7 @@
     "check:skills": "tsx scripts/check-skills.ts",
     "check:deps": "tsx scripts/gen-depcruise.ts --check && depcruise server web packages mocks --config .dependency-cruiser.cjs",
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
+    "gen:facts": "tsx scripts/gen-facts.ts",
     "check:secrets": "tsx scripts/check-secrets.ts",
     "check:licences": "tsx scripts/check-licences.ts",
     "check:contracts": "tsx scripts/check-contracts.ts",
