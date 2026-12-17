@@ -30,3 +30,17 @@ export const backTo = (place: string): string => `Back to ${place}`;
 
 /** "1 thread", "2 threads": a count with its noun in the right number, so no screen writes "1 threads". */
 export const count = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;
+
+/**
+ * A link is made only from a web address: http or https with a host. A script, a data URL or anything else is never made
+ * clickable. Plain http is allowed because a self-hosted platform, and the local mock servers, may be served over it; the link
+ * is for the user to open in a new tab, never for the app to fetch.
+ */
+export const safeHref = (url: string | undefined): string | undefined => {
+  if (url === undefined || !/^https?:\/\/[^/\s]/i.test(url)) return undefined;
+  try {
+    return new URL(url).hostname === '' ? undefined : url;
+  } catch {
+    return undefined;
+  }
+};
