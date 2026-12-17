@@ -23,6 +23,7 @@ const VERSIONS = {
   'settings-store': ['SETTINGS_STORE_CONTRACT_VERSION'],
   'source-connector': ['SOURCE_CONNECTOR_CONTRACT_VERSION'],
   storage: ['STORAGE_CONTRACT_VERSION'],
+  'sync-store': ['SYNC_STORE_CONTRACT_VERSION'],
   'theme-pack': ['THEME_PACK_SCHEMA_VERSION'],
 } as const;
 

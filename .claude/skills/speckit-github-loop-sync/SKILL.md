@@ -1,5 +1,13 @@
 ---
-description: "Close the loop to GitHub: every task is a sub-issue, finished tasks close through PRs, bugs are GitHub issues, and the epic and board show where execution stands"
+name: speckit-github-loop-sync
+description: 'Close the loop to GitHub: every task is a sub-issue, finished tasks close through PRs, bugs are GitHub issues, and the epic and board show where execution stands'
+compatibility: Requires spec-kit project structure with .specify/ directory
+metadata:
+  author: side-car
+  source: github-loop:commands/speckit.github-loop.sync.md
+  version: 0.1.0
+user-invocable: true
+disable-model-invocation: false
 ---
 
 ## User Input
@@ -23,8 +31,8 @@ GitHub holds the scope and the outstanding work; spec-kit holds how it is built.
    - Tasks grouped as one PR may share an issue. Never create duplicates; check open sub-issues by title first.
 3. **Finished tasks close in GitHub, through PRs.** A task is done when the PR that says `Closes #N` is merged. Do not close issues by hand. If a task is checked in `tasks.md` but its issue is still open, report the mismatch (missing `Closes #N`, PR not merged) instead of closing it.
 4. **Bugs go to GitHub.** Any defect found while implementing or converging (a failed AC, a regression, a gap that is a bug rather than unbuilt scope) becomes an issue with `type:bug`, the area label, steps to reproduce, the failed AC ID and `Part of #<epic>`, attached as a sub-issue. Remaining **unbuilt** scope from converge becomes `type:task` sub-issues as in step 2.
-5. **Board.** Set Status with `.specify/extensions/github/scripts/bash/gh-board-status.sh`: the epic `In progress` while any sub-issue is open; a sub-issue with an open draft PR `In progress`, with a PR ready for review `In review`. Closed issues are `Done` (the board's own workflow does this).
-6. **Epic Execution block.** Run `.specify/extensions/github/scripts/bash/gh-epic-execution.sh <epic>` with:
+5. **Board.** Set Status with `.specify/extensions/github-loop/scripts/bash/gh-board-status.sh`: the epic `In progress` while any sub-issue is open; a sub-issue with an open draft PR `In progress`, with a PR ready for review `In review`. Closed issues are `Done` (the board's own workflow does this).
+6. **Epic Execution block.** Run `.specify/extensions/github-loop/scripts/bash/gh-epic-execution.sh <epic>` with:
    - spec, plan and tasks paths (links on `main`, or on the branch);
    - tasks: total, done (closed issues), open, and bugs open;
    - converge: last result and date (`Converged`, or what remains);

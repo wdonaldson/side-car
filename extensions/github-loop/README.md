@@ -9,4 +9,4 @@ The GitHub project is the source of truth for **scope and outstanding work**. Sp
 
 Scripts in `scripts/bash/`: `gh-pull.sh`, `gh-board-status.sh`, `gh-epic-execution.sh`. They need `gh` with the `project` scope.
 
-Install (already installed in this repo): `specify extension add --dev extensions/github`.
+Install (already installed in this repo): `specify extension add --dev extensions/github-loop`. The id is `github-loop`, not `github`, because the spec-kit catalog has an unrelated `github` extension and `specify extension update` would replace ours with it (#218). `/speckit-github-pull` and `/speckit-github-sync` stay as aliases of `/speckit-github-loop-pull` and `/speckit-github-loop-sync`.
