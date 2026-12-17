@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ApiError, type ApiClient, type CredentialView, type SourceView, type TestSourceResponse } from '@prdash/shared';
+import { ApiError, LIVE_KEY_CREDENTIALS, type ApiClient, type CredentialView, type SourceView, type TestSourceResponse } from '@prdash/shared';
 import { Button, ConfirmDialog, EmptyState, ErrorState, LoadingRows } from '../../ui/index.js';
 import { AddCredential } from './AddCredential.js';
 import type { Changes } from './changes.js';
@@ -13,8 +13,13 @@ type Load = { state: 'loading' } | { state: 'ready'; credentials: CredentialView
 
 const messageOf = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
+/** Tells `listener` which keys the service says to read again; returns the way to stop listening. The composition root passes the browser's live channel. */
+export type LiveSubscribe = (listener: (keys: readonly string[]) => void) => () => void;
+
 export interface CredentialsPanelProps {
   api: CredentialsApi;
+  /** The service's word that a credential's status changed (a result, a warning, an expiry): read the list again, in place. */
+  live?: LiveSubscribe;
   now?: () => number;
   /** Tells the Sources panel a credential was added or removed, and hears when a source was connected or removed. */
   changes?: Changes;
@@ -24,7 +29,7 @@ export interface CredentialsPanelProps {
  * Settings → Credentials (F12 US1 and US2): where each token is kept, never the token. Add a reference, Test it (who it signs in
  * as, what it may do, when it expires, whether git can read a repository) and remove it. Nothing here holds, shows or accepts a secret.
  */
-export function CredentialsPanel({ api, now = Date.now, changes }: CredentialsPanelProps) {
+export function CredentialsPanel({ api, now = Date.now, changes, live }: CredentialsPanelProps) {
   const me = useRef({}).current;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [adding, setAdding] = useState(false);
@@ -49,6 +54,18 @@ export function CredentialsPanel({ api, now = Date.now, changes }: CredentialsPa
   }, [read]);
   // A source connected or removed in Sources changes which credentials can be tested.
   useEffect(() => changes?.subscribe(() => void read(), me), [changes, read, me]);
+  // The service says a credential's status changed (the worker recorded a result, a warning appeared): read again in place. A read
+  // that fails keeps what is shown; the next change or a reopen reads again.
+  useEffect(() => {
+    if (live === undefined) return undefined;
+    return live((keys) => {
+      if (!keys.includes(LIVE_KEY_CREDENTIALS)) return;
+      Promise.all([api.credentials(), api.sources()]).then(
+        ([creds, srcs]) => setLoad({ state: 'ready', credentials: creds.credentials, sources: srcs.sources }),
+        () => undefined,
+      );
+    });
+  }, [api, live]);
 
   const test = async (c: CredentialView) => {
     setTesting(c.id);

@@ -2,9 +2,9 @@
 import './test-setup.js';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '@prdash/shared';
+import { ApiError, LIVE_KEY_CREDENTIALS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { CredentialsPanel } from './CredentialsPanel.js';
+import { CredentialsPanel, type LiveSubscribe } from './CredentialsPanel.js';
 import { ADO_KEYCHAIN, EXPIRED, GH_LOGIN, GITHUB_FILE, GIT_KEY, NOW, TEST_OK, TEST_RATE_LIMITED, TEST_REJECTED, fakeCredentialsApi } from './credentials-fixtures.js';
 import { inLocalTime, scopeRefFor } from './labels.js';
 
@@ -276,5 +276,52 @@ describe('words and keys', () => {
     expect(inLocalTime('Signed in as priya-raman.', at)).toBe('Signed in as priya-raman.');
     expect(inLocalTime('The platform is limiting requests, so this could not be tested.', undefined)).toBe('The platform is limiting requests, so this could not be tested.');
     expect(inLocalTime('Limited. It allows more at 10:05 UTC.', at)).not.toContain('UTC');
+  });
+});
+
+describe('reading again when the service says a credential changed (FR-011)', () => {
+  const channel = () => {
+    const listeners = new Set<(keys: readonly string[]) => void>();
+    const live: LiveSubscribe = (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    return { live, push: (keys: string[]) => listeners.forEach((l) => l(keys)), count: () => listeners.size };
+  };
+
+  it('shows a new warning in place when the credentials key comes, and ignores other keys', async () => {
+    const c = channel();
+    const api = fakeCredentialsApi({ credentials: [GITHUB_FILE] });
+    let reads = 0;
+    const read = api.credentials;
+    api.credentials = () => {
+      reads += 1;
+      return reads === 1 ? read() : Promise.resolve({ credentials: [{ ...GITHUB_FILE, status: { ...GITHUB_FILE.status, permsWarning: 'world-readable' as const, permsMode: '0644' } }] });
+    };
+    render(<CredentialsPanel api={api} now={() => NOW} live={c.live} />);
+    const first = within(await screen.findByRole('listitem', { name: 'Contoso token file' }));
+    expect(first.queryByRole('note')).toBeNull();
+    c.push(['sync.status', 'directory']);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(reads).toBe(1);
+    c.push([LIVE_KEY_CREDENTIALS]);
+    expect(await within(await screen.findByRole('listitem', { name: 'Contoso token file' })).findByRole('note')).toHaveTextContent('Anyone on this computer can read this file (mode 0644)');
+    expect(screen.queryByText('Reading credentials…')).toBeNull();
+  });
+
+  it('keeps what is shown when the read after a change fails, and stops listening when it goes away', async () => {
+    const c = channel();
+    const api = fakeCredentialsApi({ credentials: [GITHUB_FILE] });
+    let reads = 0;
+    const read = api.credentials;
+    api.credentials = () => (++reads === 1 ? read() : Promise.reject(new ApiError(500, 'error', 'The service did not answer.')));
+    const { unmount } = render(<CredentialsPanel api={api} now={() => NOW} live={c.live} />);
+    await screen.findByRole('listitem', { name: 'Contoso token file' });
+    c.push([LIVE_KEY_CREDENTIALS]);
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.getByRole('listitem', { name: 'Contoso token file' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    unmount();
+    expect(c.count()).toBe(0);
   });
 });

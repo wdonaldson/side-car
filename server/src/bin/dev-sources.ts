@@ -7,7 +7,7 @@ import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
 import type { Principal, SettingsResolver, Ulid } from '@prdash/contracts';
-import { createCredentialsService, createFakeKeychain, createRunTool, installAskpass, type CredentialHandlerDeps } from '../sections/credentials/index.js';
+import { createCredentialsService, credentialLiveKeys, createFakeKeychain, createRunTool, installAskpass, type CredentialHandlerDeps } from '../sections/credentials/index.js';
 import type { LiveDeps } from '../sections/service/index.js';
 import { createSqliteCredentialStore, createUlids, createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
 import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type Criteria, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
@@ -139,7 +139,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     list: () => Promise.resolve([...running.keys()].map((sourceId) => ({ id: `dev-${sourceId}`, kind: POLL_KIND, state: 'running', payload: { sourceId, manual: true } }))),
   } as unknown as Pick<JobQueueAdmin, 'enqueue' | 'list'>;
   const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
-  const live: LiveDeps = { events, keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)), ...focusKeysFor(event)], pollMs: 100 };
+  const live: LiveDeps = { events, keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), ...focusKeysFor(event)], pollMs: 100 };
   const criteriaComposed = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, builtin });
   const criteria = criteriaComposed.handlers;
   const directoryStore = createSqliteDirectoryStore(db);
