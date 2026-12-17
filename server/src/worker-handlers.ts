@@ -10,7 +10,8 @@ import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createKeyScopeTree, createSettings, createTimeModel } from './sections/settings/index.js';
-import { DEFAULT_EVENT_RETENTION_DAYS, createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, pruneEvents, type Db } from './sections/storage/index.js';
+import { SYNC_KEYS } from './sections/sync/index.js';
+import { createSqliteActivityStore, createSqliteEventLog, createSqliteLedgerStore, createSqliteMeta, createSqliteSettingsStore, pruneEvents, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -113,14 +114,14 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    // Housekeeping: prune the change-event log once a day (ADR-0011). The age is 90 days until `sync.eventRetentionDays` is
-    // registered (F01 T007), which then supplies it through the resolver. Runs while paused.
+    // Housekeeping: prune the change-event log once a day (ADR-0011). The age is `sync.eventRetentionDays` (default 90),
+    // read through the resolver on each run, so a change takes effect at the next prune. Runs while paused.
     const eventLog = createSqliteEventLog({ db, now, ulid });
     const eventsPrune: RecurringSpec = { kind: EVENTS_PRUNE_KIND, payloadVersion: 1, payload: {}, everyMs: EVENTS_PRUNE_EVERY_MS };
     const eventsPruneJob = recurringHandler(
       eventsPrune,
       async () => {
-        const removed = await pruneEvents({ log: eventLog, now, retentionDays: () => Promise.resolve(DEFAULT_EVENT_RETENTION_DAYS) });
+        const removed = await pruneEvents({ log: eventLog, now, retentionDays: async () => (await settings.resolver.get<number>(SYNC_KEYS.eventRetentionDays, GLOBAL, principal)).value });
         log.info('events.pruned', { removed });
       },
       now,
