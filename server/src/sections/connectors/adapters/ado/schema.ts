@@ -129,6 +129,26 @@ export const EvaluationList = list(
 export const WorkItemRefs = list(Type.Object({ id: Type.Union([Type.String({ pattern: '^\\d+$' }), Type.Integer()]) }));
 export const WorkItemBatch = list(Type.Union([Type.Null(), Type.Object({ id: Type.Integer(), fields: Type.Record(Type.String(), Type.Unknown()) })]));
 
+export const RepoSummary = Type.Object({ id: Str, name: Str, defaultBranch: Type.Optional(Type.String()) });
+export const PolicyList = list(
+  Type.Object({
+    id: Type.Integer(),
+    isEnabled: Type.Optional(Type.Boolean()),
+    isBlocking: Type.Optional(Type.Boolean()),
+    isDeleted: Type.Optional(Type.Boolean()),
+    type: Type.Object({ id: Str }),
+    settings: Type.Object({ requiredReviewerIds: Type.Optional(Type.Array(Str)), filenamePatterns: Type.Optional(Type.Array(Type.String())) }),
+  }),
+);
+export const IdentityList = list(
+  Type.Object({
+    id: Str,
+    providerDisplayName: Type.Optional(Type.String()),
+    isContainer: Type.Optional(Type.Boolean()),
+    properties: Type.Optional(Type.Object({ Account: Type.Optional(Type.Object({ $value: Type.Optional(Type.String()) })) })),
+  }),
+);
+
 /** Returns `value` as its schema's type, or throws `unsupported` naming the paths that do not fit (never the values). */
 export function parseResponse<S extends TSchema>(schema: S, what: string, value: unknown): Static<S> {
   if (Value.Check(schema, value)) return value;

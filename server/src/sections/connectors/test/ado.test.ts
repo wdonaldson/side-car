@@ -322,14 +322,7 @@ describe('failures', () => {
   });
 });
 
-describe('what is not built yet', () => {
-  it('says unsupported for the required-reviewer rules, and sends nothing', async () => {
-    const t = await start('services');
-    t.mock.requestLog.clear();
-    await expect(t.reads.getOwnershipRules('Billing Platform/billing-api', 'main')).rejects.toMatchObject({ code: 'unsupported' });
-    expect(t.mock.requestLog.list()).toEqual([]);
-  });
-
+describe('the part that comes later: posting', () => {
   it('refuses every write without a confirmed action, and with one says posting is not built', async () => {
     const t = await start('services');
     const w = Reflect.get(t.made, 'writes') as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
