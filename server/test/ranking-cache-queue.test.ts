@@ -4,7 +4,7 @@ import { Value } from '@sinclair/typebox/value';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
-import { createCacheQueuePort, prUrl } from '../src/sections/ranking/adapters/cache-queue.js';
+import { createCacheQueuePort } from '../src/sections/ranking/adapters/cache-queue.js';
 import { createQueue, selectQueue } from '../src/sections/ranking/test/views-support.js';
 import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
 
