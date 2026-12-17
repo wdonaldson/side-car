@@ -1,6 +1,6 @@
 // A small fictional set of sources for the tests and stories of the panel (Contoso and Acme only). The service's own data
 // comes from the mocks; this is only what these tests need.
-import { ApiError, type ApiClient, type ScopeNodeView, type SourceView } from '@prdash/shared';
+import { ApiError, type ApiClient, type CredentialView, type ScopeNodeView, type SourceView } from '@prdash/shared';
 import type { SourcesApi } from './SourcesPanel.js';
 
 export const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -42,6 +42,8 @@ export function withExclusion(source: SourceView, key: string, excluded: boolean
 
 export interface FakeSourcesOptions {
   sources?: SourceView[];
+  /** The credential references the picker offers. */
+  credentials?: CredentialView[];
   /** Makes the first read of the list fail. */
   failList?: boolean;
   /** What the next add answers instead of succeeding. */
@@ -61,6 +63,7 @@ export function fakeSourcesApi(opts: FakeSourcesOptions = {}): SourcesApi & ApiC
   const excluded: { id: string; key: string; excluded: boolean }[] = [];
   return {
     added, rediscovered, removed, excluded,
+    credentials: () => Promise.resolve({ credentials: opts.credentials ?? [] }),
     sources: () => {
       if (failList) {
         failList = false;
