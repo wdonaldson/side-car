@@ -728,14 +728,27 @@ const Hours = Type.Number({ minimum: 0 });
 const Count = Type.Integer({ minimum: 0 });
 const PrKeyText = Type.String({ minLength: 1, maxLength: 300 });
 
-/** The block a reason adds to a card (plan D4). Text only. */
+/**
+ * What a card offers for a reason. `disabled` is the reason an action cannot be used yet ("arrives with replying"): the web shows
+ * it in the shell's disabled-with-reason convention (spec question 7). There is no `approve`: a card offers Review (AC-F03-6.1).
+ */
+export const FOCUS_ACTION_KINDS = ['review', 'open', 'reply', 'merge', 'auto-merge', 'rerun-checks', 'nudge'] as const;
+export const FocusAction = Type.Object(
+  { kind: Type.Union(FOCUS_ACTION_KINDS.map((k) => Type.Literal(k))), label: Name, disabled: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })) },
+  { additionalProperties: false },
+);
+export type FocusAction = Static<typeof FocusAction>;
+const focusActions = Type.Array(FocusAction, { maxItems: 8 });
+
+/** The block a reason adds to a card (plan D4). Text only. A part the app cannot tell yet is the literal `unknown`, never a guess. */
 export const FocusReasonEntry = Type.Union([
   Type.Object(
     {
       reason: Type.Literal('requested'),
       criterionId: Name,
       tag: Name,
-      detail: Type.Object({ by: Name, at: Type.Number(), via: Type.Optional(Name) }, { additionalProperties: false }),
+      actions: focusActions,
+      detail: Type.Object({ by: OrUnknown(Name), at: OrUnknown(Type.Number()), via: Type.Optional(Name) }, { additionalProperties: false }),
     },
     { additionalProperties: false },
   ),
@@ -744,6 +757,7 @@ export const FocusReasonEntry = Type.Union([
       reason: Type.Literal('raised'),
       criterionId: Name,
       tag: Name,
+      actions: focusActions,
       detail: Type.Object(
         {
           severity: Type.Union([Type.Literal('high'), Type.Literal('medium'), Type.Literal('low')]),
@@ -751,8 +765,8 @@ export const FocusReasonEntry = Type.Union([
           line: Type.Optional(Type.Integer({ minimum: 1 })),
           /** The finding's own words: an excerpt, shown under "AI suggestion, may be wrong". */
           text: Excerpt,
-          model: Name,
-          ageHours: Hours,
+          model: OrUnknown(Name),
+          ageHours: OrUnknown(Hours),
           more: Count,
         },
         { additionalProperties: false },
@@ -765,8 +779,9 @@ export const FocusReasonEntry = Type.Union([
       reason: Type.Literal('owner'),
       criterionId: Name,
       tag: Name,
+      actions: focusActions,
       detail: Type.Object(
-        { rule: Name, pattern: Type.String({ maxLength: 300 }), via: Type.Union([Type.Literal('codeowners'), Type.Literal('path-policy')]), ownedFiles: Count },
+        { rule: Name, pattern: Type.String({ maxLength: 300 }), via: Type.Union([Type.Literal('codeowners'), Type.Literal('path-policy')]), ownedFiles: OrUnknown(Count) },
         { additionalProperties: false },
       ),
     },
@@ -777,7 +792,8 @@ export const FocusReasonEntry = Type.Union([
       reason: Type.Literal('mentioned'),
       criterionId: Name,
       tag: Name,
-      detail: Type.Object({ excerpt: Excerpt, author: Name, ageHours: Hours, location: Type.String({ maxLength: 300 }), threadId: Type.String({ minLength: 1, maxLength: 200 }) }, { additionalProperties: false }),
+      actions: focusActions,
+      detail: Type.Object({ excerpt: Excerpt, author: OrUnknown(Name), ageHours: OrUnknown(Hours), location: OrUnknown(Type.String({ maxLength: 300 })), threadId: Type.String({ minLength: 1, maxLength: 200 }) }, { additionalProperties: false }),
     },
     { additionalProperties: false },
   ),
@@ -786,6 +802,7 @@ export const FocusReasonEntry = Type.Union([
       reason: Type.Literal('yours'),
       criterionId: Name,
       tag: Name,
+      actions: focusActions,
       detail: Type.Object(
         {
           needs: Type.Array(Type.Object({ criterionId: Name, label: Name }, { additionalProperties: false }), { maxItems: 10 }),

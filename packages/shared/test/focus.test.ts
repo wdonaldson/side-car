@@ -8,7 +8,7 @@ import {
 // The Focus contract (F03 T005, AC-F03-1.9): the shape the service answers `GET /api/v1/focus` with and the web reads.
 // A fact the cache does not hold is `unknown`, never a default; every text field has a ceiling. Fictional data only.
 
-const entry = (reason: string, detail: Record<string, unknown>) => ({ reason, criterionId: `view.focus.${reason}`, tag: reason, detail });
+const entry = (reason: string, detail: Record<string, unknown>, actions: unknown[] = [{ kind: 'review', label: 'Review' }]) => ({ reason, criterionId: `view.focus.${reason}`, tag: reason, actions, detail });
 const requested = entry('requested', { by: 'Riley Quinn', at: 1_000, via: 'payments team' });
 const card = (over: Record<string, unknown> = {}) => ({
   prKey: 'github:contoso/payments#101',
@@ -116,6 +116,22 @@ describe('the reason blocks', () => {
   it('refuse a block whose detail belongs to another reason', () => {
     expect(Value.Check(FocusReasonEntry, entry('owner', { by: 'Riley', at: 1 }))).toBe(false);
     expect(Value.Check(FocusReasonEntry, entry('sixth', { by: 'Riley', at: 1 }))).toBe(false);
+  });
+});
+
+describe('what a block says it does not know, and the actions it offers', () => {
+  it('writes an unknown part as "unknown", for each part that can be unknown', () => {
+    expect(Value.Check(FocusReasonEntry, entry('requested', { by: 'unknown', at: 'unknown' }))).toBe(true);
+    expect(Value.Check(FocusReasonEntry, entry('owner', { rule: 'CODEOWNERS line 4', pattern: 'ledger/**', via: 'codeowners', ownedFiles: 'unknown' }))).toBe(true);
+    expect(Value.Check(FocusReasonEntry, entry('mentioned', { excerpt: 'hi', author: 'unknown', ageHours: 'unknown', location: 'unknown', threadId: 'T' }))).toBe(true);
+    expect(Value.Check(FocusReasonEntry, entry('raised', { severity: 'low', file: 'a.ts', text: 't', model: 'unknown', ageHours: 'unknown', more: 0 }))).toBe(true);
+    expect(Value.Check(FocusReasonEntry, entry('requested', { by: 'Riley', at: null }))).toBe(false);
+  });
+
+  it('offers Review and never Approve, and an action not built yet carries the reason it is disabled', () => {
+    expect(Value.Check(FocusReasonEntry, entry('mentioned', { excerpt: 'hi', author: 'Sam', ageHours: 1, location: 'a:1', threadId: 'T' }, [{ kind: 'review', label: 'Review' }, { kind: 'reply', label: 'Reply', disabled: 'arrives with replying' }]))).toBe(true);
+    expect(Value.Check(FocusReasonEntry, entry('requested', { by: 'Riley', at: 1 }, [{ kind: 'approve', label: 'Approve' }]))).toBe(false);
+    expect(Value.Check(FocusReasonEntry, entry('requested', { by: 'Riley', at: 1 }, [{ kind: 'review', label: 'Review', disabled: '' }]))).toBe(false);
   });
 });
 
