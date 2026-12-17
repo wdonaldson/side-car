@@ -153,9 +153,9 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
       yield* ownNamespaces(orgLogins);
     },
 
-    changeSource: (src, scopes, since): ChangeSource => changeSource(searches(), src.sourceId, scopes, since),
+    changeSource: (src, scopes, since, options): ChangeSource => changeSource(searches(), src.sourceId, scopes, since, options?.excluded),
 
-    involvement: (_src, scopes, signal): AsyncIterable<InvolvementHit> => involvement(searches(), scopes, signal),
+    involvement: (_src, scopes, signal, options): AsyncIterable<InvolvementHit> => involvement(searches(), scopes, signal, options?.excluded),
 
     getPrDetail: (prKey) => readPullRequest(client, host, prKey, log),
 

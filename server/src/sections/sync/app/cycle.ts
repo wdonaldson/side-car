@@ -1,6 +1,6 @@
 import { belowReserve, shutUntil } from '../domain/budget.js';
 import type {
-  ActivityData, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
+  ActivityData, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ReadOptions, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
   SyncStateStore, SyncTrigger, TxHandles, UnitOfWork, Ulid,
 } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
@@ -107,16 +107,20 @@ export function createCycle(deps: CycleDeps): Cycle {
     return connector.create(ref, tokens).reads;
   }
 
-  /** The repo scopes this source reads: the repos the credential can see, minus the excluded ones. Nothing else is asked about. */
-  async function includedScopes(sourceId: string): Promise<string[]> {
+  /**
+   * What this source reads: the repo scopes the credential can see, minus the excluded ones, and the keys of everything the user
+   * excluded (a repo, or an org or project with repos under it), which the connector is told so that it never asks about them.
+   */
+  async function includedScopes(sourceId: string): Promise<{ scopes: string[]; excluded: string[] }> {
     const nodes = await stores.sources.nodes(sourceId);
-    const keep: string[] = [];
+    const scopes: string[] = [];
+    const excluded: string[] = [];
     for (const n of nodes) {
-      if (n.level !== 'repo' || n.access !== 'ok') continue;
-      if (await deps.excluded({ level: 'repo', key: n.naturalKey })) continue;
-      keep.push(n.naturalKey);
+      const out = await deps.excluded({ level: n.level === 'repo' ? 'repo' : 'org', key: n.naturalKey });
+      if (out) excluded.push(n.naturalKey);
+      if (n.level === 'repo' && n.access === 'ok' && !out) scopes.push(n.naturalKey);
     }
-    return keep;
+    return { scopes, excluded };
   }
 
   const meOf = (identity: SourceIdentityRow | undefined): MeAccount[] => (identity === undefined ? [] : [{ platformUserId: identity.platformUserId, login: identity.login }]);
@@ -164,8 +168,8 @@ export function createCycle(deps: CycleDeps): Cycle {
     let queue: Fetch[] = [];
     if (stop === undefined) {
       try {
-        const scopes = await includedScopes(sourceId);
-        queue = await listFetches(reads, ref, scopes, since, options.signal, identity?.platformUserId);
+        const { scopes, excluded } = await includedScopes(sourceId);
+        queue = await listFetches(reads, ref, scopes, { excluded }, since, options.signal, identity?.platformUserId);
       } catch (e) {
         stop = stopFor(e, 'listing changes');
         clog.warn('cycle.list-failed', { code: codeOf(e) ?? 'unknown', reason: stop.reason });
@@ -280,10 +284,10 @@ export function createCycle(deps: CycleDeps): Cycle {
   }
 
   /** What to fetch: every PR that changed since the cursor, and every PR a search finds that is not cached yet, oldest change first. */
-  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], since: number | undefined, signal: AbortSignal, accountId: string | undefined): Promise<Fetch[]> {
+  async function listFetches(reads: ConnectorReads, ref: SourceRef, scopes: readonly string[], readOptions: ReadOptions, since: number | undefined, signal: AbortSignal, accountId: string | undefined): Promise<Fetch[]> {
     const wanted = new Map<PrKey, Fetch>();
     if (scopes.length === 0) return [];
-    for await (const hint of reads.changeSource(ref, scopes, since).poll(signal)) {
+    for await (const hint of reads.changeSource(ref, scopes, since, readOptions).poll(signal)) {
       if (hint.prKey === undefined) continue;
       const at = hint.platformAt ?? 0;
       const known = wanted.get(hint.prKey);
@@ -291,7 +295,7 @@ export function createCycle(deps: CycleDeps): Cycle {
     }
     if (accountId !== undefined) {
       const found = new Map<PrKey, { reasons: Set<InvolvementReason>; at: number }>();
-      for await (const hit of reads.involvement(ref, scopes, signal)) {
+      for await (const hit of reads.involvement(ref, scopes, signal, readOptions)) {
         const entry = found.get(hit.prKey) ?? { reasons: new Set<InvolvementReason>(), at: 0 };
         for (const r of hit.reasons) entry.reasons.add(r);
         entry.at = Math.max(entry.at, hit.updatedAt);
