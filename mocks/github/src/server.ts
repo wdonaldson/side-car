@@ -387,6 +387,11 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       return paginate(req, reply, team.members, st(req).pageCap).map((l) => userJson(ctx, l));
     });
 
+    api.get<RepoParams>('/repos/:owner/:repo', (req, reply) => {
+      const repo = repoOf(req.params);
+      return repo ? repoJson(ctxOf(req), repo) : notFound(reply);
+    });
+
     api.get<RepoParams & { Querystring: { state?: string; sort?: string; direction?: string; base?: string } }>('/repos/:owner/:repo/pulls', (req, reply) => {
       const repo = repoOf(req.params);
       if (!repo) return notFound(reply);

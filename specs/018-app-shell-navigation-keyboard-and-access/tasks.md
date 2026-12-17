@@ -6,7 +6,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [data-model.md](data-model.md)
 
-**Epic**: [#123](https://github.com/wdonaldson/side-car/issues/123). **Not synced yet** (sync runs after this plan merges). This file is the plan's task breakdown, with the PO's answers (PR #248) applied. No sub-issue has been created or changed. A task ends with `(#N)` when an existing sub-issue already covers it, and with `(new: <issue title>)` when the plan proposes a slice the epic does not have yet. After review, `/speckit-github-sync` creates the new issues, attaches them to the epic and writes their numbers here ([constitution III](../../.specify/memory/constitution.md)). A task is done when the PR that says `Closes #N` merges.
+**Epic**: [#123](https://github.com/wdonaldson/side-car/issues/123). **Synced 2026-12-16** by `/speckit-github-sync`: every task ends with its issue. New sub-issues under #123 are #277 to #282 (#280, About, is closed with the #207 evidence); #124 to #129 are reused, each with a comment saying which tasks it delivers. A task ends with `(#N)`; a task is done when the PR that says `Closes #N` merges ([constitution III](../../.specify/memory/constitution.md)). A task is done when the PR that says `Closes #N` merges.
 
 **State legend** (honest about what already exists; most of the shell was built before it was planned):
 
@@ -56,9 +56,9 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 - [ ] T012 [US3] A shell-level run over the route table: for every registered place, axe and the contrast check in both themes at the six widths (1920, 1440, 1024, 768, 390, 360), so a place that forgets is caught. Proofs `@AC-F18-3.1`, `@AC-F18-3.2`. **Partial**: axe in both themes and the six-width checks are merged (#207) for the shell's own screens; the route-table run is not built. (#126)
 - [ ] T013 [P] [US3] Tab reach and focus ring on every screen: every action available by mouse is reachable by Tab in reading order, with a visible ring, semantic controls only (no clickable spans). **Partial**: holds for the shell's screens and the primitives (merged); each screen adds its own proof. Proof `@AC-F18-2.3`. (#126)
 - [ ] T014 [P] [US3] The six-width proof for each main screen as it arrives (nothing overlaps, no sideways scroll, every action reachable). **Partial**: done for the shell's screens (merged); F02 and F03 add theirs. Proof `@AC-F18-3.2`. (#127)
-- [ ] T015 [US3] Resizable columns: drag, ← and →, Home and double-click reset, widths kept per layout, the middle column never below 360 px, left divider only from 768 to 1279, none on phones; and, in F02's rows, hiding the lowest-priority cells as the middle column narrows (labels, then size, then age; title, status and AI state never hide; cards on a phone: decision 3, plan D12). **Partial**: everything but the cell hiding is merged (F00 T059, proved under `@AC-F00-8.6`); the cell hiding needs F02's rows. Proof `@AC-F18-3.5`. (new: Resizable columns and table-column hiding)
+- [ ] T015 [US3] Resizable columns: drag, ← and →, Home and double-click reset, widths kept per layout, the middle column never below 360 px, left divider only from 768 to 1279, none on phones; and, in F02's rows, hiding the lowest-priority cells as the middle column narrows (labels, then size, then age; title, status and AI state never hide; cards on a phone: decision 3, plan D12). **Partial**: everything but the cell hiding is merged (F00 T059, proved under `@AC-F00-8.6`); the cell hiding needs F02's rows. Proof `@AC-F18-3.5`. (#277)
 - [ ] T016 [US3] System states: loading, empty with its cause and a way out, error, offline, rate-limited, partially synced and expired credential on every list and panel; "Synced 40s ago" live and clickable to sync now. **Partial**: the loading, empty and error primitives, empty states that name their cause (AC-F18-3.4 for the screens that exist) and search are merged; offline, rate-limited, partial, expired and the Synced chip are not (F01's state). Offline and partially synced states also carry `@AC-F18-3.8`. Proofs `@AC-F18-3.3`, `@AC-F18-3.4`, `@AC-F18-3.8`. (#128)
-- [ ] T017 [P] [US3] The Undo toast: 6 seconds, paused on focus or hover, announced politely, Esc dismisses, one at a time; reversible actions use it, irreversible ones use T010. Stories for each state. Proof `@AC-F18-3.6`. **Not started**. (new: Undo toast)
+- [ ] T017 [P] [US3] The Undo toast: 6 seconds, paused on focus or hover, announced politely, Esc dismisses, one at a time; reversible actions use it, irreversible ones use T010. Stories for each state. Proof `@AC-F18-3.6`. **Not started**. (#278)
 - [ ] T018 [P] [US3] Consistent names for the same action and the same place (the six labels for entering a review, where "Open in GitHub" sits, Critical and the like), as the issue defines. Settled in the issue against the walkthrough's labels (`docs/learn/review-queue.html`); there is no separate list and nothing waits for the owner (decision 10). **Not started**. (#129)
 - [ ] T019 [US3] Phone specifics: a sticky bottom action bar, bottom sheets for menus, tabs in a bottom bar, the Settings scope as a picker, safe-area insets, `prefers-reduced-motion` (proof `@AC-F18-3.7`). **Partial**: the bottom navigation bar, menus as bottom sheets, safe-area insets and reduced motion are merged (the reduced-motion proof is not); the action bar needs F05 and F06; the scope picker needs F11. (#127)
 
@@ -66,7 +66,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 
 ## Phase 4: User Story 5 - Phones and tablets (P1)
 
-- [ ] T020 [US5] Review on a phone: at 390 px open Focus, a PR and its review, triage, read every file, comment on a line, and approve once every file is viewed, with 44 px targets. Blocked by F03, F06, F05. Proof `@AC-F18-5.1`. (new: Review on a phone)
+- [ ] T020 [US5] Review on a phone: at 390 px open Focus, a PR and its review, triage, read every file, comment on a line, and approve once every file is viewed, with 44 px targets. Blocked by F03, F06, F05. Proof `@AC-F18-5.1`. (#279)
 - [ ] T021 [US5] List to PR to review, step by step: the header Back and the browser Back return one step at a time. **Partial**: the push navigation and both Backs work for the screens that exist (History and the queue draft on a phone); the review step needs F06. Proof `@AC-F18-5.2`. (#124)
 - [x] T022 [US5] Resizing reflows without a reload and keeps the place, 360 to 1920 px. Merged in #207. Proves AC-F18-5.3. (#127)
 
@@ -74,24 +74,24 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 
 ## Phase 5: User Story 6 - About (P1)
 
-- [x] T023 [US6] About: says the app is a helper tool and the platforms are the systems of record (wording from the README section), lists version, data folder, sources and engines (no secrets), licence and links, reachable from the menu and from Settings, at three widths, with a failure state that keeps the statement. Merged in #207 with `Refs #123` (no sub-issue): the PO decided to create a sub-issue for About and let sync close it with the #207 evidence. Proves AC-F18-6.1 and AC-F18-6.2. (new: About: what the app is and is not)
+- [x] T023 [US6] About: says the app is a helper tool and the platforms are the systems of record (wording from the README section), lists version, data folder, sources and engines (no secrets), licence and links, reachable from the menu and from Settings, at three widths, with a failure state that keeps the statement. Merged in #207 with `Refs #123` (no sub-issue): the PO decided to create a sub-issue for About and let sync close it with the #207 evidence. Proves AC-F18-6.1 and AC-F18-6.2. (#280)
 
 ---
 
 ## Phase 6: Browsers
 
-- [ ] T024 [US2] Safari does not focus a clicked button, so a sheet or drawer could not return focus to its opener; the last pressed control stands in, and `Sheet` steps focus itself because Safari's own Tab skips buttons. **Partial**: PR #214 is open (Refs #148). Proof `@AC-F18-2.2` on WebKit. (new: Cross-browser: the shell on Chromium, Firefox and WebKit)
-- [ ] T025 [US3] The shell's specs pass on Chromium, Firefox and WebKit (the matrix job, #205), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **Not started**. (new: Cross-browser: the shell on Chromium, Firefox and WebKit)
+- [x] T024 [US2] Safari does not focus a clicked button, so a sheet or drawer could not return focus to its opener; the last pressed control stands in, and `Sheet` steps focus itself because Safari's own Tab skips buttons. Merged in #214 (Refs #148). Proof `@AC-F18-2.2` on WebKit. (#281)
+- [ ] T025 [US3] The shell's specs pass on Chromium, Firefox and WebKit (the matrix job, #205), with no engine-specific assumptions; the two gaps found by the first WebKit run are T031 and T032. Proof `@AC-F18-7.1`. **Not started**. (#281)
 
 ---
 
 ## Phase 7: Polish
 
-- [ ] T026 Retag the existing shell tests `@AC-F18-x.y` (they are titled `[AC-F18-x.y]`) once the spec is merged, and keep `@AC-F00-8.6` where F00 owns the proof. (new: F18 proofs declared, visuals retaken, docs updated)
-- [ ] T027 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (new: F18 proofs declared, visuals retaken, docs updated)
-- [ ] T028 Retake the walkthrough visuals in `docs/visuals/F18-app-shell/` with `scripts/shoot-visuals.sh`; the extra phone, tablet and About shots are listed in the spec's Visuals; the epic's table still shows four (decision 9). (new: F18 proofs declared, visuals retaken, docs updated)
-- [ ] T029 Update `docs/architecture.md` for the shell's shortcut table, `ConfirmDialog`, `Toast` and `useDraft`. (new: F18 proofs declared, visuals retaken, docs updated)
-- [ ] T030 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (new: F18 proofs declared, visuals retaken, docs updated)
+- [ ] T026 Retag the existing shell tests `@AC-F18-x.y` (they are titled `[AC-F18-x.y]`) once the spec is merged, and keep `@AC-F00-8.6` where F00 owns the proof. (#282)
+- [ ] T027 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#282)
+- [ ] T028 Retake the walkthrough visuals in `docs/visuals/F18-app-shell/` with `scripts/shoot-visuals.sh`; the extra phone, tablet and About shots are listed in the spec's Visuals; the epic's table still shows four (decision 9). (#282)
+- [ ] T029 Update `docs/architecture.md` for the shell's shortcut table, `ConfirmDialog`, `Toast` and `useDraft`. (#282)
+- [ ] T030 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#282)
 
 ---
 
@@ -112,7 +112,12 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 | #127 | T014, T019, T022 | AC-F18-3.2 (and 3.7 in T019) |
 | #128 | T016 | AC-F18-3.3, 3.4 (and 3.8) |
 | #129 | T018 | AC-F18-2.3 (the issue is about wording) |
-| new | T015; T017 (AC-F18-3.6); T020; T023 (About; sync closes it with the #207 evidence); T024, T025, T031, T032 (one issue; AC-F18-7.1); T026 to T030 and T033 (one issue) | six proposed issues |
+| #277 | T015 | AC-F18-3.5: resizable columns and table-column hiding; blocked by #40 |
+| #278 | T017 | AC-F18-3.6: Undo toast |
+| #279 | T020 | AC-F18-5.1: review on a phone; blocked by #4, #6, #7 |
+| #280 | T023 | AC-F18-6.1, 6.2: About; closed with the #207 evidence |
+| #281 | T024, T025, T031, T032 | AC-F18-7.1, 2.2, 2.3, 3.1: cross-browser; T024 done (#214) |
+| #282 | T026 to T030, T033 | proofs declared, visuals retaken, docs updated |
 
 ---
 
@@ -120,6 +125,6 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 
 `/speckit-converge` on 2026-12-16, run against `main` (the shell, #207, and the primitives) with a first WebKit run of the shell's specs (WebKit 27.2, the Desktop Safari device, all three viewports). Every existing task was checked, including those marked done (T001, T002, T008, T022 and T023: the routes, history, keys, reflow and About code, their unit and e2e tests, and the constitution's rules hold on Chromium). The gaps already tracked by a task: the confirmation dialog and the composer rule are missing (T010, T011); offline, rate-limited, partial and expired states and the Synced chip are missing (T016); Undo is missing (T017); review Back, the active-tab rule and multi-selection are missing (T004 to T006); the phone review is missing (T020); `docs/features/README.md` still said "once pulled" (fixed in this PR). Three findings are not tracked (the PO's answers to the open questions since changed how T031 reads):
 
-- [ ] T031 [US2] On WebKit the "Tab reaches every control in reading order" check fails: Safari's own Tab skips buttons unless the user enables it. The PO decided (decision 7) that the gap is fixed in the app: add a managed focus order (explicit `tabindex="0"` on controls Safari skips, proven in WebKit; if that is not enough, one keydown handler on `AppFrame` that steps through the tabbable controls in reading order, active only where the engine skips buttons, plan D10), then run the same check with the browser's own Tab in all three engines, per AC-F18-2.3 and AC-F18-7.1 (contradicts, MEDIUM). (new: Cross-browser: the shell on Chromium, Firefox and WebKit)
-- [ ] T032 [US3] On WebKit the axe `color-contrast` check fails for `.ui-btn--bar` (the bottom bar's buttons) with the sheet open in the light theme, at every viewport; it passes on Chromium. Find which colour pair WebKit computes differently under the scrim and fix the token or the scrim, per AC-F18-3.1 (contradicts, MEDIUM). (new: Cross-browser: the shell on Chromium, Firefox and WebKit)
-- [ ] T033 [US3] `web/src/shell/sample/QueueScreen.tsx` (a mock queue for the primitives gallery) duplicates what F02's Full queue will be and is not called for by this spec: keep it as the gallery's fixture with a reason, or remove it when F02's screen lands, per plan D6 (unrequested, LOW). (new: F18 proofs declared, visuals retaken, docs updated)
+- [ ] T031 [US2] On WebKit the "Tab reaches every control in reading order" check fails: Safari's own Tab skips buttons unless the user enables it. The PO decided (decision 7) that the gap is fixed in the app: add a managed focus order (explicit `tabindex="0"` on controls Safari skips, proven in WebKit; if that is not enough, one keydown handler on `AppFrame` that steps through the tabbable controls in reading order, active only where the engine skips buttons, plan D10), then run the same check with the browser's own Tab in all three engines, per AC-F18-2.3 and AC-F18-7.1 (contradicts, MEDIUM). (#281)
+- [ ] T032 [US3] On WebKit the axe `color-contrast` check fails for `.ui-btn--bar` (the bottom bar's buttons) with the sheet open in the light theme, at every viewport; it passes on Chromium. Find which colour pair WebKit computes differently under the scrim and fix the token or the scrim, per AC-F18-3.1 (contradicts, MEDIUM). (#281)
+- [ ] T033 [US3] `web/src/shell/sample/QueueScreen.tsx` (a mock queue for the primitives gallery) duplicates what F02's Full queue will be and is not called for by this spec: keep it as the gallery's fixture with a reason, or remove it when F02's screen lands, per plan D6 (unrequested, LOW). (#282)

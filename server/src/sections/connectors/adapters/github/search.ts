@@ -1,6 +1,7 @@
 import type { ChangeSource, InvolvementHit, InvolvementReason, PrKey } from '@prdash/contracts';
 import { ConnectorFailure } from '../../domain/errors.js';
 import type { GithubClient } from './client.js';
+import { isName } from './names.js';
 import { MyTeamList, SearchPage, parseResponse } from './schema.js';
 
 /**
@@ -14,7 +15,6 @@ const PER_PAGE = 100;
 const SEARCH_CEILING = 1000;
 /** Qualifiers per query: the search API limits a query's length (256 characters) and its operators. */
 const SCOPES_PER_QUERY = 4;
-const NAME = /^[A-Za-z0-9._-]+$/;
 
 /** `gh:<host>/<owner>` is `user:<owner>`, `gh:<host>/<owner>/<repo>` is `repo:<owner>/<repo>`; anything else is dropped. */
 export function scopeQualifiers(host: string, scopes: readonly string[]): string[] {
@@ -23,7 +23,7 @@ export function scopeQualifiers(host: string, scopes: readonly string[]): string
   for (const s of scopes) {
     if (!s.startsWith(prefix)) continue;
     const parts = s.slice(prefix.length).split('/');
-    if (!parts.every((p) => NAME.test(p))) continue;
+    if (!parts.every(isName)) continue;
     if (parts.length === 1) out.push(`user:${parts[0] as string}`);
     else if (parts.length === 2) out.push(`repo:${parts[0] as string}/${parts[1] as string}`);
   }

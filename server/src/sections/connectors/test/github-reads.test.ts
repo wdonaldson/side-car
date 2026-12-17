@@ -179,9 +179,10 @@ describe.each<Layout>(['github.com', 'ghes'])('PR detail, %s layout', (layout) =
   });
 
   it('says not-found for a PR that is not there or a key from another host, and sends no token anywhere but the API', async () => {
-    const { reads, key, mock } = await start(layout);
+    const { reads, key, mock, host } = await start(layout);
     await expect(reads.getPrDetail(key('web-app', 999))).rejects.toMatchObject({ code: 'not-found' });
     await expect(reads.getPrDetail('gh:github.com/contoso/web-app#101' as PrKey)).rejects.toMatchObject({ code: 'not-found' });
+    await expect(reads.getPrDetail(`gh:${host}/../web-app#101` as PrKey)).rejects.toMatchObject({ code: 'not-found' });
     expect(mock.writeLog.list()).toEqual([]);
   });
 
@@ -241,7 +242,7 @@ describe('change hints', () => {
     const { reads, src, mock } = await start('ghes');
     expect(await all(reads.changeSource(src, ['gh:elsewhere.example/acme/api', 'gh:x/a b/c', 'ado:dev.azure.com/org']).poll(live))).toEqual([]);
     expect(mock.requestLog.list()).toEqual([]);
-    expect(scopeQualifiers('h', ['gh:h/acme', 'gh:h/acme/api', 'gh:h/a/b/c', 'gh:h/acme/ap i', 'gh:other/acme'])).toEqual(['user:acme', 'repo:acme/api']);
+    expect(scopeQualifiers('h', ['gh:h/acme', 'gh:h/acme/api', 'gh:h/a/b/c', 'gh:h/acme/ap i', 'gh:h/../x', 'gh:h/acme/..', 'gh:other/acme'])).toEqual(['user:acme', 'repo:acme/api']);
   });
 
   it('stops when aborted, between requests', async () => {

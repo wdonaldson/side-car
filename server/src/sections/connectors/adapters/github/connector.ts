@@ -15,6 +15,8 @@ import type { Logger, LoggerFactory } from '@prdash/core';
 import { githubEdition } from '../../domain/editions.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import { createGithubClient, type GithubClient } from './client.js';
+import { isRepo } from './names.js';
+import { readOwnershipRules } from './ownership.js';
 import { readPullRequest } from './pull-request.js';
 import { changeSource, involvement, type SearchDeps } from './search.js';
 import { EmailList, MemberList, OrgList, RepoList, TeamList, UserResponse, parseResponse } from './schema.js';
@@ -158,7 +160,7 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
     getPrDetail: (prKey) => readPullRequest(client, host, prKey, log),
 
     async getFileContent(repo, sha, path) {
-      if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new Error(`getFileContent: repo must be owner/name`);
+      if (!isRepo(repo)) throw new Error(`getFileContent: repo must be owner/name`);
       const segments = path.split('/');
       if (path === '' || path.startsWith('/') || segments.some((s) => s === '' || s === '.' || s === '..')) throw new Error('getFileContent: path must be inside the repository');
       const url = `/repos/${repo}/contents/${segments.map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(sha)}`;
@@ -166,7 +168,7 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
       return res.bytes();
     },
 
-    getOwnershipRules: () => Promise.reject(notBuilt('code ownership', 'T012')),
+    getOwnershipRules: (repo, ref) => readOwnershipRules(client, repo, ref, log),
 
     async getIdentity(): Promise<IdentityDto> {
       const res = await client.get('/user', { what: 'your account' });
