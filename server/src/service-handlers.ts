@@ -51,6 +51,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       platforms: [githubPlatform, adoPlatform],
       credentials: createSourceCredentials(credentials),
       credentialTesting: credentials,
+      excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
       ownerId: principal.id,
       now,
       log: logs.log('prdash:sync:sources'),

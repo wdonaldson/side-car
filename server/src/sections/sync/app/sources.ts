@@ -1,4 +1,4 @@
-import type { ConnectorErrorCode, CredentialResultName, IdentityDto, ScopeNodeDto, ScopeNodeRow, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, TokenSource, UnitOfWork } from '@prdash/contracts';
+import type { ConnectorErrorCode, CredentialResultName, IdentityDto, ScopeNodeDto, ScopeNodeRow, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, TokenSource, UnitOfWork } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
 import { isCredentialUnavailable, type CredentialsService } from '../../credentials/index.js';
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
@@ -37,6 +37,8 @@ export interface SourcesDeps {
   credentials: SourceCredentials;
   /** What Test needs of the credentials section: the credential set up for a scope, where to record what it found, and the git probe. Without it Test is refused (501). */
   credentialTesting?: Pick<CredentialsService, 'find' | 'recordStatus' | 'probeGit'>;
+  /** The resolved `sync.excluded` of a scope (the settings cascade, as sync reads it). Test leaves an excluded place out of what it calls unreadable. Without it nothing is excluded. */
+  excluded?: (scope: ScopeRef) => Promise<boolean>;
   /** The person who owns the sources: the one local user in phase 1. */
   ownerId: string;
   now: () => number;
@@ -196,6 +198,38 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
     return details(next);
   }
 
+  function rediscover(id: string): Promise<SourceDetails> {
+    const running = rediscovering.get(id);
+    if (running !== undefined) return running; // a second click joins the read in progress
+    const run = rediscoverNow(id);
+    rediscovering.set(id, run);
+    const done = (): void => { rediscovering.delete(id); };
+    run.then(done, done);
+    return run;
+  }
+
+  /** A failure of a read during Test, as the check that says it and the result it adds up to. Throws what is not a failure of the credential or the platform. */
+  function failureCheck(error: unknown, checkId: 'identity' | 'access'): { failure: Exclude<TestResultName, 'ok' | 'git-failed'>; check: CredentialCheck; retryAt?: number } {
+    if (isCredentialUnavailable(error)) return { failure: 'unavailable', check: { ...identityFailed('unavailable', error.message, error.hint), id: checkId } };
+    const known = failureOf(error);
+    if (known === undefined || known.code === 'no-credential' || known.code === 'no-connector') throw known ?? error;
+    if (known.code === 'rate-limited') return { failure: 'rate-limited', check: { ...identityRateLimited(known.retryAt), id: checkId }, ...(known.retryAt === undefined ? {} : { retryAt: known.retryAt }) };
+    if (known.code === 'not-found' || known.code === 'unsupported') return { failure: 'inconclusive', check: { ...identityInconclusive(), id: checkId } };
+    const failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
+    return { failure, check: { ...identityFailed(failure, undefined, undefined, failure === 'sso-required' ? ssoOrgOf(known.message) : undefined), id: checkId } };
+  }
+
+  /** The nodes the credential could not read as discovery last saw them, leaving out archived ones and the ones the user excluded (set on the node or inherited, as sync reads it). */
+  async function unreadable(id: string): Promise<ScopeNodeRow[]> {
+    const out: ScopeNodeRow[] = [];
+    for (const n of await stores.sources.nodes(id)) {
+      if (n.archived || n.access === 'ok') continue;
+      if (deps.excluded !== undefined && (await deps.excluded({ level: n.level === 'repo' ? 'repo' : 'org', key: n.naturalKey }))) continue;
+      out.push(n);
+    }
+    return out;
+  }
+
   return {
     async add(input) {
       const platform = platformOf(input.platform);
@@ -242,15 +276,7 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
       return row === undefined || row.ownerId !== ownerId ? undefined : details(row);
     },
 
-    rediscover(id) {
-      const running = rediscovering.get(id);
-      if (running !== undefined) return running; // a second click joins the read in progress
-      const run = rediscoverNow(id);
-      rediscovering.set(id, run);
-      const done = (): void => { rediscovering.delete(id); };
-      run.then(done, done);
-      return run;
-    },
+    rediscover,
 
     async test(id) {
       const testing = deps.credentialTesting;
@@ -271,33 +297,33 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
         if (tokens === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
         identity = await connector.create(src, tokens).reads.getIdentity();
       } catch (error) {
-        if (isCredentialUnavailable(error)) {
-          failure = 'unavailable';
-          checks.push(identityFailed('unavailable', error.message, error.hint));
-        } else {
-          const known = failureOf(error);
-          if (known === undefined || known.code === 'no-credential' || known.code === 'no-connector') throw known ?? error;
-          if (known.code === 'rate-limited') {
-            failure = 'rate-limited';
-            retryAt = known.retryAt;
-            checks.push(identityRateLimited(retryAt));
-          } else if (known.code === 'not-found' || known.code === 'unsupported') {
-            failure = 'inconclusive';
-            checks.push(identityInconclusive());
-          } else {
-            failure = known.code === 'credential-rejected' ? 'rejected' : known.code === 'sso-required' ? 'sso-required' : known.code === 'no-access' ? 'no-access' : 'unreachable';
-            checks.push(identityFailed(failure, undefined, undefined, failure === 'sso-required' ? ssoOrgOf(known.message) : undefined));
-          }
-        }
+        const said = failureCheck(error, 'identity');
+        failure = said.failure;
+        retryAt = said.retryAt;
+        checks.push(said.check);
       }
       let expiresAt = api.expiresAt ?? undefined;
       if (identity !== undefined) {
         checks.push(identityOk(identity.login));
-        // What discovery last found unreadable, named: the organisations that need single sign-on, the repositories it cannot read.
-        const unreadable = accessCheck((await stores.sources.nodes(id)).filter((n) => !n.archived).map((n) => ({ name: n.level === 'repo' ? n.naturalKey.slice(id.length + 1) : n.name, access: n.access })));
-        if (unreadable !== undefined) {
-          failure = unreadable.result;
-          checks.push(unreadable.check);
+        // The places the credential could not read, named. What discovery stored may be old (the token may have been authorised since),
+        // so the places it is about to call unreadable are asked about again first, with the same handling of limits as the checks above.
+        let places = await unreadable(id);
+        if (places.length > 0) {
+          try {
+            await rediscover(id);
+            places = await unreadable(id);
+          } catch (error) {
+            const said = failureCheck(error, 'access');
+            failure = said.failure;
+            retryAt = said.retryAt;
+            checks.push(said.check);
+            places = [];
+          }
+        }
+        const unreadableCheck = accessCheck(places.map((n) => ({ name: n.level === 'repo' ? n.naturalKey.slice(id.length + 1) : n.name, access: n.access })));
+        if (unreadableCheck !== undefined) {
+          failure = unreadableCheck.result;
+          checks.push(unreadableCheck.check);
         }
         checks.push(scopesCheck(row.platform, identity.scopes));
         expiresAt = identity.tokenExpiresAt ?? expiresAt;
