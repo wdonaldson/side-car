@@ -1,11 +1,12 @@
 import { belowReserve, shutUntil } from '../domain/budget.js';
 import type {
-  ActivityData, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ReadOptions, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
+  ActivityData, ClosedPrStore, ConnectorReads, InvolvementReason, PrKey, PullRequestDetail, ReadOptions, ScopeRef, SourceConnector, SourceIdentityRow, SourceIdentityStore, SourceRef, SourceRow, SourceStore, SyncCycleRow,
   SyncStateStore, SyncTrigger, TxHandles, UnitOfWork, Ulid,
 } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
 import { isCredentialUnavailable } from '../../credentials/index.js';
 import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index.js';
+import { closedPrRowOf } from '../domain/closed-pr.js';
 import { SYNC_DEFAULTS } from '../domain/settings.js';
 import { UNREACHABLE_REASON } from '../domain/status.js';
 import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
@@ -145,6 +146,7 @@ export function createCycle(deps: CycleDeps): Cycle {
   const concurrency = Math.max(1, deps.concurrency ?? DEFAULT_CONCURRENCY);
   const stateTx = (tx: TxHandles): Sync<SyncStateStore> => tx.repo<Sync<SyncStateStore>>(REPOSITORIES.syncState);
   const eventsTx = (tx: TxHandles): Sync<EventLogStore> => tx.repo<Sync<EventLogStore>>(REPOSITORIES.events);
+  const closedTx = (tx: TxHandles): Sync<ClosedPrStore> => tx.repo<Sync<ClosedPrStore>>(REPOSITORIES.closedPrs);
 
   async function readsFor(source: SourceRow, ref: SourceRef): Promise<ConnectorReads> {
     const connector = deps.connectors.list().find((c) => c.platform === source.platform);
@@ -268,6 +270,16 @@ export function createCycle(deps: CycleDeps): Cycle {
           queue = [...queue.filter(changed), ...queue.filter((f) => !changed(f))];
         }
         // Counted only once the list was read: a cycle that could not reach the platform does not bring the next full refresh closer.
+        // A PR the cache holds as closed is not fetched again for a hint that says nothing newer than what was stored: a closed PR is
+        // read once (F02 AC-F02-7.3), and a hint for the change it closed on repeats until the cursor passes it. A later change
+        // (a reopen moves the update time) is fetched, and so is a PR that could not be stored (its retry, T055).
+        const fresh: Fetch[] = [];
+        for (const f of queue) {
+          const cached = await cache.get(f.prKey);
+          if (cached !== undefined && cached.detail.state !== 'open' && f.at <= cached.detail.updatedAt && !failures.has(f.prKey)) continue;
+          fresh.push(f);
+        }
+        queue = fresh;
         nextFull = { sinceFull: due ? 0 : held.sinceFull + 1, excluded };
       } catch (e) {
         stop = stopFor(e, 'listing changes');
@@ -310,7 +322,7 @@ export function createCycle(deps: CycleDeps): Cycle {
         }
         if (fullCycle) readNow[f.prKey] = f.at;
         try {
-          const result = await ingest(sourceId, f, r.value, me, identity?.platformUserId, backfill);
+          const result = await ingest(source, f, r.value, me, identity?.platformUserId, backfill);
           prsChanged += 1;
           events += result;
           if (failures.delete(f.prKey)) failuresChanged = true;
@@ -404,12 +416,20 @@ export function createCycle(deps: CycleDeps): Cycle {
   }
 
   /** One PR, one transaction: the PR and its children, why the user is involved, and the events the change derives. Returns how many events were new. */
-  async function ingest(sourceId: string, f: Fetch, detail: PullRequestDetail, me: readonly MeAccount[], accountId: string | undefined, backfill: boolean): Promise<number> {
+  async function ingest(source: SourceRow, f: Fetch, detail: PullRequestDetail, me: readonly MeAccount[], accountId: string | undefined, backfill: boolean): Promise<number> {
+    const sourceId = source.id;
     let appended = 0;
     await cache.ingest({ detail, sourceId }, accountId !== undefined && f.reasons.length > 0 ? { accountId, reasons: f.reasons } : undefined, {
       ...(detail.prKey === f.prKey ? {} : { knownAs: f.prKey }),
       inTransaction: ({ previous, tx }) => {
         appended = eventsTx(tx).append(deriveEvents({ sourceId, previous: previous?.detail, next: detail, me, backfill })).inserted;
+        // A cached PR that closed: its final state, from the detail fetched for this change, is kept once (History reads it and never polls);
+        // one that is open again loses the row. A PR sync never saw open leaves no row, and a change after the close does not write it again.
+        if (previous !== undefined && previous.detail.state === 'open' && detail.state !== 'open') {
+          closedTx(tx).put(closedPrRowOf({ source, detail, me: me.map((m) => m.platformUserId), now: now() }));
+        } else if (previous !== undefined && previous.detail.state !== 'open' && detail.state === 'open') {
+          closedTx(tx).remove(source.ownerId, detail.prKey);
+        }
       },
     });
     return appended;
