@@ -27,7 +27,8 @@ export interface WorldPr {
   labels: string[];
   requestedReviewers: string[];
   requestedTeams: string[];
-  mergeable: boolean;
+  mergeable: boolean | null;
+  autoMerge: boolean;
   /** Set when the PR is merged. */
   mergeCommitSha: string | null;
   mergedBy: string | null;
@@ -49,7 +50,7 @@ export interface WorldPr {
   headFiles: Map<string, string>;
 }
 
-export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean }
+export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean; dismissStale: boolean; upToDate: boolean }
 
 export interface WorldRepo {
   id: number;
@@ -83,11 +84,13 @@ export interface World {
   prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
 }
 
-const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean; codeOwnerReview?: boolean }): WorldRequirements => ({
+const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean; codeOwnerReview?: boolean; dismissStale?: boolean; upToDate?: boolean }): WorldRequirements => ({
   requiredChecks: [...(r.requiredChecks ?? [])],
   requiredApprovals: r.requiredApprovals ?? 0,
   threadResolution: r.threadResolution ?? false,
   codeOwnerReview: r.codeOwnerReview ?? false,
+  dismissStale: r.dismissStale ?? false,
+  upToDate: r.upToDate ?? false,
 });
 
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');
@@ -144,7 +147,8 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
         labels: p.labels ?? [],
         requestedReviewers: p.requestedReviewers ?? [],
         requestedTeams: p.requestedTeams ?? [],
-        mergeable: p.mergeable ?? true,
+        mergeable: p.mergeable === undefined ? true : p.mergeable,
+        autoMerge: p.autoMerge ?? false,
         mergeCommitSha: p.merged ? sha1(`${fullName}:${p.number}:merge`) : null,
         mergedBy: null,
         commits: p.commits ?? Math.max(1, (p.files ?? []).length),
