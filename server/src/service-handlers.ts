@@ -1,3 +1,4 @@
+import { LIVE_KEY_DIRECTORY } from '@prdash/shared';
 import type { Principal, SettingsRegistry, Ulid } from '@prdash/contracts';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
@@ -38,7 +39,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },
-      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: liveKeysFor },
+      live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : liveKeysFor(event)) },
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
         sources: async () => {

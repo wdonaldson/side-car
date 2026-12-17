@@ -2,7 +2,7 @@
 
 import type { PrKey, Ulid } from './storage.js';
 
-export const CHANGE_EVENTS_CONTRACT_VERSION = '1.0.0';
+export const CHANGE_EVENTS_CONTRACT_VERSION = '2.0.0';
 
 export type ExternalEventKind =
   | 'pr.discovered' | 'pr.opened' | 'pr.pushed' | 'pr.updated' | 'pr.reopened' | 'pr.merged' | 'pr.closed' | 'pr.moved'
@@ -13,7 +13,7 @@ export type InternalEventKind =
   | 'run.queued' | 'run.started' | 'run.completed' | 'run.failed' | 'run.skipped' | 'run.stale'
   | 'pr.raised' | 'finding.feedback' | 'action.succeeded' | 'action.failed'
   | 'settings.changed' | 'criteria.changed' | 'credential.status.changed'
-  | 'sync.cycle.completed' | 'sync.cycle.partial' | 'clock.tick' | 'snooze.woke' | 'worker.paused' | 'worker.resumed';
+  | 'sync.cycle.completed' | 'sync.cycle.partial' | 'directory.changed' | 'clock.tick' | 'snooze.woke' | 'worker.paused' | 'worker.resumed';
 
 export interface ChangeEvent {
   seq: number;                 // local ingest order
