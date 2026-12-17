@@ -37,9 +37,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The one list of operating systems the gate runs on (owner decision: all three). Delete an entry to trim it,
-        # and update the required checks in the branch protection (docs/practices/repo-and-ci-practices.md, section 7).
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The one list of operating systems the gate runs on. macOS was removed on 2026-12-16 (owner decision: its
+        # runners queued for 15+ minutes on every PR); a full pass on a Mac is #260 and docs/known-issues.md.
+        # Change the list and the required checks together (docs/practices/repo-and-ci-practices.md, section 7).
+        os: [ubuntu-latest, windows-latest]
     steps:
       # Contract baselines and snapshots are compared as text: keep LF on Windows.
       - name: Keep LF line endings
@@ -70,7 +71,7 @@ jobs:
           AFFECTED_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
 
   # The browser matrix: story tests and e2e in each engine, on every pull request. One list: delete an entry to trim it
-  # (and its required check in the branch protection). WebKit runs on macOS, the closest to Safari; Linux runs the rest.
+  # (and its required check in the branch protection). All three run on Linux; WebKit on Linux is not Safari on macOS (#260).
   browser:
     name: browser (${{ matrix.browser }})
     if: github.event.action != 'labeled' || github.event.label.name == 'approved-for-ci'
@@ -82,7 +83,7 @@ jobs:
         include:
           - { browser: chromium, os: ubuntu-latest }
           - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: macos-latest }
+          - { browser: webkit, os: ubuntu-latest }
     env:
       PRDASH_E2E_BROWSERS: ${{ matrix.browser }}
     steps:

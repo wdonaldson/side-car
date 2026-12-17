@@ -33,7 +33,8 @@ function record(over: Partial<QueueRecord> & Pick<QueueRecord, 'prKey'>): QueueR
     repliesWaiting: 0,
     score: 10,
     factors: [{ label: 'Waiting', points: 10 }],
-    views: ['all', 'mine'],
+    // Asked of me and not yet answered: in "Waiting on me" unless a test says otherwise.
+    facts: { requestedMe: true, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false },
     ...over,
   };
 }
@@ -64,10 +65,11 @@ describe('ordering', () => {
 });
 
 describe('views', () => {
+  const notMine = { requestedMe: false, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false };
   const rows = [
-    record({ prKey: 'a', number: 1, views: ['all', 'mine', 'gh'] }),
-    record({ prKey: 'b', number: 2, views: ['all', 'stale', 'gh'] }),
-    record({ prKey: 'c', number: 3, source: 'ado', org: 'Billing', repo: 'Billing/api', views: ['all', 'mine', 'ado'] }),
+    record({ prKey: 'a', number: 1 }),
+    record({ prKey: 'b', number: 2, waitHours: 30, facts: notMine }),
+    record({ prKey: 'c', number: 3, source: 'ado', org: 'Billing', repo: 'Billing/api' }),
   ];
 
   it('lists every view in the sidebar order with its own label, group and hint', () => {
@@ -99,7 +101,7 @@ describe('views', () => {
 describe('filters and search', () => {
   const rows = [
     record({ prKey: 'a', number: 4821, title: 'Pro-rate mid-cycle upgrades', repo: 'contoso/billing-api', risk: 'high', author: { kind: 'human', name: 'Sam Rivera' }, workItem: 'AB#18233' }),
-    record({ prKey: 'b', number: 2290, title: 'Bump the linter', source: 'ado', org: 'Fabrikam', repo: 'Fabrikam/web', author: { kind: 'agent', agent: 'dep-bot', directedBy: 'Marcus Lee' }, views: ['all'] }),
+    record({ prKey: 'b', number: 2290, title: 'Bump the linter', source: 'ado', org: 'Fabrikam', repo: 'Fabrikam/web', author: { kind: 'agent', agent: 'dep-bot', directedBy: 'Marcus Lee' }, facts: { requestedMe: false, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false } }),
     record({ prKey: 'c', number: 77, title: 'Docs: fix a typo', risk: 'low', workItem: 'AB#18233', searchText: 'rollback runbook mentioned in a review comment' }),
   ];
 
@@ -161,9 +163,9 @@ describe('paging', () => {
 
   it('gives a client the item without its internal view list or search text', () => {
     const [first] = selectQueue([record({ prKey: 'a', searchText: 'secret text' })], { view: 'all' }).items;
-    expect(first).not.toHaveProperty('views');
+    expect(first).not.toHaveProperty('facts');
     expect(first).not.toHaveProperty('searchText');
-    expect(toItem(record({ prKey: 'a' }))).not.toHaveProperty('views');
+    expect(toItem(record({ prKey: 'a' }))).not.toHaveProperty('facts');
   });
 });
 
@@ -191,7 +193,7 @@ describe('GET /api/v1/queue', () => {
   }
 
   it('answers with the typed queue, and the client sends only what is set', async () => {
-    const { app, api } = await client([record({ prKey: 'a', views: ['all', 'stale'], source: 'ado' }), record({ prKey: 'b', views: ['all', 'stale'] }), record({ prKey: 'c' })]);
+    const { app, api } = await client([record({ prKey: 'a', waitHours: 30, source: 'ado' }), record({ prKey: 'b', waitHours: 30 }), record({ prKey: 'c' })]);
     const page = await api.queue({ view: 'stale', source: 'ado' });
     expect(page.view).toBe('stale');
     expect(page.items.map((i) => i.prKey)).toEqual(['a']);

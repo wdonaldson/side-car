@@ -4,42 +4,20 @@
 
 import type { Principal } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS, type QueueItem, type QueueQuery, type QueueResponse, type QueueViewId, type QueueViewInfo } from '@prdash/shared';
+import { VIEWS, type ReviewFacts } from './views.js';
 
 /**
- * A PR in the queue with the views it belongs to (the adapter decides membership: criteria and teams are not this
- * file's) and any extra text a search should match, such as its cached comments (AC-F02-4.1). Neither reaches a client.
+ * A PR in the queue with what this reviewer's relation to it is (the adapter supplies it: requests, teams and responses
+ * are not this file's; the views in `views.ts` read it) and any extra text a search should match, such as its cached
+ * comments (AC-F02-4.1). Neither reaches a client.
  */
-export type QueueRecord = QueueItem & { views: readonly QueueViewId[]; searchText?: string };
+export type QueueRecord = QueueItem & { facts: ReviewFacts; searchText?: string };
 
 /** What the queue reads from. The adapter in development and e2e is a fixture. */
 export interface QueueReadPort {
   /** Every open PR that concerns this user, ranked or not: the read model orders them. */
   list(who: Principal): Promise<readonly QueueRecord[]>;
 }
-
-interface ViewDef {
-  label: string;
-  group: QueueViewInfo['group'];
-  hint: string;
-}
-
-/** The views, as the walkthrough names them. The wording of the hints is the product's. */
-export const VIEW_DEFS: Readonly<Record<QueueViewId, ViewDef>> = {
-  mine: { label: 'Waiting on me', group: 'My queue', hint: 'PRs where you are a requested reviewer and it is your turn, ranked.' },
-  raised: { label: 'Raised by auto-review', group: 'My queue', hint: 'PRs your auto-review rules flagged for you. Findings stay in the app until you post them.' },
-  convo: { label: 'Replies waiting on me', group: 'My queue', hint: 'PRs with a thread where someone is waiting on your answer.' },
-  team: { label: 'My teams', group: 'My queue', hint: 'Requests to any team you belong to.' },
-  authored: { label: 'My PRs needing action', group: 'My queue', hint: 'Your PRs with threads, failing checks or conflicts.' },
-  fast: { label: 'Low-risk fast path', group: 'My queue', hint: 'Docs, tests and dev-dependency PRs with green checks. A path rule plus a content check; AI findings never make a PR lower risk.' },
-  stale: { label: 'Past p75 wait', group: 'Attention', hint: "Waiting longer than the team's p75 pickup time." },
-  unowned: { label: 'Unowned agent PRs', group: 'Attention', hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.' },
-  big: { label: 'Over size budget', group: 'Attention', hint: 'More changed lines than the size budget. Ask for a split before review.' },
-  ready: { label: 'Ready to merge', group: 'Attention', hint: 'Approvals and required checks complete.' },
-  gh: { label: 'GitHub', group: 'Sources', hint: 'All open PRs from your GitHub organisations.' },
-  ado: { label: 'Azure DevOps', group: 'Sources', hint: 'All open PRs from your Azure DevOps projects.' },
-  agent: { label: 'Agent-authored', group: 'Sources', hint: 'PRs opened by coding agents.' },
-  all: { label: 'All open', group: 'Sources', hint: 'Every open PR across both platforms.' },
-};
 
 export const DEFAULT_VIEW: QueueViewId = 'mine';
 export const DEFAULT_PAGE = 100;
@@ -71,19 +49,19 @@ export function matchesText(item: QueueItem & { searchText?: string }, q: string
 
 /** The QueueItem a client sees: the record without its internal view list. */
 export function toItem(record: QueueRecord): QueueItem {
-  const { views, searchText, ...item } = record;
-  void views;
+  const { facts, searchText, ...item } = record;
+  void facts;
   void searchText;
   return item;
 }
 
 export function selectQueue(records: readonly QueueRecord[], q: QueueQuery): QueueResponse {
   const view = q.view ?? DEFAULT_VIEW;
-  const views: QueueViewInfo[] = QUEUE_VIEW_IDS.map((id) => ({ id, ...VIEW_DEFS[id], count: records.filter((r) => r.views.includes(id)).length }));
+  const views: QueueViewInfo[] = QUEUE_VIEW_IDS.map((id) => ({ id, label: VIEWS[id].label, group: VIEWS[id].group, hint: VIEWS[id].hint, count: records.filter(VIEWS[id].matches).length }));
   // A search covers every open PR, not only the current view (decision 7); the filters still apply.
   const searching = words(q.q).length > 0;
   const matches = records
-    .filter((r) => searching || r.views.includes(view))
+    .filter((r) => searching || VIEWS[view].matches(r))
     .filter((r) => q.source === undefined || r.source === q.source)
     .filter((r) => q.risk === undefined || r.risk === q.risk)
     .filter((r) => q.author === undefined || r.author.kind === q.author)
