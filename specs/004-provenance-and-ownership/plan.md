@@ -2,7 +2,7 @@
 
 **Branch**: `f04-spec` (planning) | **Date**: 2026-12-17 | **Spec**: [spec.md](spec.md) | **Epic**: [#5](https://github.com/wdonaldson/side-car/issues/5)
 
-**Input**: [spec.md](spec.md), the F00 foundation, F01, F02, F03 and F17 as built on `main`, [ADR-0014](../../docs/adr/0014-criteria-engine.md), [ADR-0013](../../docs/adr/0013-extension-points.md).
+**Input**: [spec.md](spec.md), the F00 foundation, F01, F02, F03 and F17 as built on `main`, [ADR-0014](../../docs/adr/0014-criteria-engine.md), [ADR-0013](../../docs/adr/0013-extension-registry-and-versioning.md).
 
 **Status**: proposed. **Do not build until the PO approves this plan** (the four open questions in the spec have defaults the plan follows). Scope: the v0.1 issues #49 and #50 only.
 
