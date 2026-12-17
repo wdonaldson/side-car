@@ -167,7 +167,7 @@ describe('the catalogue, the floors and the views', () => {
     expect(r.facts.length).toBe(75);
     expect(r.operators.map((o: any) => o.op)).toHaveLength(12);
     const f = r.facts.find((x: any) => x.id === 'size.linesChanged');
-    expect(f).toMatchObject({ label: 'Changed lines', type: 'int', origin: 'platform' });
+    expect(f).toMatchObject({ label: 'Changed lines', type: 'int', origin: 'platform', section: 'sync' }); // the owner, which the editor's picker shows
     expect(typeof f.available).toBe('boolean');
     expect(r.facts.find((x: any) => x.id === 'risk.tier').available).toBe(true); // defined by a criterion, not a provider
   });
