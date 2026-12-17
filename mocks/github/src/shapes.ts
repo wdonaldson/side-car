@@ -285,10 +285,10 @@ export function ruleJsons(repo: WorldRepo, branch: string): Json[] {
     if (r.requiredChecks.length > 0) {
       out.push({ type: 'required_status_checks', ...common, parameters: { strict_required_status_checks_policy: false, required_status_checks: r.requiredChecks.map((context) => ({ context })) } });
     }
-    if (r.requiredApprovals > 0 || r.threadResolution) {
+    if (r.requiredApprovals > 0 || r.threadResolution || r.codeOwnerReview) {
       out.push({
         type: 'pull_request', ...common,
-        parameters: { required_approving_review_count: r.requiredApprovals, required_review_thread_resolution: r.threadResolution, dismiss_stale_reviews_on_push: false, require_code_owner_review: false, require_last_push_approval: false },
+        parameters: { required_approving_review_count: r.requiredApprovals, required_review_thread_resolution: r.threadResolution, dismiss_stale_reviews_on_push: false, require_code_owner_review: r.codeOwnerReview, require_last_push_approval: false },
       });
     }
   });
@@ -301,7 +301,7 @@ export function protectionJson(ctx: Ctx, repo: WorldRepo): Json {
   return {
     url: `${ctx.api}/repos/${repo.fullName}/branches/${p.branch}/protection`,
     ...(p.requiredChecks.length === 0 ? {} : { required_status_checks: { strict: false, contexts: [...p.requiredChecks], checks: p.requiredChecks.map((context) => ({ context, app_id: null })) } }),
-    ...(p.requiredApprovals === 0 ? {} : { required_pull_request_reviews: { required_approving_review_count: p.requiredApprovals, dismiss_stale_reviews: false, require_code_owner_reviews: false } }),
+    ...(p.requiredApprovals === 0 && !p.codeOwnerReview ? {} : { required_pull_request_reviews: { required_approving_review_count: p.requiredApprovals, dismiss_stale_reviews: false, require_code_owner_reviews: p.codeOwnerReview } }),
     ...(p.threadResolution ? { required_conversation_resolution: { enabled: true } } : {}),
   };
 }
