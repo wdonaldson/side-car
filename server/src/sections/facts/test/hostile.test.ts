@@ -30,7 +30,6 @@ const timed = <T>(fn: () => T): { ms: number; value: T } => {
   }
   return { ms: best, value };
 };
-};
 
 const SHAPES = ['token.', 'token', 'api_key ', 'password"', 'secret: ', 'a-', 'x.y.z.token.', '"\'"\'', '  ', '=', 'Bearer ', 'Basic ', '-----BEGIN PRIVATE KEY-----', 'eyJ', 'ghp_', 'github_pat_', 'sk-ant-', '0', 'aaaa.bbbb.cccc ', ':='];
 
