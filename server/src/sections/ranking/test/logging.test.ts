@@ -2,7 +2,8 @@ import type { PrKey, Principal, Ulid } from '@prdash/contracts';
 import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../../../app.js';
-import { DEV_QUEUE_PRINCIPAL, catchUpSearchIndex, createFixtureQueuePort, createQueue, queueHandlers } from '../index.js';
+import { DEV_QUEUE_PRINCIPAL, catchUpSearchIndex, createFixtureQueuePort, queueHandlers } from '../index.js';
+import { createQueue } from './views-support.js';
 
 // Constitution XI (F02 T042): `ranking` logs under `prdash:ranking:<component>`, with the request's correlation id, and nothing
 // the user typed or any PR text reaches the log. Read over the fixture queue; the search index over fakes.

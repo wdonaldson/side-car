@@ -1,8 +1,8 @@
 import type { QueueItem, QueueViewId } from '@prdash/shared';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { FAST_PATH_MAX_LINES, selectQueue, waitingOnMe, type QueueRecord, type ReviewFacts } from '../index.js';
-import { VIEWS, membership } from './views-support.js';
+import { FAST_PATH_MAX_LINES, waitingOnMe, type QueueRecord, type ReviewFacts } from '../index.js';
+import { VIEWS, membership, selectQueue } from './views-support.js';
 import { createFixtureQueuePort } from '../index.js';
 
 // The views as data (F02 T010, US3): each is a label, a group and one predicate; its count is the length of the rows the same

@@ -5,7 +5,6 @@
 import type { Principal } from '@prdash/contracts';
 import type { QueueItem, QueueQuery, QueueResponse, QueueViewId, QueueViewInfo } from '@prdash/shared';
 import { rescore } from './score.js';
-import { builtinViewSet } from '../adapters/engine-views.js';
 import { UnknownViewError, type ReviewFacts, type ViewSet } from './views.js';
 import type { RankingSettings } from './weights.js';
 
@@ -70,10 +69,10 @@ export function toItem(record: QueueRecord): QueueItem {
  * Every view is a `view` criterion the engine decides (F17 T015): the rows of a view and the count beside it are the same verdicts,
  * and a PR a view could not judge is left out of both, with its hint saying how many and why (F02 plan D5a).
  */
-export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { showDrafts?: boolean; views?: ViewSet } = {}): QueueResponse {
+export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { showDrafts?: boolean; views: ViewSet }): QueueResponse {
   const records = opts.showDrafts === true ? all : all.filter((r) => r.draft !== true);
   const hiddenDrafts = all.length - records.length;
-  const set = opts.views ?? builtinViewSet();
+  const set = opts.views;
   const view = q.view ?? (set.views.some((v) => v.id === DEFAULT_VIEW) ? DEFAULT_VIEW : (set.views[0]?.id ?? DEFAULT_VIEW));
   if (!set.views.some((v) => v.id === view)) throw new UnknownViewError(view);
   const verdicts = new Map(records.map((r) => [r, set.verdicts(r)]));
@@ -107,19 +106,19 @@ export interface Queue {
  * A PR whose team has no p75 is held to the default as it stands now (AC-F02-2.4). Without it the port's own scores stand
  * (the dev fixture), where `showDrafts` alone says whether drafts are listed.
  */
-export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings>; showDrafts?: (who: Principal) => Promise<boolean>; views?: (who: Principal) => Promise<ViewSet> }): Queue {
+export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings>; showDrafts?: (who: Principal) => Promise<boolean>; views: (who: Principal) => Promise<ViewSet> }): Queue {
   return {
     select: async (who, q) => {
       const records = await deps.port.list(who);
-      const views = deps.views === undefined ? {} : { views: await deps.views(who) };
-      if (deps.settings === undefined) return selectQueue(records, q, { showDrafts: deps.showDrafts === undefined ? false : await deps.showDrafts(who), ...views });
+      const views = await deps.views(who);
+      if (deps.settings === undefined) return selectQueue(records, q, { showDrafts: deps.showDrafts === undefined ? false : await deps.showDrafts(who), views });
       const { weights, defaultP75Hours, showDrafts } = await deps.settings(who);
       const scored = records.map<QueueRecord>((r) => {
         const held = r.p75From === 'default' ? { ...r, p75Hours: defaultP75Hours } : r;
         const { score, factors } = rescore(toItem(held), { requiredReviewer: r.requiredReviewer ?? false }, weights);
         return { ...held, score, factors };
       });
-      return selectQueue(scored, q, { showDrafts, ...views });
+      return selectQueue(scored, q, { showDrafts, views });
     },
   };
 }

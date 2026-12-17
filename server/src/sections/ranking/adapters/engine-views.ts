@@ -3,12 +3,15 @@
 // selects its rows and what counts them, so the number beside a view is the length of its list by construction.
 
 import type { CompiledCriterion, Criterion, FactSnapshot, Principal, ScopeRef, Tri } from '@prdash/contracts';
-import { createCriteriaEngine, loadBuiltinPack, type Engine } from '../../criteria/index.js';
+import { FACT_CATALOGUE, createCriteriaEngine, loadBuiltinPack, type Engine } from '../../criteria/index.js';
 import { BUILTIN_HINTS, GROUPS, viewIdOf, type ViewRecord, type ViewSet, type ViewSpec } from '../domain/views.js';
-import { queueFacts } from './queue-facts.js';
+import { BRIDGE_FACTS, queueFacts } from './queue-facts.js';
 
 const GLOBAL_SCOPE: ScopeRef = { level: 'global', key: 'global' } as ScopeRef;
 const SECTION_ORDER = ['my-queue', 'attention', 'sources'];
+/** What the queue can answer: the bridge's facts, and the one the fast-path criteria define. A view that reads anything else judges no PR. */
+const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, 'fastPath.eligible']);
+const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');
 const orderOf = (c: Criterion): number => (typeof c.then?.['order'] === 'number' ? c.then['order'] : Number.MAX_SAFE_INTEGER);
@@ -51,16 +54,19 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
         const criterion = compileOnce(c);
         return criterion === undefined ? [] : [{ c, criterion }];
       });
-    const views: ViewSpec[] = chosen.map(({ c }) => {
+    const views: ViewSpec[] = chosen.map(({ c, criterion }) => {
       const id = viewIdOf(c.id);
       const words = BUILTIN_HINTS[id];
+      // A view over a fact the queue does not have yet (a custom one, or a built-in the user edited) judges nothing: it says so and which, so an empty list is explained.
+      const missing = [...criterion.factsUsed].filter((f) => !AVAILABLE.has(f)).map((f) => LABEL.get(f) ?? f);
+      const why = missing.length === 0 ? words?.why : `it reads ${missing.join(' and ')}, which the queue does not have yet`;
       return {
         id,
         criterionId: c.id,
         label: c.label,
         group: GROUPS[sectionOf(c)] ?? 'My queue',
         hint: words?.hint ?? c.description ?? c.label,
-        ...(words?.why === undefined ? {} : { why: words.why }),
+        ...(why === undefined ? {} : { why }),
       };
     });
     return {
