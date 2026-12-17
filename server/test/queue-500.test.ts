@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal, PrKey, PullRequestDetail, SourceIdentityRow, SourceRow, ScopeNodeRow, Thread, Ulid } from '@prdash/contracts';
-import { runnerSlowness } from '@prdash/core';
+import { runnerSlowness } from '@prdash/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';

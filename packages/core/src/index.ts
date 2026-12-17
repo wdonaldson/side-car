@@ -6,7 +6,6 @@ export type Result<T, E = Error> = { readonly ok: true; readonly value: T } | { 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 
-export { MAX_RUNNER_SLOWNESS, QUIET_CALIBRATION_MS, measureCalibration, runnerSlowness } from './runner-slowness.js';
 export { REDACTED, Secret, TOKEN_PATTERNS, isSecret, redactSecrets, redactString } from './secret.js';
 export type { TokenPattern } from './secret.js';
 export {

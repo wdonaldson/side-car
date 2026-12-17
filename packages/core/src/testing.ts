@@ -1,4 +1,7 @@
 /**
+ * Test-only helpers, at `@prdash/core/testing`: not part of the package's runtime exports, and kept out of anything that ships by the
+ * `test-helpers-only-in-tests` dependency rule.
+ *
  * How slow this machine is right now, for a timing budget that must hold on a busy runner (#683). A test that times code against a
  * limit multiplies the limit by `runnerSlowness()`, so a loaded CI runner does not fail it, while code that got slower, or a pattern
  * that backtracks, still does: the calibration is a fixed piece of work that is not the code under test, so it cannot hide a regression.

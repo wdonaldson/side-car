@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RUNNER_SLOWNESS, QUIET_CALIBRATION_MS, runnerSlowness } from '../src/index.js';
+import { MAX_RUNNER_SLOWNESS, QUIET_CALIBRATION_MS, runnerSlowness } from '../src/testing.js';
 
 // #683: the factor a timing test multiplies its limit by.
 
