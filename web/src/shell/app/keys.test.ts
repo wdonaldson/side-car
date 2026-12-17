@@ -37,4 +37,27 @@ describe('shell keys (AC-F18-2.1, 2.4)', () => {
   it('Esc does nothing on a home screen', () => {
     expect(keyAction(key('Escape'), page)).toBeNull();
   });
+
+  it('Esc goes to an open composer before anything outside it, even from inside its text box (AC-F18-2.4)', () => {
+    expect(keyAction(key('Escape'), on({ textField: true, interactive: true }, { composerOpen: true, canGoBack: true }))).toBe('layer');
+    expect(keyAction(key('Escape'), { ...page, composerOpen: true, canGoBack: true })).toBe('layer');
+    // A dialog or menu above the composer closes itself first.
+    expect(keyAction(key('Escape'), on({ inLayer: true, interactive: true }, { composerOpen: true }))).toBeNull();
+    expect(keyAction(key('Escape'), { ...page, layerOpen: true, composerOpen: true })).toBeNull();
+  });
+
+  it('Esc never clears a multi-selection without saying so (FR-002)', () => {
+    expect(keyAction(key('Escape'), { ...page, selection: { count: 3, warned: false } })).toBe('warn-selection');
+    expect(keyAction(key('Escape'), { ...page, selection: { count: 3, warned: true } })).toBe('clear-selection');
+    // One item selected is not a multi-selection: Esc goes on to Back.
+    expect(keyAction(key('Escape'), { ...page, canGoBack: true, selection: { count: 1, warned: false } })).toBe('back');
+  });
+
+  it('the ladder runs in order: composer, then search text, then field, then the selection, then Back', () => {
+    const everything = on({ search: true, textField: true, interactive: true }, { composerOpen: true, canGoBack: true, searchHasText: true, selection: { count: 2, warned: false } });
+    expect(keyAction(key('Escape'), everything)).toBe('layer');
+    expect(keyAction(key('Escape'), { ...everything, composerOpen: false })).toBe('clear-search');
+    expect(keyAction(key('Escape'), { ...everything, composerOpen: false, searchHasText: false })).toBe('blur');
+    expect(keyAction(key('Escape'), { ...page, canGoBack: true, selection: { count: 2, warned: false } })).toBe('warn-selection');
+  });
 });
