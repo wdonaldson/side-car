@@ -4,6 +4,8 @@
  *   - breaking (anything removed or changed, or a new required member): a new major version;
  *   - additive (a new export, or a new optional member): at least a new minor version;
  *   - neither (comments, layout, the version constant itself): nothing.
+ * Before v0.1 (the root package.json version is below 0.1.0) a code contract (`*_CONTRACT_VERSION`) needs no bump, only an
+ * updated baseline; a data schema (`*_SCHEMA_VERSION`) keeps the full rule (ADR-0013, amended 2026-12-17).
  * Two comparisons run. The source must equal its committed baseline (otherwise: run `npm run contracts:update`). And the
  * source is compared with the baseline on the base ref (origin/main), so a change cannot be hidden by updating the
  * baseline without bumping the version. Data schemas follow the same rule once they are contract files.
@@ -148,8 +150,14 @@ const semver = (v: string): [number, number, number] => {
 };
 const cmp = (a: [number, number, number], b: [number, number, number]): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-/** The problems with `current` as a successor of `base`; none when the version moved as far as the change needs. */
-export function checkContract(name: string, base: Api | undefined, current: Api): string[] {
+/** True while the app has not reached v0.1: nobody outside this repository uses the code contracts yet. */
+export const beforeFirstRelease = (appVersion: string): boolean => cmp(semver(appVersion), [0, 1, 0]) < 0;
+
+/**
+ * The problems with `current` as a successor of `base`; none when the version moved as far as the change needs. `preRelease`
+ * drops the bump rule for code contracts; a file with a `*_SCHEMA_VERSION` describes stored data and always keeps it.
+ */
+export function checkContract(name: string, base: Api | undefined, current: Api, preRelease = false): string[] {
   const file = `packages/contracts/src/${name}.ts`;
   const constants = Object.keys(current.versions);
   if (constants.length === 0) return [`${name}: no version constant. Fix: export a \`*_CONTRACT_VERSION\` (or \`*_SCHEMA_VERSION\`) in ${file}.`];
@@ -165,6 +173,7 @@ export function checkContract(name: string, base: Api | undefined, current: Api)
     if (now[0] > before[0]) majorBumped = true;
     else if (now[0] === before[0] && now[1] > before[1]) minorBumped = true;
   }
+  if (preRelease && ![...constants, ...Object.keys(base.versions)].some((c) => c.endsWith('_SCHEMA_VERSION'))) return problems;
   const changes = classify(base.declarations, current.declarations);
   const need = requiredBump(changes);
   const first = constants[0] as string;
@@ -196,6 +205,7 @@ function main(args: string[]): number {
   const update = args.includes('--update');
   const asked = args.includes('--base') ? args[args.indexOf('--base') + 1] : undefined;
   const ref = asked ?? (git(root, ['rev-parse', '--verify', '--quiet', 'origin/main']).ok ? 'origin/main' : 'HEAD');
+  const preRelease = beforeFirstRelease((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version);
   const files = contractFiles(root);
   const problems: string[] = [];
   const stale: string[] = [];
@@ -208,7 +218,7 @@ function main(args: string[]): number {
     const path = `packages/contracts/api/${f}.api.md`;
     const onBase = git(root, ['show', `${ref}:${path}`]);
     const base = onBase.ok ? parseReport(onBase.out) : undefined;
-    problems.push(...checkContract(f, base, current));
+    problems.push(...checkContract(f, base, current, preRelease));
     if (base !== undefined && base.report !== current.report) changed.push(f);
     const committed = existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined;
     if (committed === undefined || parseReport(committed).report !== current.report) stale.push(f);
@@ -225,7 +235,7 @@ function main(args: string[]): number {
     problems.push(...stale.map((f) => `${f}: its baseline packages/contracts/api/${f}.api.md is missing or out of date. Fix: bump the version if the change needs it, then run \`npm run contracts:update\` and commit the report.`));
   }
   if (problems.length > 0) return fail(problems);
-  process.stdout.write(`check:contracts: ${files.length} contracts match their baselines; ${changed.length === 0 ? 'none changed' : `changed with a version bump: ${changed.join(', ')}`} since ${ref}.\n`);
+  process.stdout.write(`check:contracts: ${files.length} contracts match their baselines; ${changed.length === 0 ? 'none changed' : `changed: ${changed.join(', ')}`} since ${ref}.\n`);
   return 0;
 }
 
