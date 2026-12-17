@@ -6,8 +6,8 @@ import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
 import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
-import { sourceHandlers, type SourceHandlerDeps } from './sections/sync/index.js';
-import { installLaunchGuard, type LaunchVerifier } from './sections/service/index.js';
+import { sourceHandlers, syncHandlers, type SourceHandlerDeps, type SyncHandlerDeps } from './sections/sync/index.js';
+import { installLaunchGuard, registerLive, type LaunchVerifier, type LiveDeps } from './sections/service/index.js';
 import { APP_VERSION, LICENCE } from './version.js';
 
 export interface AppOptions {
@@ -25,6 +25,10 @@ export interface AppOptions {
   readonly queue?: QueueHandlerDeps;
   /** The sources routes (Settings → Sources). Without it the service has none. Composed by the caller, which holds the credentials. */
   readonly sources?: SourceHandlerDeps;
+  /** Sync status and Sync now. Without it the service has neither route. Composed by the caller, which holds the database and the job queue. */
+  readonly sync?: SyncHandlerDeps;
+  /** The live channel: a WebSocket that says which data to read again when the worker records a change. Without it the service has none. */
+  readonly live?: LiveDeps;
   /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
   readonly about?: { readonly dataDir?: string; readonly sources?: readonly AboutItem[]; readonly engines?: readonly AboutItem[];
     /** The database schema against this build, read when asked (it changes on an upgrade). Without it About shows no database line. */
@@ -36,6 +40,8 @@ export interface AppOptions {
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   await installLaunchGuard(app, { token: opts.token, ...(opts.launch === undefined ? {} : { launch: opts.launch }) });
+
+  if (opts.live !== undefined) await registerLive(app, opts.live);
 
   app.get('/api/health', async () => ({ ok: true }));
   mountRoutes(app, [
@@ -56,6 +62,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
     ...(opts.queue === undefined ? [] : queueHandlers(opts.queue)),
     ...(opts.sources === undefined ? [] : sourceHandlers(opts.sources)),
+    ...(opts.sync === undefined ? [] : syncHandlers(opts.sync)),
   ]);
 
   if (existsSync(opts.webRoot)) {
