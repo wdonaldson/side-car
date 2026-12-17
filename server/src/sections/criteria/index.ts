@@ -13,3 +13,5 @@ export { evalNode, evaluate, matches } from './domain/evaluate.js';
 export { DEFINES, defines, evaluationOrder, strataIssues, stratumOf } from './domain/strata.js';
 export { describeValue, explain } from './domain/explain.js';
 export type { ExplainContext } from './domain/explain.js';
+export { GUARDED_KINDS, applyFloor, bulkEligibility, checkFloor, floorTier, floors, withFloor } from './domain/floors.js';
+export type { FloorInfo, FloorOptions, FloorResult } from './domain/floors.js';
