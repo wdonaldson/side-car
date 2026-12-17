@@ -1,4 +1,4 @@
-import type { Principal, SettingsRegistry, SettingsResolver } from '@prdash/contracts';
+import type { Principal, ScopeRef, SettingsRegistry, SettingsResolver } from '@prdash/contracts';
 import { Type } from '@sinclair/typebox';
 import { GLOBAL } from '../../settings/index.js';
 
@@ -21,6 +21,7 @@ export const RANKING_KEYS = {
   ai: 'ranking.weightAi',
   newCommits: 'ranking.weightNewCommits',
   defaultP75Hours: 'ranking.defaultP75Hours',
+  sizeBudget: 'ranking.sizeBudget',
 } as const;
 
 export interface RankingWeights {
@@ -62,6 +63,9 @@ export const DEFAULT_P75_HOURS = 24;
 
 const MAX_P75_HOURS = 24 * 30;
 
+/** Changed lines (added plus deleted) above which a PR is over the size budget (a Global default; a scope may set its own). */
+export const DEFAULT_SIZE_BUDGET = 400;
+
 const WeightSchema = Type.Number({ minimum: 0 });
 
 export function registerRankingSettings(registry: SettingsRegistry): void {
@@ -70,16 +74,23 @@ export function registerRankingSettings(registry: SettingsRegistry): void {
     registry.define({ key: RANKING_KEYS[name], schema: WeightSchema, default: DEFAULT_WEIGHTS[name], ...common });
   }
   registry.define({ key: RANKING_KEYS.defaultP75Hours, schema: Type.Number({ exclusiveMinimum: 0, maximum: MAX_P75_HOURS }), default: DEFAULT_P75_HOURS, ...common });
+  // Unlike the weights, the budget can differ by scope: a repo of generated code may allow more than the rest (nearest scope wins).
+  registry.define({ key: RANKING_KEYS.sizeBudget, schema: Type.Integer({ minimum: 1, maximum: 1_000_000 }), default: DEFAULT_SIZE_BUDGET, combine: 'nearest', minScope: 'repo', globalOnly: false, tab: 'Queue', since: '0.1.0' });
 }
 
 export interface RankingSettings {
   weights: RankingWeights;
   defaultP75Hours: number;
+  /** The Global budget; `sizeBudgetFor` resolves a scope's own. */
+  sizeBudget: number;
 }
+
+/** The size budget in force for a scope (its own, else the nearest one above, else the Global default). */
+export const sizeBudgetFor = async (resolver: SettingsResolver, who: Principal, scope: ScopeRef): Promise<number> => (await resolver.get<number>(RANKING_KEYS.sizeBudget, scope, who)).value;
 
 /** The weights and the default p75 in force, read through the resolver. */
 export async function readRankingSettings(resolver: SettingsResolver, who: Principal): Promise<RankingSettings> {
   const get = async (key: string): Promise<number> => (await resolver.get<number>(key, GLOBAL, who)).value;
   const entries = await Promise.all((Object.keys(DEFAULT_WEIGHTS) as Array<keyof RankingWeights>).map(async (name) => [name, await get(RANKING_KEYS[name])] as const));
-  return { weights: Object.fromEntries(entries) as unknown as RankingWeights, defaultP75Hours: await get(RANKING_KEYS.defaultP75Hours) };
+  return { weights: Object.fromEntries(entries) as unknown as RankingWeights, defaultP75Hours: await get(RANKING_KEYS.defaultP75Hours), sizeBudget: await get(RANKING_KEYS.sizeBudget) };
 }

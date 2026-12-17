@@ -1,4 +1,4 @@
-import { connectors, engines, settingKeys } from '../registrations.js';
+import { connectorLogs, connectors, engines, settingKeys } from '../registrations.js';
 import { hostEnvironmentFrom } from '../sections/service/environment.js';
 import { EXIT_ANOTHER_INSTANCE, AnotherInstanceError } from '../sections/service/lock.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
@@ -12,6 +12,7 @@ import { workerCompose } from '../worker-handlers.js';
 // before PM2 starts anything. A second worker on the same data dir exits with a code PM2 does not restart.
 const dataDir = resolveDataDir(process.env);
 const rotating = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
+connectorLogs.attach(rotating.factory);
 const log = rotating.factory.log('prdash:service:process');
 let worker;
 try {

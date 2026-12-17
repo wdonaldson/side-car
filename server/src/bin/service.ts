@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PORT } from '@prdash/shared';
-import { connectors, engines, settingKeys } from '../registrations.js';
+import { connectorLogs, connectors, engines, settingKeys } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
@@ -13,6 +13,7 @@ import { APP_VERSION } from '../version.js';
 // owner-only) for the launcher. The worker is a separate process; SQLite is the only channel between them.
 const dataDir = resolveDataDir(process.env);
 const rotating = await createRotatingLogs({ dataDir, name: 'prdash-service' });
+connectorLogs.attach(rotating.factory);
 const log = rotating.factory.log('prdash:service:process');
 let service;
 try {
