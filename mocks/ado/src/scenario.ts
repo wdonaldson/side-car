@@ -28,6 +28,8 @@ const Token = Type.Object(
     expiresAt: Type.Optional(Time),
     /** A PAT without the identity (Graph) read scope: the Graph API answers it 403, the rest works. */
     noGraph: Type.Optional(Type.Boolean()),
+    /** A token a command-line login gives out (`az account get-access-token`): accepted only as `Bearer`, and a PAT is accepted only as Basic. */
+    bearerOnly: Type.Optional(Type.Boolean()),
   },
   strict,
 );

@@ -1,0 +1,8 @@
+{
+  "name": "token-expiring",
+  "extends": "default",
+  "tokens": [
+    { "value": "mock-token-priya", "login": "priya-raman", "scopes": ["repo", "read:org"], "expiresAt": "2026-03-09T10:00:00Z" },
+    { "value": "mock-token-tomas", "login": "tomas-berg", "scopes": ["repo", "read:org"] }
+  ]
+}
