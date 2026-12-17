@@ -13,7 +13,7 @@ const info: VersionResponse = {
   sources: [{ id: 'github' }, { id: 'ado' }],
   engines: [{ id: 'claude-cli' }],
 };
-const api = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version, sources: () => Promise.resolve({ sources: [] }) }) as unknown as ApiClient;
+const api = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version }) as ApiClient;
 
 /** Each story starts at an address, the way a bookmark or a link would. */
 const at = (hash: string) => () => {

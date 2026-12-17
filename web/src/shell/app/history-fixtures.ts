@@ -68,7 +68,6 @@ export function fakeHistoryApi(opts: FakeOptions = {}): ApiClient & { calls: His
   return {
     calls,
     version: () => Promise.reject(new ApiError(500, 'internal', 'not used')),
-    sources: () => Promise.resolve({ sources: [] }),
     history: (q?: HistoryQuery) => {
       calls.push(q ?? {});
       if (failed) {

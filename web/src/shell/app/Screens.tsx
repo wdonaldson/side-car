@@ -1,9 +1,8 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { ApiClient } from '@prdash/shared';
 import { Button } from '../Button.js';
 import { EmptyState, ErrorState, LoadingRows } from '../states.js';
 import { DatabaseRows, MigrationList, useVersion } from './InstallInfo.js';
-import { SourcesPanel } from '../../sections/sync/index.js';
 import { ScreenHeader } from './ScreenHeader.js';
 import { TAB_LABEL, type Place } from './routes.js';
 
@@ -64,16 +63,18 @@ export function HealthScreen({ titleRef, go, back, backTo }: ScreenProps) {
   );
 }
 
-export function SettingsScreen({ api, titleRef, go, back, backTo }: ScreenProps & { api: ApiClient }) {
+export function SettingsScreen({ api, panels, titleRef, go, back, backTo }: ScreenProps & { api: ApiClient; panels?: ((api: ApiClient) => ReactNode) | undefined }) {
   const [load, retry] = useVersion(api);
   return (
     <section className="app-screen">
       <ScreenHeader title={TAB_LABEL.settings} titleRef={titleRef} backTo={backTo} onBack={back} />
-      <div className="app-about">
-        <section className="app-card app-card--wide" aria-label="Sources">
-          <SourcesPanel api={api} />
-        </section>
-      </div>
+      {panels === undefined ? null : (
+        <div className="app-about">
+          <section className="app-card app-card--wide" aria-label="Sources">
+            {panels(api)}
+          </section>
+        </div>
+      )}
       <div className="app-screen__actions">
         <Button onClick={() => go({ tab: 'about', params: {} })} icon="info">
           About this tool

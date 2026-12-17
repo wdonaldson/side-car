@@ -1,12 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
+import { SourcesPanel } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Shell />
+    <Shell settingsPanels={(api) => <SourcesPanel api={api} />} />
   </StrictMode>,
 );

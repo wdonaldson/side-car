@@ -15,7 +15,7 @@ const info: VersionResponse = {
   sources: [{ id: 'github' }, { id: 'ado' }],
   engines: [{ id: 'claude-cli' }],
 };
-const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version, sources: () => Promise.resolve({ sources: [] }) }) as unknown as ApiClient;
+const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version }) as ApiClient;
 
 const startAt = (hash: string) => window.history.replaceState(null, '', `/${hash}`);
 const setWidth = (w: number) => {
@@ -371,6 +371,16 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     render(<Shell api={withSchema(undefined)} />);
     expect(await screen.findByText(/No database yet/)).toBeInTheDocument();
     expect(screen.getByText('No migrations are recorded yet.')).toBeInTheDocument();
+  });
+
+  it('Settings shows the panels the app passes in, and none when it passes none', async () => {
+    startAt('#tab=settings');
+    const { unmount } = render(<Shell api={withSchema(schema())} />);
+    expect(await screen.findByText('Running version')).toBeInTheDocument();
+    expect(screen.queryByText('A section panel')).toBeNull();
+    unmount();
+    render(<Shell api={withSchema(schema())} settingsPanels={() => <p>A section panel</p>} />);
+    expect(await screen.findByText('A section panel')).toBeInTheDocument();
   });
 
   it('Settings says the version could not be read, and tries again', async () => {

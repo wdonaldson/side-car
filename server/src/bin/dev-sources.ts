@@ -63,7 +63,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   });
   return {
     service,
-    urls: { github, ado: `${ado}/${adoOrgOf(env)}` },
+    urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
       await Promise.all(started.map((s) => s.close()));
       db.close();
@@ -72,7 +72,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
 }
 
 /** The organisation the mock Azure DevOps serves: the scenario's, which is `contoso` in every shipped scenario. */
-const adoOrgOf = (_env: NodeJS.ProcessEnv): string => {
+const adoOrgOf = (): string => {
   const scenario = readScenarioFile() as { ado?: { org?: string } };
   return scenario.ado?.org ?? 'contoso';
 };

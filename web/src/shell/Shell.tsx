@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
 import { useLayoutMode } from './layout-mode.js';
@@ -16,13 +16,15 @@ import './app/app.css';
 export interface ShellProps {
   /** The typed client of the service's API. Tests pass one that talks to a fake. */
   api?: ApiClient;
+  /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
+  settingsPanels?: (api: ApiClient) => ReactNode;
 }
 
 /**
  * The app frame (F18): the top navigation, the places and their addresses, the keyboard basics, and the screens
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
-export function Shell({ api }: ShellProps) {
+export function Shell({ api, settingsPanels }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const main = useRef<HTMLElement>(null);
@@ -89,7 +91,7 @@ export function Shell({ api }: ShellProps) {
       {place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
       ) : place.tab === 'settings' ? (
-        <SettingsScreen api={client} {...screen} />
+        <SettingsScreen api={client} panels={settingsPanels} {...screen} />
       ) : place.tab === 'health' ? (
         <HealthScreen {...screen} />
       ) : place.tab === 'history' ? (
