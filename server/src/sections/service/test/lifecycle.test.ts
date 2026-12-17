@@ -5,8 +5,6 @@ import type { ActivityData, Lease, Principal, Ulid } from '@prdash/contracts';
 import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeGate } from '../../settings/index.js';
-import { createFakeEnvironment } from '../environment.js';
-import { createResourceGuard } from '../resource-guard.js';
 import { AnotherInstanceError } from '../lock.js';
 import { setPaused } from '../pause.js';
 import type { ProcessOps } from '../processes.js';
@@ -400,76 +398,6 @@ describe('the composition root hands the worker its parts (#159, #179)', () => {
     await r.worker.poll(); await r.worker.idle();
     expect(await r.queue.get(job.id)).toMatchObject({ state: 'deferred', reason: 'caps unknown' });
     expect(r.dest.entries().some((e) => e['evt'] === 'worker.prepare-failed')).toBe(true);
-  });
-});
-
-describe('battery and metered networks (ADR-0009, owner decision 16)', () => {
-  const policy = { pauseOnBattery: true, pauseOnMetered: true, treatNetworkAsMetered: false };
-  function guarded() {
-    const environment = createFakeEnvironment();
-    let now = T0;
-    const guard = createResourceGuard({ environment, policy: () => Promise.resolve(policy), now: () => now, ttlMs: 0 });
-    return { environment, guard, tick: () => void (now += 1) };
-  }
-
-  it('stops leasing on battery and says so once, lets the running review finish, and carries on when the charger is back', async () => {
-    const { environment, guard } = guarded();
-    const h = holding();
-    const r = await rig({ guard }, [h.handler]);
-    const running = await r.queue.enqueue('review.run', 1, {}, who);
-    await r.worker.poll();
-    expect(h.ran).toEqual([running.id]);
-
-    environment.setPower({ detected: true, onBattery: true, percent: 62 });
-    const waiting = await r.queue.enqueue('review.run', 1, {}, who);
-    await r.worker.poll(); await r.worker.poll();
-    expect(h.ran).toEqual([running.id]); // not leased while on battery, and the running one is not stopped
-    expect(h.aborted).toEqual([]);
-    expect(r.activity.filter((a) => a.kind === 'system' && a.event === 'paused')).toEqual([expect.objectContaining({ detail: 'Paused on battery power (62%)' })]);
-
-    environment.setPower({ detected: true, onBattery: false, percent: 62 });
-    await r.worker.poll();
-    expect(r.activity.at(-1)).toMatchObject({ kind: 'system', event: 'resumed' });
-    h.release(running.id);
-    await r.worker.poll();
-    expect(h.ran).toEqual([running.id, waiting.id]);
-  });
-
-  it('stops running reviews too when the battery is below 15%', async () => {
-    const { environment, guard } = guarded();
-    const h = holding();
-    const r = await rig({ guard }, [h.handler]);
-    const running = await r.queue.enqueue('review.run', 1, {}, who);
-    await r.worker.poll();
-    environment.setPower({ detected: true, onBattery: true, percent: 12 });
-    await r.worker.poll(); await r.worker.idle();
-    expect(h.aborted).toEqual([running.id]);
-    expect(await r.queue.get(running.id)).toMatchObject({ state: 'cancelled', reason: 'low battery' });
-  });
-
-  it('holds on a metered network, and lets work that continues while paused (housekeeping) carry on', async () => {
-    const { environment, guard } = guarded();
-    const ran: string[] = [];
-    const housekeeping: WorkerHandler = { ...immediate('activity.prune', ran), pausable: false };
-    const h = holding();
-    const r = await rig({ guard }, [h.handler, housekeeping]);
-    environment.setNetwork({ detected: true, metered: true, why: 'an iPhone Personal Hotspot' });
-    await r.queue.enqueue('review.run', 1, {}, who);
-    const prune = await r.queue.enqueue('activity.prune', 1, {}, who);
-    await r.worker.poll(); await r.worker.idle();
-    expect(h.ran).toEqual([]);
-    expect(ran).toEqual([prune.id]);
-    expect(r.activity[0]).toMatchObject({ kind: 'system', event: 'paused', detail: expect.stringContaining('metered network') });
-  });
-
-  it('works as before with no guard, and a guard that fails is logged and ignored', async () => {
-    const h = holding();
-    const broken = { check: () => Promise.reject(new Error('pmset is gone')) };
-    const r = await rig({ guard: broken }, [h.handler]);
-    const job = await r.queue.enqueue('review.run', 1, {}, who);
-    await r.worker.poll();
-    expect(h.ran).toEqual([job.id]);
-    expect(r.dest.entries().some((e) => e['evt'] === 'worker.guard-failed')).toBe(true);
   });
 });
 

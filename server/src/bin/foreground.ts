@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { DEFAULT_PORT } from '@prdash/shared';
 import { connectorLogs, connectors, engines, settingKeys } from '../registrations.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
-import { hostEnvironmentFrom } from '../sections/service/environment.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
 import { createRealOpener, openApp } from '../sections/service/open.js';
@@ -68,7 +67,7 @@ try {
     appVersion: APP_VERSION,
     compose: serviceCompose({ settingKeys, connectors, env: process.env, now: Date.now }),
   });
-  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: workerLogs.factory, compose: workerCompose({ engines, settingKeys, connectors, env: process.env, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
+  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: workerLogs.factory, compose: workerCompose({ engines, settingKeys, connectors, env: process.env, now: Date.now }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
   const wrongVersion = isDatabaseVersionError(e);

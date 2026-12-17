@@ -18,6 +18,8 @@ export interface SyncHandlerDeps {
   principal: Principal;
   /** `sync.intervalMinutes` in ms: the status calls a source stale after three of them. */
   intervalMs(): Promise<number>;
+  /** True while Pause all is on: the worker leases no sync then, so Sync now says so instead of answering `started` and waiting in silence (#652). */
+  paused?(): boolean;
   now: () => number;
 }
 
@@ -51,6 +53,7 @@ export function syncHandlers(deps: SyncHandlerDeps): Handler[] {
       const all = await stores.sources.list(deps.principal.id);
       const targets = body.sourceId === undefined ? all : all.filter((s) => s.id === body.sourceId);
       if (body.sourceId !== undefined && targets.length === 0) throw new ApiFailure(404, 'not-found', `There is no source ${body.sourceId}.`);
+      if (deps.paused?.() === true) throw new ApiFailure(409, 'paused', 'Background work is paused (Pause all), so nothing syncs. Run `prdash resume` to continue.');
       const out: { sourceId: string; outcome: 'started' | 'joined' }[] = [];
       for (const s of targets) {
         const joined = await pollOpen(s.id);

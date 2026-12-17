@@ -52,15 +52,18 @@ async function connect(): Promise<Rig> {
   const sources = createSqliteSourceStore({ db });
   const identities = createSqliteSourceIdentityStore({ db });
   const service = createSourcesService({ stores: { sources, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, ownerId: OWNER, now: () => T0 });
-  const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => T0 }), involvement: createSqliteInvolvementStore({ db }) }, now: () => T0 });
+  // The sync clock moves between syncs, as it does: a PR fetched again is stamped with a later time.
+  let clock = T0;
+  const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => clock }), involvement: createSqliteInvolvementStore({ db }) }, now: () => clock });
   const cycle = createCycle({
     stores: { sources, identities, state: createSqliteSyncStateStore({ db }) }, unitOfWork: registry.unitOfWork(), cache, connectors, credentials,
-    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), now: () => T0, ulid,
+    excluded: () => Promise.resolve(false), reservePercent: () => Promise.resolve(5), now: () => clock, ulid,
   });
   const ghSource = (await service.add({ platform: 'github', edition: 'ghes', url: await github.listen(0) })).source;
   const azSource = (await service.add({ platform: 'ado', edition: 'ado-services', url: `${await ado.listen(0)}/contoso` })).source;
   const sync = async (): Promise<void> => {
     polled += 5 * 60_000;
+    clock += 5 * 60_000;
     for (const id of [ghSource.id, azSource.id]) expect((await cycle.run(id, { trigger: 'manual', signal: new AbortController().signal })).state).toBe('ok');
   };
   await sync();

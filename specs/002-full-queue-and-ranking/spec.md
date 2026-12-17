@@ -134,6 +134,8 @@ Decisions that read this AC (PO, question 7): search covers all open PRs, not on
 
 (The epic files this under "Performance" with ID `5.1`; it has no US5 in its story list.)
 
+Measured on the real cache (2026-12-17, #611): the server's part of a list request at 500 realistic PRs took 350 to 520 ms before the read port kept what a PR works out to, and takes about 180 ms for the first read after a start and about 50 ms when nothing changed. CI holds budgets of 1500 ms and 150 ms (`server/test/queue-500.test.ts`).
+
 ---
 
 ### User Story 6 - Teams that span platforms (Priority: P1)
