@@ -509,3 +509,31 @@ describe('which searches a set of scopes needs @AC-F01-3.1', () => {
     expect(planScopes(H, ['gh:other.example/acme', 'gh:x/a b/c', `gh:${H}/a/b/c`]).queries).toEqual([]);
   });
 });
+
+describe('a GitHub Enterprise Server source syncs the same way as github.com @AC-F01-1.4', () => {
+  it('discovers the same tree, lists the same changes, finds the same involvement and reads the same PRs, over /api/v3 and /api/graphql', async () => {
+    const dotcom = await start('github.com');
+    const ghes = await start('ghes');
+    // Two mock servers, two ports: compare with the host taken out.
+    const bare = (t: typeof dotcom, text: string): string => text.split(t.host).join('HOST');
+    const tree = async (t: typeof dotcom) => (await all(t.reads.discover(t.src))).map((n) => bare(t, `${n.level}:${n.naturalKey}`)).sort();
+    expect(await tree(ghes)).toEqual(await tree(dotcom));
+    expect((await tree(ghes)).length).toBeGreaterThan(2);
+
+    const scopes = (t: typeof dotcom) => [t.scope('web-app'), t.scope('billing-api'), t.scope('jobs')];
+    const changes = async (t: typeof dotcom) => (await all(t.reads.changeSource(t.src, scopes(t)).poll(live))).map((h) => bare(t, h.prKey ?? '')).sort();
+    expect(await changes(ghes)).toEqual(await changes(dotcom));
+    expect((await changes(ghes)).length).toBeGreaterThan(0);
+
+    const involved = async (t: typeof dotcom) => (await all(t.reads.involvement(t.src, scopes(t), live))).map((h) => bare(t, `${h.prKey}:${[...h.reasons].sort().join('+')}`)).sort();
+    expect(await involved(ghes)).toEqual(await involved(dotcom));
+
+    const detail = async (t: typeof dotcom) => JSON.parse(bare(t, JSON.stringify(await t.reads.getPrDetail(t.key('web-app', 101))))) as unknown;
+    expect(await detail(ghes)).toEqual(await detail(dotcom));
+
+    // The only difference is where the requests went.
+    const paths = (t: typeof dotcom) => t.mock.requestLog.list().map((r) => r.path);
+    expect(paths(ghes).every((p) => p.startsWith('/api/v3/') || p === '/api/graphql')).toBe(true);
+    expect(paths(dotcom).some((p) => p.startsWith('/api/v3'))).toBe(false);
+  });
+});

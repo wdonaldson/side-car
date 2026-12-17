@@ -9,3 +9,7 @@ export { GUARDED_KINDS, bulkEligibility, floors } from './domain/floors.js';
 export type { FloorInfo } from './domain/floors.js';
 export { createCriteriaEngine } from './domain/engine.js';
 export type { CriteriaEngineDeps, Engine } from './domain/engine.js';
+export { loadBuiltinPack } from './app/builtin.js';
+export type { BuiltinPack } from './app/builtin.js';
+export { CRITERIA_KEY, CriterionItemSchema, overrideProblems, registerCriteriaSettings, resolveCriteria } from './app/settings.js';
+export type { ResolveDeps, ResolvedCriterion } from './app/settings.js';
