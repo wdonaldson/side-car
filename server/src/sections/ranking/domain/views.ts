@@ -86,9 +86,13 @@ export const VIEWS: Readonly<Record<QueueViewId, ViewDef>> = {
   ready: {
     label: 'Ready to merge',
     group: 'Attention',
-    hint: 'Approvals and required checks complete; a draft is never ready to merge.',
-    matches: (r) => r.draft !== true && r.checks === 'pass' && isNumber(r.approvals.need) && r.approvals.have >= r.approvals.need && r.openThreads === 0 && r.conflict === false,
-    unjudged: { why: 'how many approvals they need, or whether they merge, is not known yet', test: (r) => r.draft !== true && r.checks === 'pass' && (r.approvals.need === 'unknown' || r.conflict === 'unknown') },
+    hint: 'The platform would let it merge: every requirement it has is met. A draft is never ready to merge.',
+    // The readiness is the one answer (F05); a row without it (the sample queue) is judged by its own fields as before.
+    matches: (r) => (r.readiness === undefined ? r.draft !== true && r.checks === 'pass' && isNumber(r.approvals.need) && r.approvals.have >= r.approvals.need && r.openThreads === 0 && r.conflict === false : r.draft !== true && r.readiness.state === 'ready'),
+    unjudged: {
+      why: 'what the platform requires of them, or whether they can merge, is not known yet',
+      test: (r) => r.draft !== true && (r.readiness === undefined ? r.checks === 'pass' && (r.approvals.need === 'unknown' || r.conflict === 'unknown') : r.readiness.state === 'unknown'),
+    },
   },
   gh: { label: 'GitHub', group: 'Sources', hint: 'All open PRs from your GitHub organisations.', matches: (r) => r.source === 'github' },
   ado: { label: 'Azure DevOps', group: 'Sources', hint: 'All open PRs from your Azure DevOps projects.', matches: (r) => r.source === 'ado' },

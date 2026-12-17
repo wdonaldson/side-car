@@ -3,13 +3,14 @@
 // marked unknown, never guessed, never zero and never a good state; the scorer and the views leave an unknown out and say so.
 // Nothing here writes, and nothing from a PR (a title, a comment) is logged.
 
-import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore, Vote } from '@prdash/contracts';
+import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore } from '@prdash/contracts';
 import type { QueueAuthor, QueueItem } from '@prdash/shared';
 import { webUrlOf } from '../../connectors/index.js';
-import { currentFiles } from '../../facts/index.js';
+import { currentFiles, readinessOf } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
 import { mentions, type IdentityReader, type SourceIdentityView, type VisiblePrs } from '../../sync/index.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
+import { rowFromReadiness } from '../domain/readiness-row.js';
 import type { ReviewFacts } from '../domain/views.js';
 import { withHeldTo } from '../domain/p75.js';
 
@@ -47,27 +48,6 @@ function authorOf(detail: PullRequestDetail): QueueAuthor {
   const name = author.displayName ?? author.login;
   // The platform says a bot or service account wrote it; who directs it is F04's to know.
   return author.kind === 'person' ? { kind: 'human', name } : { kind: 'agent', agent: name, ownerUnknown: true };
-}
-
-function checksOf(detail: PullRequestDetail): QueueItem['checks'] {
-  const latest = detail.revisions.reduce<(typeof detail.revisions)[number] | undefined>((a, r) => (a === undefined || r.pushedAt >= a.pushedAt ? r : a), undefined)?.revisionId;
-  const onHead = detail.checks.filter((c) => latest === undefined || c.revisionId === latest);
-  const required = onHead.filter((c) => c.required);
-  const set = required.length > 0 ? required : onHead;
-  if (set.length === 0) return 'none';
-  if (set.some((c) => c.state === 'failure')) return 'fail';
-  if (set.some((c) => c.state === 'pending')) return 'running';
-  return 'pass';
-}
-
-/** Distinct reviewers whose latest vote still stands as an approval. */
-function approvalsOf(votes: readonly Vote[]): number {
-  const latest = new Map<string, Vote>();
-  for (const v of votes) {
-    const had = latest.get(v.reviewerRef);
-    if (had === undefined || v.votedAt >= had.votedAt) latest.set(v.reviewerRef, v);
-  }
-  return [...latest.values()].filter((v) => v.value === 'approved' && !v.stale).length;
 }
 
 function factsOf(detail: PullRequestDetail, me: Me | undefined): ReviewFacts {
@@ -149,6 +129,8 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
           const files = currentFiles(detail);
           const comments = detail.threads.flatMap((t) => t.comments.map((c) => c.body)).join('\n').slice(0, SEARCH_TEXT_MAX);
           const workItem = detail.workItems[0]?.ref;
+          // One answer to "can this merge": the row, the facts, the views and the checklist all read it (plan P1). The accountable human is F04's, not known yet.
+          const readiness = readinessOf(detail);
           derived = {
             fetchedAt: row.fetchedAt,
             updatedAt: row.updatedAt,
@@ -170,10 +152,8 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               risk: 'unknown',
               riskFrom: 'not assessed yet',
               ai: { state: 'not-run' },
-              checks: checksOf(detail),
-              approvals: { have: approvalsOf(detail.votes), need: 'unknown' },
-              openThreads: detail.threads.filter((t) => !t.resolved).length,
-              conflict: detail.mergeable === 'conflicting' ? true : detail.mergeable === 'mergeable' ? false : 'unknown',
+              ...rowFromReadiness(readiness),
+              readiness,
               newCommits: 'unknown',
               repliesWaiting: 'unknown',
               ...(workItem === undefined ? {} : { workItem }),

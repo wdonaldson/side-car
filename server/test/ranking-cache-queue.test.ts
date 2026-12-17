@@ -103,14 +103,34 @@ describe('what the cache holds becomes a queue row', () => {
     expect(await row(3)).toMatchObject({ risk: 'unknown', riskFrom: 'not assessed yet', repliesWaiting: 'unknown', newCommits: 'unknown', approvals: { have: 0, need: 'unknown' }, ai: { state: 'not-run' } });
   });
 
-  it('reads the checks of the newest revision, preferring the required ones, and says "none" when there are none', async () => {
+  it('reads the checks of the newest revision from the readiness: the required ones, "none" when nothing is required', async () => {
     const check = (state: 'success' | 'failure' | 'pending', required: boolean, revisionId = sha('a')) => ({ name: `c-${state}-${String(required)}`, state, required, revisionId });
-    await put(detail(4));
-    await put(detail(5, { checks: [check('success', true), check('failure', false)] }));
-    await put(detail(6, { checks: [check('success', true), check('failure', true)] }));
-    await put(detail(7, { checks: [check('success', true), check('pending', true)] }));
-    await put(detail(8, { checks: [check('failure', true, sha('0'))] }));
+    const read = { mergeRules: { state: 'read' as const } };
+    await put(detail(4, read));
+    await put(detail(5, { ...read, checks: [check('success', true), check('failure', false)] }));
+    await put(detail(6, { ...read, checks: [check('success', true), check('failure', true)] }));
+    await put(detail(7, { ...read, checks: [check('success', true), check('pending', true)] }));
+    await put(detail(8, { ...read, checks: [check('failure', true, sha('0'))] }));
     expect(await Promise.all([4, 5, 6, 7, 8].map(async (n) => (await row(n)).checks))).toEqual(['none', 'pass', 'fail', 'running', 'none']);
+  });
+
+  it('says the checks are not known when the rules for the branch were not read, and not "none"', async () => {
+    const c = { name: 'ci', state: 'success' as const, required: false, revisionId: sha('a') };
+    await put(detail(40, { checks: [c] }));
+    await put(detail(41, { checks: [c], mergeRules: { state: 'unreadable', cause: 'no-access' } }));
+    expect(await Promise.all([40, 41].map(async (n) => (await row(n)).checks))).toEqual(['unknown', 'unknown']);
+  });
+
+  it('reads approvals and the need from the platform\'s rules, and a repository with no required checks is ready when nothing is against it', async () => {
+    const vote = { reviewerRef: 'U_a', value: 'approved' as const, platformValue: 'approved', votedAt: 1, stale: false };
+    await put(detail(42, { mergeRules: { state: 'read' }, votes: [vote], policies: [{ name: '1 approving review', kind: 'min-reviewers', state: 'satisfied', blocking: true, approvalsRequired: 1 }] }));
+    await put(detail(43, { mergeRules: { state: 'read' } }));
+    await put(detail(44, { mergeRules: { state: 'partial', cause: 'no-access' } }));
+    expect(await row(42)).toMatchObject({ approvals: { have: 1, need: 1 }, checks: 'none', readiness: { state: 'ready' } });
+    expect(await row(43)).toMatchObject({ approvals: { have: 0, need: 0 }, readiness: { state: 'ready' } });
+    expect((await row(44)).readiness?.state).toBe('unknown');
+    const { views } = await createQueue({ port: port() }).select(who, {});
+    expect(views.find((v) => v.id === 'ready')?.count).toBe(2);
   });
 
   it('counts approvals from each reviewer\'s latest standing vote, and mergeability as the platform said it', async () => {
@@ -260,7 +280,7 @@ describe('the kept answer follows exclusions and who I am (T045, #611)', () => {
 
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
-    await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
+    await put(detail(30, { mergeRules: { state: 'read' }, mergeable: 'unknown', reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
     const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: false }) });
     const { items, views } = await queue.select(who, { view: 'mine' });
     const [item] = items;
@@ -270,7 +290,7 @@ describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () =>
     // Views that need a fact that is unknown leave the PR out and say how many and why.
     const fast = views.find((v) => v.id === 'fast');
     expect([fast?.count, fast?.hint]).toEqual([0, expect.stringContaining('1 open PR is not judged: their risk is not assessed yet')]);
-    expect(views.find((v) => v.id === 'ready')?.hint).toContain('how many approvals they need');
+    expect(views.find((v) => v.id === 'ready')?.hint).toContain('what the platform requires of them');
     expect(views.find((v) => v.id === 'unowned')?.count).toBe(0);
   });
 

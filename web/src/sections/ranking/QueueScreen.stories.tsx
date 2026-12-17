@@ -53,7 +53,7 @@ export const UnknownFacts: Story = {
     const c = within(canvasElement);
     const list = await c.findByRole('listbox', { name: 'Pull requests' });
     await expect(within(list).getByText('Risk unknown')).toBeInTheDocument();
-    await expect(within(list).getByText('No checks reported')).toBeInTheDocument();
+    await expect(within(list).getByText('No checks required')).toBeInTheDocument();
     await expect(within(list).getByText('0/unknown approvals')).toBeInTheDocument();
     const detail = await c.findByRole('article');
     await expect(detail).toHaveTextContent('Not scored, unknown');
