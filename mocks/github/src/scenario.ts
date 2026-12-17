@@ -153,7 +153,10 @@ const Pr = Type.Object(
     labels: Type.Optional(Type.Array(Type.String())),
     requestedReviewers: Type.Optional(Type.Array(Login)),
     requestedTeams: Type.Optional(Type.Array(Slug)),
-    mergeable: Type.Optional(Type.Boolean()),
+    /** `false`: a conflict. `null`: GitHub has not worked it out yet (REST `mergeable: null`, GraphQL `UNKNOWN`). Default `true`. */
+    mergeable: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
+    /** Auto-merge is on for this PR (GraphQL `autoMergeRequest`). Default off. */
+    autoMerge: Type.Optional(Type.Boolean()),
     commits: Type.Optional(Count),
     files: Type.Optional(Type.Array(FileChange)),
     /** Files as they are at the PR's head commit, by path: read for the head sha or the head branch, over the repo's files (which are the base). */
@@ -181,6 +184,10 @@ const Requirements = Type.Object(
     threadResolution: Type.Optional(Type.Boolean()),
     /** A code owner's review is required (CODEOWNERS). */
     codeOwnerReview: Type.Optional(Type.Boolean()),
+    /** A new push dismisses earlier approvals (`dismiss_stale_reviews`). */
+    dismissStale: Type.Optional(Type.Boolean()),
+    /** The branch must be up to date before merging (`strict` required checks). */
+    upToDate: Type.Optional(Type.Boolean()),
   },
   strict,
 );

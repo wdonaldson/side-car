@@ -184,7 +184,7 @@ test.describe('History: a closed PR, read-only', () => {
     // Read-only: nothing to click that would change or post anything.
     await expect(detail.getByRole('button', { name: /approve|merge|comment|reply|post|submit|delete/i })).toHaveCount(0);
     await expect(detail.getByRole('textbox')).toHaveCount(0);
-    await expect(detail.getByRole('link', { name: /Open on GitHub/ })).toHaveAttribute('href', 'https://github.com/contoso/web-app/pull/96');
+    await expect(detail.getByRole('link', { name: 'Open in GitHub' })).toHaveAttribute('href', 'https://github.com/contoso/web-app/pull/96');
     await shot(page, testInfo, 'history-detail');
   });
 

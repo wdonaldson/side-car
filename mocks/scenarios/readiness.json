@@ -1,0 +1,1412 @@
+{
+  "name": "readiness",
+  "now": "2026-03-02T10:00:00Z",
+  "tokens": [
+    {
+      "value": "mock-token-priya",
+      "login": "priya-raman",
+      "scopes": [
+        "repo",
+        "read:org"
+      ]
+    },
+    {
+      "value": "mock-token-tomas",
+      "login": "tomas-berg",
+      "scopes": [
+        "repo",
+        "read:org"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "login": "priya-raman",
+      "name": "Priya Raman"
+    },
+    {
+      "login": "tomas-berg",
+      "name": "Tomas Berg"
+    },
+    {
+      "login": "mina-okafor",
+      "name": "Mina Okafor"
+    },
+    {
+      "login": "jun-takeda",
+      "name": "Jun Takeda"
+    },
+    {
+      "login": "sofia-alvarez",
+      "name": "Sofia Alvarez"
+    },
+    {
+      "login": "autofix-agent[bot]",
+      "name": "Autofix Agent",
+      "type": "Bot"
+    }
+  ],
+  "orgs": [
+    {
+      "login": "contoso",
+      "name": "Contoso",
+      "teams": [
+        {
+          "slug": "web",
+          "name": "Web",
+          "description": "TypeScript web app",
+          "members": [
+            "priya-raman",
+            "sofia-alvarez",
+            "jun-takeda"
+          ]
+        },
+        {
+          "slug": "billing",
+          "name": "Billing",
+          "description": "C# billing API",
+          "members": [
+            "tomas-berg",
+            "jun-takeda"
+          ]
+        },
+        {
+          "slug": "data",
+          "name": "Data",
+          "description": "Python jobs",
+          "members": [
+            "mina-okafor"
+          ]
+        },
+        {
+          "slug": "platform",
+          "name": "Platform",
+          "description": "Build, CI and infrastructure",
+          "members": [
+            "jun-takeda"
+          ]
+        }
+      ]
+    }
+  ],
+  "repos": [
+    {
+      "org": "contoso",
+      "name": "rd-classic",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-classic\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 1: every requirement met",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Case 2: a required check failing",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "title": "Case 3: a required check has not reported",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-3",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "title": "Case 4: only an optional check failing",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-4",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/e2e",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 8,
+          "title": "Case 8: a conflict",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-8",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "mergeable": false
+        },
+        {
+          "number": 9,
+          "title": "Case 9: mergeability not worked out yet",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-9",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "mergeable": null
+        },
+        {
+          "number": 10,
+          "title": "Case 10: a draft",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-10",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "draft": true
+        },
+        {
+          "number": 11,
+          "title": "Case 11: a standing change request",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-11",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            },
+            {
+              "user": "tomas-berg",
+              "state": "CHANGES_REQUESTED",
+              "submittedAt": "2026-03-01T13:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 13,
+          "title": "Case 13: an open review thread",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-13",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "reviewComments": [
+            {
+              "id": 9001,
+              "user": "priya-raman",
+              "body": "Please rename this.",
+              "path": "src/a.ts",
+              "line": 3,
+              "createdAt": "2026-03-01T11:00:00Z",
+              "resolved": false
+            }
+          ]
+        },
+        {
+          "number": 20,
+          "title": "Case 20: an agent PR with no accountable human",
+          "author": "autofix-agent[bot]",
+          "headRef": "topic/readiness-20",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 21,
+          "title": "Case 21: required checks skipped and neutral",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-21",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "neutral",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "skipped",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 22,
+          "title": "Case 22: a newer run supersedes an older failure",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-22",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T08:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T08:00:00Z"
+            },
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T11:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T11:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 23,
+          "title": "Auto-merge is on",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-23",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "autoMerge": true
+        }
+      ],
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build",
+          "ci/lint"
+        ],
+        "requiredApprovals": 1,
+        "threadResolution": true
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "rd-stale",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-stale\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 12: an approval on an older commit, dismiss-stale on",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z",
+              "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        }
+      ],
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build",
+          "ci/lint"
+        ],
+        "requiredApprovals": 1,
+        "dismissStale": true,
+        "upToDate": true
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "rd-stale-off",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-stale-off\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 12: an approval on an older commit, dismiss-stale off",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z",
+              "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        }
+      ],
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build",
+          "ci/lint"
+        ],
+        "requiredApprovals": 1
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "rd-rulesets",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-rulesets\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 1: rules from a ruleset, all met",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "A ruleset: the check failing",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        }
+      ],
+      "rulesets": [
+        {
+          "name": "main rules",
+          "requiredChecks": [
+            "ci/build"
+          ],
+          "requiredApprovals": 1,
+          "dismissStale": true
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-hidden",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-hidden\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 5: protection hidden, a ruleset answers",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        }
+      ],
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/lint"
+        ],
+        "requiredApprovals": 2
+      },
+      "rulesets": [
+        {
+          "name": "main rules",
+          "requiredChecks": [
+            "ci/build"
+          ],
+          "requiredApprovals": 1
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-hidden-bare",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-hidden-bare\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 6: protection hidden, no ruleset",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            },
+            {
+              "name": "ci/lint",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        }
+      ],
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build",
+          "ci/lint"
+        ],
+        "requiredApprovals": 1
+      }
+    },
+    {
+      "org": "contoso",
+      "name": "rd-norules",
+      "description": "Readiness fixture (F05)",
+      "private": true,
+      "files": {
+        "README.md": "# rd-norules\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Case 7: nothing required, nothing wrong",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Nothing required, a check failing",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ado": {
+    "org": "contoso",
+    "identities": [
+      {
+        "key": "tomas-berg",
+        "displayName": "Tomas Berg",
+        "uniqueName": "tomas.berg@contoso.example"
+      },
+      {
+        "key": "priya-raman",
+        "displayName": "Priya Raman",
+        "uniqueName": "priya.raman@contoso.example"
+      },
+      {
+        "key": "jun-takeda",
+        "displayName": "Jun Takeda",
+        "uniqueName": "jun.takeda@contoso.example"
+      },
+      {
+        "key": "mina-okafor",
+        "displayName": "Mina Okafor",
+        "uniqueName": "mina.okafor@contoso.example"
+      },
+      {
+        "key": "sofia-alvarez",
+        "displayName": "Sofia Alvarez",
+        "uniqueName": "sofia.alvarez@contoso.example"
+      },
+      {
+        "key": "autofix-agent",
+        "displayName": "Autofix Agent",
+        "uniqueName": "autofix-agent@contoso.example",
+        "type": "service"
+      }
+    ],
+    "tokens": [
+      {
+        "value": "mock-ado-pat-tomas",
+        "identity": "tomas-berg"
+      },
+      {
+        "value": "mock-ado-pat-priya",
+        "identity": "priya-raman",
+        "expiresAt": "2026-03-02T12:00:00Z"
+      },
+      {
+        "value": "mock-ado-pat-expired",
+        "identity": "jun-takeda",
+        "expiresAt": "2026-02-28T00:00:00Z"
+      }
+    ],
+    "projects": [
+      {
+        "name": "Readiness Lab",
+        "description": "Fixtures for the merge readiness checklist (F05)",
+        "workItems": [
+          {
+            "id": 4101,
+            "title": "Invoice totals differ from printed copy",
+            "state": "Active",
+            "type": "Bug"
+          }
+        ],
+        "teams": [
+          {
+            "name": "Readiness Team",
+            "members": [
+              "tomas-berg",
+              "priya-raman"
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "id": 1,
+            "type": "minimum-reviewers",
+            "repo": "rd-min",
+            "minimumApproverCount": 2,
+            "resetOnSourcePush": true
+          },
+          {
+            "id": 2,
+            "type": "minimum-reviewers",
+            "repo": "rd-req",
+            "minimumApproverCount": 1
+          },
+          {
+            "id": 3,
+            "type": "required-reviewers",
+            "repo": "rd-req",
+            "requiredReviewers": [
+              "jun-takeda"
+            ],
+            "filenamePatterns": [
+              "/src/Billing/*"
+            ],
+            "message": "Billing owners review invoice code"
+          },
+          {
+            "id": 5,
+            "type": "build",
+            "repo": "rd-builds",
+            "buildName": "optional-ci",
+            "isBlocking": false
+          },
+          {
+            "id": 6,
+            "type": "build",
+            "repo": "rd-builds",
+            "buildName": "required-ci"
+          },
+          {
+            "id": 7,
+            "type": "work-item-linking",
+            "repo": "rd-links"
+          },
+          {
+            "id": 8,
+            "type": "comment-requirements",
+            "repo": "rd-comments"
+          },
+          {
+            "id": 9,
+            "type": "minimum-reviewers",
+            "repo": "rd-nocomment",
+            "minimumApproverCount": 1
+          }
+        ],
+        "repos": [
+          {
+            "name": "rd-min",
+            "prs": [
+              {
+                "id": 3001,
+                "title": "Case 13: one of two approvals",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3001",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  },
+                  {
+                    "identity": "jun-takeda",
+                    "vote": 0
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 3002,
+                "title": "Two of two approvals (the evaluations read fails in a test: case 19)",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3002",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  },
+                  {
+                    "identity": "jun-takeda",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "rd-req",
+            "prs": [
+              {
+                "id": 3011,
+                "title": "Case 14: a required reviewer on a path has not approved",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3011",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  },
+                  {
+                    "identity": "jun-takeda",
+                    "vote": 0,
+                    "isRequired": true
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/Billing/a.cs"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 3012,
+                "title": "The path filter does not apply",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3012",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "rd-builds",
+            "prs": [
+              {
+                "id": 3021,
+                "title": "Case 15: a non-blocking build failing",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3021",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "policyEvaluations": [
+                  {
+                    "policyId": 5,
+                    "status": "rejected"
+                  },
+                  {
+                    "policyId": 6,
+                    "status": "approved"
+                  }
+                ]
+              },
+              {
+                "id": 3022,
+                "title": "A blocking build still running",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3022",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "policyEvaluations": [
+                  {
+                    "policyId": 5,
+                    "status": "approved"
+                  },
+                  {
+                    "policyId": 6,
+                    "status": "running"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "rd-links",
+            "prs": [
+              {
+                "id": 3031,
+                "title": "Case 16: a blocking work-item policy, none linked",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3031",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 3032,
+                "title": "A work item is linked",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3032",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "workItems": [
+                  4101
+                ]
+              }
+            ]
+          },
+          {
+            "name": "rd-comments",
+            "prs": [
+              {
+                "id": 3041,
+                "title": "Case 17: a comment policy and an active thread",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3041",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "threads": [
+                  {
+                    "id": 1,
+                    "status": "active",
+                    "filePath": "/src/App/a.cs",
+                    "line": 4,
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Please rename this.",
+                        "publishedDate": "2026-03-01T11:00:00Z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 3042,
+                "title": "A comment policy, the thread fixed",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3042",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "threads": [
+                  {
+                    "id": 1,
+                    "status": "fixed",
+                    "filePath": "/src/App/a.cs",
+                    "line": 4,
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Please rename this.",
+                        "publishedDate": "2026-03-01T11:00:00Z"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "rd-nocomment",
+            "prs": [
+              {
+                "id": 3051,
+                "title": "Case 18: no comment policy, an active thread",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "topic/readiness-3051",
+                "creationDate": "2026-02-27T09:00:00Z",
+                "reviewers": [
+                  {
+                    "identity": "priya-raman",
+                    "vote": 10
+                  }
+                ],
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-27T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/App/a.cs"
+                      }
+                    ]
+                  }
+                ],
+                "threads": [
+                  {
+                    "id": 1,
+                    "status": "active",
+                    "filePath": "/src/App/a.cs",
+                    "line": 4,
+                    "comments": [
+                      {
+                        "id": 1,
+                        "author": "priya-raman",
+                        "content": "Please rename this.",
+                        "publishedDate": "2026-03-01T11:00:00Z"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
