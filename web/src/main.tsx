@@ -1,13 +1,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
+import { queueScreen } from './sections/ranking/index.js';
 import { SourcesPanel, SyncChip } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
+
+// The screens the sections give the shell (F02 decision 13): the composition root is the one place that knows them all.
+const SCREENS = [queueScreen];
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Shell settingsPanels={(api) => <SourcesPanel api={api} />} barStatus={(api) => <SyncChip api={api} />} />
+    <Shell screens={SCREENS} settingsPanels={(api) => <SourcesPanel api={api} />} barStatus={(api) => <SyncChip api={api} />} />
   </StrictMode>,
 );

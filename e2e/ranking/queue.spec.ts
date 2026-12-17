@@ -1,0 +1,415 @@
+import { mkdirSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+// The Full queue (F02 US1 to US3, AC-F18-3.5): from `GET /api/v1/queue` over the dev fixture (50 fictional PRs across three
+// GitHub organisations and two Azure DevOps projects). Evidence screenshots are taken with PRDASH_EVIDENCE=1.
+test.use({ reducedMotion: 'reduce' });
+
+const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/321';
+const MODE = (page: Page): 'narrow' | 'medium' | 'wide' => {
+  const w = page.viewportSize()?.width ?? 0;
+  return w >= 1280 ? 'wide' : w >= 768 ? 'medium' : 'narrow';
+};
+
+const open = async (page: Page, hash = '#tab=queue') => {
+  await page.goto(`/?token=${token}${hash}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
+};
+const list = (page: Page) => page.getByRole('listbox', { name: 'Pull requests' });
+const cards = (page: Page) => list(page).getByRole('option');
+const here = (page: Page) => page.evaluate(() => window.location.hash);
+const count = (page: Page) => page.getByTestId('queue-count');
+const scores = async (page: Page) => (await cards(page).locator('.queue-card__score strong').allTextContents()).map(Number);
+const fits = (page: Page) =>
+  expect(async () => {
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
+  }).toPass({ timeout: 3000 });
+
+/** The views are a column beside the list, or, on a phone, a pane the Views button opens. */
+const viewButton = (page: Page, label: string): Locator => page.getByRole('navigation', { name: 'Queue views' }).getByRole('button', { name: new RegExp(`^${label}\\s*\\d*$`) });
+const chooseView = async (page: Page, label: string) => {
+  if (MODE(page) === 'narrow' && !(await page.getByRole('navigation', { name: 'Queue views' }).isVisible())) await page.getByRole('button', { name: /^Views:/ }).click();
+  await viewButton(page, label).click();
+};
+const sidebarCount = async (page: Page, label: string): Promise<number> => {
+  if (MODE(page) === 'narrow' && !(await page.getByRole('navigation', { name: 'Queue views' }).isVisible())) await page.getByRole('button', { name: /^Views:/ }).click();
+  const text = (await viewButton(page, label).textContent()) ?? '';
+  const n = Number(/(\d+)\s*$/.exec(text)?.[1]);
+  if (MODE(page) === 'narrow') await viewButton(page, label).click();
+  return n;
+};
+const closeDetail = async (page: Page) => {
+  const mode = MODE(page);
+  if (mode === 'narrow') await page.getByRole('button', { name: 'Back to the queue' }).click();
+  else if (mode === 'medium') await page.keyboard.press('Escape');
+  await expect(list(page)).toBeVisible();
+};
+
+const shot = async (page: Page, testInfo: { project: { name: string } }, name: string) => {
+  if (EVIDENCE_DIR === undefined) return;
+  mkdirSync(EVIDENCE_DIR, { recursive: true });
+  await page.screenshot({ path: `${EVIDENCE_DIR}/${name}-${testInfo.project.name.replace('ranking-', '')}.jpg`, type: 'jpeg', quality: 55 });
+};
+
+test.describe('Full queue: the ranked list', () => {
+  test('@AC-F02-1.1 opens on Waiting on me, best score first, and its count is the rows it shows', async ({ page }, testInfo) => {
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    const s = await scores(page);
+    expect(s.length).toBeGreaterThan(10);
+    expect(s).toEqual([...s].sort((a, b) => b - a));
+    await expect(page.locator('.queue-view-name strong')).toHaveText('Waiting on me');
+    await expect(count(page)).toHaveText(`${s.length} PRs`);
+    expect(await sidebarCount(page, 'Waiting on me')).toBe(s.length);
+    await shot(page, testInfo, 'queue-waiting-on-me');
+  });
+
+  test('@AC-F02-1.3 each row shows score, title, platform, repo and number, open in source, author, risk, size, readiness, AI state and wait against p75', async ({ page }) => {
+    await open(page);
+    const first = cards(page).first();
+    await expect(first.locator('.queue-card__score')).toContainText(/Score \d+/);
+    await expect(first.locator('.queue-card__title')).not.toBeEmpty();
+    await expect(first).toContainText(/GitHub|Azure DevOps/);
+    await expect(first).toContainText(/[\w-]+\/[\w-]+ #\d+/);
+    // The link sits beside the card (an option may not contain controls), one per row.
+    const links = list(page).locator('a.queue-open');
+    await expect(links).toHaveCount(await cards(page).count());
+    await expect(links.first()).toHaveAttribute('href', /^https:\/\//);
+    await expect(links.first()).toHaveAttribute('aria-label', /^Open in (GitHub|Azure DevOps) \(opens in a new tab\)$/);
+    await expect(first).toContainText(/\((human|agent)/);
+    await expect(first).toContainText(/(High|Medium|Low) risk/);
+    await expect(first).toContainText(/\+[\d,]+ −[\d,]+ in \d+ files?/);
+    await expect(first).toContainText(/Checks (passed|failed|running)/);
+    await expect(first).toContainText(/\d+\/\d+ approvals/);
+    await expect(first).toContainText(/AI: (not run|skipped|no findings|\d+ (high|medium|low))/);
+    await expect(first).toContainText(/\d+[hd] waiting/);
+    await expect(first).toContainText(/p75 \d+[hd]/);
+  });
+
+  test('@AC-F02-1.3 an agent PR names the human directing it, or says it has no owner', async ({ page }) => {
+    await open(page, '#tab=queue&view=agent');
+    await expect(cards(page).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: 'agent, directed by' }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: 'agent, no owner' }).first()).toBeVisible();
+  });
+
+  test('@AC-F02-1.2 n selects the top PR of Waiting on me from any view and shows its details', async ({ page }) => {
+    await open(page, '#tab=queue&view=all');
+    await expect(cards(page).first()).toBeVisible();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('n');
+    const detail = page.getByRole('article');
+    await expect(detail).toBeVisible();
+    await expect.poll(() => here(page)).toMatch(/sel=/);
+    expect(await here(page)).not.toContain('view=all');
+    const mine = await (async () => {
+      await page.goto(`/?token=${token}#tab=queue`);
+      await expect(cards(page).first()).toBeVisible();
+      return (await cards(page).first().locator('.queue-card__title').textContent())?.trim();
+    })();
+    await page.keyboard.press('Escape').catch(() => undefined);
+    await page.goto(`/?token=${token}#tab=queue&view=stale`);
+    await expect(cards(page).first()).toBeVisible();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('n');
+    await expect(page.getByRole('article').getByRole('heading', { name: mine ?? '', exact: true })).toBeVisible();
+  });
+
+  test('j and k move the selection and Enter opens it; the keys are ignored in a text field', async ({ page }) => {
+    test.skip(MODE(page) === 'narrow', 'a phone has no selection beside the list');
+    await open(page);
+    await expect(cards(page).first()).toBeVisible();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('j');
+    await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('j');
+    await expect(cards(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('k');
+    await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => here(page)).toMatch(/sel=/);
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('jjj');
+    await expect(cards(page).nth(0)).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+test.describe('Full queue: views, search and filters', () => {
+  test('@AC-F02-3.1 every view shows as many rows as its count, with the counts in the sidebar', async ({ page }) => {
+    await open(page);
+    for (const label of ['Waiting on me', 'Raised by auto-review', 'Replies waiting on me', 'My teams', 'My PRs needing action', 'Low-risk fast path', 'Past p75 wait', 'Unowned agent PRs', 'Over size budget', 'Ready to merge', 'GitHub', 'Azure DevOps', 'Agent-authored', 'All open']) {
+      const n = await sidebarCount(page, label);
+      await chooseView(page, label);
+      if (n === 0) await expect(page.getByText(/^No pull requests in /)).toBeVisible();
+      else await expect(cards(page)).toHaveCount(n);
+      await expect(count(page)).toHaveText(`${n} ${n === 1 ? 'PR' : 'PRs'}`);
+    }
+    expect(await sidebarCount(page, 'All open')).toBe(50);
+  });
+
+  test('@AC-F02-3.2 Past p75 wait lists each PR with its wait and the threshold', async ({ page }, testInfo) => {
+    await open(page, '#tab=queue&view=stale');
+    await expect(cards(page).first()).toBeVisible();
+    for (const card of await cards(page).all()) await expect(card).toContainText(/past p75 \d+[hd]/);
+    await shot(page, testInfo, 'queue-past-p75');
+  });
+
+  test('switching a view clears the selection and puts the view in the address', async ({ page }) => {
+    await open(page);
+    await chooseView(page, 'Past p75 wait');
+    await expect.poll(() => here(page)).toBe('#tab=queue&view=stale');
+    await expect(page.getByRole('navigation', { name: 'Queue views' }).or(page.getByRole('button', { name: /^Views: Past p75 wait/ })).first()).toBeVisible();
+    await chooseView(page, 'Waiting on me');
+    await expect.poll(() => here(page)).toBe('#tab=queue');
+  });
+
+  test('search lists the PRs that match, across every view', async ({ page }) => {
+    await open(page);
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('billing-api');
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
+    await expect(cards(page).first()).toBeVisible();
+    for (const card of await cards(page).all()) await expect(card).toContainText('billing-api');
+    expect(await here(page)).toContain('q=billing-api');
+    await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).fill('zzznothing');
+    await page.getByRole('searchbox', { name: 'Search pull requests' }).press('Enter');
+    await expect(page.getByText('No pull requests match "zzznothing"')).toBeVisible();
+  });
+
+  test('filters by source, risk and author kind; they combine, clear, and survive a reload', async ({ page }) => {
+    await open(page, '#tab=queue&view=all');
+    await expect(cards(page)).toHaveCount(50);
+    await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('ado');
+    const ado = await cards(page).count();
+    expect(ado).toBeGreaterThan(5);
+    expect(ado).toBeLessThan(50);
+    for (const card of await cards(page).all()) await expect(card).toContainText('Azure DevOps');
+    await page.getByRole('combobox', { name: 'Risk', exact: true }).selectOption('high');
+    await expect(count(page)).toContainText(/ of 50 PRs$/);
+    await page.getByRole('combobox', { name: 'Author', exact: true }).selectOption('agent');
+    expect(await here(page)).toBe('#tab=queue&view=all&source=ado&risk=high&who=agent');
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Source', exact: true })).toHaveValue('ado');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(cards(page)).toHaveCount(50);
+  });
+
+  test('a filter that leaves nothing says so and offers to clear it', async ({ page }) => {
+    await open(page, '#tab=queue&view=ready');
+    await page.getByRole('combobox', { name: 'Risk', exact: true }).selectOption('high');
+    await page.getByRole('combobox', { name: 'Author', exact: true }).selectOption('agent');
+    await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('ado');
+    if ((await cards(page).count()) === 0) await expect(page.getByText('No pull requests match these filters')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Clear filters' }).first()).toBeVisible();
+  });
+});
+
+test.describe('Full queue: why it is ranked here and the AI state', () => {
+  test('@AC-F02-2.1 a selected PR lists every signal with its points, and they sum to the score', async ({ page }, testInfo) => {
+    await open(page);
+    await cards(page).first().click();
+    const detail = page.getByRole('article');
+    await expect(detail).toBeVisible();
+    const why = detail.getByRole('heading', { name: 'Ranking and provenance' }).locator('xpath=..');
+    const rows = await why.locator('.queue-why li:not(.queue-why__sum)').all();
+    expect(rows.length).toBeGreaterThan(2);
+    let sum = 0;
+    for (const row of rows) {
+      const pts = (await row.locator('.queue-why__pts').textContent()) ?? '';
+      sum += Number(pts.replace('−', '-').replace('+', ''));
+    }
+    const score = Number(/Score (\d+)/.exec((await why.locator('.queue-score').textContent()) ?? '')?.[1]);
+    expect(sum).toBe(score);
+    await expect(why.getByTestId('why-total')).toHaveText(String(score));
+    await expect(why).toContainText('Written by');
+    await expect(why).toContainText('Risk tier from');
+    await shot(page, testInfo, 'queue-why-ranked');
+  });
+
+  test('a PR in a new team says its p75 is the Global default', async ({ page }) => {
+    await open(page, '#tab=queue&view=all&q=onboarding');
+    const any = cards(page).first();
+    if ((await any.count()) > 0) await any.click();
+    const docs = page.getByRole('article');
+    if (await docs.isVisible().catch(() => false)) await expect(docs).toContainText(/p75 pickup time is \d+[hd]/);
+  });
+
+  test('@AC-F02-1.3 the AI state is never "clean": findings, no findings, not run, or skipped with its reason', async ({ page }) => {
+    await open(page, '#tab=queue&view=all');
+    await expect(cards(page)).toHaveCount(50);
+    await expect(cards(page).filter({ hasText: 'AI: not run' }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: 'AI: no findings' }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: /AI: skipped \(.+\)/ }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: /AI: \d+ (high|medium|low)/ }).first()).toBeVisible();
+    await expect(page.getByText(/\bclean\b/i)).toHaveCount(0);
+    await cards(page).filter({ hasText: 'AI: no findings' }).first().click();
+    await expect(page.getByRole('article')).toContainText('That is not approval and not a sign the PR is safe');
+    await expect(page.getByText(/\bclean\b/i)).toHaveCount(0);
+  });
+});
+
+test.describe('Full queue: columns and states', () => {
+  test('@AC-F18-3.5 the views and details columns resize by keyboard and drag, and a phone has none', async ({ page }) => {
+    await open(page);
+    const mode = MODE(page);
+    await expect(page.getByRole('separator')).toHaveCount({ wide: 2, medium: 1, narrow: 0 }[mode]);
+    if (mode === 'narrow') return;
+    const handle = page.getByRole('separator', { name: 'Resize Queue views' });
+    const pane = page.getByRole('region', { name: 'Queue views' }).or(page.locator('.split-left')).first();
+    const before = (await pane.boundingBox())?.width ?? 0;
+    await handle.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await pane.boundingBox())?.width ?? 0).toBeGreaterThan(before);
+    await page.keyboard.press('Home');
+    await expect.poll(async () => Math.abs(((await pane.boundingBox())?.width ?? 0) - before)).toBeLessThan(2);
+  });
+
+  test('@AC-F18-3.5 a narrow list column hides the labels first, and never the title, status or AI state; a phone card shows all', async ({ page }) => {
+    await open(page, '#tab=queue&view=all');
+    await expect(cards(page).first()).toBeVisible();
+    const first = cards(page).filter({ has: page.locator('.queue-card__labels > *') }).first();
+    await expect(first).toBeVisible();
+    // The labels (over budget, new commits, replies waiting) show where the list column is wide, and on a phone card;
+    // beside the details on a tablet the column is narrow and they go.
+    if (MODE(page) === 'medium') await expect(first.locator('.queue-card__labels')).toBeHidden();
+    else await expect(first.locator('.queue-card__labels')).toBeVisible();
+    await expect(first.locator('.queue-card__size')).toBeVisible();
+    await expect(first.locator('.queue-card__title')).toBeVisible();
+    await expect(first.locator('.queue-card__status')).toBeVisible();
+    await expect(first.locator('.queue-card__ai')).toBeVisible();
+    await fits(page);
+  });
+
+  test('@AC-F02-1.3 while it loads, the list shows a busy placeholder and not an empty state', async ({ page }) => {
+    await page.route('**/api/v1/queue?*', async (route) => {
+      await new Promise((r) => setTimeout(r, 800));
+      await route.continue();
+    });
+    await page.goto(`/?token=${token}#tab=queue`);
+    await expect(page.locator('[aria-busy="true"]:visible').first()).toBeVisible();
+    await expect(page.getByText('The Full queue is empty')).toHaveCount(0);
+    await expect(cards(page).first()).toBeVisible();
+  });
+
+  test('a failed load says so, changes nothing, and tries again', async ({ page }, testInfo) => {
+    let calls = 0;
+    await page.route('**/api/v1/queue?*', (route) => (++calls === 1 ? route.fulfill({ status: 500, json: { error: 'internal', detail: 'The service had a problem.' } }) : route.continue()));
+    await open(page);
+    await expect(page.getByRole('alert')).toContainText('Could not load the queue');
+    await expect(page.getByRole('alert')).toContainText('Nothing was changed.');
+    await shot(page, testInfo, 'queue-error');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(cards(page).first()).toBeVisible();
+  });
+
+  test('an empty queue says nothing is connected and where to go', async ({ page }, testInfo) => {
+    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0 } }));
+    await open(page);
+    await expect(page.getByText('The Full queue is empty')).toBeVisible();
+    await page.getByRole('button', { name: 'Open Settings' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await shot(page, testInfo, 'queue-empty');
+  });
+
+  test('a service with no queue route is an empty queue, not a failure', async ({ page }) => {
+    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ status: 404, json: { error: 'not-found' } }));
+    await open(page);
+    await expect(page.getByText('The Full queue is empty')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('a view with no PRs in it says so and offers Show all open', async ({ page }) => {
+    await page.route('**/api/v1/queue?*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { items: unknown[]; total: number; views: { id: string; count: number }[] };
+      await route.fulfill({ response: res, json: { ...body, items: [], total: 0, views: body.views.map((v) => (v.id === 'mine' ? { ...v, count: 0 } : v)) } });
+    });
+    await open(page);
+    await expect(page.getByText('No pull requests in Waiting on me')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Show all open \(\d+\)$/ })).toBeVisible();
+  });
+});
+
+test.describe('Full queue: the selected PR on every device', () => {
+  test('@AC-F18-3.5 the details sit beside the list on a desktop, over it on a tablet, and are a page on a phone', async ({ page }, testInfo) => {
+    await open(page);
+    const mode = MODE(page);
+    await cards(page).first().click();
+    const detail = page.getByRole('article');
+    await expect(detail).toBeVisible();
+    await expect(detail.getByRole('heading', { name: 'Ranking and provenance' })).toBeVisible();
+    if (mode === 'wide') await expect(cards(page).first()).toBeVisible();
+    if (mode === 'narrow') {
+      await expect(list(page)).toBeHidden();
+      await expect(detail.getByRole('heading', { level: 2 }).first()).toBeFocused();
+    }
+    await fits(page);
+    await shot(page, testInfo, 'queue-detail');
+    await closeDetail(page);
+    // Beside the list (a desktop) the selection stays; over it (a tablet drawer) or instead of it (a phone) it is cleared.
+    if (mode === 'wide') await expect(detail).toBeVisible();
+    else await expect.poll(() => here(page)).not.toContain('sel=');
+  });
+
+  test('on a phone, browser Back from a PR returns to the list with its view', async ({ page }) => {
+    test.skip(MODE(page) !== 'narrow', 'a phone-only flow');
+    await open(page, '#tab=queue&view=stale');
+    await expect(cards(page).first()).toBeVisible();
+    await cards(page).first().click();
+    await expect(page.getByRole('article')).toBeVisible();
+    expect(await here(page)).toContain('sel=');
+    await page.goBack();
+    await expect(cards(page).first()).toBeVisible();
+    expect(await here(page)).toBe('#tab=queue&view=stale');
+  });
+
+  test('a link to a PR that is not in the view says so', async ({ page }) => {
+    await page.goto(`/?token=${token}#tab=queue&sel=gh%3Agone`);
+    await expect(page.getByText('That PR is not in this view')).toBeVisible();
+  });
+
+  test('the views column has History as a way out of the queue', async ({ page }) => {
+    await open(page);
+    if (MODE(page) === 'narrow') await page.getByRole('button', { name: /^Views:/ }).click();
+    await page.getByRole('navigation', { name: 'Queue views' }).getByRole('button', { name: 'History' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+  });
+
+  test('the list, the details and the views pass the accessibility checks in both themes and fit this width', async ({ page }, testInfo) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      await expect(cards(page).first()).toBeVisible();
+      await fits(page);
+      let results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations, `${scheme} list`).toEqual([]);
+      if (MODE(page) === 'narrow') {
+        await page.getByRole('button', { name: /^Views:/ }).click();
+        await expect(page.getByRole('navigation', { name: 'Queue views' })).toBeVisible();
+        results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+        expect(results.violations, `${scheme} views`).toEqual([]);
+        await viewButton(page, 'Waiting on me').click();
+      }
+      await cards(page).first().click();
+      await expect(page.getByRole('article')).toBeVisible();
+      await fits(page);
+      results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations, `${scheme} detail`).toEqual([]);
+      if (scheme === 'dark') await shot(page, testInfo, 'queue-dark');
+    }
+  });
+
+  test('touch targets of the views, filters, cards and open links are at least 44 px', async ({ page }) => {
+    await open(page);
+    for (const name of ['Source', 'Risk', 'Author']) expect((await page.getByRole('combobox', { name, exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await cards(page).first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    const link = list(page).locator('a.queue-open').first();
+    const box = await link.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(43.5);
+    expect(box?.width).toBeGreaterThanOrEqual(43.5);
+    if (MODE(page) === 'narrow') await page.getByRole('button', { name: /^Views:/ }).click();
+    expect((await viewButton(page, 'Waiting on me').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  });
+});

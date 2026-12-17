@@ -6,6 +6,7 @@ import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
 import { connectors, engines } from '../registrations.js';
 import { createDevHistory } from '../sections/activity/index.js';
+import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, createQueue } from '../sections/ranking/index.js';
 import { createDevSources } from './dev-sources.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { MIGRATIONS } from '../sections/storage/index.js';
@@ -32,7 +33,7 @@ const database = () => ({
 // Fictional History for development and the e2e run; the real stores come with the SQLite adapters.
 // Sources run for real against the mock platforms (in memory, fake tokens): add a GitHub or Azure DevOps source at the addresses printed below.
 const sources = await createDevSources(process.env, port);
-const app = await buildApp({ token, webRoot, history: await createDevHistory(), sources: { sources: sources.service }, sync: sources.sync, live: sources.live, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+const app = await buildApp({ token, webRoot, queue: { queue: createQueue({ port: createFixtureQueuePort() }), principal: DEV_QUEUE_PRINCIPAL }, history: await createDevHistory(), sources: { sources: sources.service }, sync: sources.sync, live: sources.live, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;

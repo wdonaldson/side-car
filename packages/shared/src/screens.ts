@@ -42,4 +42,10 @@ export interface ScreenRegistration<C = unknown> {
   readonly label: string;
   readonly component: C;
   readonly keys?: readonly ScreenKey[];
+  /**
+   * How the screen sits below its header. `page` (the default) is a centred column that scrolls with the page. `panes`
+   * is for a screen of side-by-side panes (views, list, details): it takes the full width and the height that is left,
+   * and each pane scrolls by itself, so the screen draws no scrollbar of its own.
+   */
+  readonly layout?: 'page' | 'panes';
 }

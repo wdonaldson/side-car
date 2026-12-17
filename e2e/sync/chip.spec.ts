@@ -119,4 +119,27 @@ test.describe('Sync now against the mock platform', () => {
     await barFits(page);
     await shot(page, testInfo, 'chip-after-sync');
   });
+  test('[AC-F01-2.2] the browser opens the live channel with its cookie, and the chip updates from it, not from its timer', async ({ page }, testInfo) => {
+    await onlyMine(page);
+    // The chip re-reads on its own only every 30 s; a poll that another client starts must show within seconds, so it came over the socket.
+    const opened = page.waitForEvent('websocket', (ws) => ws.url().endsWith('/api/v1/live'));
+    await page.reload();
+    const socket = await opened;
+    expect(new URL(socket.url()).search, 'the token is not in the socket address: the cookie carries it').toBe('');
+    const hello = await socket.waitForEvent('framereceived');
+    expect(JSON.parse(String(hello.payload))).toMatchObject({ type: 'hello' });
+    await expect(chip(page)).toHaveAttribute('data-state', 'never');
+    const frames: string[] = [];
+    socket.on('framereceived', (f) => frames.push(String(f.payload)));
+
+    const began = Date.now();
+    const started = await page.request.post('/api/v1/sync/now', { data: { sourceId } });
+    expect(started.ok()).toBe(true);
+    await expect(chip(page)).toHaveAttribute('data-state', 'synced', { timeout: 30_000 });
+    // The chip's own timer is 30 s; the channel says so within seconds even on a slow runner.
+    expect(Date.now() - began).toBeLessThan(10_000);
+    expect(frames.map((f) => JSON.parse(f) as { type: string; keys?: string[] }).some((m) => m.type === 'invalidate' && m.keys?.includes('sync.status') === true)).toBe(true);
+    await barFits(page);
+    await shot(page, testInfo, 'chip-live-update');
+  });
 });
