@@ -5,5 +5,5 @@ export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, VIEW_DEFS, byRank, createQueue, m
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
-export { SIGNALS, score, toQueueFactors } from './domain/score.js';
-export type { ScoreFactor, ScoreInputs, Scored } from './domain/score.js';
+export { SIGNALS, inputsOf, rescore, score, toQueueFactors } from './domain/score.js';
+export type { ScoreExtras, ScoreFactor, ScoreInputs, Scored } from './domain/score.js';
