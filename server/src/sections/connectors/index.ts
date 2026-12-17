@@ -8,3 +8,7 @@ export { GITHUB_EDITIONS, githubEdition, normaliseGithubUrl } from './domain/edi
 export type { GithubEdition, GithubEditionId } from './domain/editions.js';
 export { createGithubConnector } from './adapters/github/connector.js';
 export type { GithubConnectorOptions } from './adapters/github/connector.js';
+export { ADO_EDITIONS, adoEdition, normaliseAdoUrl } from './domain/ado-editions.js';
+export type { AdoEdition, AdoEditionId } from './domain/ado-editions.js';
+export { createAdoConnector } from './adapters/ado/connector.js';
+export type { AdoConnectorOptions } from './adapters/ado/connector.js';

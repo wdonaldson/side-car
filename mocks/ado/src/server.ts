@@ -388,6 +388,7 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     const path = q['path'] ?? q['scopePath'] ?? '/';
     const text = r.files.get(path.replace(/^\//, ''));
     if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
+    if (q['download'] === 'true' || q['$format'] === 'octetStream') return reply.type('application/octet-stream').send(Buffer.from(text, 'utf8'));
     if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
     const commitId = r.prs[0]?.iterations[0]?.targetCommit ?? '0'.repeat(40);
     return {

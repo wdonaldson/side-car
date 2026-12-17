@@ -301,4 +301,13 @@ describe('file content', () => {
     expect(String(raw.headers['content-type'])).toContain('text/plain');
     expect((await get(`${REPO}/items?path=/nope.txt`)).status).toBe(404);
   });
+
+  it('serves the bytes of a file when asked to download it, as a client that reads any file does', async () => {
+    const { get } = await start();
+    const res = await get(`${REPO}/items?path=/README.md&download=true&versionDescriptor.version=main&versionDescriptor.versionType=branch`);
+    expect(res.status).toBe(200);
+    expect(String(res.headers['content-type'])).toContain('application/octet-stream');
+    expect(res.body).toBe('# billing-api\n\nSynthetic sample repository.\n');
+    expect((await get(`${REPO}/items?path=/README.md&$format=octetStream`)).body).toContain('# billing-api');
+  });
 });
