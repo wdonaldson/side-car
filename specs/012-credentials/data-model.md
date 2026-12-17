@@ -20,7 +20,7 @@ The tables F12 adds to schema v1 of [F00's data model](../000-architecture-found
 | `scope_ref` | the scope it applies to: a source id (`gh:github.com`), an org or project key (`ado:dev.azure.com/contoso/Payments`), or a repo key; the same keys as `scope_node.natural_key` |
 | `purpose` | `api` or `git` (the `engine` purpose belongs to F09 and F10) |
 | `kind` | `file` (a PAT file), `keychain`, `cli-login` (`gh`, `az`), `ssh-key`, `ssh-agent`, `api-token` (HTTPS git with the API credential of the same scope: the locator is that reference's id), `github-app` (G13: the locator holds the app id, the installation id and the private key file path) |
-| `locator` | a path, an item name, a CLI name, an agent socket variable name, or the JSON of a `github-app` locator; validated per kind and never a token |
+| `locator` | a path, an item name, a CLI name, an agent socket variable name, or the JSON of a `github-app` locator; validated per kind, at most 1,024 characters, and never a token (a value matching `TOKEN_PATTERNS` or containing a private key block is refused) |
 | `holder` | `personal`, `service` or `shared` (G13): set by the user at setup; the posting rule reads it |
 | `expires_at` | optional: a date the user recorded (a date is not a secret); the platform's own answer is in `credential_status` |
 | `created_at`, `updated_at` | UTC ms |

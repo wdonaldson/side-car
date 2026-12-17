@@ -154,9 +154,9 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 
 | Issue | Slice | Milestone | ACs |
 |---|---|---|---|
-| #29 | Credential references: PAT file, keychain, CLI login, SSH key, ssh-agent | M1 | AC-F12-1.1, 1.2, 1.3, 4.1, 4.2 (the issue's own list: all reference kinds, file permission warnings, expiry, logger redaction, the secret scan) |
-| #30 | Settings → Credentials: add a source, test, status and expiry | M1 | AC-F12-1.2, 2.1, 4.1, 4.2 |
-| #75 | Credential overrides per project and repo | M4 | AC-F12-3.1 |
+| #29 | Credential references: PAT file, keychain, CLI login, SSH key, ssh-agent | M1 | AC-F12-1.1, 1.2, 1.3, 4.1, 4.2 (mapped here; the issue lists criteria without ids: all reference kinds, permission warnings, expiry, logger redaction, the secret scan) |
+| #30 | Settings → Credentials: add a source, test, status and expiry | M1 | AC-F12-1.2, 2.1, 4.1, 4.2 (mapped here; the issue's "Browse for files" is decided as a path field with live checks in v0.1, a picker later) |
+| #75 | Credential overrides per project and repo | M4 | AC-F12-3.1 (its criteria also name the global overview of sources and overrides, built in M1 as T017 and extended with overrides in T027, and Test per scope, T028) |
 | #133 | Renew PAT lands on the right credential with a Renew action | M1 | UX-02 (no AC id of its own; it extends AC-F12-4.2) |
 
 Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the posting identity and the refusal), the GitHub App method of AC-F12-1.1, and the proofs and docs tasks. [tasks.md](tasks.md) proposes them. #29 blocks F01's T036 (#306) and T042 (#380) and the connectors' integration (#36, #37, #38, #234).
@@ -180,11 +180,11 @@ Not covered by any sub-issue today: US6 (AC-F12-6.1 to 6.3: the holder, the post
 
 ## Open questions *(carried from the epic, and new)*
 
-For the owner's gate review. None blocks the plan; each has the answer the plan assumes.
+Questions 3, 5 and 6 were decided at the gate review. Questions 1, 2 and 4 change scope or security policy and wait for the owner; none blocks the plan, and each has the answer the plan assumes.
 
 1. **Pasted keys, ADR-0005 versus AC-F12-1.2.** ADR-0005 says a key pasted in the UI is written straight to the keychain; the epic's AC says no field accepts a pasted secret and the OS creates the entry. The plan follows the AC (and the epic's US1) and treats the ADR line as superseded. Should ADR-0005 be amended?
 2. **The GitHub App.** AC-F12-1.1 lists it; the platform note says "later". The plan builds it last in Phase 3 (the reference kind, the installation-token exchange against the mock) and it can be cut from v0.1 if the owner prefers; the AC would then be proved without it and the epic edited.
-3. **Browse for files.** #30 says "Browse for files". A browser cannot give the app a path, so the plan offers a path field with live checks (exists, readable, mode) and a server-side directory picker limited to the user's home directory that lists names only and never reads a file. Is the picker wanted in v0.1, or the path field alone?
+3. **Browse for files.** **Decided at the gate review (2026-12-17):** v0.1 has a path field with live checks (exists, readable, mode); a picker comes later. #30's "Browse for files" criterion is met by the live checks until then.
 4. **Environment variables as a kind.** ADR-0005 and the data model list `env`; the epic's Behaviour does not. The plan leaves it out of v0.1 (no AC asks for it) and keeps the kind in the schema.
-5. **Where Test lives.** Credentials is tier 1 and the connectors are tier 2, so the section cannot call `getIdentity`. The plan puts the Test use case in `sync`'s sources service (it already validates a source with `getIdentity`) and gives `credentials` the git probe and the status store. Confirm.
-6. **A holder the user can change.** The platform cannot always say whether a token is personal; the plan lets the user set the holder and uses `platform_account.kind` only as a hint, so a user can mark a service account `personal` by mistake. Is a one-time confirmation ("this account posts as you") enough?
+5. **Where Test lives.** **Confirmed at the gate review (2026-12-17):** Test is a use case in `sync`'s sources service (credentials is tier 1 and cannot call connectors); `credentials` supplies the git probe and the status store.
+6. **A holder the user can change.** **Decided at the gate review (2026-12-17):** the user sets the holder, with `platform_account.kind` as a hint only, and a one-time confirmation ("this account posts as you") is enough.
