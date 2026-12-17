@@ -7,9 +7,12 @@ import { limitOf, median, percentile } from './budget.js';
 // How it is measured: the real Full queue screen (QueueScreen, QueueCard, CardList) in Chrome, against a stubbed
 // `GET /api/v1/queue` that answers with 500 fictional PRs and changes a few of them on every read, as a sync does. The
 // 2020-era laptop is Chrome's CPU throttle at 4x (Emulation.setCPUThrottlingRate), the usual stand-in for a mid-range
-// laptop. With the keyboard resting on a card, a change of address makes the screen read again; the clock runs from that
-// change to the first frame painted after the new rows are in the DOM, so it counts the read, React's work, style and
-// layout. The median of 10 reads is the number; the p95 and the max are printed. Where: `npm run perf` (the `perf
+// laptop. With the keyboard resting on a card, a change of address makes the screen read again; the clock runs from the
+// moment the new data is in memory (the reply body read) to the first frame painted after the new rows are in the DOM, so it
+// counts parsing and checking the reply, React's work, style and layout. It does not count the stubbed read itself: the
+// test's own route answers through Playwright and Node, which is not the app and added about 50 ms, unthrottled, on a CI
+// runner. The time from the address change is printed too ("with the read"). The median of 10 reads is the number; the p95
+// and the max are printed. Where: `npm run perf` (the `perf
 // budgets` CI job, on push to main and on `approved-for-ci`), never `npm run ci` or the normal e2e run, because a wall-clock
 // timing on a shared runner must not block a PR. The normal e2e run keeps a non-timing check that 500 rows render
 // (e2e/ranking/queue.spec.ts). The limit is the `queue-screen` budget in docs/architecture/budgets.json.
@@ -65,10 +68,19 @@ test('queue screen re-render, 500 PRs, 4x CPU throttle: @AC-F02-5.1 500 PRs re-r
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
-  const times = await page.evaluate(async (reads) => {
+  const { times, withRead } = await page.evaluate(async (reads) => {
+    // The moment the new data is in memory: the body of a queue reply has been read.
+    const clock = window as unknown as { __arrived: number };
+    const readText = Response.prototype.text;
+    Response.prototype.text = async function patched(this: Response): Promise<string> {
+      const body = await readText.call(this);
+      if (this.url.includes('/api/v1/queue')) clock.__arrived = performance.now();
+      return body;
+    };
     const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
     const firstScore = (): string => document.querySelector('[role="option"] .queue-card__score strong')?.textContent ?? '';
     const out: number[] = [];
+    const total: number[] = [];
     const risks = ['low', 'medium'];
     for (let i = 0; i < reads; i += 1) {
       const before = firstScore();
@@ -80,15 +92,18 @@ test('queue screen re-render, 500 PRs, 4x CPU throttle: @AC-F02-5.1 500 PRs re-r
         await frame();
       }
       await frame();
-      out.push(performance.now() - t0);
+      const painted = performance.now();
+      total.push(painted - t0);
+      out.push(painted - clock.__arrived);
     }
-    return out;
+    Response.prototype.text = readText;
+    return { times: out, withRead: total };
   }, READS);
 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const limit = limitOf('queue-screen');
   const med = median(times);
-  console.log(`perf:queue-screen ${String(ROWS)} rows, ${String(THROTTLE)}x CPU throttle: median ${med.toFixed(1)} ms, p95 ${percentile(times, 95).toFixed(1)} ms, max ${Math.max(...times).toFixed(1)} ms (limit ${String(limit)} ms)`);
+  console.log(`perf:queue-screen ${String(ROWS)} rows, ${String(THROTTLE)}x CPU throttle: median ${med.toFixed(1)} ms, p95 ${percentile(times, 95).toFixed(1)} ms, max ${Math.max(...times).toFixed(1)} ms (limit ${String(limit)} ms); with the stubbed read: median ${median(withRead).toFixed(1)} ms`);
   expect(times).toHaveLength(READS);
   expect(med).toBeLessThan(limit);
 });

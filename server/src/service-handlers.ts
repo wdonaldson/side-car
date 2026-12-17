@@ -2,8 +2,9 @@ import type { Principal, SettingsRegistry, Ulid } from '@prdash/contracts';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { GLOBAL, createSettings } from './sections/settings/index.js';
-import { SYNC_DEFAULTS, SYNC_KEYS, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
-import { createJobQueue, createSqliteEventLog, createSqliteJobStore, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, type Db } from './sections/storage/index.js';
+import { createLinkingService } from './sections/directory/index.js';
+import { SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { createJobQueue, createSqliteDirectoryStore, createSqliteEventLog, createSqliteJobStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, type Db } from './sections/storage/index.js';
 
 /**
  * The service's composition root for what it serves from the database (ADR-0008): the sync status, Sync now and the live
@@ -16,7 +17,7 @@ export interface ServiceWiring {
   now: () => number;
 }
 
-export type ServiceParts = Pick<AppOptions, 'sync' | 'live'>;
+export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory'>;
 
 export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => ServiceParts {
   const { now } = wiring;
@@ -38,6 +39,14 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         now,
       },
       live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: liveKeysFor },
+      directory: {
+        service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
+        sources: async () => {
+          const identities = await createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } }).read(principal.id);
+          const groups = new Map(identities.map((i) => [i.source.id, i.identity.groupsReadable]));
+          return (await sources.list(principal.id)).map((s) => ({ id: s.id, name: s.displayName, platform: s.platform, groupsReadable: groups.get(s.id) ?? null }));
+        },
+      },
     };
   };
 }

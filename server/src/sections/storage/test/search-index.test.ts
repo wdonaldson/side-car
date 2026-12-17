@@ -48,7 +48,7 @@ describe('the migration', () => {
   });
 });
 
-describe('[AC-F02-4.1] what a query becomes', () => {
+describe('@AC-F02-4.1 what a query becomes', () => {
   it('is every word, each quoted and at the start of a word, so no search syntax gets through', () => {
     expect(toMatchQuery('retry  timeout')).toBe('"retry"* "timeout"*');
     expect(toMatchQuery('say "hi" OR NEAR(x) -y a*b:c')).toBe('"say"* """hi"""* "OR"* "NEAR(x)"* "-y"* "a*b:c"*');
@@ -57,7 +57,7 @@ describe('[AC-F02-4.1] what a query becomes', () => {
   });
 });
 
-describe('[AC-F02-4.1] searching', () => {
+describe('@AC-F02-4.1 searching', () => {
   beforeEach(async () => {
     await put({ n: 1, title: 'Fix the retry loop', author: person('riley', 'Riley Quinn'), comments: ['Why not exponential backoff here?'], workItem: { ref: 'AB#4512', title: 'Flaky uploads' } });
     await put({ n: 2, title: 'Add dark theme', author: person('morgan', 'Morgan Lee'), comments: ['Looks good'] });
@@ -116,7 +116,7 @@ describe('[AC-F02-4.1] searching', () => {
   });
 });
 
-describe('[AC-F02-4.1] keeping it in step with the cache', () => {
+describe('@AC-F02-4.1 keeping it in step with the cache', () => {
   it('refresh indexes a new PR, re-reads a changed one, and drops one that closed or is gone', async () => {
     await put({ n: 1, title: 'Fix the retry loop' });
     await index().refresh([key(1), key(99)]); // 99 is not in the cache: nothing to do

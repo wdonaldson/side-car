@@ -51,6 +51,7 @@ export function answer(q: HistoryQuery = {}, entries: readonly HistoryEntry[] = 
       (q.source === undefined || e.source === q.source) &&
       (q.repo === undefined || e.repo === q.repo) &&
       (q.since === undefined || e.closedAt >= Number(q.since)) &&
+      (q.until === undefined || e.closedAt < Number(q.until)) &&
       words.every((w) => e.title.toLowerCase().includes(w)),
   );
   return { entries: matches, total: matches.length, repos: [...new Set(entries.map((e) => e.repo))].sort(), all: entries.length };

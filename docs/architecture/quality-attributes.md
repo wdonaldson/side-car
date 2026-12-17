@@ -20,7 +20,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 | Open a 2,000-file diff | < 2 s | `perf:diff-open` | `npm run perf` | coming: F06 in-app review (the diff viewer) |
 | Evaluate every criterion over 500 PRs | < 50 ms in the worker | `bench:criteria` | `npm run perf` | coming: F17 criteria engine |
 | Read API p95 on 500 PRs | < 50 ms | `bench:api` | `npm run perf` | coming: F02 queue read API |
-| Change event to UI invalidation | < 1 s (250 ms tail) | `e2e/sync timing assertion` | `npm run e2e` | coming: F01 sync and the change-event pipeline |
+| Change event to UI invalidation | < 1 s (250 ms tail) | `server/test/sync-now.test.ts (the live channel, inside a second)` | every `npm run ci` | active |
 | Sync within the platform rate budget | one poll cycle over 500 PRs in 50 repos <= 100 requests; at the default interval <= 25% of the hourly limit | `server/test/sync-rate-budget.test.ts` | every `npm run ci` | active |
 | Cold start to first paint | < 3 s | `perf:cold-start` | `npm run perf` | active |
 | Memory, service process | < 300 MB (PM2 max_memory_restart 300M) | `perf:memory` | `npm run perf` | active |
@@ -30,7 +30,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 | Behaviour | Check | State |
 |---|---|---|
 | Offline: the service keeps running, queued work waits with reason network and resumes | `server/test/offline.test.ts` | active |
-| Offline: cached PRs stay readable and are marked stale | `e2e/sync offline scenario` | coming: F01 sync and the PR cache |
+| Offline: cached PRs stay readable and are marked stale | `server/test/sync-now.test.ts and e2e/sync/chip.spec.ts (the network is down)` | active |
 | Accessibility: axe in light and dark, keyboard, labels | `e2e/shell/primitives.spec.ts; e2e/shell/components.spec.ts` | active |
 | Logs and diagnostics bundle: no secret | `server/src/sections/activity/test (diagnostics) and packages/core tests` | active |
 <!-- budgets:end -->
@@ -48,7 +48,7 @@ The table above is generated from [budgets.json](budgets.json). `npm run check:b
 | Check | Method |
 |---|---|
 | `perf:queue-render` | The layout harness (`/__dev/primitives/?cards=500`: CardList in SplitView, the shared primitives every queue screen uses) in real Chrome. Twenty times: press `j`, then stop the clock at the first frame painted after the new selection is in the DOM. The median must be under 100 ms; the p95 and max are printed. |
-| `perf:queue-screen` | The real Full queue screen (`e2e/perf/queue-screen.perf.ts`) in real Chrome with a stubbed `GET /api/v1/queue` of 500 fictional PRs, a few changed per read, and Chrome's CPU throttle at 4x standing in for a 2020-era laptop (AC-F02-5.1). With the keyboard on a card, change the address ten times; each time the clock runs from the change to the first frame painted with the new rows in the DOM. The median must be under 100 ms; the p95 and max are printed. It runs in `npm run perf`, not in the normal e2e run, so a timing on a shared runner cannot block a PR. |
+| `perf:queue-screen` | The real Full queue screen (`e2e/perf/queue-screen.perf.ts`) in real Chrome with a stubbed `GET /api/v1/queue` of 500 fictional PRs, a few changed per read, and Chrome's CPU throttle at 4x standing in for a 2020-era laptop (AC-F02-5.1). With the keyboard on a card, change the address ten times; each time the clock runs from the moment the new data is in memory (the reply body read) to the first frame painted with the new rows in the DOM, so it counts parsing and checking the reply, React and layout, not the test's own stubbed read, which is printed beside it. The median must be under 100 ms; the p95 and max are printed. It runs in `npm run perf`, not in the normal e2e run, so a timing on a shared runner cannot block a PR. |
 | `perf:diff-open` | Coming with the diff viewer (F06): open a generated 2,000-file diff (the mock repos can build one) and time from click to the first file painted and the file list complete. Same runner, same rule. |
 | `bench:criteria`, `bench:api` | Coming with the criteria engine (F17) and the read API (F02): Vitest benches over 500 PRs from the `large-queue` scenario. |
 | Sync rate budget | `server/test/sync-rate-budget.test.ts`: a poll over 500 PRs in 50 repos against the GitHub mock, reading the cost from the mock's `x-ratelimit-limit`, `-remaining`, `-used` and `-reset` headers. One cycle at most 100 requests (also when pages are half size); at the default 5-minute interval that is at most a quarter of the 5,000 an hour. The Azure DevOps mock's throttle (429, `Retry-After`, `X-RateLimit-*`) is held the same way. F01's poller replaces the stand-in poll and keeps the numbers; `e2e/sync` adds the change-event timing. |

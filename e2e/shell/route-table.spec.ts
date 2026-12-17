@@ -39,7 +39,7 @@ test.describe('route table @AC-F18-3.1 @AC-F18-3.2', () => {
     for (const tab of [...MAIN_TABS, ...HAS_BACK]) expect(TABS, `${tab} is a place`).toContain(tab);
   });
 
-  test('[AC-F18-3.7] with reduced motion a drawer closes without animation, so nothing is measured mid-slide', async ({ page }) => {
+  test('@AC-F18-3.7 with reduced motion a drawer closes without animation, so nothing is measured mid-slide', async ({ page }) => {
     await arrive(page, 'history', 'light');
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(page.locator('.app-frame')).toHaveAttribute('data-mode', 'medium');
