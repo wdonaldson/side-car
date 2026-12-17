@@ -52,6 +52,8 @@ export interface GitCredential {
 export interface CredentialsService {
   list(): Promise<CredentialWithStatus[]>;
   get(id: string): Promise<CredentialWithStatus | undefined>;
+  /** The reference at exactly this scope and purpose, not an inherited one. */
+  find(scopeRef: string, purpose: CredentialPurpose): Promise<CredentialRefRow | undefined>;
   /** Checks every field, then stores the reference. Throws `CredentialError`; nothing is stored when it does. */
   create(input: CreateCredentialInput): Promise<CredentialWithStatus>;
   /** Removes the reference and its status. */
@@ -140,6 +142,8 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
       const found = await store.get(id);
       return found === undefined || found.ownerId !== ownerId ? undefined : view(found);
     },
+
+    find: (scopeRef, purpose) => store.forScope(ownerId, scopeRef, purpose),
 
     async create(input) {
       // The secret check comes before every other: a token in any field is refused as one, and the answer names no field.
