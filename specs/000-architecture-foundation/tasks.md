@@ -223,3 +223,12 @@ description: "Tasks for F00 Architecture foundation"
 - [X] T072 [US8] Add an ESLint rule in tools/eslint-rules/ that fails `console.*` in server, web and package code outside tests and the `prdash` launcher output, with a fixture test, so "when any section logs, entries are structured" holds by enforcement and not by convention per AC-F00-8.4 and Constitution XI (partial) (#225)
 - [ ] T073 [US2] AC-F00-2.2 queue and Focus proof: `e2e/ranking/fake-platform.spec.ts` `@AC-F00-2.2` shows the fake platform's PRs in Full queue and Focus; blocked by the F02 Full queue screen (#40) and the F03 Focus screen (#42) (#264)
 - [X] T074 [US6] UnitOfWork implementation, every section's repositories registered (#271)
+
+## Phase 13: Convergence
+
+**Purpose**: work the second `/speckit-converge` run (after the first quickstart run, T069) found still unbuilt, partial or contradicting. The open tasks T034 and T073 carry the rest and are not repeated here.
+
+- [ ] T075 [US8] `npm run report:ac`: after a test run, write `reports/ac-traceability.json` and `.md` listing every AC of every pulled feature with its proofs and a status (`proven`, `failing`, `flaky`, `skipped`, `unproven`, `orphan`) read from the Vitest and Playwright JSON results, with a fixture test; `check:ac` stays the static half, per AC-F00-8.3 (partial) (#331)
+- [ ] T076 [US8] `npm run evidence` builds the PR's Evidence block from the shot manifest that `shot()` writes under `PRDASH_EVIDENCE`, grouped by AC, and `npm run shots:spec` re-takes `docs/visuals/`, with a fixture test, per ADR-0018 and Constitution X (missing) (#332)
+- [ ] T077 [US9] Make `prdash` runnable by name from a clone and an install (a `bin` entry that runs `server/src/bin/prdash.ts`), and check that `npx prdash status` works in the launcher's tests, per ADR-0020 (partial) (#333)
+- [ ] T078 [US9] Make `server/src/bin/dev.ts` run the service and the worker in one process on a database, as plan.md's project structure says, or amend that line in plan.md and the quickstart through the owner if the fixture-only dev server is intended, per plan: project structure (partial) (#334)
