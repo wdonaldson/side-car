@@ -121,4 +121,61 @@ describe('the real service serves the queue from the cache', () => {
     const history = await r.api.history({});
     expect(history).toMatchObject({ entries: [], total: 0, all: 0 });
   });
+
+  it('hides drafts until the switch in Settings is turned on, then lists them and keeps them out of Ready to merge and the fast path @AC-F02-1.5', async () => {
+    const r = await synced();
+    const hidden = await r.api.queue({ view: 'all', limit: '500' });
+    expect(hidden.items.some((i) => i.draft === true)).toBe(false);
+    expect(hidden.hiddenDrafts).toBeGreaterThan(0);
+    expect(hidden.items.find((i) => i.number === 102)).toBeUndefined();
+    expect(await r.api.queueSettings()).toEqual({ showDrafts: false });
+    expect((await r.api.queue({ q: 'WIP', limit: '500' })).items.filter((i) => i.draft === true)).toEqual([]);
+
+    expect(await r.api.setQueueSettings({ showDrafts: true })).toEqual({ showDrafts: true });
+    expect(await r.api.queueSettings()).toEqual({ showDrafts: true });
+    const shown = await r.api.queue({ view: 'all', limit: '500' });
+    const drafts = shown.items.filter((i) => i.draft === true);
+    expect(drafts.map((i) => i.number)).toContain(102);
+    expect(drafts).toHaveLength(hidden.hiddenDrafts);
+    expect(shown).toMatchObject({ hiddenDrafts: 0, all: hidden.all + hidden.hiddenDrafts });
+    for (const view of ['ready', 'fast'] as const) expect((await r.api.queue({ view, limit: '500' })).items.some((i) => i.draft === true), view).toBe(false);
+
+    // The change is a user action: it is in the Activity log, once, with what it was and what it became.
+    const { db } = await openStorage({ dataDir: r.dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => r.clock.now });
+    try {
+      const rows = db.prepare("select kind, subject, summary from activity_entry where kind = 'settings'").all() as { kind: string; subject: string | null; summary: string }[];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ subject: 'global' });
+      expect(rows[0]?.summary).toContain('ranking.showDrafts');
+    } finally {
+      db.close();
+    }
+
+    // Turned off again, they are gone from the views, the counts and the total.
+    await r.api.setQueueSettings({ showDrafts: false });
+    expect(await r.api.queue({ view: 'all', limit: '500' })).toMatchObject({ all: hidden.all, hiddenDrafts: hidden.hiddenDrafts });
+    expect(r.written.join('\n')).not.toContain('WIP: keyboard');
+  });
+
+  it('refuses a value that is not true or false, and says nothing was changed @AC-F02-1.5', async () => {
+    const r = await synced();
+    expect((await r.post('/queue/settings', { showDrafts: 'yes' })).status).toBe(400);
+    expect(await r.api.queueSettings()).toEqual({ showDrafts: false });
+  });
+
+  it('puts a draft marked ready for review in the queue at the next sync, with the switch still off @AC-F02-1.5', async () => {
+    const r = await synced();
+    expect((await r.api.queue({ view: 'all', limit: '500' })).items.find((i) => i.number === 102)).toBeUndefined();
+    const pr = (await r.mock.app.inject({ method: 'GET', url: '/repos/contoso/web-app/pulls/102', headers: { authorization: `Bearer ${MOCK_TOKEN}` } })).json() as { node_id: string };
+    const query = 'mutation M($pullRequestId: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $pullRequestId}) { pullRequest { id isDraft } } }';
+    await r.mock.app.inject({ method: 'POST', url: '/graphql', headers: { authorization: `Bearer ${MOCK_TOKEN}` }, payload: { query, variables: { pullRequestId: pr.node_id } } });
+    // Not yet: the queue reads the cache, and the cache is what the last sync saw.
+    expect((await r.api.queue({ view: 'all', limit: '500' })).items.find((i) => i.number === 102)).toBeUndefined();
+    r.clock.now += 5 * 60_000;
+    await r.api.syncNow({ sourceId: r.sourceId });
+    await r.settle();
+    const row = (await r.api.queue({ view: 'all', limit: '500' })).items.find((i) => i.number === 102);
+    expect(row).toBeDefined();
+    expect(row?.draft).toBeUndefined();
+  });
 });

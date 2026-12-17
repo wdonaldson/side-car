@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
-import { queueScreen } from './sections/ranking/index.js';
+import { QueuePanel, queueScreen } from './sections/ranking/index.js';
 import { SourcesPanel, SyncBanner, SyncChip, browserLive } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
 
@@ -17,6 +17,7 @@ createRoot(root).render(
     <Shell screens={SCREENS} settingsPanels={(api) => (
       <>
         <SourcesPanel api={api} />
+        <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />

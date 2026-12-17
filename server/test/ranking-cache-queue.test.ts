@@ -187,7 +187,7 @@ describe('waiting on me, from the cache (T022)', () => {
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
     await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
-    const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400 }) });
+    const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: false }) });
     const { items, views } = await queue.select(who, { view: 'mine' });
     const [item] = items;
     expect(item?.factors.map((f) => f.label)).toEqual(expect.arrayContaining(['Past p75 wait (60h vs the default 24h)', 'Checks green', 'Not scored, unknown: replies waiting on you, commits since you reviewed']));

@@ -11,6 +11,7 @@ npm start -w @prdash/mock-github -- [scenario name or file] [port]     # default
   - `POST /issues/{n}/comments`: a PR comment. `POST /pulls/{n}/comments`: a review thread on a changed file (in a one-comment review, as the service does) or, with `in_reply_to`, a reply; `POST /pulls/{n}/comments/{id}/replies`. A reply to a reply joins the thread.
   - `POST /pulls/{n}/reviews` with `APPROVE`, `REQUEST_CHANGES` or `COMMENT` (and inline `comments`): the vote. Reviewing clears the request for your review. An author cannot approve or request changes on their own PR (422). The mock holds no pending reviews: an event is required.
   - GraphQL `resolveReviewThread` and `unresolveReviewThread` (thread id `PRRT_<first comment id>`).
+  - GraphQL `markPullRequestReadyForReview` and `convertPullRequestToDraft` (the PR's node id `PR_<id>`): `draft` flips and `updated_at` moves, so the next sync sees it.
   - `POST` and `DELETE /pulls/{n}/requested_reviewers`: people and teams.
   - `PUT /pulls/{n}/merge` (`merge`, `squash`, `rebase`; `sha` must match the head): 405 for a draft, closed or conflicting PR. With git, the merge happens in the repo and moves the base branch. `PATCH /pulls/{n}` closes, reopens (not a merged PR), retitles.
   - Same auth, rate limit and faults as reads. A write the mock has no endpoint for answers `501` naming it.
