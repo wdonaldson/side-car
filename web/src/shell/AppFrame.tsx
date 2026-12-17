@@ -8,6 +8,8 @@ export interface AppFrameProps {
   topBar: ReactNode;
   /** The screen. A SplitView placed directly inside fills the area. */
   children: ReactNode;
+  /** A notice above the screen, outside its scroll area (what the sync is doing or what is wrong). It renders nothing when it has nothing to say. */
+  notice?: ReactNode;
   /** A line below the screen (keyboard hints). Not for the phone's navigation: use `bottomBar`. */
   footer?: ReactNode;
   /** A bar below the screen (phone navigation). It stays in view while the screen scrolls. */
@@ -19,7 +21,7 @@ export interface AppFrameProps {
 }
 
 /** The frame every screen sits in: a top bar slot and the main area, with a skip link and the layout mode. */
-export function AppFrame({ topBar, children, footer, bottomBar, mainRef, mode }: AppFrameProps) {
+export function AppFrame({ topBar, children, notice, footer, bottomBar, mainRef, mode }: AppFrameProps) {
   const windowMode = useWindowLayoutMode();
   const outer = useContext(LayoutModeContext);
   const current = mode ?? outer ?? windowMode;
@@ -39,6 +41,7 @@ export function AppFrame({ topBar, children, footer, bottomBar, mainRef, mode }:
           Skip to content
         </a>
         <header className="app-top">{topBar}</header>
+        {notice === undefined ? null : <div className="app-notice">{notice}</div>}
         <main className="app-main" id="app-main" tabIndex={-1} ref={main}>
           {children}
         </main>

@@ -22,8 +22,9 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # A newer push supersedes an older run, on a pull request and on main alike: main's latest commit is the one that counts.
-  cancel-in-progress: true
+  # A newer push supersedes an older run on a pull request. On main it does not: every merge would cancel the run of the
+  # merge before it, and the heavy jobs (perf, visual) would never finish there. A run on main is left to finish; GitHub keeps one running and the newest waiting behind it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
