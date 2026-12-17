@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { QueueItem } from '@prdash/shared';
 import { count, openInPlatform } from '@prdash/shared';
 import { Icon, Tag } from '../../ui/index.js';
@@ -12,7 +13,7 @@ const lines = (n: number): string => n.toLocaleString('en-US');
  * options), so it is a pointer and touch shortcut hidden from assistive technology; the details column has the real
  * link, reachable by keyboard.
  */
-export function OpenInSource({ item, tabbable = true }: { item: QueueItem; tabbable?: boolean }) {
+function OpenInSourceView({ item, tabbable = true }: { item: QueueItem; tabbable?: boolean }) {
   const href = safeHref(item.url);
   return href === undefined ? null : (
     <a className="queue-open" href={href} target="_blank" rel="noopener noreferrer" {...(tabbable ? {} : { tabIndex: -1, 'aria-hidden': true })} aria-label={`${openInPlatform(item.source === 'github' ? 'github' : 'ado')} (opens in a new tab)`}>
@@ -27,7 +28,7 @@ export function OpenInSource({ item, tabbable = true }: { item: QueueItem; tabba
  * When the middle column narrows the lowest-priority cells hide first, by container width (labels, then size, then
  * age); the title, the status and the AI state never hide. On a phone a row is a card.
  */
-export function QueueCard({ item }: { item: QueueItem }) {
+function QueueCardView({ item }: { item: QueueItem }) {
   const who = authorLabel(item.author);
   const late = item.waitHours > item.p75Hours;
   const pct = Math.min(100, (item.waitHours / (item.p75Hours * 2)) * 100);
@@ -93,3 +94,12 @@ export function QueueCard({ item }: { item: QueueItem }) {
     </div>
   );
 }
+
+/**
+ * A row is the same row when its PR is the same, by value: each read of the queue makes new objects, and after a sync
+ * most PRs are unchanged, so only the rows that changed render again (AC-F02-5.1: 500 rows in under 100 ms).
+ */
+export const sameItem = (a: { item: QueueItem }, b: { item: QueueItem }): boolean => a.item === b.item || JSON.stringify(a.item) === JSON.stringify(b.item);
+
+export const QueueCard = memo(QueueCardView, sameItem);
+export const OpenInSource = memo(OpenInSourceView, (a, b) => a.tabbable === b.tabbable && sameItem(a, b));
