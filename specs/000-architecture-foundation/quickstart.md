@@ -95,6 +95,8 @@ prdash logs -n 20     # the last lines of both logs; -f follows
 prdash stop
 ```
 
+Without PM2, or to try it in one terminal: `npm start` (or `npx prdash run` with no pull request) runs the service and the worker in one foreground process on the same data dir and database. It prints the address, refuses to start if the PM2 apps already run, and Ctrl-C stops both. Background work then lasts only while that terminal is open. `npx prdash run <pr>` is unchanged: it queues one manual review.
+
 Prove the ACs:
 
 | AC | Steps | Expected |
@@ -104,7 +106,6 @@ Prove the ACs:
 | AC-F00-9.3 | `npx vitest run --project agent-runner cost` | a run over the remaining budget is refused before start, with the reason and the time it will run |
 | Background lifecycle | `prdash pause`, then `resume`; start a second worker (`node --import tsx server/src/bin/worker.ts`) on the same data dir | runs stop before the next lease; the second worker exits with code 75 (another instance holds the lock) |
 
-`prdash run <pr>` is a manual review of one pull request, not a foreground copy of the two processes.
 
 ## 6. Logs and Activity (US8)
 

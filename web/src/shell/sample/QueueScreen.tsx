@@ -5,11 +5,11 @@
  * release build: `web/test/build-output.test.ts` fails if the fixture's strings or styles appear in one (F18 T033).
  */
 import { useState } from 'react';
-import { CardList } from '../CardList.js';
-import { EmptyState } from '../states.js';
-import { useLayoutMode } from '../layout-mode.js';
-import { SplitView, type PaneName } from '../SplitView.js';
-import type { WidthStore } from '../split-storage.js';
+import { CardList } from '../../ui/index.js';
+import { EmptyState } from '../../ui/index.js';
+import { useLayoutMode } from '../../ui/index.js';
+import { SplitView, type PaneName } from '../../ui/index.js';
+import type { WidthStore } from '../../ui/index.js';
 import { PrCard, SAMPLE_PRS, type SamplePr } from './sample.js';
 import './sample.css';
 

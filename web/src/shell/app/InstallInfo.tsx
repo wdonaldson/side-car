@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, type ApiClient, type SchemaInfo, type VersionResponse } from '@prdash/shared';
-import { Tag } from '../Tag.js';
+import { Tag } from '../../ui/index.js';
 import { formatDay } from './format.js';
 
 export type VersionLoad = { state: 'loading' } | { state: 'ready'; info: VersionResponse } | { state: 'failed'; message: string };

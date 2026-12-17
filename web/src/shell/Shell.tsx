@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { useLayoutMode } from './layout-mode.js';
+import { ToastProvider, useLayoutMode } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { HistoryScreen } from './app/HistoryScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
@@ -14,7 +14,6 @@ import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
-import { ToastProvider } from './Toast.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 

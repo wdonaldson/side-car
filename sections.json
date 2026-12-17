@@ -156,7 +156,7 @@
       "id": "conversations",
       "tier": 4,
       "paths": ["server/src/sections/conversations", "web/src/sections/conversations", "e2e/conversations"],
-      "dependsOn": ["sync", "directory", "facts", "storage"],
+      "dependsOn": ["sync", "directory", "facts", "storage", "ui"],
       "epics": ["F07"],
       "namespace": "prdash:conversations",
       "suites": {
@@ -201,7 +201,7 @@
       "id": "review",
       "tier": 5,
       "paths": ["server/src/sections/review", "web/src/sections/review", "e2e/review"],
-      "dependsOn": ["workspace", "connectors", "facts", "agent-runner", "settings", "storage"],
+      "dependsOn": ["workspace", "connectors", "facts", "agent-runner", "settings", "storage", "ui"],
       "epics": ["F05", "F06"],
       "namespace": "prdash:review",
       "suites": {
@@ -216,7 +216,7 @@
       "id": "ranking",
       "tier": 6,
       "paths": ["server/src/sections/ranking", "web/src/sections/ranking", "e2e/ranking"],
-      "dependsOn": ["facts", "conversations", "agent-runner", "metrics", "directory", "criteria", "settings"],
+      "dependsOn": ["facts", "conversations", "agent-runner", "metrics", "directory", "criteria", "settings", "ui"],
       "epics": ["F02", "F08"],
       "namespace": "prdash:ranking",
       "suites": {
@@ -231,7 +231,7 @@
       "id": "focus",
       "tier": 6,
       "paths": ["server/src/sections/focus", "web/src/sections/focus", "e2e/focus"],
-      "dependsOn": ["ranking", "review", "conversations", "facts", "credentials", "criteria", "settings"],
+      "dependsOn": ["ranking", "review", "conversations", "facts", "credentials", "criteria", "settings", "ui"],
       "epics": ["F03"],
       "namespace": "prdash:focus",
       "suites": {
@@ -288,6 +288,21 @@
       }
     },
     {
+      "id": "ui",
+      "tier": "web",
+      "paths": ["web/src/ui", "e2e/ui"],
+      "dependsOn": [],
+      "epics": ["F00"],
+      "namespace": "prdash:ui",
+      "suites": {
+        "unit": "ui",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/ui"
+        }
+      }
+    },
+    {
       "id": "theming",
       "tier": "web",
       "paths": ["web/src/theme", "e2e/theming"],
@@ -306,7 +321,7 @@
       "id": "shell",
       "tier": "web",
       "paths": ["web/src/shell", "e2e/shell"],
-      "dependsOn": ["theming", "shared"],
+      "dependsOn": ["ui", "theming", "shared"],
       "epics": ["F18"],
       "namespace": "prdash:shell",
       "suites": {
