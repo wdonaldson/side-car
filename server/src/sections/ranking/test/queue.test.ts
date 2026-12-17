@@ -43,7 +43,7 @@ const many = (n: number, over: (i: number) => Partial<QueueRecord> = () => ({}))
   Array.from({ length: n }, (_, i) => record({ prKey: `github:contoso/docs-site#${i + 1}`, number: i + 1, score: 100 - i, ...over(i) }));
 
 describe('ordering', () => {
-  it('[AC-F02-1.4] sorts by score descending, then the longer wait, then the lower number, then the key', () => {
+  it('@AC-F02-1.4 sorts by score descending, then the longer wait, then the lower number, then the key', () => {
     const a = record({ prKey: 'a', score: 50, waitHours: 5, number: 9 });
     const b = record({ prKey: 'b', score: 50, waitHours: 9, number: 8 });
     const c = record({ prKey: 'c', score: 50, waitHours: 9, number: 3 });
@@ -52,7 +52,7 @@ describe('ordering', () => {
     expect([a, b, c, d, e].sort(byRank).map((r) => r.prKey)).toEqual(['d', 'c', 'e', 'b', 'a']);
   });
 
-  it('[AC-F02-1.4] gives the same order on every call, whatever order the port returns', () => {
+  it('@AC-F02-1.4 gives the same order on every call, whatever order the port returns', () => {
     const rows = many(8, (i) => ({ score: 10 + (i % 2), waitHours: 3 }));
     const forward = selectQueue(rows, { view: 'all' }).items.map((i) => i.prKey);
     expect(selectQueue([...rows].reverse(), { view: 'all' }).items.map((i) => i.prKey)).toEqual(forward);
@@ -79,7 +79,7 @@ describe('views', () => {
     expect(page.views.map((v) => v.group)).toEqual(expect.arrayContaining(['My queue', 'Attention', 'Sources']));
   });
 
-  it('[AC-F02-3.1] counts each view as the rows it shows unfiltered, and the counts ignore the filters', () => {
+  it('@AC-F02-3.1 counts each view as the rows it shows unfiltered, and the counts ignore the filters', () => {
     const page = selectQueue(rows, {});
     for (const v of page.views) expect(selectQueue(rows, { view: v.id as QueueViewId }).total, v.id).toBe(v.count);
     expect(page.views.find((v) => v.id === 'mine')?.count).toBe(2);
@@ -105,7 +105,7 @@ describe('filters and search', () => {
     record({ prKey: 'c', number: 77, title: 'Docs: fix a typo', risk: 'low', workItem: 'AB#18233', searchText: 'rollback runbook mentioned in a review comment' }),
   ];
 
-  it('[AC-F02-4.1] finds text in the title, repo, number, author, directing human or work item: every word, any case', () => {
+  it('@AC-F02-4.1 finds text in the title, repo, number, author, directing human or work item: every word, any case', () => {
     const ids = (q: string) => selectQueue(rows, { q }).items.map((i) => i.number).sort((x, y) => x - y);
     expect(ids('PRO-RATE mid-cycle')).toEqual([4821]);
     expect(ids('billing-api')).toEqual([4821]);
@@ -117,7 +117,7 @@ describe('filters and search', () => {
     expect(ids('nothing like this')).toEqual([]);
   });
 
-  it('[AC-F02-4.1] searches every open PR, not only the current view, and matches cached comment text', () => {
+  it('@AC-F02-4.1 searches every open PR, not only the current view, and matches cached comment text', () => {
     expect(selectQueue(rows, { view: 'stale', q: 'linter' }).items.map((i) => i.number)).toEqual([2290]);
     expect(selectQueue(rows, { view: 'gh', q: 'runbook' }).items.map((i) => i.number)).toEqual([77]);
   });
