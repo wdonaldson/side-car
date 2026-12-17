@@ -15,3 +15,5 @@ export { CRITERIA_KEY, CriterionItemSchema, overrideProblems, registerCriteriaSe
 export type { ResolveDeps, ResolvedCriterion } from './app/settings.js';
 export { CRITERIA_SCHEMA, CRITERIA_TABLES } from './domain/history-schema.js';
 export { createMemoryCriteriaHistoryStore } from './adapters/memory-history-store.js';
+export { DEFAULT_REPOSITORIES, activityAndEvent, createCriteriaService } from './app/service.js';
+export type { ChangeRecorder, CriteriaChange, CriteriaService, CriteriaServiceDeps, Refusal, Saved } from './app/service.js';
