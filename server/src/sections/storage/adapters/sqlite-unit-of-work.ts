@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { asPromise } from './as-promise.js';
 import { createSqliteActivityTx } from './sqlite-activity-store.js';
 import { createSqliteCredentialTx } from './sqlite-credential-store.js';
+import { createSqliteCriteriaHistoryTx } from './sqlite-criteria-history-store.js';
 import { createSqliteDirectoryTx } from './sqlite-directory-store.js';
 import { createSqliteEventLogTx } from './sqlite-event-log.js';
 import { createSqliteJobStore } from './sqlite-job-store.js';
@@ -79,7 +80,7 @@ export function createUnitOfWork(db: Database.Database): UnitOfWorkRegistry {
 export const REPOSITORIES = {
   jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity',
   sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement', directory: 'directory',
-  credentials: 'credentials',
+  credentials: 'credentials', criteriaHistory: 'criteria-history',
 } as const;
 
 export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
@@ -90,7 +91,7 @@ export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
 /**
  * Registers the repositories that exist as SQLite tables today: the job queue and the event log (storage), the cost ledger
  * (agent-runner), settings overrides (settings), the Activity log (activity) and the sync tables: sources and identities,
- * cursors and budgets, cached pull requests and involvement (sync), and the directory's accounts, people and teams (directory). The closed-PR history registers the same way when its
+ * cursors and budgets, cached pull requests and involvement (sync), the directory's accounts, people and teams (directory) and the criteria history (criteria). The closed-PR history registers the same way when its
  * table exists (it has only an in-memory store today).
  */
 export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: StorageRepositoryDeps): void {
@@ -106,4 +107,5 @@ export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: 
   registry.register('sync', REPOSITORIES.involvement, (db) => createSqliteInvolvementTx({ db }));
   registry.register('directory', REPOSITORIES.directory, (db) => createSqliteDirectoryTx(db));
   registry.register('credentials', REPOSITORIES.credentials, (db) => createSqliteCredentialTx(db));
+  registry.register('criteria', REPOSITORIES.criteriaHistory, (db) => createSqliteCriteriaHistoryTx(db));
 }

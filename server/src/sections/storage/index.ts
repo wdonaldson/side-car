@@ -11,6 +11,7 @@ export { createSqliteActivityStore, createSqliteActivityTx } from './adapters/sq
 export { createSqliteClosedPrStore, createSqliteClosedPrTx } from './adapters/sqlite-closed-pr-store.js';
 export { createSqliteCredentialStore, createSqliteCredentialTx } from './adapters/sqlite-credential-store.js';
 export { SecretInRowError, assertNoSecret } from './adapters/no-secret.js';
+export { createSqliteCriteriaHistoryStore, createSqliteCriteriaHistoryTx } from './adapters/sqlite-criteria-history-store.js';
 export { createSqliteDirectoryStore, createSqliteDirectoryTx } from './adapters/sqlite-directory-store.js';
 export { createSqliteSearchIndex, createSqliteSearchIndexTx, toMatchQuery } from './adapters/sqlite-search-index.js';
 export { createSqliteInteractionStore, createSqliteInteractionTx } from './adapters/sqlite-interaction-store.js';
@@ -31,4 +32,4 @@ export { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, def
 export type { ChildProcessRecord, DispatchOptions, JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
 export type { JobPatch, JobRow, JobStore, JobTx } from './domain/job-store.js';
 export { createUlids } from './domain/ulid.js';
-export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, DIRECTORY_V10, DIRECTORY_V11, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';
+export { ACTIVITY_V3, ACTIVITY_V7, ACTIVITY_V8, CREDENTIALS_V12, CRITERIA_V13, DIRECTORY_V10, DIRECTORY_V11, RANKING_V9, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';

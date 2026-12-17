@@ -38,6 +38,8 @@ For anything a user can see, run the app on fixture data and capture screenshots
 
 ## Hand off
 
+Before you open a PR or mark one ready, run `git fetch origin && git merge origin/main`, resolve any conflicts, run `npm run ci`, then push and open it; for a stacked PR, merge `main` into the bottom of the stack and carry it up (owner rule; it does not mean pushing only to catch up).
+
 Fill in every PR template section, tick the acceptance criteria you met, mark the PR ready, and move the card to *In review*. Keep watching until it merges. Report the state you checked, not the state you expect. Don't push only to catch up with `main`; when you must push and there's a conflict, rebase and use `--force-with-lease` on your own branch.
 
 ## When you're stuck

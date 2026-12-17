@@ -13,3 +13,5 @@ export { loadBuiltinPack } from './app/builtin.js';
 export type { BuiltinPack } from './app/builtin.js';
 export { CRITERIA_KEY, CriterionItemSchema, overrideProblems, registerCriteriaSettings, resolveCriteria } from './app/settings.js';
 export type { ResolveDeps, ResolvedCriterion } from './app/settings.js';
+export { CRITERIA_SCHEMA, CRITERIA_TABLES } from './domain/history-schema.js';
+export { createMemoryCriteriaHistoryStore } from './adapters/memory-history-store.js';
