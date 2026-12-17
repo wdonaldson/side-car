@@ -1,6 +1,6 @@
 import type { CredentialView, SourceView, TestSourceResponse } from '@prdash/shared';
 import { Button, Tag } from '../../ui/index.js';
-import { HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
+import { fileNameOf, HOLDER_NAME, KIND_NAME, PURPOSE_NAME, RESULT_TEXT, ago, expiryText, inLocalTime } from './labels.js';
 
 export interface CredentialRowProps {
   credential: CredentialView;
@@ -58,7 +58,8 @@ export function CredentialRow({ credential: c, source, now, testing, tested, onT
       </dl>
       {s?.permsWarning === undefined ? null : (
         <p className="cred-warning" role="note">
-          {s.permsWarning === 'world-readable' ? 'Anyone on this computer can read this file.' : 'Others in your group can read this file.'} Make it readable by you only (mode 600).
+          {s.permsWarning === 'world-readable' ? 'Anyone on this computer can read this file' : 'Others in your group can read this file'}
+          {s.permsMode === undefined ? '' : ` (mode ${s.permsMode})`}. Make it readable by you only: <code>chmod 600 {fileNameOf(c.locator)}</code>.
         </p>
       )}
       {s?.lastTestAt === undefined ? null : (

@@ -37,7 +37,7 @@ What the last Test and the last use said, with no secret in it.
 | `identity_login`, `identity_id` | who the platform says the credential is |
 | `scopes` | JSON array of scope names the platform reported (names only) |
 | `expires_at` | what the platform reported, UTC ms, or null |
-| `perms_warning`, `perms_mode` | null, or `group-readable` or `world-readable`, and the mode as an octal string (`640`) |
+| `perms_warning`, `perms_mode` | null, or `group-readable` or `world-readable`, and the mode as an octal string as chmod writes it (`0640`) |
 | `last_test_at`, `last_result` | `ok`, `unavailable` (reference unreadable), `rejected` (the platform said no), `sso-required`, `no-access`, `unreachable`, `git-failed` |
 | `last_result_detail` | one short phrase the user can act on; never text from a platform body |
 | `git_result`, `git_repo` | `ok`, `failed` or `not-run`, and the repository the probe used |
