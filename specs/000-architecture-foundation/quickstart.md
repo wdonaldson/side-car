@@ -150,4 +150,4 @@ Run in a clean worktree, command by command, with the launcher on a scratch data
 | 7. Upgrades | Works: `npm run e2e -- --project "storage-*" --grep @AC-F00-6.1` passes at all three viewports. |
 | 8. Proving an AC in a PR | Steps 1, 2 and 4 work. `npm run evidence` and `npm run shots:spec` (ADR-0018) do not exist. |
 
-Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec`; the launcher as a command on the PATH and `logs --ns`; `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).
+Gaps handed to `/speckit-converge`, not fixed here: the traceability report with per-test status (built since, T075); `npm run evidence` and `shots:spec` (built since, T076); the launcher as a command on the PATH and `logs --ns`; `PRDASH_FIXTURE_PLATFORMS` (with AC-F00-2.2); the budget checks marked "coming" in `docs/architecture/budgets.json` (`bench:criteria`, `perf:diff-open`, `bench:api`).
