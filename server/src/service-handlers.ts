@@ -1,16 +1,17 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
-import type { Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
+import type { ConnectorReads, Principal, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { composeCredentials, type CredentialsWiring } from './credentials-wiring.js';
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
-import { createCriteria } from './sections/criteria/index.js';
+import { createCriteria, type Engine } from './sections/criteria/index.js';
+import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
 import { createCacheQueuePort, createQueue, readRankingSettings, sizeBudgetFor } from './sections/ranking/index.js';
-import { adoPlatform, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
@@ -29,7 +30,10 @@ export interface ServiceWiring extends Omit<CredentialsWiring, 'now'> {
 
 export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history'>;
 
-export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => ServiceParts {
+/** What the service mounts, and the criteria engine it composed: nothing in the app reads the engine yet (the queue's views do in T015), so a test reaches it here. */
+export type ServiceComposed = ServiceParts & { engine: Engine };
+
+export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => ServiceComposed {
   const { now } = wiring;
   return ({ db, ulid, principal, dataDir, logs }) => {
     const sources = createSqliteSourceStore({ db });
@@ -42,14 +46,38 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     const registry = createUnitOfWork(db);
     registerStorageRepositories(registry, { now, ulid, localDay });
-    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal });
     const credentials = composeCredentials(wiring, { db, ulid, principal, dataDir, logs });
+    const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
+    const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
+    // The criteria engine with the fact providers of the sections built so far (F17 T040): the file facts and the content check, over the
+    // cache through the exclusion filter, reading a manifest or CI blob through the source's own connector and the credentials section's
+    // token source, inside the rate reserve the user kept. Reads are kept per source: the token is read at the moment of use, never held.
+    const sourceCredentials = createSourceCredentials(credentials);
+    const connectors = wiring.connectors ?? { list: () => [] };
+    const reads = new Map<string, ConnectorReads>();
+    let reservePercent: number = SYNC_DEFAULTS.rateReservePercent;
+    const blobReader = async (sourceId: string): Promise<ConnectorReads | undefined> => {
+      reservePercent = (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value;
+      const had = reads.get(sourceId);
+      if (had !== undefined) return had;
+      const source = (await sources.list(principal.id)).find((s) => s.id === sourceId);
+      const connector = source === undefined ? undefined : connectors.list().find((c) => c.platform === source.platform);
+      if (source === undefined || connector === undefined) return undefined;
+      const ref = { sourceId, baseUrl: source.baseUrl, edition: source.edition };
+      const tokens = await sourceCredentials.tokenSource(ref);
+      if (tokens === undefined) return undefined;
+      const made = connector.create(ref, tokens).reads;
+      reads.set(sourceId, made);
+      return made;
+    };
+    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) });
+    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
       unitOfWork: registry.forSection('sync'),
-      connectors: wiring.connectors ?? { list: () => [] },
+      connectors,
       platforms: [githubPlatform, adoPlatform],
-      credentials: createSourceCredentials(credentials),
+      credentials: sourceCredentials,
       credentialTesting: credentials,
       ownerId: principal.id,
       now,
@@ -57,8 +85,6 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
-    const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
-    const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
     const queue = createQueue({
       port: createCacheQueuePort({
         prs,
@@ -80,6 +106,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       clock,
     });
     return {
+      engine: criteria.engine,
       queue: { queue, principal, logs },
       history: { history, principal },
       credentials: { service: credentials },
