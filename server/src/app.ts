@@ -8,6 +8,7 @@ import { credentialHandlers, type CredentialHandlerDeps } from './sections/crede
 import { criteriaHandlers, type CriteriaHandlerDeps } from './sections/criteria/index.js';
 import { directoryHandlers, type DirectoryHandlerDeps } from './sections/directory/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
+import { focusHandlers, type FocusHandlerDeps } from './sections/focus/index.js';
 import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
 import { sourceHandlers, syncHandlers, type SourceHandlerDeps, type SyncHandlerDeps } from './sections/sync/index.js';
 import { installLaunchGuard, registerLive, type LaunchVerifier, type LiveDeps } from './sections/service/index.js';
@@ -26,6 +27,8 @@ export interface AppOptions {
   readonly history?: HistoryHandlerDeps;
   /** The Full queue read route. Without it the service has no queue route. Composed by the caller. */
   readonly queue?: QueueHandlerDeps;
+  /** The Focus read routes (F03). Without it the service has none. Composed by the caller, which holds the queue, the criteria and the database. */
+  readonly focus?: FocusHandlerDeps;
   /** The sources routes (Settings → Sources). Without it the service has none. Composed by the caller, which holds the credentials. */
   readonly sources?: SourceHandlerDeps;
   /** The credentials routes (Settings → Credentials): references only, never a secret. Without it the service has none. Composed by the caller, which holds the database. */
@@ -70,6 +73,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.actions === undefined ? [] : actionHandlers(opts.actions)),
     ...(opts.history === undefined ? [] : historyHandlers(opts.history)),
     ...(opts.queue === undefined ? [] : queueHandlers(opts.queue)),
+    ...(opts.focus === undefined ? [] : focusHandlers(opts.focus)),
     ...(opts.sources === undefined ? [] : sourceHandlers(opts.sources)),
     ...(opts.credentials === undefined ? [] : credentialHandlers(opts.credentials)),
     ...(opts.sync === undefined ? [] : syncHandlers(opts.sync)),
