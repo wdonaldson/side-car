@@ -15,3 +15,5 @@ export type { AdoEdition, AdoEditionId } from './domain/ado-editions.js';
 export { createAdoConnector } from './adapters/ado/connector.js';
 export type { AdoConnectorOptions } from './adapters/ado/connector.js';
 export { matchPathPolicies } from './domain/path-policy.js';
+export { createNetworkFetch, describeNetwork, isDirect, networkFromEnv } from './adapters/http.js';
+export type { NetworkConfig, NetworkFetch } from './adapters/http.js';
