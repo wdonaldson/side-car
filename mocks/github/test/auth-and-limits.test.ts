@@ -98,9 +98,9 @@ describe('GitHub Enterprise Server paths', () => {
 describe('unknown endpoints fail loudly', () => {
   it('answers 501 naming the method and path', async () => {
     const { get } = await start();
-    const res = await get('/repos/contoso/web-app/branches/main/protection');
+    const res = await get('/repos/contoso/web-app/stargazers');
     expect(res.status).toBe(501);
-    expect(res.json<{ message: string }>().message).toBe('Mock GitHub does not implement GET /repos/contoso/web-app/branches/main/protection');
+    expect(res.json<{ message: string }>().message).toBe('Mock GitHub does not implement GET /repos/contoso/web-app/stargazers');
   });
 
   it('refuses a write the mock has no endpoint for, and logs the attempt', async () => {

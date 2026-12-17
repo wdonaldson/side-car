@@ -15,6 +15,8 @@ import type { Logger, LoggerFactory } from '@prdash/core';
 import { githubEdition } from '../../domain/editions.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import { createGithubClient, type GithubClient } from './client.js';
+import { readPullRequest } from './pull-request.js';
+import { changeSource, involvement, type SearchDeps } from './search.js';
 import { EmailList, MemberList, OrgList, RepoList, TeamList, UserResponse, parseResponse } from './schema.js';
 
 export interface GithubConnectorOptions {
@@ -57,9 +59,9 @@ function requireContext(ctx: Ctx | undefined, op: string): void {
 }
 
 /**
- * The GitHub connector (ADR-0013). So far: discovery, identity, teams and file content (F01 T008). PR detail, change
- * hints and involvement come with T010, ownership rules with T012, and posting with F05; until then they say `unsupported`
- * and send nothing, and the contract kit is told they are unfinished.
+ * The GitHub connector (ADR-0013). So far: discovery, identity, teams and file content (F01 T008), and PR reads: detail,
+ * change hints and involvement (T010). Ownership rules come with a later task and posting with F05; until then they say
+ * `unsupported` and send nothing, and the contract kit is told they are unfinished.
  */
 export function createGithubConnector(options: GithubConnectorOptions = {}): SourceConnector {
   const now = options.now ?? Date.now;
@@ -74,14 +76,16 @@ export function createGithubConnector(options: GithubConnectorOptions = {}): Sou
     create(src: SourceRef, tokens: TokenSource) {
       const edition = githubEdition(src.edition);
       const rest = options.endpoints?.(src.baseUrl).rest ?? edition.rest(src.baseUrl);
+      const graphql = options.endpoints?.(src.baseUrl).graphql ?? edition.graphql(src.baseUrl);
       const host = edition.host(src.baseUrl);
-      const client = createGithubClient({ rest, tokens, fetch: options.fetch ?? fetch, log, now });
+      const client = createGithubClient({ rest, graphql, tokens, fetch: options.fetch ?? fetch, log, now });
       return { reads: reads(client, host, log), writes: writes() };
     },
   };
 }
 
 function reads(client: GithubClient, host: string, log: Logger): ConnectorReads {
+  const searches = (): SearchDeps => ({ client, host, log });
   const orgKey = (login: string): string => `gh:${host}/${login}`;
 
   async function* orgs(signal?: AbortSignal): AsyncIterable<{ login: string; node_id: string }> {
@@ -147,22 +151,11 @@ function reads(client: GithubClient, host: string, log: Logger): ConnectorReads 
       yield* ownNamespaces(orgLogins);
     },
 
-    changeSource(src): ChangeSource {
-      return {
-        sourceId: src.sourceId,
-        // eslint-disable-next-line require-yield
-        async *poll() {
-          throw notBuilt('what changed', 'T010');
-        },
-      };
-    },
+    changeSource: (src, scopes, since): ChangeSource => changeSource(searches(), src.sourceId, scopes, since),
 
-    // eslint-disable-next-line require-yield
-    async *involvement(): AsyncIterable<InvolvementHit> {
-      throw notBuilt('the pull requests you are involved in', 'T010');
-    },
+    involvement: (_src, scopes, signal): AsyncIterable<InvolvementHit> => involvement(searches(), scopes, signal),
 
-    getPrDetail: () => Promise.reject(notBuilt('pull request detail', 'T010')),
+    getPrDetail: (prKey) => readPullRequest(client, host, prKey, log),
 
     async getFileContent(repo, sha, path) {
       if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new Error(`getFileContent: repo must be owner/name`);

@@ -1,0 +1,343 @@
+import type { AccountRef, ChangedPath, Check, CheckState, Iteration, PolicyRequirement, PrKey, PullRequestDetail, Reviewer, Thread, Vote, VoteValue, WorkItemLink } from '@prdash/contracts';
+import type { Static, TArray, TSchema } from '@sinclair/typebox';
+import { ConnectorFailure } from '../../domain/errors.js';
+import type { GithubClient } from './client.js';
+import {
+  CheckRunsPage, FileList, GqlPrDetail, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
+} from './schema.js';
+
+/**
+ * A pull request's whole state from GitHub (F01 T010): REST for the PR, its reviews, files, comments, check runs, commit
+ * statuses and merge requirements; one GraphQL query for review threads (REST has no resolved state), the issues it closes and
+ * the force pushes of its head branch. Everything is validated against a schema before it is mapped, and mapped to the
+ * neutral model: no GitHub shape leaves this file.
+ */
+
+const PER_PAGE = 100;
+
+export const PR_DETAIL_QUERY = `query PrDetail($owner: String!, $name: String!, $number: Int!, $after: String) {
+  rateLimit { cost limit remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 50, after: $after) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id isResolved isOutdated path line originalLine diffSide
+          resolvedBy { __typename login ... on User { id } ... on Bot { id } }
+          comments(first: 100) {
+            totalCount
+            nodes {
+              id body createdAt lastEditedAt
+              author { __typename login ... on User { id } ... on Bot { id } }
+              replyTo { id }
+              originalCommit { oid }
+            }
+          }
+        }
+      }
+      closingIssuesReferences(first: 20) {
+        nodes { number title state url repository { nameWithOwner } labels(first: 20) { nodes { name } } }
+      }
+      timelineItems(first: 100, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
+        nodes { __typename ... on HeadRefForcePushedEvent { createdAt afterCommit { oid } } }
+      }
+    }
+  }
+}`;
+
+const GHOST: AccountRef = { platformUserId: 'ghost', login: 'ghost', kind: 'person' };
+const MAX_THREAD_PAGES = 40;
+
+const at = (iso: string | null | undefined): number | undefined => {
+  if (iso === null || iso === undefined) return undefined;
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : undefined;
+};
+const must = (iso: string, what: string): number => {
+  const t = at(iso);
+  if (t === undefined) throw new ConnectorFailure('unsupported', `GitHub sent ${what} a time this app does not understand.`);
+  return t;
+};
+
+const account = (a: { login: string; node_id: string; type: string } | null): AccountRef =>
+  a === null ? GHOST : { platformUserId: a.node_id, login: a.login, kind: a.type === 'Bot' ? 'bot' : 'person' };
+const gqlAccount = (a: { __typename: string; login: string; id?: string | undefined } | null): AccountRef =>
+  a === null ? GHOST : { platformUserId: a.id ?? a.login, login: a.login, kind: a.__typename === 'Bot' ? 'bot' : 'person' };
+
+/** `gh:<host>/<owner>/<repo>#<n>`, or undefined for a key that is not this host's. */
+export function parsePrKey(host: string, key: string): { owner: string; repo: string; number: number } | undefined {
+  const m = /^gh:([^/]+)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)#(\d+)$/.exec(key);
+  if (m?.[1] !== host || m[2] === undefined || m[3] === undefined || m[4] === undefined) return undefined;
+  return { owner: m[2], repo: m[3], number: Number(m[4]) };
+}
+
+async function all<T extends TSchema>(client: GithubClient, path: string, schema: TArray<T>, what: string): Promise<Static<T>[]> {
+  const out: Static<T>[] = [];
+  for await (const page of client.pages(`${path}${path.includes('?') ? '&' : '?'}per_page=${PER_PAGE}`, { what })) out.push(...parseResponse(schema, what, page));
+  return out;
+}
+
+/** What GitHub refuses a token without the right to see it is not a failure of the PR read: it is "no requirements known". */
+async function optional<T>(read: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof ConnectorFailure && (e.code === 'no-access' || e.code === 'not-found')) return fallback;
+    throw e;
+  }
+}
+
+const checkState = (status: string, conclusion: string | null): CheckState => {
+  if (status !== 'completed') return 'pending';
+  switch (conclusion) {
+    case 'success': return 'success';
+    case 'neutral': case 'stale': return 'neutral';
+    case 'skipped': return 'skipped';
+    default: return 'failure'; // failure, timed_out, cancelled, action_required, startup_failure: none of them let a PR merge
+  }
+};
+
+const statusState = (state: string): CheckState => (state === 'success' ? 'success' : state === 'pending' ? 'pending' : 'failure');
+
+const VOTES: Record<string, VoteValue> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes-requested', COMMENTED: 'commented', DISMISSED: 'none' };
+
+interface Requirements { checks: Set<string>; approvals: number; threadResolution: boolean }
+
+/** Branch protection (a repo admin sees it) and rulesets (anyone who can read the repo): either, both, or neither. */
+async function readRequirements(client: GithubClient, owner: string, repo: string, base: string): Promise<Requirements> {
+  const what = `the merge requirements of ${owner}/${repo}`;
+  const branch = base.split('/').map(encodeURIComponent).join('/');
+  const req: Requirements = { checks: new Set(), approvals: 0, threadResolution: false };
+  const protection = await optional(async () => parseResponse(ProtectionResponse, what, await (await client.get(`/repos/${owner}/${repo}/branches/${branch}/protection`, { what })).json()), undefined);
+  if (protection !== undefined) {
+    for (const c of protection.required_status_checks?.contexts ?? []) req.checks.add(c);
+    for (const c of protection.required_status_checks?.checks ?? []) req.checks.add(c.context);
+    req.approvals = Math.max(req.approvals, protection.required_pull_request_reviews?.required_approving_review_count ?? 0);
+    req.threadResolution ||= protection.required_conversation_resolution?.enabled === true;
+  }
+  const rules = await optional(async () => parseResponse(RuleList, what, await (await client.get(`/repos/${owner}/${repo}/rules/branches/${branch}`, { what })).json()), []);
+  for (const rule of rules) {
+    const p = rule.parameters ?? {};
+    if (rule.type === 'required_status_checks' && Array.isArray(p['required_status_checks'])) {
+      for (const c of p['required_status_checks']) if (typeof c === 'object' && c !== null && typeof (c as { context?: unknown }).context === 'string') req.checks.add((c as { context: string }).context);
+    }
+    if (rule.type === 'pull_request') {
+      if (typeof p['required_approving_review_count'] === 'number') req.approvals = Math.max(req.approvals, p['required_approving_review_count']);
+      req.threadResolution ||= p['required_review_thread_resolution'] === true;
+    }
+  }
+  return req;
+}
+
+export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<PullRequestDetail> {
+  const ref = parsePrKey(host, prKey);
+  if (ref === undefined) throw new ConnectorFailure('not-found', `${prKey} is not a pull request of this GitHub source.`);
+  const { owner, repo, number } = ref;
+  const base = `/repos/${owner}/${repo}`;
+  const what = `pull request ${owner}/${repo}#${number}`;
+
+  const pull = parseResponse(PullResponse, what, await (await client.get(`${base}/pulls/${number}`, { what })).json());
+  const head = pull.head.sha;
+  const [reviews, files, issueComments, runs, statuses, requirements, graph] = await Promise.all([
+    all(client, `${base}/pulls/${number}/reviews`, ReviewList, `the reviews of ${what}`),
+    all(client, `${base}/pulls/${number}/files`, FileList, `the files of ${what}`),
+    all(client, `${base}/issues/${number}/comments`, IssueCommentList, `the comments of ${what}`),
+    checkRuns(client, base, head, what),
+    optional(() => commitStatuses(client, base, head, what), []),
+    readRequirements(client, owner, repo, pull.base.ref),
+    readGraph(client, owner, repo, number, what, log),
+  ]);
+
+  const votes = mapVotes(reviews, head);
+  const checks = mapChecks(runs, statuses, requirements.checks, head);
+  const threads: Thread[] = [...graph.threads, ...issueComments.map((c): Thread => {
+    const edited = at(c.updated_at);
+    const created = must(c.created_at, what);
+    return {
+      platformId: c.node_id, kind: 'issue', resolved: false, outdated: false,
+      comments: [{ platformId: c.node_id, author: account(c.user), body: c.body, createdAt: created, ...(edited !== undefined && edited > created ? { editedAt: edited } : {}) }],
+    };
+  })];
+
+  const merged = pull.merged === true || (pull.merged_at ?? null) !== null;
+  const closedAt = at(pull.closed_at);
+  const mergedAt = at(pull.merged_at);
+  const reviewers: Reviewer[] = [
+    ...(pull.requested_reviewers ?? []).map((u): Reviewer => ({ reviewerRef: u.node_id, kind: 'account', login: u.login, required: false })),
+    ...(pull.requested_teams ?? []).map((t): Reviewer => ({ reviewerRef: t.node_id, kind: 'team', login: `${owner}/${t.slug}`, required: false })),
+  ];
+
+  return {
+    prKey,
+    platformId: pull.node_id,
+    repo: `${owner}/${repo}`,
+    number,
+    state: merged ? 'merged' : pull.state === 'closed' ? 'closed' : 'open',
+    draft: pull.draft === true,
+    title: pull.title,
+    body: pull.body ?? '',
+    author: account(pull.user),
+    baseRef: pull.base.ref,
+    headRef: pull.head.ref,
+    headSha: head,
+    createdAt: must(pull.created_at, what),
+    updatedAt: must(pull.updated_at, what),
+    ...(closedAt === undefined ? {} : { closedAt }),
+    ...(mergedAt === undefined ? {} : { mergedAt }),
+    mergeable: pull.mergeable === true ? 'mergeable' : pull.mergeable === false ? 'conflicting' : 'unknown',
+    labels: pull.labels.map((l) => l.name),
+    reviewers,
+    threads,
+    votes,
+    checks,
+    policies: mapPolicies(requirements, checks, votes, threads),
+    revisions: mapRevisions(head, must(pull.created_at, what), graph.forcePushes),
+    files: files.map((f): ChangedPath => ({
+      path: f.filename, ...(f.previous_filename === undefined ? {} : { oldPath: f.previous_filename }), status: fileStatus(f.status),
+      additions: f.additions, deletions: f.deletions, revisionId: head,
+    })),
+    workItems: graph.issues,
+  };
+}
+
+const fileStatus = (s: string): ChangedPath['status'] => (s === 'added' || s === 'removed' || s === 'renamed' || s === 'copied' ? s : 'modified');
+
+type Run = { name: string; status: string; conclusion: string | null; html_url?: string | null | undefined; details_url?: string | null | undefined; started_at?: string | null | undefined; completed_at?: string | null | undefined };
+
+async function checkRuns(client: GithubClient, base: string, sha: string, what: string): Promise<Run[]> {
+  const out: Run[] = [];
+  for await (const page of client.pages(`${base}/commits/${encodeURIComponent(sha)}/check-runs?per_page=${PER_PAGE}`, { what: `the check runs of ${what}` })) {
+    out.push(...parseResponse(CheckRunsPage, `the check runs of ${what}`, page).check_runs);
+  }
+  return out;
+}
+
+async function commitStatuses(client: GithubClient, base: string, sha: string, what: string): Promise<{ context: string; state: string; target_url?: string | null | undefined; created_at: string }[]> {
+  const out: { context: string; state: string; target_url?: string | null | undefined; created_at: string }[] = [];
+  for await (const page of client.pages(`${base}/commits/${encodeURIComponent(sha)}/status?per_page=${PER_PAGE}`, { what: `the commit statuses of ${what}` })) {
+    out.push(...parseResponse(StatusPage, `the commit statuses of ${what}`, page).statuses);
+  }
+  return out;
+}
+
+function mapChecks(runs: readonly Run[], statuses: readonly { context: string; state: string; target_url?: string | null | undefined; created_at: string }[], required: ReadonlySet<string>, head: string): Check[] {
+  const byName = new Map<string, Check & { at: number }>();
+  const put = (c: Check & { at: number }): void => {
+    const held = byName.get(c.name);
+    if (held === undefined || c.at >= held.at) byName.set(c.name, c);
+  };
+  for (const r of runs) {
+    const started = at(r.started_at);
+    const completed = at(r.completed_at);
+    const url = r.html_url ?? r.details_url ?? undefined;
+    put({
+      name: r.name, state: checkState(r.status, r.conclusion), required: required.has(r.name), revisionId: head,
+      ...(url === undefined || url === null ? {} : { url }), ...(started === undefined ? {} : { startedAt: started }), ...(completed === undefined ? {} : { completedAt: completed }),
+      at: completed ?? started ?? 0,
+    });
+  }
+  // A commit status is a check too; a run of the same name wins (the newer API).
+  for (const s of statuses) {
+    if (runs.some((r) => r.name === s.context)) continue;
+    const created = at(s.created_at);
+    put({
+      name: s.context, state: statusState(s.state), required: required.has(s.context), revisionId: head,
+      ...(s.target_url === undefined || s.target_url === null ? {} : { url: s.target_url }), ...(created === undefined ? {} : { startedAt: created, completedAt: created }),
+      at: created ?? 0,
+    });
+  }
+  return [...byName.values()].map((c): Check => ({ name: c.name, state: c.state, required: c.required, revisionId: c.revisionId, ...(c.url === undefined ? {} : { url: c.url }), ...(c.startedAt === undefined ? {} : { startedAt: c.startedAt }), ...(c.completedAt === undefined ? {} : { completedAt: c.completedAt }) }));
+}
+
+/** The vote each reviewer stands on: a later approval or change request replaces an earlier one; a plain comment never takes an approval away. */
+function mapVotes(reviews: readonly { user: { login: string; node_id: string; type: string } | null; state: string; submitted_at?: string | null | undefined; commit_id?: string | null | undefined }[], head: string): Vote[] {
+  const latest = new Map<string, { vote: Vote; decisive: boolean }>();
+  const sorted = reviews.filter((r) => r.user !== null && r.state in VOTES).sort((a, b) => (at(a.submitted_at) ?? 0) - (at(b.submitted_at) ?? 0));
+  for (const r of sorted) {
+    const user = r.user as { login: string; node_id: string };
+    const value = VOTES[r.state] as VoteValue;
+    const decisive = value !== 'commented';
+    const held = latest.get(user.node_id);
+    if (held?.decisive === true && !decisive) continue;
+    const revisionId = r.commit_id ?? undefined;
+    latest.set(user.node_id, {
+      decisive,
+      vote: { reviewerRef: user.node_id, value, platformValue: r.state, votedAt: at(r.submitted_at) ?? 0, ...(revisionId === undefined ? {} : { revisionId }), stale: revisionId !== undefined && revisionId !== head },
+    });
+  }
+  return [...latest.values()].map((x) => x.vote);
+}
+
+function mapPolicies(req: Requirements, checks: readonly Check[], votes: readonly Vote[], threads: readonly Thread[]): PolicyRequirement[] {
+  const out: PolicyRequirement[] = [];
+  if (req.checks.size > 0) {
+    const named = [...req.checks].map((n) => checks.find((c) => c.name === n));
+    const state = named.some((c) => c?.state === 'failure') ? 'failing' : named.every((c) => c !== undefined && (c.state === 'success' || c.state === 'neutral' || c.state === 'skipped')) ? 'satisfied' : 'pending';
+    out.push({ name: 'Required status checks', kind: 'build', state, blocking: true });
+  }
+  if (req.approvals > 0) {
+    const approved = votes.filter((v) => v.value === 'approved').length;
+    const state = approved >= req.approvals ? 'satisfied' : votes.some((v) => v.value === 'changes-requested') ? 'failing' : 'pending';
+    out.push({ name: `${req.approvals} approving review${req.approvals === 1 ? '' : 's'}`, kind: 'min-reviewers', state, blocking: true });
+  }
+  if (req.threadResolution) {
+    const open = threads.some((t) => t.kind === 'review' && !t.resolved);
+    out.push({ name: 'Conversations resolved', kind: 'comments-resolved', state: open ? 'pending' : 'satisfied', blocking: true });
+  }
+  return out;
+}
+
+/**
+ * Every head GitHub names for the branch: each force push, then the current head. GitHub lists no push times, so a head no
+ * force push names gets the later of the PR's creation and the last force push: a lower bound, never a made-up exact time.
+ */
+function mapRevisions(head: string, createdAt: number, pushes: readonly { sha: string; at: number }[]): Iteration[] {
+  const out: Iteration[] = pushes.map((p) => ({ revisionId: p.sha, kind: 'head-sha', sha: p.sha, pushedAt: p.at, forcePush: true }));
+  if (!out.some((r) => r.sha === head)) out.push({ revisionId: head, kind: 'head-sha', sha: head, pushedAt: Math.max(createdAt, ...pushes.map((p) => p.at)), forcePush: false });
+  return out;
+}
+
+interface Graph { threads: Thread[]; issues: WorkItemLink[]; forcePushes: { sha: string; at: number }[] }
+
+async function readGraph(client: GithubClient, owner: string, name: string, number: number, what: string, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<Graph> {
+  const out: Graph = { threads: [], issues: [], forcePushes: [] };
+  let after: string | null = null;
+  for (let page = 0; page < MAX_THREAD_PAGES; page++) {
+    const data = await client.graphql(PR_DETAIL_QUERY, { owner, name, number, after }, { what });
+    const pr = parseResponse(GqlPrDetail, `the threads of ${what}`, data).repository?.pullRequest;
+    if (pr === null || pr === undefined) throw new ConnectorFailure('not-found', `${what} was not found. It may have been deleted, renamed or moved.`);
+    for (const t of pr.reviewThreads.nodes) {
+      if (t.comments.totalCount > t.comments.nodes.length) log.warn('github.thread.truncated', { thread: t.id, shown: t.comments.nodes.length, total: t.comments.totalCount });
+      const side = t.diffSide === 'LEFT' ? 'base' : t.diffSide === 'RIGHT' ? 'head' : undefined;
+      const line = t.line ?? t.originalLine ?? undefined;
+      const revision = t.comments.nodes[0]?.originalCommit?.oid;
+      const resolvedBy = t.isResolved && t.resolvedBy !== undefined && t.resolvedBy !== null ? gqlAccount(t.resolvedBy) : undefined;
+      out.threads.push({
+        platformId: t.id, kind: 'review',
+        ...(t.path === null ? {} : { path: t.path }), ...(line === undefined ? {} : { line }), ...(side === undefined ? {} : { side }), ...(revision === undefined ? {} : { revisionId: revision }),
+        resolved: t.isResolved, ...(resolvedBy === undefined ? {} : { resolvedBy }), outdated: t.isOutdated,
+        comments: t.comments.nodes.map((c) => {
+          const edited = at(c.lastEditedAt);
+          return {
+            platformId: c.id, author: gqlAccount(c.author), body: c.body, createdAt: must(c.createdAt, what),
+            ...(edited === undefined ? {} : { editedAt: edited }), ...(c.replyTo?.id === undefined ? {} : { inReplyTo: c.replyTo.id }),
+          };
+        }),
+      });
+    }
+    if (page === 0) {
+      out.issues = pr.closingIssuesReferences.nodes.map((i): WorkItemLink => ({
+        ref: `${i.repository.nameWithOwner}#${i.number}`, title: i.title, state: i.state.toLowerCase(), type: 'issue', tags: (i.labels?.nodes ?? []).map((l) => l.name), ...(i.url === undefined ? {} : { url: i.url }),
+      }));
+      for (const n of pr.timelineItems.nodes) {
+        const when = at(n.createdAt);
+        if (n.__typename === 'HeadRefForcePushedEvent' && when !== undefined && n.afterCommit?.oid !== undefined) out.forcePushes.push({ sha: n.afterCommit.oid, at: when });
+      }
+    }
+    if (!pr.reviewThreads.pageInfo.hasNextPage) return out;
+    after = pr.reviewThreads.pageInfo.endCursor;
+  }
+  log.warn('github.threads.truncated', { pages: MAX_THREAD_PAGES });
+  return out;
+}

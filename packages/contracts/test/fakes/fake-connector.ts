@@ -99,10 +99,10 @@ export function createFakeConnector(overrides: Partial<ConnectorCapabilities> = 
             yield { level: 'org', platformId: 'org-1', naturalKey: 'fake:fake.example.test/acme', name: 'acme' };
             yield { level: 'repo', platformId: 'repo-1', naturalKey: 'fake:fake.example.test/acme/api', name: 'api', parent: 'org-1' };
           },
-          changeSource: (s, scopes) => ({
+          changeSource: (s, scopes, since) => ({
             sourceId: s.sourceId,
             async *poll(signal) {
-              if (signal.aborted || !scopes.includes(scope)) return;
+              if (signal.aborted || !scopes.includes(scope) || (since !== undefined && detail.updatedAt < since)) return;
               yield { sourceId: s.sourceId, eventKey: `upd:${prKey}:${detail.updatedAt}`, kind: 'pr.updated', prKey, backfill: false, payload: {} };
             },
           }),

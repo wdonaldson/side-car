@@ -175,7 +175,7 @@ export function reviewJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, r: WorldPr['r
     html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}#pullrequestreview-${r.id}`,
     pull_request_url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}`,
     submitted_at: r.submittedAt,
-    commit_id: pr.headSha,
+    commit_id: r.commitSha ?? pr.headSha,
     author_association: 'MEMBER',
   };
 }
@@ -235,5 +235,73 @@ export function checkRunJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, c: WorldPr[
     output: { title: null, summary: null, text: null, annotations_count: 0 },
     app: { id: 15368, slug: c.app, name: c.app, owner: { login: 'github', type: 'Organization' } },
     pull_requests: [{ number: pr.number, url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}` }],
+  };
+}
+
+/** One entry of the combined status of a commit (`GET /commits/:ref/status`). */
+export function statusJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, s: WorldPr['statuses'][number]): Json {
+  return {
+    id: s.id,
+    node_id: `SC_${s.id}`,
+    context: s.context,
+    state: s.state,
+    description: null,
+    target_url: s.targetUrl,
+    url: `${ctx.api}/repos/${repo.fullName}/statuses/${pr.headSha}`,
+    created_at: s.createdAt,
+    updated_at: s.createdAt,
+  };
+}
+
+/** A PR as the search API shows it: an issue with a `pull_request` link. */
+export function searchItemJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr): Json {
+  return {
+    id: pr.id,
+    node_id: `PR_${pr.id}`,
+    number: pr.number,
+    title: pr.title,
+    state: pr.state,
+    draft: pr.draft,
+    user: userJson(ctx, pr.author),
+    labels: pr.labels.map((name, i) => ({ id: pr.id * 10 + i, name, color: 'ededed', default: false })),
+    created_at: pr.createdAt,
+    updated_at: pr.updatedAt,
+    closed_at: pr.closedAt,
+    body: pr.body,
+    repository_url: `${ctx.api}/repos/${repo.fullName}`,
+    html_url: `${ctx.web}/${repo.fullName}/pull/${pr.number}`,
+    url: `${ctx.api}/repos/${repo.fullName}/issues/${pr.number}`,
+    pull_request: { url: `${ctx.api}/repos/${repo.fullName}/pulls/${pr.number}`, merged_at: pr.merged ? (pr.closedAt ?? pr.updatedAt) : null },
+    score: 1,
+  };
+}
+
+/** The effective rules on a branch from rulesets, as `GET /repos/:o/:r/rules/branches/:branch` lists them. */
+export function ruleJsons(repo: WorldRepo, branch: string): Json[] {
+  const out: Json[] = [];
+  repo.rulesets.forEach((r, i) => {
+    if (r.branch !== branch) return;
+    const common = { ruleset_source_type: 'Repository', ruleset_source: repo.fullName, ruleset_id: 700 + i };
+    if (r.requiredChecks.length > 0) {
+      out.push({ type: 'required_status_checks', ...common, parameters: { strict_required_status_checks_policy: false, required_status_checks: r.requiredChecks.map((context) => ({ context })) } });
+    }
+    if (r.requiredApprovals > 0 || r.threadResolution) {
+      out.push({
+        type: 'pull_request', ...common,
+        parameters: { required_approving_review_count: r.requiredApprovals, required_review_thread_resolution: r.threadResolution, dismiss_stale_reviews_on_push: false, require_code_owner_review: false, require_last_push_approval: false },
+      });
+    }
+  });
+  return out;
+}
+
+/** Classic branch protection, as `GET /repos/:o/:r/branches/:branch/protection` shows it. */
+export function protectionJson(ctx: Ctx, repo: WorldRepo): Json {
+  const p = repo.protection as NonNullable<WorldRepo['protection']>;
+  return {
+    url: `${ctx.api}/repos/${repo.fullName}/branches/${p.branch}/protection`,
+    ...(p.requiredChecks.length === 0 ? {} : { required_status_checks: { strict: false, contexts: [...p.requiredChecks], checks: p.requiredChecks.map((context) => ({ context, app_id: null })) } }),
+    ...(p.requiredApprovals === 0 ? {} : { required_pull_request_reviews: { required_approving_review_count: p.requiredApprovals, dismiss_stale_reviews: false, require_code_owner_reviews: false } }),
+    ...(p.threadResolution ? { required_conversation_resolution: { enabled: true } } : {}),
   };
 }

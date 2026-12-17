@@ -46,7 +46,7 @@ export function registerWrites(api: FastifyInstance, d: WriteDeps): void {
   };
 
   const addReview = (pr: WorldPr, user: string, state: string, body: string): WorldPr['reviews'][number] => {
-    const review = { id: d.world().nextId(), user, state, body, submittedAt: d.now() };
+    const review = { id: d.world().nextId(), user, state, body, submittedAt: d.now(), commitSha: pr.headSha };
     pr.reviews.push(review);
     // Reviewing answers a request for a review.
     pr.requestedReviewers = pr.requestedReviewers.filter((l) => l !== user);
