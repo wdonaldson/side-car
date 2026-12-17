@@ -115,7 +115,7 @@ describe('typed API @AC-F00-4.2', () => {
   });
 });
 
-describe('version route: what About shows (AC-F18-6.2)', () => {
+describe('version route: what About shows @AC-F18-6.2', () => {
   it('reports the data folder, the sources and the engines it was composed with, and nothing else', async () => {
     const about = await buildApp({
       token,

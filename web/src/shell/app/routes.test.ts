@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOCUS, formatPlace, parsePlace, placeLabel, samePlace, titleOf } from './routes.js';
 
-describe('places and addresses (AC-F18-4.1)', () => {
+describe('places and addresses @AC-F18-4.1', () => {
   it('opens Focus for an empty, unknown or broken address', () => {
     for (const hash of ['', '#', '#tab=nothing', '#review=2', '#%%%']) expect(parsePlace(hash)).toEqual(FOCUS);
   });
