@@ -26,6 +26,8 @@ PR Review Dash is a local-first app that makes reviewing pull requests from GitH
 - **The loop closes in GitHub.** Every task in `tasks.md` is a sub-issue (`/speckit-github-sync`). A task is done when the PR that says `Closes #N` merges. Bugs found at any stage are filed as `type:bug` issues under the epic. Remaining work from converge becomes sub-issues. Nothing outstanding lives only in a file.
 - **Scope changes start in GitHub.** A spec may not add, drop or reword an acceptance criterion the epic doesn't have. Raise it on the epic (`needs-decision`); the owner edits the epic; then re-pull.
 - The epic's Execution block and the board's Status show where every feature stands.
+- **The board is for the core build.** The GitHub project tracks epics and the tasks that deliver their acceptance criteria. Smaller items (flaky tests, chores, research, process changes) are repository issues and stay off the board.
+- **Paused work is closed out, not dropped.** Finish or merge the piece in hand, converge, file the gaps, and record in `tasks.md` ("Paused") and the epic's Execution block what works, what is built but unused, and what comes next.
 
 ### IV. Nothing posts without a click
 
@@ -48,7 +50,7 @@ A user-facing capability works on GitHub and Azure DevOps, or the spec says why 
 - Growth happens at named **extension points** behind versioned contracts: source connectors, review engines, **fact providers** and **criteria operators** (the vocabulary of the criteria engine), ranking signals, Focus reasons, notification channels, settings keys, and themes and brand packs. Views, urgency criteria and auto-review rules are **data**: criteria over facts, edited in Settings, versioned, and resolved through the scope cascade ([ADR-0014](../../docs/adr/0014-criteria-engine.md)); safety floors stay in code. A new platform, engine, fact or rule is a new implementation or a new criterion, not a change across the codebase.
 - UI styling comes only from semantic design tokens, so a theme or a client's brand pack changes the look without touching components. No theme may change what a status colour means.
 - Settings resolve through the scope cascade (Global → source → org/project → repo); nothing reads a raw setting.
-- Storage changes are numbered migrations with a backup first. Contracts and the schema are versioned.
+- Storage changes are numbered migrations with a backup first. The schema is versioned from the start. Internal code contracts keep reviewed baselines, and need version bumps from v0.1 on ([ADR-0013](../../docs/adr/0013-extension-registry-and-versioning.md)).
 
 ### VIII. Calm by default
 
@@ -77,9 +79,9 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 
 ### XII. Every screen, every device
 
-- The UI is fluid and responsive from a 360 px phone to a wide monitor, with full review on a phone. This is a foundation, not a polish pass: it is built into the layout system and tokens from the first screen.
+- The UI is fluid and responsive from a 360 px phone to a wide monitor. Full review on a phone is out of scope until there is a secure way to connect one: the server accepts connections from its own machine only (V). The responsive layout is a foundation, not a polish pass: it is built into the layout system and tokens from the first screen.
 - Layout comes from shared fluid primitives (grid and flex, `clamp()` type and spacing tokens, container queries); no fixed column widths and no horizontal page scroll.
-- Every acceptance criterion with a screen is proven at phone, tablet and desktop viewports, in three browser engines: Chromium, Firefox and WebKit (the closest to Safari; the phone viewport in WebKit uses an iPhone profile). Touch targets are at least 44 px on touch layouts.
+- Every acceptance criterion with a screen is proven at phone, tablet and desktop viewports, in Chromium. Firefox, WebKit and other operating systems are proven in the cross-browser pass (#442), due at about 90% of the feature build; until then a defect found there is filed with the `cross-browser` label. Touch targets are at least 44 px on touch layouts.
 
 ## Constraints
 
@@ -98,4 +100,4 @@ The team's attention is the scarce resource. Defaults are the quietest useful op
 - Amendments: a PR labelled `constitution` that changes this file, explains why, updates dependent templates and docs, and is approved by the owner. Versioning is semantic: MAJOR removes or redefines a principle, MINOR adds one or materially expands it, PATCH clarifies wording.
 - Every plan's Constitution Check lists the principles it touches. A justified exception goes in the plan's Complexity Tracking table and needs the owner's approval on the PR.
 
-**Version**: 1.6.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks; 1.5.0: criteria as data with fact providers and operators as extension points (VII), tagged proof per AC (X); 1.6.0: three browser engines (XII))
+**Version**: 1.7.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-17 (1.1.0: phase 1 is a standalone local tool; 1.2.0: proven by section, transparent by default, Node and PM2; 1.3.0: every screen, every device; 1.3.1: dense, not wordy; 1.4.0: no telemetry, built against mocks; 1.5.0: criteria as data with fact providers and operators as extension points (VII), tagged proof per AC (X); 1.6.0: three browser engines (XII); 1.7.0: the board is for the core build and paused work is closed out (III), contract versions from v0.1 (VII), Chromium until the cross-browser pass and no full review on a phone yet (XII))
