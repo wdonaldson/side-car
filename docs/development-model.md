@@ -126,9 +126,9 @@ F00 was the first feature taken through the whole loop (pull, plan, tasks, sync,
 | Round | When | Result |
 |---|---|---|
 | 1 | 2026-12-16, on `main` at 370c963 (#222) | Not Converged. 12 findings: 5 missing, 7 partial, none contradicting or unrequested. 10 were already carried by an open task; 2 became new tasks (T071 declare AC-F00-3.2 as a `check` proof, T072 lint `console.*`). T073 (the AC-F00-2.2 proof, #264) and T074 (the UnitOfWork, #271) were appended afterwards. |
-| 2 | after T015, T016, T034, T051, T069 and T070 are merged | Recorded here when it runs. The loop ends when it reports Converged and every sub-issue is closed. |
+| 2 | 2026-12-16, on `main` at fe0d26d, after every open F00 PR had merged (#336) | Not Converged. 6 findings: 2 missing, 4 partial. All 12 findings of round 1 are built and proven. 4 became new tasks (T075 the traceability report with per-test status, T076 `npm run evidence`, T077 `prdash` on the path, T078 `dev.ts`), all found by the first quickstart run; 2 are carried by open tasks (T034 edition capabilities, T073 the AC-F00-2.2 proof). 27 of 28 ACs have a proof. Round 3 runs when those are built. |
 
-At the last sync, 67 of 74 tasks were done. The ACs with a proof on `main` went from 22 of 28 (round 1) to 27 of 28; AC-F00-2.2 waits for the F02 Full queue and F03 Focus screens (T073, #264). The first run of the quickstart (T069) is recorded at the end of `specs/000-architecture-foundation/quickstart.md` and handed its gaps to round 2.
+At the second sync, 72 of 78 tasks were done. The ACs with a proof on `main` went from 22 of 28 (round 1) to 27 of 28; AC-F00-2.2 waits for the F02 Full queue and F03 Focus screens (T073, #264). The first run of the quickstart (T069) is recorded at the end of `specs/000-architecture-foundation/quickstart.md` and handed its gaps to round 2.
 
 **What worked.**
 

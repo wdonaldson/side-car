@@ -195,6 +195,30 @@ describe('rediscovering a source', () => {
     expect(next.source.lastDiscoveredAt).toBe(clock);
   });
 
+  it('refuses with a key-clash, and keeps the stored tree, when a rename lands on a key another node holds (two repositories swap names)', async () => {
+    const before = (await service.get('stub:tfs.contoso.test'))?.nodes;
+    script.nodes = () => [
+      { level: 'org', platformId: 'P1', naturalKey: 'stub:tfs.contoso.test/Payments', name: 'Payments' },
+      { level: 'repo', platformId: 'R1', naturalKey: 'stub:tfs.contoso.test/Payments/api', name: 'api', parent: 'P1' },
+      { level: 'repo', platformId: 'R2', naturalKey: 'stub:tfs.contoso.test/Payments/ledger', name: 'ledger', parent: 'P1' },
+    ];
+    const failure = await service.rediscover('stub:tfs.contoso.test').then(() => undefined, (e: unknown) => e);
+    expect(failure).toBeInstanceOf(SourceError);
+    expect(failure).toMatchObject({ code: 'key-clash' });
+    expect((failure as SourceError).message).toMatch(/"ledger".*"api"|"api".*"ledger"/); // names both, so the reason can be read
+    expect((await service.get('stub:tfs.contoso.test'))?.nodes).toEqual(before);
+    script.nodes = () => tree('tfs.contoso.test');
+    expect((await service.rediscover('stub:tfs.contoso.test')).nodes).toHaveLength(3); // and the next pass, with the names settled, goes through
+  });
+
+  it('is not a clash when a repository is deleted and another is created under its old name', async () => {
+    script.nodes = () => [
+      { level: 'org', platformId: 'P1', naturalKey: 'stub:tfs.contoso.test/Payments', name: 'Payments' },
+      { level: 'repo', platformId: 'R7', naturalKey: 'stub:tfs.contoso.test/Payments/api', name: 'api', parent: 'P1' },
+    ];
+    expect((await service.rediscover('stub:tfs.contoso.test')).nodes.map((n) => n.platformId)).toEqual(['P1', 'R7']);
+  });
+
   it('does not drop a node when two reads land in the same millisecond', async () => {
     script.nodes = () => tree('tfs.contoso.test').slice(0, 2);
     const first = await service.rediscover('stub:tfs.contoso.test');

@@ -2,12 +2,12 @@ import type { ConnectorErrorCode, IdentityDto, ScopeNodeDto, ScopeNodeRow, Sourc
 import type { Logger } from '@prdash/core';
 import { REPOSITORIES, type Sync } from '../../storage/index.js';
 import type { SourcePlatform } from '../domain/platforms.js';
-import { sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
+import { findKeyClash, sourceAccessOf, toNodeRows } from '../domain/scope-nodes.js';
 
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
 export type SourceErrorCode =
   | 'unknown-platform' | 'unknown-edition' | 'bad-url' | 'already-added' | 'not-found' | 'no-connector' | 'no-credential'
-  | 'credential-rejected' | 'no-access' | 'sso-required' | 'unreachable' | 'rate-limited' | 'unsupported' | 'nothing-found';
+  | 'credential-rejected' | 'no-access' | 'sso-required' | 'unreachable' | 'rate-limited' | 'unsupported' | 'nothing-found' | 'key-clash';
 
 export class SourceError extends Error {
   constructor(readonly code: SourceErrorCode, message: string, readonly retryAt?: number) {
@@ -159,6 +159,11 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
     // Strictly after every earlier sighting, so "not seen this time" is exact even if two reads land in one millisecond.
     const at = Math.max(now(), ...before.map((n) => n.seenAt + 1));
     const rows = toNodeRows(id, found.nodes, at, platform.topLevel);
+    const clash = findKeyClash(before, rows);
+    if (clash !== undefined) {
+      log.info('sources.rediscover.key-clash', { sourceId: id, key: clash.moving.naturalKey });
+      throw new SourceError('key-clash', `"${clash.was.name}" is now called "${clash.moving.name}" on the platform, a name this app still holds for a different item (${clash.moving.naturalKey}, last seen as "${clash.holder.name}"), so it cannot tell them apart yet. Nothing was changed. Try again once the names have settled, or remove and add this source again.`);
+    }
     const next: SourceRow = { ...row, lastDiscoveredAt: now(), access: sourceAccessOf(rows.filter((n) => n.parent === null)) };
     const gone = await unitOfWork.run((tx) => {
       const sources = tx.repo<Sync<SourceStore>>(REPOSITORIES.sources);
