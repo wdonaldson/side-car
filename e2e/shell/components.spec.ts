@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectNoAxeViolations } from '../support/a11y.js';
 import { expect, test } from '@playwright/test';
 import { modeOf, noSidewaysScroll, open, shot } from './helpers.js';
 
@@ -6,7 +6,6 @@ import { modeOf, noSidewaysScroll, open, shot } from './helpers.js';
 test.use({ reducedMotion: 'reduce' });
 
 const GALLERY = '&view=components';
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test.describe('buttons, tags, tooltips, icons, switches, menus and error states @AC-F00-8.6', () => {
   for (const theme of ['light', 'dark']) {
@@ -18,8 +17,7 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
 
     test(`no axe violations, ${theme}`, async ({ page }) => {
       await open(page, `${GALLERY}&theme=${theme}`);
-      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+      await expectNoAxeViolations(page, `components, ${theme}`);
     });
   }
 
@@ -143,8 +141,7 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
     const vp = page.viewportSize() as { width: number; height: number };
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
-    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    await expectNoAxeViolations(page, 'popover open');
     await shot(page, testInfo, 'popover-open');
   });
 

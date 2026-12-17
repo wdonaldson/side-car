@@ -19,6 +19,16 @@ jobs:
 `;
 
 describe('checkWorkflow', () => {
+  it('fails a workflow GitHub cannot load: a plain scalar holding ": " (the #293 Dependabot step), naming the line', () => {
+    const bad = good.replace('      - run: echo ${{ github.token }}', '      - run: echo "::notice::not a feature build: no task needed."');
+    const problems = checkWorkflow('a.yml', bad);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^a\.yml at line 12: not valid YAML, so GitHub will not load this workflow/);
+    expect(problems[0]).toMatch(/Fix: quote the value, or use a block scalar/);
+    // the same text as a block scalar is fine
+    expect(checkWorkflow('a.yml', good.replace('      - run: echo ${{ github.token }}', '      - run: |\n          echo "::notice::not a feature build: no task needed."'))).toEqual([]);
+  });
+
   it('accepts a pinned, read-only pull_request workflow', () => {
     expect(checkWorkflow('a.yml', good)).toEqual([]);
   });

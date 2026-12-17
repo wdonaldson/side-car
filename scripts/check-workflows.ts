@@ -5,15 +5,26 @@
  *   - the workflow sets top-level `permissions:` and grants no write access at the top level;
  *   - it runs on `pull_request`, never `pull_request_target`;
  *   - it names no secret (`secrets.` other than the automatic GITHUB_TOKEN, which `github.token` also gives).
- * Plain text rules over the YAML, so there is no parser to depend on. Every problem names the file and ends with the fix.
+ *   - the file parses as YAML (a plain scalar holding ": " reads as a mapping, and GitHub then refuses to load the whole
+ *     workflow, so none of its jobs run and its required checks never report).
+ * The other rules are plain text over the YAML. Every problem names the file and ends with the fix.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { load } from 'js-yaml';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const USES = /^\s*(?:-\s+)?uses:\s*(\S+)(?:\s*#\s*(.*))?$/;
 
 export function checkWorkflow(file: string, text: string): string[] {
   const problems: string[] = [];
+  try {
+    load(text);
+  } catch (e) {
+    const where = e instanceof Error && 'mark' in e ? ` at line ${String((e as { mark?: { line?: number } }).mark?.line === undefined ? '?' : ((e as { mark: { line: number } }).mark.line + 1))}` : '';
+    const why = (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
+    problems.push(`${file}${where}: not valid YAML, so GitHub will not load this workflow (${why}). Fix: quote the value, or use a block scalar ("run: |") when it holds ": " or " #".`);
+    return problems;
+  }
   const lines = text.split('\n');
   lines.forEach((raw, i) => {
     const line = raw.replace(/\r$/, '');

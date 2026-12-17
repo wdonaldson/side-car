@@ -6,6 +6,7 @@ import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
 import { connectors, engines } from '../registrations.js';
 import { createDevHistory } from '../sections/activity/index.js';
+import { createDevSources } from './dev-sources.js';
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { MIGRATIONS } from '../sections/storage/index.js';
 import { APP_VERSION } from '../version.js';
@@ -26,11 +27,14 @@ const database = () => ({
 });
 
 // Fictional History for development and the e2e run; the real stores come with the SQLite adapters.
-const app = await buildApp({ token, webRoot, history: await createDevHistory(), about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+// Sources run for real against the mock platforms (in memory, fake tokens): add a GitHub or Azure DevOps source at the addresses printed below.
+const sources = await createDevSources(process.env, port);
+const app = await buildApp({ token, webRoot, history: await createDevHistory(), sources: { sources: sources.service }, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;
 console.log(`PR Review Dash: ${url}`);
+console.log(`Mock sources to add: GitHub Enterprise Server ${sources.urls.github} · Azure DevOps ${sources.urls.ado}`);
 
 // The mock base URLs `npm run dev:mock` passes in. Nothing reads them yet; the connectors will.
 const mockGithub = process.env.PRDASH_MOCK_GITHUB_URL;
