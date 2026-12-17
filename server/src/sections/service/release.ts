@@ -121,6 +121,8 @@ export async function buildRelease(opts: ReleaseOptions): Promise<ReleaseResult>
   copyFileSync(join(opts.repoRoot, 'ecosystem.config.cjs'), join(stageDir, 'ecosystem.config.cjs'));
   copyFileSync(join(opts.repoRoot, 'LICENSE'), join(stageDir, 'LICENSE'));
   copyFileSync(join(opts.repoRoot, 'sections.json'), join(stageDir, 'sections.json')); // for `prdash diag`
+  mkdirSync(join(stageDir, 'packs'), { recursive: true });
+  copyFileSync(join(opts.repoRoot, 'packs', 'builtin.json'), join(stageDir, 'packs', 'builtin.json')); // the default criteria (F17)
   cpSync(opts.webDist, join(stageDir, 'web', 'dist'), { recursive: true });
   writeFileSync(
     join(stageDir, 'package.json'),
@@ -134,7 +136,7 @@ export async function buildRelease(opts: ReleaseOptions): Promise<ReleaseResult>
         bin: { prdash: 'server/src/bin/prdash.js' },
         engines: rootPkg['engines'],
         dependencies,
-        files: ['server', 'web', 'ecosystem.config.cjs', 'LICENSE', 'sections.json'],
+        files: ['server', 'web', 'packs', 'ecosystem.config.cjs', 'LICENSE', 'sections.json'],
       },
       null,
       2,

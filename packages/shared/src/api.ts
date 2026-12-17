@@ -570,6 +570,127 @@ export const QueueResponse = Type.Object(
 );
 export type QueueResponse = Static<typeof QueueResponse>;
 
+// ---- Criteria: views, urgency, auto-review and the rest as data (F17, ADR-0014) ----
+
+const ScopeLevelSchema = Type.Union([Type.Literal('global'), Type.Literal('source'), Type.Literal('org'), Type.Literal('repo')]);
+/** A scope as the criteria routes name it: its level and natural key (`global` and `global` for Global). */
+export const CriteriaScope = Type.Object({ level: ScopeLevelSchema, key: Type.String({ minLength: 1, maxLength: 300 }) }, { additionalProperties: false });
+export type CriteriaScope = Static<typeof CriteriaScope>;
+/** The scope in a query string: Global when both are left out. */
+export const CriteriaScopeQuery = Type.Object({ level: Type.Optional(Type.String()), key: Type.Optional(Type.String()) }, { additionalProperties: false });
+export type CriteriaScopeQuery = Static<typeof CriteriaScopeQuery>;
+export const CriterionQuery = Type.Object({ id: Type.String({ minLength: 1 }), level: Type.Optional(Type.String()), key: Type.Optional(Type.String()) }, { additionalProperties: false });
+export type CriterionQuery = Static<typeof CriterionQuery>;
+
+/** A criterion as the editor reads and writes it. The condition and the closed `then` are checked by the server's validator, not here. */
+export const CriterionDto = Type.Object(
+  {
+    schemaVersion: Type.String(),
+    id: Type.String({ minLength: 1, maxLength: 80 }),
+    kind: Type.String(),
+    version: Type.Integer({ minimum: 0 }),
+    label: Type.String({ minLength: 1, maxLength: 120 }),
+    description: Type.Optional(Type.String({ maxLength: 500 })),
+    group: Type.Optional(Type.String({ maxLength: 60 })),
+    enabled: Type.Boolean(),
+    on: Type.Optional(Type.Array(Type.String())),
+    params: Type.Optional(Type.Record(Type.String(), Type.Any())),
+    when: Type.Any(),
+    then: Type.Optional(Type.Record(Type.String(), Type.Any())),
+  },
+  { additionalProperties: false },
+);
+export type CriterionDto = Static<typeof CriterionDto>;
+
+/** Why a criterion was refused: where, in words, and the floor that decided it when a floor did. */
+export const CriteriaIssue = Type.Object({ criterionId: Type.String(), path: Type.String(), message: Type.String(), floor: Type.Optional(Type.String()) }, { additionalProperties: false });
+export type CriteriaIssue = Static<typeof CriteriaIssue>;
+
+const CriterionFrom = Type.Union([CriteriaScope, Type.Literal('default')]);
+
+export const CriteriaItem = Type.Object(
+  {
+    criterion: CriterionDto,
+    /** The platform views and the like: listed so "why" can be asked, never changed. */
+    locked: Type.Boolean(),
+    /** The nearest scope that carries the item, or `default` when only the built-in pack does. */
+    from: CriterionFrom,
+    overriddenAt: Type.Array(CriteriaScope),
+    /** Why a stored criterion that no longer validates was returned off. */
+    issues: Type.Array(CriteriaIssue),
+  },
+  { additionalProperties: false },
+);
+export type CriteriaItem = Static<typeof CriteriaItem>;
+
+export const CriteriaListResponse = Type.Object({ scope: CriteriaScope, criteria: Type.Array(CriteriaItem) }, { additionalProperties: false });
+export type CriteriaListResponse = Static<typeof CriteriaListResponse>;
+
+/** One criterion at a scope, with each layer's value (the built-in and each scope that overrides it), nearest first. */
+export const CriterionDetailResponse = Type.Object(
+  { item: CriteriaItem, layers: Type.Array(Type.Object({ from: CriterionFrom, criterion: CriterionDto }, { additionalProperties: false })), latestVersion: Type.Integer({ minimum: 0 }) },
+  { additionalProperties: false },
+);
+export type CriterionDetailResponse = Static<typeof CriterionDetailResponse>;
+
+export const CriteriaSaveRequest = Type.Object({ criterion: CriterionDto, scope: CriteriaScope, fromVersion: Type.Integer({ minimum: 0 }) }, { additionalProperties: false });
+export const CriteriaRestoreRequest = Type.Object({ criterionId: Type.String({ minLength: 1 }), scope: CriteriaScope, toVersion: Type.Integer({ minimum: 1 }), fromVersion: Type.Integer({ minimum: 0 }) }, { additionalProperties: false });
+export const CriteriaCopyRequest = Type.Object({ criterionId: Type.String({ minLength: 1 }), scope: CriteriaScope, label: Type.String({ minLength: 1, maxLength: 120 }) }, { additionalProperties: false });
+export const CriteriaDisableRequest = Type.Object({ criterionId: Type.String({ minLength: 1 }), scope: CriteriaScope, fromVersion: Type.Integer({ minimum: 0 }) }, { additionalProperties: false });
+export const CriteriaRemoveRequest = Type.Object({ criterionId: Type.String({ minLength: 1 }), scope: CriteriaScope }, { additionalProperties: false });
+export type CriteriaSaveRequest = Static<typeof CriteriaSaveRequest>;
+export type CriteriaRestoreRequest = Static<typeof CriteriaRestoreRequest>;
+export type CriteriaCopyRequest = Static<typeof CriteriaCopyRequest>;
+export type CriteriaDisableRequest = Static<typeof CriteriaDisableRequest>;
+export type CriteriaRemoveRequest = Static<typeof CriteriaRemoveRequest>;
+
+/** What a write answers: the new version, or why not. A refusal is a normal answer (200), not an error: the editor shows it. */
+export const CriteriaWriteResponse = Type.Union([
+  Type.Object({ ok: Type.Literal(true), criterion: Type.Optional(CriterionDto), version: Type.Optional(Type.Integer({ minimum: 1 })) }, { additionalProperties: false }),
+  Type.Object({ ok: Type.Literal(false), reason: Type.Literal('invalid'), issues: Type.Array(CriteriaIssue) }, { additionalProperties: false }),
+  Type.Object({ ok: Type.Literal(false), reason: Type.Literal('stale'), latest: Type.Integer({ minimum: 0 }) }, { additionalProperties: false }),
+  Type.Object({ ok: Type.Literal(false), reason: Type.Union(['locked', 'not-found', 'not-allowed', 'limit', 'nothing-to-do'].map((r) => Type.Literal(r))), message: Type.String() }, { additionalProperties: false }),
+]);
+export type CriteriaWriteResponse = Static<typeof CriteriaWriteResponse>;
+
+export const CriteriaVersionsResponse = Type.Object(
+  {
+    versions: Type.Array(
+      Type.Object(
+        { version: Type.Integer({ minimum: 1 }), action: Type.String(), restoredFrom: Type.Union([Type.Integer({ minimum: 1 }), Type.Null()]), savedAt: Type.Number(), criterion: CriterionDto },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+export type CriteriaVersionsResponse = Static<typeof CriteriaVersionsResponse>;
+
+/** One fact the editor can offer, from the catalogue; `available` is false while no provider fills it yet. */
+export const CriteriaFact = Type.Object(
+  {
+    id: Type.String(), type: Type.String(), label: Type.String(), description: Type.String(), example: Type.Any(), origin: Type.String(), stratum: Type.Integer(),
+    enumValues: Type.Optional(Type.Array(Type.String())), unit: Type.Optional(Type.String()), perFile: Type.Optional(Type.Boolean()), deprecated: Type.Optional(Type.String()),
+    platforms: Type.Array(Type.String()), viewerRelative: Type.Boolean(), available: Type.Boolean(),
+  },
+  { additionalProperties: false },
+);
+export const CriteriaFactsResponse = Type.Object({ catalogVersion: Type.String(), operators: Type.Array(Type.Object({ op: Type.String(), appliesTo: Type.Array(Type.String()), template: Type.String() }, { additionalProperties: false })), facts: Type.Array(CriteriaFact) }, { additionalProperties: false });
+export type CriteriaFactsResponse = Static<typeof CriteriaFactsResponse>;
+
+export const CriteriaFloorsResponse = Type.Object({ floors: Type.Array(Type.Object({ id: Type.String(), kind: Type.Optional(Type.String()), text: Type.String() }, { additionalProperties: false })) }, { additionalProperties: false });
+export type CriteriaFloorsResponse = Static<typeof CriteriaFloorsResponse>;
+
+/** The enabled `view` criteria at a scope, in order: what the queue's sidebar and Focus filters list. */
+export const CriteriaViewsResponse = Type.Object(
+  { views: Type.Array(Type.Object({ id: Type.String(), label: Type.String(), group: Type.Optional(Type.String()), section: Type.String(), order: Type.Optional(Type.Integer()), version: Type.Integer() }, { additionalProperties: false })) },
+  { additionalProperties: false },
+);
+export type CriteriaViewsResponse = Static<typeof CriteriaViewsResponse>;
+
+/** What `invalidate` says about criteria: read the criteria, the views and the queue's counts again. */
+export const LIVE_KEY_CRITERIA = 'criteria';
+
 export interface RouteDef<Body extends TSchema | undefined = TSchema | undefined, Res extends TSchema = TSchema, Query extends TSchema | undefined = TSchema | undefined> {
   readonly method: 'GET' | 'POST';
   readonly path: string;
@@ -600,6 +721,18 @@ export const routes = {
   directory: route('GET', `${API_PREFIX}/directory`, undefined, DirectoryResponse),
   linkAccounts: route('POST', `${API_PREFIX}/directory/link`, LinkAccountsRequest, DirectoryResponse),
   unlinkAccount: route('POST', `${API_PREFIX}/directory/unlink`, UnlinkAccountRequest, DirectoryResponse),
+  criteria: route('GET', `${API_PREFIX}/criteria`, undefined, CriteriaListResponse, CriteriaScopeQuery),
+  criterion: route('GET', `${API_PREFIX}/criteria/item`, undefined, CriterionDetailResponse, CriterionQuery),
+  criterionVersions: route('GET', `${API_PREFIX}/criteria/versions`, undefined, CriteriaVersionsResponse, CriterionQuery),
+  saveCriterion: route('POST', `${API_PREFIX}/criteria/save`, CriteriaSaveRequest, CriteriaWriteResponse),
+  copyCriterion: route('POST', `${API_PREFIX}/criteria/copy`, CriteriaCopyRequest, CriteriaWriteResponse),
+  disableCriterion: route('POST', `${API_PREFIX}/criteria/disable`, CriteriaDisableRequest, CriteriaWriteResponse),
+  deleteCriterion: route('POST', `${API_PREFIX}/criteria/delete`, CriteriaRemoveRequest, CriteriaWriteResponse),
+  resetCriterion: route('POST', `${API_PREFIX}/criteria/reset`, CriteriaRemoveRequest, CriteriaWriteResponse),
+  restoreCriterion: route('POST', `${API_PREFIX}/criteria/restore`, CriteriaRestoreRequest, CriteriaWriteResponse),
+  criteriaFacts: route('GET', `${API_PREFIX}/criteria/facts`, undefined, CriteriaFactsResponse),
+  criteriaFloors: route('GET', `${API_PREFIX}/criteria/floors`, undefined, CriteriaFloorsResponse),
+  criteriaViews: route('GET', `${API_PREFIX}/criteria/views`, undefined, CriteriaViewsResponse, CriteriaScopeQuery),
 } as const;
 
 export type Routes = typeof routes;

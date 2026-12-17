@@ -73,6 +73,21 @@ export interface ApiClient {
   linkAccounts(body: BodyOf<typeof routes.linkAccounts>): Promise<ResponseOf<typeof routes.linkAccounts>>;
   /** Says an account is not that person: it leaves them, and the app does not link them again by itself. */
   unlinkAccount(body: BodyOf<typeof routes.unlinkAccount>): Promise<ResponseOf<typeof routes.unlinkAccount>>;
+  /** The criteria in force at a scope (Global when none is given): views, urgency, auto-review, risk tiers and the rest (F17). */
+  criteria(query?: QueryOf<typeof routes.criteria>): Promise<ResponseOf<typeof routes.criteria>>;
+  /** One criterion with each layer's value. */
+  criterion(query: QueryOf<typeof routes.criterion>): Promise<ResponseOf<typeof routes.criterion>>;
+  criterionVersions(query: QueryOf<typeof routes.criterionVersions>): Promise<ResponseOf<typeof routes.criterionVersions>>;
+  /** Saves a criterion at a scope; answers the new version or why not, naming the floor that refused it. */
+  saveCriterion(body: BodyOf<typeof routes.saveCriterion>): Promise<ResponseOf<typeof routes.saveCriterion>>;
+  copyCriterion(body: BodyOf<typeof routes.copyCriterion>): Promise<ResponseOf<typeof routes.copyCriterion>>;
+  disableCriterion(body: BodyOf<typeof routes.disableCriterion>): Promise<ResponseOf<typeof routes.disableCriterion>>;
+  deleteCriterion(body: BodyOf<typeof routes.deleteCriterion>): Promise<ResponseOf<typeof routes.deleteCriterion>>;
+  resetCriterion(body: BodyOf<typeof routes.resetCriterion>): Promise<ResponseOf<typeof routes.resetCriterion>>;
+  restoreCriterion(body: BodyOf<typeof routes.restoreCriterion>): Promise<ResponseOf<typeof routes.restoreCriterion>>;
+  criteriaFacts(): Promise<ResponseOf<typeof routes.criteriaFacts>>;
+  criteriaFloors(): Promise<ResponseOf<typeof routes.criteriaFloors>>;
+  criteriaViews(query?: QueryOf<typeof routes.criteriaViews>): Promise<ResponseOf<typeof routes.criteriaViews>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
@@ -122,5 +137,17 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     directory: () => call(routes.directory),
     linkAccounts: (body) => call(routes.linkAccounts, body),
     unlinkAccount: (body) => call(routes.unlinkAccount, body),
+    criteria: (query = {}) => call(routes.criteria, undefined, query),
+    criterion: (query) => call(routes.criterion, undefined, query),
+    criterionVersions: (query) => call(routes.criterionVersions, undefined, query),
+    saveCriterion: (body) => call(routes.saveCriterion, body),
+    copyCriterion: (body) => call(routes.copyCriterion, body),
+    disableCriterion: (body) => call(routes.disableCriterion, body),
+    deleteCriterion: (body) => call(routes.deleteCriterion, body),
+    resetCriterion: (body) => call(routes.resetCriterion, body),
+    restoreCriterion: (body) => call(routes.restoreCriterion, body),
+    criteriaFacts: () => call(routes.criteriaFacts),
+    criteriaFloors: () => call(routes.criteriaFloors),
+    criteriaViews: (query = {}) => call(routes.criteriaViews, undefined, query),
   };
 }
