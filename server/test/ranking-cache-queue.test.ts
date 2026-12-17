@@ -184,6 +184,63 @@ describe('waiting on me, from the cache (T022)', () => {
   });
 });
 
+describe('what a PR works out to is kept between reads (T045, #611)', () => {
+  it('reads a PR in full only when it, who I am, or its size budget changed, and the wait still moves with the clock', async () => {
+    const visible = createVisiblePrs({ cache, excluded: () => Promise.resolve(false) });
+    let gets = 0;
+    let now = T0;
+    const kept = createCacheQueuePort({ ...portDeps(), sizeBudgetFor: (_who, scopeKey) => Promise.resolve(budgets.get(scopeKey) ?? 400), prs: { list: (q) => visible.list(q), get: (k) => { gets += 1; return visible.get(k); } }, now: () => now });
+    await put(detail(40, { reviewers: [{ reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false, requestedAt: T0 - 2 * HOUR }] }));
+    await put(detail(41));
+    const first = await kept.list(who);
+    expect(gets).toBe(2);
+    await kept.list(who);
+    expect(gets).toBe(2);
+    // Two hours on: nothing is read again, yet the wait is two hours longer.
+    now = T0 + 2 * HOUR;
+    const later = await kept.list(who);
+    expect(gets).toBe(2);
+    expect(later.find((r) => r.number === 40)?.waitHours).toBe((first.find((r) => r.number === 40)?.waitHours ?? 0) + 2);
+    // The PR is fetched again with changes: that one is read, the other is not.
+    await cache.ingest({ detail: detail(41, { title: 'Renamed' }), sourceId: SRC, fetchedAt: T0 + 1 });
+    expect((await kept.list(who)).find((r) => r.number === 41)?.title).toBe('Renamed');
+    expect(gets).toBe(3);
+    // A repo's size budget changes: its PRs are worked out again with it.
+    budgets.set(REPO, 50);
+    expect((await kept.list(who)).find((r) => r.number === 40)?.size.budget).toBe(50);
+    expect(gets).toBe(5);
+    // I leave the team: the PR that asked it is no longer a team request, with no PR changed.
+    expect((await kept.list(who)).find((r) => r.number === 40)?.facts.requestedTeam).toBe(true);
+    await createSqliteSourceIdentityStore({ db }).replaceGroups(SRC, []);
+    expect((await kept.list(who)).find((r) => r.number === 40)?.facts.requestedTeam).toBe(false);
+  });
+});
+
+describe('the kept answer follows exclusions and who I am (T045, #611)', () => {
+  it('a PR in a repo that is excluded leaves the next read, and is back, current, when the repo is included again', async () => {
+    const visible = createVisiblePrs({ cache, excluded: (scope) => Promise.resolve(excluded.has(scope.key)) });
+    const port = createCacheQueuePort({ ...portDeps(), prs: visible });
+    await put(detail(50));
+    await put(detail(51));
+    expect((await port.list(who)).map((r) => r.number).sort()).toEqual([50, 51]);
+    excluded.add(REPO);
+    expect(await port.list(who)).toEqual([]);
+    // While it was left out the PR changed on the platform and was fetched (the repo was excluded: the cache keeps the rows, a later fetch lands).
+    await cache.ingest({ detail: detail(50, { title: 'Changed while excluded' }), sourceId: SRC, fetchedAt: T0 + 10 });
+    excluded.clear();
+    expect((await port.list(who)).find((r) => r.number === 50)?.title).toBe('Changed while excluded');
+  });
+
+  it('a different account on the source is a different "me": the PRs are worked out again for it', async () => {
+    const identities = createSqliteSourceIdentityStore({ db });
+    const port = createCacheQueuePort(portDeps());
+    await put(detail(52, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - HOUR }] }));
+    expect((await port.list(who))[0]?.facts.requestedMe).toBe(true);
+    await identities.put({ ...identity, platformUserId: 'U_someone_else', login: 'someone-else', observedAt: T0 + 1 });
+    expect((await port.list(who))[0]?.facts.requestedMe).toBe(false);
+  });
+});
+
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
     await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
