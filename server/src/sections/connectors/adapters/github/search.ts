@@ -35,8 +35,14 @@ export interface ScopePlan {
  * `repo:<owner>/<repo>`, anything else is dropped. An owner given whole, or four or more of its repos, is one `user:` qualifier
  * (and only the repos named are kept), so a source of fifty repos is searched in a handful of requests and not in dozens: the search API
  * has an allowance of its own, thirty a minute. Qualifiers are packed into as few queries as the length limit allows.
+ *
+ * `excluded` holds the scope keys the user left out (`gh:<host>/<owner>/<repo>`, or an owner): an owner with anything excluded
+ * under it is never searched whole, because that would ask the platform about the excluded repos (F01 US4: nothing excluded
+ * is asked about); its included repos are named one by one instead.
  */
-export function planScopes(host: string, scopes: readonly string[]): ScopePlan {
+export function planScopes(host: string, scopes: readonly string[], excluded: ReadonlySet<string> = new Set()): ScopePlan {
+  const left = [...excluded].map((k) => k.toLowerCase());
+  const hasExcluded = (owner: string): boolean => left.some((k) => k === `gh:${host}/${owner}`.toLowerCase() || k.startsWith(`gh:${host}/${owner}/`.toLowerCase()));
   const owners = new Map<string, { whole: boolean; repos: Set<string> }>();
   const prefix = `gh:${host}/`;
   for (const s of scopes) {
@@ -57,7 +63,7 @@ export function planScopes(host: string, scopes: readonly string[]): ScopePlan {
   }
   const qualifiers: string[] = [];
   for (const [owner, held] of owners) {
-    if (held.whole || held.repos.size >= OWNER_WIDE_FROM) qualifiers.push(`user:${names.get(owner) ?? owner}`);
+    if ((held.whole || held.repos.size >= OWNER_WIDE_FROM) && !hasExcluded(owner)) qualifiers.push(`user:${names.get(owner) ?? owner}`);
     else for (const r of held.repos) qualifiers.push(`repo:${names.get(`${owner}/${r}`) ?? `${owner}/${r}`}`);
   }
   const queries: string[][] = [];

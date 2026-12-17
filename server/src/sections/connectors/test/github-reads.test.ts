@@ -443,6 +443,22 @@ describe('which searches a set of scopes needs @AC-F01-3.1', () => {
     expect(plan.keep('someone/service-07')).toBe(false);
   });
 
+  it('does not search an owner whole when a repo or sub-node under it is excluded: it names the included repos instead', () => {
+    const out = new Set([`gh:${H}/acme/service-03`]);
+    // The scopes a poll is given already leave the excluded repo out.
+    const given = repos(50).filter((r) => !out.has(r));
+    const plan = planScopes(H, given, out);
+    expect(plan.queries.flat().every((q) => q.startsWith('repo:'))).toBe(true);
+    expect(plan.queries.flat()).toHaveLength(49);
+    expect(plan.queries.flat()).not.toContain('repo:acme/service-03');
+  });
+
+  it('still searches another owner whole when the exclusion is under a different one', () => {
+    const plan = planScopes(H, [...repos(5, 'acme'), ...repos(5, 'beta')], new Set([`gh:${H}/Acme/service-01`]));
+    expect(plan.queries.flat().filter((q) => q.startsWith('user:'))).toEqual(['user:beta']);
+    expect(plan.queries.flat().filter((q) => q.startsWith('repo:'))).toHaveLength(5);
+  });
+
   it('keeps every repo of an owner that is given whole, and lets repos of it ride along', () => {
     const plan = planScopes(H, [`gh:${H}/acme`, `gh:${H}/acme/api`]);
     expect(plan.queries).toEqual([['user:acme']]);
