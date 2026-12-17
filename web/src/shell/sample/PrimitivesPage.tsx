@@ -3,13 +3,14 @@ import { AppFrame } from '../AppFrame.js';
 import { ConfirmDialog } from '../ConfirmDialog.js';
 import { Sheet } from '../Sheet.js';
 import { ToastProvider, useToast } from '../Toast.js';
+import { SyncNotice, type SyncNoticeKind } from '../SyncNotice.js';
 import { LONG_PRS, MANY_PRS, QUEUE_500_PRS, SAMPLE_PRS, SampleTopBar, type SamplePr } from './sample.js';
 import { ComponentsGallery } from './ComponentsGallery.js';
 import { QueueScreen } from './QueueScreen.js';
 
 /**
  * A dev harness: the layout primitives composed into one screen with fixture data. The Playwright proof of
- * AC-F00-8.6 drives it at 390, 768 and 1440. `?cards=many|500|long|empty|loading`, `?theme=dark`, `?dir=rtl`.
+ * AC-F00-8.6 drives it at 390, 768 and 1440. `?cards=many|500|long|empty|loading`, `?sync=syncing|failed|rate-limited|expired|offline|partial`, `?theme=dark`, `?dir=rtl`.
  */
 export function PrimitivesPage() {
   return (
@@ -27,6 +28,7 @@ function PrimitivesBody() {
   const [sheet, setSheet] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState('');
+  const sync = params.get('sync') as SyncNoticeKind | null;
 
   useEffect(() => {
     if (params.get('theme') === 'dark') document.documentElement.dataset['theme'] = 'dark';
@@ -63,7 +65,20 @@ function PrimitivesBody() {
       {params.get('view') === 'components' ? (
         <ComponentsGallery />
       ) : (
-        <QueueScreen prs={prs} loading={cards === 'loading'} onMore={() => setSheet(true)} />
+        <>
+          {sync === null ? null : (
+            <SyncNotice
+              kind={sync}
+              source="GitHub (contoso)"
+              cachedAgo="14 minutes ago"
+              missing="3 repositories of Azure DevOps (acme)"
+              retryIn="in 8 minutes"
+              onRetry={() => setResult('Retrying.')}
+              onReconnect={() => setResult('Reconnecting.')}
+            />
+          )}
+          <QueueScreen prs={prs} loading={cards === 'loading'} onMore={() => setSheet(true)} />
+        </>
       )}
       <Sheet
         open={sheet}

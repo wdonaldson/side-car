@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createApiClient, type ApiClient } from '@prdash/shared';
+import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
 import { useLayoutMode } from './layout-mode.js';
 import { AboutScreen } from './app/AboutScreen.js';
@@ -8,8 +8,10 @@ import { clearSelection, currentSelection, topEscLayer, warnSelection } from './
 import { describeTarget, keyAction } from './app/keys.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
+import { ScreenHeader } from './app/ScreenHeader.js';
+import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
-import { useShortcutRows } from './app/shortcut-table.js';
+import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
 import { ToastProvider } from './Toast.js';
@@ -21,6 +23,8 @@ export interface ShellProps {
   api?: ApiClient;
   /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
   settingsPanels?: (api: ApiClient) => ReactNode;
+  /** The screens sections register (F02 decision 13), composed in `main.tsx`. A tab without one shows the shell's own screen. */
+  screens?: readonly ShellScreen[];
 }
 
 /**
@@ -35,15 +39,22 @@ export function Shell(props: ShellProps) {
   );
 }
 
-function ShellFrame({ api, settingsPanels }: ShellProps) {
+function ShellFrame({ api, settingsPanels, screens }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
+  const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { place, backTo, moves, go, back } = useRoute(main);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
+  // The keys of the registered screen join the table while it is shown.
+  const screenKeys = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab)?.keys : undefined;
+  useEffect(() => {
+    if (screenKeys === undefined) return undefined;
+    return registerShortcuts(screenKeys.map((k) => ({ screen: place.tab, available: true, ...k })));
+  }, [screenKeys, place.tab]);
   const [said, setSaid] = useState('');
   const keys = useShortcutRows(place.tab);
   const [theme, setTheme] = useState<ThemeChoice>(() => readTheme(browserStore()));
@@ -107,6 +118,7 @@ function ShellFrame({ api, settingsPanels }: ShellProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onKey]);
 
+  const registered = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab) : undefined;
   const goTo = useCallback((next: Place) => go(next), [go]);
   const screen = { titleRef: title, place, go: goTo, back, backTo };
   return (
@@ -115,7 +127,12 @@ function ShellFrame({ api, settingsPanels }: ShellProps) {
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} />}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
-      {place.tab === 'about' ? (
+      {registered !== undefined ? (
+        <section className="app-screen">
+          <ScreenHeader title={registered.label} titleRef={title} {...(HAS_BACK.includes(place.tab) ? { backTo, onBack: back } : {})} />
+          <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} />
+        </section>
+      ) : place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
       ) : place.tab === 'settings' ? (
         <SettingsScreen api={client} panels={settingsPanels} {...screen} />

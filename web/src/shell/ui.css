@@ -388,6 +388,56 @@
   min-block-size: var(--target);
 }
 
+/* Sync notice: a banner beside a list, never in place of it */
+.ui-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.ui-notice[data-tone='warning'] {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.ui-notice[data-tone='error'] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.ui-notice[data-tone='warning'] .ui-icon {
+  color: var(--warning);
+}
+
+.ui-notice[data-tone='error'] .ui-icon {
+  color: var(--danger);
+}
+
+.ui-notice__text {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.ui-notice__title,
+.ui-notice__hint {
+  margin: 0;
+}
+
+.ui-notice__title {
+  font-weight: 600;
+}
+
+.ui-notice__hint {
+  color: var(--muted);
+}
+
 /* Error state */
 .ui-error {
   display: grid;
