@@ -453,7 +453,7 @@ test.describe('Full queue: columns and states', () => {
   });
 
   test('an empty queue says nothing is connected and where to go', async ({ page }, testInfo) => {
-    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0 } }));
+    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 } }));
     await open(page);
     await expect(page.getByText('The Full queue is empty')).toBeVisible();
     await page.getByRole('button', { name: 'Open Settings' }).click();
