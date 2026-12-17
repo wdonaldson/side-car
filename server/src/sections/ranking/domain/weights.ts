@@ -22,6 +22,8 @@ export const RANKING_KEYS = {
   newCommits: 'ranking.weightNewCommits',
   defaultP75Hours: 'ranking.defaultP75Hours',
   sizeBudget: 'ranking.sizeBudget',
+  /** Whether draft PRs are listed (AC-F02-1.5): off by default, a Global setting. */
+  showDrafts: 'ranking.showDrafts',
 } as const;
 
 export interface RankingWeights {
@@ -68,12 +70,15 @@ export const DEFAULT_SIZE_BUDGET = 400;
 
 const WeightSchema = Type.Number({ minimum: 0 });
 
+export const DEFAULT_SHOW_DRAFTS = false;
+
 export function registerRankingSettings(registry: SettingsRegistry): void {
   const common = { combine: 'nearest' as const, minScope: 'global' as const, globalOnly: true, tab: 'Queue', since: '0.1.0' };
   for (const name of Object.keys(DEFAULT_WEIGHTS) as Array<keyof RankingWeights>) {
     registry.define({ key: RANKING_KEYS[name], schema: WeightSchema, default: DEFAULT_WEIGHTS[name], ...common });
   }
   registry.define({ key: RANKING_KEYS.defaultP75Hours, schema: Type.Number({ exclusiveMinimum: 0, maximum: MAX_P75_HOURS }), default: DEFAULT_P75_HOURS, ...common });
+  registry.define({ key: RANKING_KEYS.showDrafts, schema: Type.Boolean(), default: DEFAULT_SHOW_DRAFTS, ...common });
   // Unlike the weights, the budget can differ by scope: a repo of generated code may allow more than the rest (nearest scope wins).
   registry.define({ key: RANKING_KEYS.sizeBudget, schema: Type.Integer({ minimum: 1, maximum: 1_000_000 }), default: DEFAULT_SIZE_BUDGET, combine: 'nearest', minScope: 'repo', globalOnly: false, tab: 'Queue', since: '0.1.0' });
 }
@@ -83,6 +88,8 @@ export interface RankingSettings {
   defaultP75Hours: number;
   /** The Global budget; `sizeBudgetFor` resolves a scope's own. */
   sizeBudget: number;
+  /** List draft PRs (AC-F02-1.5). */
+  showDrafts: boolean;
 }
 
 /** The size budget in force for a scope (its own, else the nearest one above, else the Global default). */
@@ -92,5 +99,8 @@ export const sizeBudgetFor = async (resolver: SettingsResolver, who: Principal, 
 export async function readRankingSettings(resolver: SettingsResolver, who: Principal): Promise<RankingSettings> {
   const get = async (key: string): Promise<number> => (await resolver.get<number>(key, GLOBAL, who)).value;
   const entries = await Promise.all((Object.keys(DEFAULT_WEIGHTS) as Array<keyof RankingWeights>).map(async (name) => [name, await get(RANKING_KEYS[name])] as const));
-  return { weights: Object.fromEntries(entries) as unknown as RankingWeights, defaultP75Hours: await get(RANKING_KEYS.defaultP75Hours), sizeBudget: await get(RANKING_KEYS.sizeBudget) };
+  return { weights: Object.fromEntries(entries) as unknown as RankingWeights, defaultP75Hours: await get(RANKING_KEYS.defaultP75Hours), sizeBudget: await get(RANKING_KEYS.sizeBudget), showDrafts: (await resolver.get<boolean>(RANKING_KEYS.showDrafts, GLOBAL, who)).value };
 }
+
+/** Whether drafts are listed, as the Queue panel reads it. */
+export const showDraftsOf = async (resolver: SettingsResolver, who: Principal): Promise<boolean> => (await resolver.get<boolean>(RANKING_KEYS.showDrafts, GLOBAL, who)).value;

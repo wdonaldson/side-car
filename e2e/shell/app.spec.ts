@@ -241,7 +241,7 @@ test.describe('app shell: keyboard', () => {
 test.describe('app shell: empty states and About', () => {
   test('@AC-F18-3.4 an empty view names what it is and offers a way out', async ({ page }) => {
     // Nothing is connected: the service answers with an empty queue (the Full queue screen, not the shell's own).
-    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0 } }));
+    await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 } }));
     await open(page, '#tab=queue');
     await expect(page.getByText('The Full queue is empty')).toBeVisible();
     await page.getByRole('button', { name: 'Open Settings' }).click();

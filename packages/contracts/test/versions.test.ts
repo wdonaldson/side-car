@@ -14,6 +14,7 @@ const VERSIONS = {
   criteria: ['CRITERIA_SCHEMA_VERSION', 'FACT_CATALOG_VERSION'],
   'credential-store': ['CREDENTIAL_STORE_CONTRACT_VERSION'],
   'criteria-history-store': ['CRITERIA_HISTORY_STORE_CONTRACT_VERSION'],
+  'focus-state-store': ['FOCUS_STATE_STORE_CONTRACT_VERSION'],
   'directory-store': ['DIRECTORY_STORE_CONTRACT_VERSION'],
   'history-store': ['HISTORY_STORE_CONTRACT_VERSION'],
   'search-index': ['SEARCH_INDEX_CONTRACT_VERSION'],

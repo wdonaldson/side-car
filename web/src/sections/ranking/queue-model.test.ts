@@ -1,6 +1,6 @@
 import { QUEUE_VIEW_IDS, type QueueAi, type QueueItem } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hours, hoursAgo, plusMinus, readParams, safeHref, toPlace, toQuery } from './queue-model.js';
+import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, hoursAgo, plusMinus, readParams, safeHref, toPlace, toQuery } from './queue-model.js';
 
 // The Full queue screen's logic without React (F02 T011 to T013): what the address says, what is asked of the service, and
 // the words a row and the details use. The words are the spec's: AI never "clean", a person reads the change.
@@ -141,5 +141,12 @@ describe('the details', () => {
     expect(detailModel(item()).sizeLine).toBe('+700 −400 in 9 files');
     expect(detailModel(item()).overBudget).toBe(true);
     expect(detailModel(item({ size: { added: 1, deleted: 0, files: 1, budget: 1000 } })).sizeLine).toBe('+1 −0 in 1 file');
+  });
+});
+
+describe('the hidden-drafts line', () => {
+  it('@AC-F02-1.5 says how many drafts are left out and where to show them, in the singular and the plural', () => {
+    expect(hiddenDraftsLine(1)).toBe('1 draft PR hidden. Turn on Show draft PRs in Settings to list it.');
+    expect(hiddenDraftsLine(3)).toBe('3 draft PRs hidden. Turn on Show draft PRs in Settings to list them.');
   });
 });

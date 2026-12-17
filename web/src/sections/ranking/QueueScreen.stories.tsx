@@ -89,3 +89,24 @@ export const FailedToLoad: Story = {
     await expect(await c.findByRole('listbox', { name: 'Pull requests' })).toBeInTheDocument();
   },
 };
+
+/** Drafts left out (the default): one line says how many (AC-F02-1.5). */
+export const DraftsHidden: Story = {
+  args: { api: fakeQueueApi({ hiddenDrafts: 2 }) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole('listbox', { name: 'Pull requests' });
+    await expect(c.getByTestId('queue-hidden-drafts')).toHaveTextContent('2 draft PRs hidden. Turn on Show draft PRs in Settings to list them.');
+  },
+};
+
+/** Drafts shown (the switch is on): the row says Draft. */
+export const DraftShown: Story = {
+  args: { api: fakeQueueApi({ items: [{ ...UNKNOWN_ITEM, draft: true }, ...ITEMS] }) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const list = await c.findByRole('listbox', { name: 'Pull requests' });
+    await expect(within(list).getByText('Draft')).toBeInTheDocument();
+    await expect(c.queryByTestId('queue-hidden-drafts')).not.toBeInTheDocument();
+  },
+};

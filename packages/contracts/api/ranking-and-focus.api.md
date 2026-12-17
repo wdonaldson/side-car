@@ -13,10 +13,16 @@ export interface RankingSignal extends Extension {
         why: Explanation;
     } | null;
 }
+export interface MatchedCriterion {
+    id: string;
+    version: number;
+    label: string;
+}
 export interface FocusReason extends Extension {
     readonly contract: 'focus-reason';
     readonly order: 1 | 2 | 3 | 4 | 5;
-    applies(s: FactSnapshot): {
+    readonly section: `focus.${string}`;
+    applies(s: FactSnapshot, matched: readonly MatchedCriterion[]): {
         why: Explanation;
         card: string;
     } | null;
