@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { ConnectorReads, InvolvementHit, SourceRef, SourceRow, TokenSource } from '@prdash/contracts';
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
