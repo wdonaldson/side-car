@@ -4,7 +4,7 @@
 // Nothing here writes, and nothing from a PR (a title, a comment) is logged.
 
 import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore } from '@prdash/contracts';
-import type { QueueAuthor, QueueItem } from '@prdash/shared';
+import type { QueueAuthor } from '@prdash/shared';
 import { webUrlOf } from '../../connectors/index.js';
 import { currentFiles, readinessOf } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
