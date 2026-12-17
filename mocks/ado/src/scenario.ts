@@ -34,7 +34,7 @@ const Token = Type.Object(
   strict,
 );
 
-const Team = Type.Object({ name: Type.String(), description: Type.Optional(Type.String()), members: Type.Array(Key) }, strict);
+const Team = Type.Object({ name: Type.String(), description: Type.Optional(Type.String()), members: Type.Array(Key), /** Teams and groups of the same project that are members of this one, as `Contributors` holds the project team. */ memberGroups: Type.Optional(Type.Array(Type.String())) }, strict);
 
 const POLICY_TYPES = ['minimum-reviewers', 'required-reviewers', 'build', 'comment-requirements', 'work-item-linking'] as const;
 const Policy = Type.Object(
@@ -253,6 +253,8 @@ export function parseAdoScenario(json: unknown): AdoScenario {
   dupes(ado.projects.flatMap((p) => p.repos.flatMap((r) => (r.prs ?? []).map((x) => x.id))), 'PR id');
 
   for (const project of ado.projects) {
+    const containers = new Set([...project.teams, ...(project.groups ?? [])].map((t) => t.name));
+    for (const t of [...project.teams, ...(project.groups ?? [])]) for (const g of t.memberGroups ?? []) if (!containers.has(g)) problems.push(`${project.name}/${t.name}.memberGroups: unknown team or group "${g}"`);
     const teams = new Set(project.teams.map((t) => t.name));
     const repos = new Set(project.repos.map((r) => r.name));
     const policyIds = new Set(project.policies.map((p) => p.id));
