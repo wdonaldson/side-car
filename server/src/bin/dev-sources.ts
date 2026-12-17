@@ -6,11 +6,12 @@ import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { createAdoConnector, createGithubConnector } from '../sections/connectors/index.js';
-import type { Principal, Ulid } from '@prdash/contracts';
+import type { Principal, SettingsResolver, Ulid } from '@prdash/contracts';
 import { createCredentialsService, credentialLiveKeys, createFakeKeychain, createRunTool, installAskpass, type CredentialHandlerDeps } from '../sections/credentials/index.js';
 import type { LiveDeps } from '../sections/service/index.js';
 import { createSqliteCredentialStore, createUlids, createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
-import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
+import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type Criteria, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
+import { focusKeysFor, registerFocusSettings } from '../sections/focus/index.js';
 import { GLOBAL, createSettings, createSettingsRegistry } from '../sections/settings/index.js';
 import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
 import type { DirectoryHandlerDeps } from '../sections/directory/index.js';
@@ -33,6 +34,9 @@ export interface DevSources {
   directory: DirectoryHandlerDeps;
   /** The criteria routes (F17): the built-in pack, saved overrides in the in-memory database, history, Activity and events. */
   criteria: CriteriaHandlerDeps;
+  /** The criteria service and engine behind those routes, and the settings resolver: Focus reads the `focus.*` view criteria through them. */
+  criteriaParts: Pick<Criteria, 'service' | 'engine'>;
+  settings: SettingsResolver;
   /** The credential routes: references kept in the in-memory database, a fake keychain and no tools, so the panel can be used without touching the machine. */
   credentials: CredentialHandlerDeps;
   /** Where the mock platforms are, for the add flow: type these. */
@@ -84,6 +88,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   registerSyncSettings(settingKeys);
   const builtin = loadBuiltinPack();
   registerCriteriaSettings(settingKeys, builtin);
+  registerFocusSettings(settingKeys);
   const settings = createSettings({
     registry: settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: createSqliteSourceStore({ db }), ownerId: principal.id }),
     clock: { now, localDay: () => new Date().toISOString().slice(0, 10) }, ids: { ulid },
@@ -134,8 +139,9 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     list: () => Promise.resolve([...running.keys()].map((sourceId) => ({ id: `dev-${sourceId}`, kind: POLL_KIND, state: 'running', payload: { sourceId, manual: true } }))),
   } as unknown as Pick<JobQueueAdmin, 'enqueue' | 'list'>;
   const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
-  const live: LiveDeps = { events, keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), pollMs: 100 };
-  const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, builtin }).handlers;
+  const live: LiveDeps = { events, keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), ...focusKeysFor(event)], pollMs: 100 };
+  const criteriaComposed = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, builtin });
+  const criteria = criteriaComposed.handlers;
   const directoryStore = createSqliteDirectoryStore(db);
   const reader = createIdentityReader({ stores: { sources: stores.sources, identities: stores.identities } });
   const builder = createIdentityBuilder({ store: directoryStore, reader, ownerId: principal.id, ulid });
@@ -156,6 +162,8 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     live,
     directory,
     criteria,
+    criteriaParts: { service: criteriaComposed.service, engine: criteriaComposed.engine },
+    settings: settings.resolver,
     credentials: { service: credentialsService },
     urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
