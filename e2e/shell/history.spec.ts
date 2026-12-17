@@ -76,6 +76,56 @@ test.describe('History: the list, filters and search', () => {
     await expect(filter(page, 'Repo').locator('option')).toHaveCount(6); // Any and the five repos
   });
 
+  test('filters by a custom range of days, kept in the address, and says when the dates are out of order @AC-F02-7.2', async ({ page }, testInfo) => {
+    // The fixture closes PRs 1, 3, 4, 5, 6, 8, 9, 12, 20 and 45 days before now: ten days back to four days back holds five.
+    const day = (ago: number) => {
+      const d = new Date(Date.now() - ago * 86_400_000);
+      return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    await open(page);
+    await expect(page.getByLabel('From', { exact: true })).toHaveCount(0);
+    await filter(page, 'Closed').selectOption('range');
+    await expect(page.getByLabel('From', { exact: true })).toBeVisible();
+    await expect(cards(page)).toHaveCount(SHOWN); // no dates yet: every day
+    await page.getByLabel('From', { exact: true }).fill(day(10));
+    await page.getByLabel('To', { exact: true }).fill(day(4));
+    await expect(cards(page)).toHaveCount(5);
+    await expect(page.getByRole('status').filter({ hasText: 'closed PRs' })).toHaveText('5 of 10 closed PRs');
+    expect(await here(page)).toBe(`#tab=history&days=range&from=${day(10)}&to=${day(4)}`);
+    await fits(page);
+    await shot(page, testInfo, 'history-custom-range');
+
+    // A reload and a copied link open the same range.
+    await page.reload();
+    await expect(cards(page)).toHaveCount(5);
+    await expect(page.getByLabel('From', { exact: true })).toHaveValue(day(10));
+
+    // From after To: the screen says so, with no list; fixing it brings the list back.
+    await page.getByLabel('From', { exact: true }).fill(day(2));
+    await expect(page.getByRole('alert')).toHaveText('From is after To. Put the dates in order.');
+    await expect(list(page)).toHaveCount(0);
+    await expect(page.getByLabel('From', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await expectAccessible(page, 'range with an error');
+    await page.getByLabel('From', { exact: true }).fill(day(10));
+    await expect(cards(page)).toHaveCount(5);
+
+    // A preset replaces the range and drops its dates.
+    await filter(page, 'Closed').selectOption('7');
+    await expect(cards(page)).toHaveCount(5);
+    expect(await here(page)).toBe('#tab=history&days=7');
+    await expect(page.getByLabel('From', { exact: true })).toHaveCount(0);
+  });
+
+  test('the date fields of the custom range are at least 44 px and pass the accessibility checks in both themes @AC-F02-7.4', async ({ page }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, '#tab=history&days=range');
+      for (const name of ['From', 'To']) expect((await page.getByLabel(name, { exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await fits(page);
+      await expectAccessible(page, `${scheme} custom range`);
+    }
+  });
+
   test('searches titles, and a search with no match says so and offers a way out @AC-F02-7.2', async ({ page }) => {
     await open(page);
     await page.getByRole('searchbox', { name: 'Search titles' }).fill('logging library');
