@@ -1,0 +1,13 @@
+{
+ "findings": [
+  {
+   "file": "specs/001-sources-and-sync/tasks.md",
+   "line": 176,
+   "severity": "low",
+   "title": "T047 names the wrong location for serviceCompose",
+   "why": "The task says the routes are \"mounted by `serviceCompose` in `server/src/sections/service`\". `serviceCompose` is defined in `server/src/service-handlers.ts`. Whoever implements T047 is pointed at a file that doesn't hold it. `server/src/sections/service/process.ts` only mentions it in a comment.",
+   "evidence": "`server/src/service-handlers.ts:22` has `export function serviceCompose`. `server/src/bin/service.ts:9` and `server/src/bin/foreground.ts:15` import it from `../service-handlers.js`. `server/src/sections/service/process.ts:394` only refers to it in a comment."
+  }
+ ],
+ "summary": "This docs-only change appends T047 and its convergence note. The task text points to the wrong file for `serviceCompose`; everything else I checked held up. The referenced tests exist, and the directory routes are optional (`opts.directory`) in `app.ts`. `repo_access` is defined in the schema but never written, which matches the note that cites #445."
+}

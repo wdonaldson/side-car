@@ -66,6 +66,7 @@ description: "Tasks for F12 Credentials"
 - [ ] T030 [P] Visuals: retake `docs/visuals/F12-credentials/` from the running app on fixture data with `scripts/shoot-visuals.sh` and update `docs/learn/review-queue.html` if the built panel differs; real screenshots, no real names. (#535)
 - [ ] T031 [P] Docs: the credentials subsection of `docs/architecture.md` (the reference model, the read-at-use rule, the one spawn point, the Test split across tiers), a short pointer from `skills/prdash-security/SKILL.md`, and the note in ADR-0005 that the pasted-key line is superseded if the owner so decides (spec open question 1). (#536)
 - [ ] T032 Converge: `/speckit-converge` against the built feature, and file any gap as a `type:bug` issue under #13. (#537)
+- [x] T033 [US1] Git access: user git and ssh configuration no longer applies, the askpass helper is written safely, a truncated key answers no (bug, found by the agent review trial #583). In `server/src/sections/credentials/adapters`: every builder sets `GIT_CONFIG_GLOBAL` to the null device and `GIT_CONFIG_NOSYSTEM=1`, and the ssh builders pass `-F` with it, so `url.*.insteadOf`, `http.extraHeader` or an ssh `Host` block cannot redirect or alter the call (what is kept: the proxy variables and the agent socket, which are environment); `installAskpass` writes a temporary file and renames it, and sets the mode every time; `keyNeedsPassphrase` answers no for a key with fewer than four bytes after the magic. Plan D7 and the file header say the same. Proofs in `git-access.test.ts`, per AC-F12-1.1. (#607)
 
 ---
 
@@ -97,5 +98,6 @@ description: "Tasks for F12 Credentials"
 | #75 | overrides per project and repo (existing, M4) | T026 |
 | #531, #533 | overrides view, Test per scope (M4) | T027, T028 |
 | #534 to #537 | proofs, visuals, docs, converge | T029 to T032 |
+| #607 | git access: user config, askpass write, truncated key (bug) | T033 |
 
 F01's T036 (#306) and T042 (#380) stay with F01 and close with T014's wiring (#29).

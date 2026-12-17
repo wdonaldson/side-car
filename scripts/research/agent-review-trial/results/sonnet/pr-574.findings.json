@@ -1,0 +1,13 @@
+{
+ "findings": [
+  {
+   "file": "server/test/registrations-network.test.ts",
+   "line": 489,
+   "severity": "low",
+   "title": "Test title claims a CA bundle is covered, but none is set",
+   "why": "The test is named 'starts with a proxy and a CA bundle set in the environment, and with none'. It only sets HTTPS_PROXY and NO_PROXY. The success path of PRDASH_CA_BUNDLE through createRegistrations is not tested. Only the failure path is, in the third test.",
+   "evidence": "Line 491 passes `{ HTTPS_PROXY, NO_PROXY }` only. `PRDASH_CA_BUNDLE` appears only in the unreadable-file test at line 500."
+  }
+ ],
+ "summary": "The change looks sound: both connectors accept and use the injected `fetch`, and the proxy, NO_PROXY and CA paths are tested. I found one low-severity test-naming gap. I could not check undici's handling of empty-string proxy options because the package isn't installed in the worktree."
+}

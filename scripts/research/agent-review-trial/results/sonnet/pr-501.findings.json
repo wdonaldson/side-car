@@ -1,0 +1,4 @@
+{
+ "findings": [],
+ "summary": "I found no defects in this change. I read the diff and the `useRoute.ts` and `QueueScreen.tsx` code it touches, and traced the narrow, medium and wide cases through the new pane-scroll save and restore. I could not run the e2e spec, so I checked it only by reading it against the code."
+}

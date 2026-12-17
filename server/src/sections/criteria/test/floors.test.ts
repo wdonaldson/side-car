@@ -100,7 +100,17 @@ describe('the other floors', () => {
     expect(applyFloor('auto-review', true, snap({ 'event.backfill': true }), { backfillOptIn: true })).toBe(true);
   });
 
-  it('risk tier: the AI suggestion is ignored', () => {
+  it('auto-review: an unknown or missing backfill state refuses, like every other floor (#604)', () => {
+    expect(applyFloor('auto-review', true, snap({ 'event.backfill': 'unknown' }))).toBe(false);
+    expect(applyFloor('auto-review', true, snap({}))).toBe(false);
+    expect(checkFloor('auto-review', snap({})).reasons).toEqual(['not a backfill event (or backfill is on)']);
+    expect(checkFloor('auto-review', snap({})).trace?.facts).toEqual({ 'event.backfill': 'unknown' });
+    expect(applyFloor('auto-review', true, snap({}), { backfillOptIn: true })).toBe(true);
+    expect(applyFloor('auto-review', false, snap({}))).toBe(false);
+  });
+
+  it('risk tier: a placeholder that returns the rule tier; the real proof belongs to the first code that composes a tier (#604)', () => {
+    expect(checkFloor('risk-tier', snap({})).holds).toBe(true);
     expect(floorTier('high', 'low')).toBe('high');
     expect(floorTier('low', 'high')).toBe('low');
   });
