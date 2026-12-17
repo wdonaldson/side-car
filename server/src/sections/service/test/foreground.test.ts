@@ -8,6 +8,10 @@ import { launcherEnv, prdashCli, repo, scaled } from './pm2-helpers.js';
 // Foreground mode (F00 T079): `npm start` and `prdash run` with no PR run the service and the worker in one process, with
 // no PM2 (the spec's "PM2 not installed" edge case). Real processes on a scratch data dir; nothing is left running.
 
+// Windows has no SIGINT for a child process: `kill('SIGINT')` ends it at once, with no exit code and no clean stop. The Ctrl-C
+// path (a clean exit 0, both roots stopped) is therefore proven on macOS and Linux only; on Windows these tests start the
+// process, check it, and end it, which is all a test can do there (ADR-0020 skips the PM2 suites on Windows for the same reason).
+const windows = process.platform === 'win32';
 const children: ChildProcess[] = [];
 const dirs: string[] = [];
 afterEach(async () => {
@@ -54,6 +58,13 @@ function foreground(dataDir: string, args: string[] = ['run'], entry = 'server/s
   return { child, out: () => out, err: () => err, exited, ready };
 }
 
+/** Ctrl-C: a clean exit 0 where the platform can send it, otherwise the process is ended and only its end is awaited. */
+async function interrupt(run: Run): Promise<void> {
+  run.child.kill(windows ? undefined : 'SIGINT');
+  const code = await run.exited;
+  if (!windows) expect(code).toBe(0);
+}
+
 describe('foreground mode', () => {
   it('runs the service and the worker in one process with no PM2, shows both in `prdash status`, and stops both on Ctrl-C', async () => {
     const dir = scratch();
@@ -72,8 +83,8 @@ describe('foreground mode', () => {
     // One process: both report the same pid.
     expect([...status.matchAll(/pid (\d+)/g)].map((m) => m[1])).toEqual([String(run.child.pid), String(run.child.pid)]);
 
-    run.child.kill('SIGINT');
-    expect(await run.exited).toBe(0);
+    await interrupt(run);
+    if (windows) return;
     const after = (await prdashCli(launcherEnv(dir), 'status')).stdout;
     expect(after).toMatch(/service\s+stopped/i);
     expect(after).toMatch(/worker\s+(stopped|not running)/i);
@@ -84,8 +95,7 @@ describe('foreground mode', () => {
     expect(pkg.scripts['start']).toBe('tsx server/src/bin/foreground.ts');
     const run = foreground(scratch(), [], 'server/src/bin/foreground.ts');
     await run.ready();
-    run.child.kill('SIGINT');
-    expect(await run.exited).toBe(0);
+    await interrupt(run);
   }, scaled(120_000));
 
   it('refuses a second instance on the same data dir with the "another instance" exit code', async () => {
@@ -95,8 +105,7 @@ describe('foreground mode', () => {
     const second = foreground(dir);
     expect(await second.exited).toBe(75);
     expect(second.err()).toMatch(/already running/);
-    first.child.kill('SIGINT');
-    expect(await first.exited).toBe(0);
+    await interrupt(first);
   }, scaled(120_000));
 
   it('`prdash run <pr>` is still a manual review, and `run` with a flag but no PR is a usage error, not foreground mode', async () => {
