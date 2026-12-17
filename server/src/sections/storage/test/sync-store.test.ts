@@ -33,6 +33,7 @@ function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDe
     prKey: key(n), platformId: `PR_${n}`, repo: 'acme/api', number: n, state: 'open', draft: true, title: `Change ${n}`, body: 'Body with `code` and "quotes".',
     author: ME, baseRef: 'main', headRef: `feature/${n}`, headSha: 'a'.repeat(40), createdAt: T0 - 5000, updatedAt: T0 - 1000, closedAt: T0 - 500, mergedAt: T0 - 400,
     mergeable: 'conflicting', labels: ['bug', 'p1'],
+    mergeRules: { state: 'partial', cause: 'no-access', staleApprovalsDismissed: true, upToDateRequired: false, threadResolutionRequired: true },
     reviewers: [
       { reviewerRef: 'U_bob', kind: 'account', login: 'bob', required: true, requestedAt: T0 - 900 },
       { reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false },
@@ -57,7 +58,8 @@ function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDe
       { name: 'lint', state: 'pending', required: false, revisionId: 'r2' },
     ],
     policies: [
-      { name: 'reviewers', kind: 'required-reviewers', state: 'pending', blocking: true, requiredPaths: ['/src/*', '/docs/*'] },
+      { name: 'reviewers', kind: 'required-reviewers', state: 'pending', blocking: true, requiredPaths: ['/src/*', '/docs/*'], requiredReviewers: [{ reviewerRef: 'U_bob', login: 'bob' }] },
+      { name: '2 approving reviews', kind: 'min-reviewers', state: 'pending', blocking: true, approvalsRequired: 2, authorCounts: false, codeOwnerReview: true },
       { name: 'comments', kind: 'comments-resolved', state: 'satisfied', blocking: false },
     ],
     revisions: [
@@ -170,6 +172,20 @@ describe('the pull request cache', () => {
     expect(await put(detail(1))).toEqual({ created: true });
     const got = await prs().get(key(1));
     expect(got).toEqual({ detail: detail(1), sourceId: SRC, scopeKey: REPO, fetchedAt: T0, staleSince: null });
+  });
+
+  it('keeps what the connector read of the branch rules, and a PR written without it comes back without it (not read yet, never none)', async () => {
+    await put(detail(20));
+    expect((await prs().get(key(20)))?.detail.mergeRules).toEqual({ state: 'partial', cause: 'no-access', staleApprovalsDismissed: true, upToDateRequired: false, threadResolutionRequired: true });
+    expect((await prs().get(key(20)))?.detail.policies.find((p) => p.kind === 'min-reviewers')).toEqual({ name: '2 approving reviews', kind: 'min-reviewers', state: 'pending', blocking: true, approvalsRequired: 2, authorCounts: false, codeOwnerReview: true });
+    const { mergeRules: _gone, ...older } = detail(21);
+    void _gone;
+    await put(older as PullRequestDetail);
+    expect((await prs().get(key(21)))?.detail).not.toHaveProperty('mergeRules');
+    // A later write replaces the rules, and a policy with nothing more to say stays bare.
+    await put({ ...detail(20), mergeRules: { state: 'read' } });
+    expect((await prs().get(key(20)))?.detail.mergeRules).toEqual({ state: 'read' });
+    expect((await prs().get(key(20)))?.detail.policies.find((p) => p.kind === 'comments-resolved')).toEqual({ name: 'comments', kind: 'comments-resolved', state: 'satisfied', blocking: false });
   });
 
   it('round-trips a PR with only the required fields', async () => {
