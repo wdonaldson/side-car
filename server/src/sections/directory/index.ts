@@ -9,3 +9,5 @@ export { createMemoryDirectoryStore } from './adapters/memory-directory-store.js
 export type {
   AccountKey, DirectoryStore, LinkKind, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, RepoAccessRow, TeamRow,
 } from './domain/directory.js';
+export { createIdentityBuilder } from './app/identity.js';
+export type { IdentityBuilder, IdentityBuilderDeps, RefreshResult } from './app/identity.js';

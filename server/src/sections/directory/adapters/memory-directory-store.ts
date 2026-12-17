@@ -26,6 +26,15 @@ export function createMemoryDirectoryStore(): DirectoryStore {
     accounts: (ownerId) =>
       Promise.resolve([...accounts.values()].filter((a) => a.ownerId === ownerId).sort((x, y) => (x.sourceId + x.login < y.sourceId + y.login ? -1 : 1)).map(copy)),
 
+    setMe(ownerId, sourceId, platformUserId) {
+      if (platformUserId !== null) need({ sourceId, platformUserId });
+      for (const [k, a] of accounts) {
+        if (a.sourceId !== sourceId) continue;
+        accounts.set(k, { ...a, isMeFor: a.platformUserId === platformUserId ? ownerId : null });
+      }
+      return Promise.resolve();
+    },
+
     putPerson(row) {
       people.set(row.id, copy(row));
       return Promise.resolve();
@@ -69,6 +78,17 @@ export function createMemoryDirectoryStore(): DirectoryStore {
       return Promise.resolve(copy(stored));
     },
     teams: (ownerId) => Promise.resolve([...teams.values()].filter((t) => t.ownerId === ownerId).sort((x, y) => (x.sourceId + x.name < y.sourceId + y.name ? -1 : 1)).map(copy)),
+    retainTeams(ownerId, sourceId, groupRefs) {
+      const keep = new Set(groupRefs);
+      let removed = 0;
+      for (const [id, t] of teams) {
+        if (t.ownerId !== ownerId || t.sourceId !== sourceId || keep.has(t.groupRef)) continue;
+        teams.delete(id);
+        members.delete(id);
+        removed += 1;
+      }
+      return Promise.resolve(removed);
+    },
     setMembers(teamId, list) {
       if (!teams.has(teamId)) throw new Error(`No team ${teamId}.`);
       list.forEach(need);
