@@ -1,6 +1,6 @@
 import type { SourceGroupRow, SourceIdentityRow, SourceIdentityStore, SourceRow, SourceStore, ScopeNodeRow } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
-import { asPromise } from './as-promise.js';
+import { promisified, type Sync } from './as-promise.js';
 
 interface RawSource {
   id: string; owner_id: string; platform: string; base_url: string; edition: string; display_name: string;
@@ -34,6 +34,11 @@ const toNode = (r: RawNode): ScopeNodeRow => ({
  * everything cached under it through the foreign keys.
  */
 export function createSqliteSourceStore(deps: { db: Database.Database }): SourceStore {
+  return promisified<SourceStore>(createSqliteSourceTx(deps));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqliteSourceTx(deps: { db: Database.Database }): Sync<SourceStore> {
   const { db } = deps;
   const upsert = db.prepare(
     `INSERT INTO source (id, owner_id, platform, base_url, edition, display_name, added_at, last_discovered_at, access)
@@ -77,28 +82,32 @@ export function createSqliteSourceStore(deps: { db: Database.Database }): Source
   });
 
   return {
-    put: (row) => asPromise(() => void upsert.run(row)),
-    get: (id) => asPromise(() => {
-      const r = getOne.get(id) as RawSource | undefined;
-      return r === undefined ? undefined : toSource(r);
-    }),
-    list: (ownerId) => asPromise(() => (listOwn.all(ownerId) as RawSource[]).map(toSource)),
-    remove: (id) =>
-      asPromise(() => {
-        del.run(id);
-      }),
-    putNodes: (nodes) => asPromise(() => putNodes(nodes)),
-    nodes: (sourceId) => asPromise(() => (nodesOf.all(sourceId) as RawNode[]).map(toNode)),
-    node: (key) => asPromise(() => {
-      const r = nodeOne.get(key) as RawNode | undefined;
-      return r === undefined ? undefined : toNode(r);
-    }),
-    forgetNodes: (sourceId, seenBefore) => asPromise(() => forget.run(sourceId, seenBefore).changes),
+    put: (row) => void upsert.run(row),
+    get: (id) => {
+    const r = getOne.get(id) as RawSource | undefined;
+    return r === undefined ? undefined : toSource(r);
+  },
+    list: (ownerId) => (listOwn.all(ownerId) as RawSource[]).map(toSource),
+    remove: (id) => {
+      del.run(id);
+    },
+    putNodes: (nodes) => putNodes(nodes),
+    nodes: (sourceId) => (nodesOf.all(sourceId) as RawNode[]).map(toNode),
+    node: (key) => {
+    const r = nodeOne.get(key) as RawNode | undefined;
+    return r === undefined ? undefined : toNode(r);
+  },
+    forgetNodes: (sourceId, seenBefore) => forget.run(sourceId, seenBefore).changes,
   };
 }
 
 /** `source_identity` and `source_group` (owner: sync): what each credential says about itself, for `directory` to read. */
 export function createSqliteSourceIdentityStore(deps: { db: Database.Database }): SourceIdentityStore {
+  return promisified<SourceIdentityStore>(createSqliteSourceIdentityTx(deps));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqliteSourceIdentityTx(deps: { db: Database.Database }): Sync<SourceIdentityStore> {
   const { db } = deps;
   const upsert = db.prepare(
     `INSERT INTO source_identity (source_id, login, platform_user_id, email, email_verified, display_name, kind, groups_readable, scopes_seen, observed_at)
@@ -123,30 +132,26 @@ export function createSqliteSourceIdentityStore(deps: { db: Database.Database })
   });
 
   return {
-    put: (row) =>
-      asPromise(() => {
-        upsert.run({
-          ...row, emailVerified: bit(row.emailVerified), groupsReadable: bit(row.groupsReadable), scopesSeen: JSON.stringify(row.scopesSeen),
-        });
-      }),
-    get: (sourceId) =>
-      asPromise(() => {
-        const r = getOne.get(sourceId) as RawIdentity | undefined;
-        if (r === undefined) return undefined;
-        const row: SourceIdentityRow = {
-          sourceId: r.source_id, login: r.login, platformUserId: r.platform_user_id, email: r.email, emailVerified: flag(r.email_verified),
-          displayName: r.display_name, kind: r.kind as SourceIdentityRow['kind'], groupsReadable: flag(r.groups_readable),
-          scopesSeen: JSON.parse(r.scopes_seen) as string[], observedAt: r.observed_at,
-        };
-        return row;
-      }),
-    replaceGroups: (sourceId, groups) => asPromise(() => replace(sourceId, groups)),
+    put: (row) => {
+      upsert.run({
+        ...row, emailVerified: bit(row.emailVerified), groupsReadable: bit(row.groupsReadable), scopesSeen: JSON.stringify(row.scopesSeen),
+      });
+    },
+    get: (sourceId) => {
+      const r = getOne.get(sourceId) as RawIdentity | undefined;
+      if (r === undefined) return undefined;
+      const row: SourceIdentityRow = {
+        sourceId: r.source_id, login: r.login, platformUserId: r.platform_user_id, email: r.email, emailVerified: flag(r.email_verified),
+        displayName: r.display_name, kind: r.kind as SourceIdentityRow['kind'], groupsReadable: flag(r.groups_readable),
+        scopesSeen: JSON.parse(r.scopes_seen) as string[], observedAt: r.observed_at,
+      };
+      return row;
+    },
+    replaceGroups: (sourceId, groups) => replace(sourceId, groups),
     groups: (sourceId) =>
-      asPromise(() =>
-        (groupsOf.all(sourceId) as RawGroup[]).map((r): SourceGroupRow => ({
-          sourceId: r.source_id, groupRef: r.group_ref, name: r.name, kind: r.kind as SourceGroupRow['kind'], parent: r.parent,
-          members: r.members === null ? null : (JSON.parse(r.members) as string[]), observedAt: r.observed_at,
-        })),
-      ),
+      (groupsOf.all(sourceId) as RawGroup[]).map((r): SourceGroupRow => ({
+        sourceId: r.source_id, groupRef: r.group_ref, name: r.name, kind: r.kind as SourceGroupRow['kind'], parent: r.parent,
+        members: r.members === null ? null : (JSON.parse(r.members) as string[]), observedAt: r.observed_at,
+      })),
   };
 }

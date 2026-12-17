@@ -85,3 +85,36 @@ export function currentOpener(): HTMLElement | null {
   if (pressed !== null && pressed.isConnected) return pressed;
   return active instanceof HTMLElement ? active : null;
 }
+
+/**
+ * Safari's own Tab, unless the user turns on "Press Tab to highlight each item", reaches only form fields and skips
+ * links and buttons (WebKit does the same under test), so a keyboard user could not reach most of the app. A control
+ * with an explicit `tabindex="0"` is reached in every engine, so every link, button, summary and role=button gets one
+ * here, in document order, which is the reading order. It changes nothing in Chromium and Firefox. Controls that
+ * already carry a tabindex (a roving -1) and disabled ones are left alone. It covers what is on the page now and
+ * everything added later; the returned function stops it (it does not take the attributes off again).
+ */
+const NEEDS_STOP =
+  'a[href]:not([tabindex]), button:not([disabled]):not([tabindex]), summary:not([tabindex]), [role="button"]:not([tabindex])';
+
+export function manageTabOrder(root: ParentNode = document.body): () => void {
+  const mark = (el: Element) => {
+    if (el.matches(NEEDS_STOP)) el.setAttribute("tabindex", "0");
+  };
+  const markWithin = (node: ParentNode & Element) => {
+    mark(node);
+    node.querySelectorAll(NEEDS_STOP).forEach(mark);
+  };
+  root.querySelectorAll(NEEDS_STOP).forEach(mark);
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "attributes") mark(record.target as Element);
+      record.addedNodes.forEach((n) => {
+        if (n instanceof Element) markWithin(n);
+      });
+    }
+  });
+  // A button enabled later, or a link given its href later, becomes a control then.
+  observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "href", "role"] });
+  return () => observer.disconnect();
+}

@@ -47,7 +47,7 @@ export interface WorldPr {
   forcePushes: { sha: string; at: string }[];
 }
 
-export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean }
+export interface WorldRequirements { requiredChecks: string[]; requiredApprovals: number; threadResolution: boolean; codeOwnerReview: boolean }
 
 export interface WorldRepo {
   id: number;
@@ -81,10 +81,11 @@ export interface World {
   prForRef(repo: WorldRepo, ref: string): WorldPr | undefined;
 }
 
-const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean }): WorldRequirements => ({
+const requirements = (r: { requiredChecks?: string[]; requiredApprovals?: number; threadResolution?: boolean; codeOwnerReview?: boolean }): WorldRequirements => ({
   requiredChecks: [...(r.requiredChecks ?? [])],
   requiredApprovals: r.requiredApprovals ?? 0,
   threadResolution: r.threadResolution ?? false,
+  codeOwnerReview: r.codeOwnerReview ?? false,
 });
 
 const sha1 = (text: string): string => createHash('sha1').update(text).digest('hex');

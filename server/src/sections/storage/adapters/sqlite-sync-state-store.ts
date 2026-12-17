@@ -1,6 +1,6 @@
 import type { RateBudgetRow, SyncCursorRow, SyncCycleRow, SyncStateStore } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
-import { asPromise } from './as-promise.js';
+import { promisified, type Sync } from './as-promise.js';
 
 interface RawCursor { source_id: string; scope_key: string; kind: string; cursor_at: number | null; cursor_token: string | null; last_full_at: number | null; overlap_ms: number }
 interface RawBudget { source_id: string; limit_total: number; remaining: number; used: number; reset_at: number; resume_at: number | null; observed_at: number; kind: string }
@@ -22,6 +22,11 @@ const CYCLE_COLUMNS = `id, source_id, started_at, finished_at, state, partial_re
  * and what each cycle did. Synchronous underneath, so a call inside the job queue's transaction is part of it.
  */
 export function createSqliteSyncStateStore(deps: { db: Database.Database }): SyncStateStore {
+  return promisified<SyncStateStore>(createSqliteSyncStateTx(deps));
+}
+
+/** The same store, synchronous: what a unit of work hands out, so its writes join the unit's transaction. */
+export function createSqliteSyncStateTx(deps: { db: Database.Database }): Sync<SyncStateStore> {
   const { db } = deps;
   const getCursor = db.prepare('SELECT * FROM sync_cursor WHERE source_id = ? AND scope_key = ? AND kind = ?');
   const putCursor = db.prepare(
@@ -63,39 +68,36 @@ export function createSqliteSyncStateStore(deps: { db: Database.Database }): Syn
   const one = (r: RawCycle | undefined): SyncCycleRow | undefined => (r === undefined ? undefined : toCycle(r));
 
   return {
-    getCursor: (sourceId, scopeKey, kind) =>
-      asPromise(() => {
-        const r = getCursor.get(sourceId, scopeKey, kind) as RawCursor | undefined;
-        if (r === undefined) return undefined;
-        const row: SyncCursorRow = {
-          sourceId: r.source_id, scopeKey: r.scope_key, kind: r.kind, cursorAt: r.cursor_at, cursorToken: r.cursor_token,
-          lastFullAt: r.last_full_at, overlapMs: r.overlap_ms,
-        };
-        return row;
-      }),
-    putCursor: (row) => asPromise(() => void putCursor.run(row)),
-    clearCursors: (sourceId, scopeKey) =>
-      asPromise(() => {
-        if (scopeKey === undefined) clearSource.run(sourceId);
-        else clearScope.run(sourceId, scopeKey);
-      }),
-    getBudget: (sourceId) =>
-      asPromise(() => {
-        const r = getBudget.get(sourceId) as RawBudget | undefined;
-        if (r === undefined) return undefined;
-        const row: RateBudgetRow = {
-          sourceId: r.source_id, limit: r.limit_total, remaining: r.remaining, used: r.used, resetAt: r.reset_at, resumeAt: r.resume_at,
-          observedAt: r.observed_at, kind: r.kind as RateBudgetRow['kind'],
-        };
-        return row;
-      }),
-    putBudget: (row) => asPromise(() => void putBudget.run(row)),
-    startCycle: (row) => asPromise(() => void startCycle.run(row)),
-    finishCycle: (id, patch) => asPromise(() => finish(id, patch)),
-    cycle: (id) => asPromise(() => one(cycleById.get(id) as RawCycle | undefined)),
-    latestCycle: (sourceId) => asPromise(() => one(latest.get(sourceId) as RawCycle | undefined)),
-    latestOkCycle: (sourceId) => asPromise(() => one(latestOk.get(sourceId) as RawCycle | undefined)),
-    recentCycles: (sourceId, limit) => asPromise(() => (recent.all(sourceId, Math.max(0, Math.floor(limit))) as RawCycle[]).map(toCycle)),
-    pruneCycles: (before) => asPromise(() => pruneCycles.run(before).changes),
+    getCursor: (sourceId, scopeKey, kind) => {
+      const r = getCursor.get(sourceId, scopeKey, kind) as RawCursor | undefined;
+      if (r === undefined) return undefined;
+      const row: SyncCursorRow = {
+        sourceId: r.source_id, scopeKey: r.scope_key, kind: r.kind, cursorAt: r.cursor_at, cursorToken: r.cursor_token,
+        lastFullAt: r.last_full_at, overlapMs: r.overlap_ms,
+      };
+      return row;
+    },
+    putCursor: (row) => void putCursor.run(row),
+    clearCursors: (sourceId, scopeKey) => {
+      if (scopeKey === undefined) clearSource.run(sourceId);
+      else clearScope.run(sourceId, scopeKey);
+    },
+    getBudget: (sourceId) => {
+      const r = getBudget.get(sourceId) as RawBudget | undefined;
+      if (r === undefined) return undefined;
+      const row: RateBudgetRow = {
+        sourceId: r.source_id, limit: r.limit_total, remaining: r.remaining, used: r.used, resetAt: r.reset_at, resumeAt: r.resume_at,
+        observedAt: r.observed_at, kind: r.kind as RateBudgetRow['kind'],
+      };
+      return row;
+    },
+    putBudget: (row) => void putBudget.run(row),
+    startCycle: (row) => void startCycle.run(row),
+    finishCycle: (id, patch) => finish(id, patch),
+    cycle: (id) => one(cycleById.get(id) as RawCycle | undefined),
+    latestCycle: (sourceId) => one(latest.get(sourceId) as RawCycle | undefined),
+    latestOkCycle: (sourceId) => one(latestOk.get(sourceId) as RawCycle | undefined),
+    recentCycles: (sourceId, limit) => (recent.all(sourceId, Math.max(0, Math.floor(limit))) as RawCycle[]).map(toCycle),
+    pruneCycles: (before) => pruneCycles.run(before).changes,
   };
 }

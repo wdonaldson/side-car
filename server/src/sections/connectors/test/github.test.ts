@@ -267,13 +267,7 @@ describe('credentials and failures', () => {
   });
 });
 
-describe('the parts that come later: ownership and posting', () => {
-  it('says unsupported for ownership rules until their task lands, without a request', async () => {
-    const { reads, mock } = await start('ghes');
-    await expect(reads.getOwnershipRules('a/b', 'main')).rejects.toMatchObject({ code: 'unsupported' });
-    expect(mock.requestLog.list()).toEqual([]);
-  });
-
+describe('the part that comes later: posting', () => {
   it('refuses every write without a confirmed action, and with one says posting is not built yet: nothing is sent either way', async () => {
     const { made, mock } = await start('ghes');
     // The guard in actions/test/write-path.test.ts keeps the write port's name out of this file; the port is only reached, not named.
