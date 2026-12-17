@@ -144,8 +144,8 @@ async function myTeams(d: SearchDeps, signal: AbortSignal | undefined): Promise<
  * by them, mentioning them, or involving them in any way (`involves:` also covers comments and assignments). Open PRs only.
  * The hits are merged across the searches, so they arrive when the last search has finished.
  */
-export async function* involvement(d: SearchDeps, scopes: readonly string[], signal: AbortSignal): AsyncGenerator<InvolvementHit> {
-  const plan = planScopes(d.host, scopes);
+export async function* involvement(d: SearchDeps, scopes: readonly string[], signal: AbortSignal, excluded: readonly string[] = []): AsyncGenerator<InvolvementHit> {
+  const plan = planScopes(d.host, scopes, new Set(excluded));
   if (plan.queries.length === 0 || signal.aborted) return;
   const hits = new Map<PrKey, { reasons: Set<InvolvementReason>; updatedAt: number }>();
 
@@ -179,11 +179,11 @@ export async function* involvement(d: SearchDeps, scopes: readonly string[], sig
  * One `pr.updated` hint per PR changed since `since` (any state), or per open PR when there is no cursor. Oldest first, so a
  * read stopped by a limit resumes from the last update it reached. The event key carries the platform's own update time.
  */
-export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly string[], since: number | undefined): ChangeSource {
+export function changeSource(d: SearchDeps, sourceId: string, scopes: readonly string[], since: number | undefined, excluded: readonly string[] = []): ChangeSource {
   return {
     sourceId,
     async *poll(signal) {
-      const plan = planScopes(d.host, scopes);
+      const plan = planScopes(d.host, scopes, new Set(excluded));
       if (plan.queries.length === 0 || signal.aborted) return;
       // The search takes whole seconds: round down, so a PR updated within the cursor's second is not missed (sync dedupes by key).
       const from = since === undefined ? 'is:open' : `updated:>=${new Date(Math.floor(since / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')}`;

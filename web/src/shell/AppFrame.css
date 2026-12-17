@@ -22,6 +22,15 @@
   color: var(--bar-fg);
 }
 
+.app-notice {
+  flex: none;
+  padding: var(--space-2) max(var(--space-3), env(safe-area-inset-right)) 0 max(var(--space-3), env(safe-area-inset-left));
+}
+
+.app-notice:empty {
+  display: none;
+}
+
 .app-main {
   flex: 1;
   min-height: 0;

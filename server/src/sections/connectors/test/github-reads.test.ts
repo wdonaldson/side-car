@@ -308,6 +308,33 @@ describe('change hints', () => {
   });
 });
 
+describe('what the user excluded is never asked about @AC-F01-4.1', () => {
+  const many = (scope: (r: string) => string): string[] => ['billing-api', 'jobs', 'ghost-1', 'ghost-2'].map(scope);
+
+  it('searches the owner whole for many repos, until something under it is excluded', async () => {
+    const { reads, src, scope, mock } = await start('ghes');
+    mock.requestLog.clear();
+    await all(reads.involvement(src, many(scope), live));
+    expect(mock.requestLog.count({ mentions: 'user%3Acontoso' })).toBeGreaterThan(0);
+
+    mock.requestLog.clear();
+    await all(reads.involvement(src, many(scope), live, { excluded: [scope('web-app')] }));
+    await all(reads.changeSource(src, many(scope), undefined, { excluded: [scope('web-app')] }).poll(live));
+    const searches = mock.requestLog.list().filter((r) => r.path.endsWith('/search/issues'));
+    expect(searches.length).toBeGreaterThan(0);
+    // No search is for the owner, so none can answer for the excluded repo.
+    expect(mock.requestLog.count({ mentions: 'user%3Acontoso' })).toBe(0);
+    expect(mock.requestLog.count({ mentions: 'web-app' })).toBe(0);
+  });
+
+  it('treats an excluded owner the same way', async () => {
+    const { reads, src, scope, mock, host } = await start('ghes');
+    mock.requestLog.clear();
+    await all(reads.changeSource(src, many(scope), undefined, { excluded: [`gh:${host}/contoso`] }).poll(live));
+    expect(mock.requestLog.count({ mentions: 'user%3Acontoso' })).toBe(0);
+  });
+});
+
 describe('involvement', () => {
   it('finds the PRs the viewer is in, each with every reason: review requested, team requested, mentioned and involved', async () => {
     const { reads, src, scope, key } = await start('ghes');
