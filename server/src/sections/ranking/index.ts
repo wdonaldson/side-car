@@ -5,3 +5,4 @@ export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, VIEW_DEFS, byRank, createQueue, m
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
+export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
