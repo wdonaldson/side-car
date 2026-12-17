@@ -44,6 +44,9 @@ test.describe('The queue follows the criteria', () => {
     await expect(name.locator('strong')).toHaveText('Low-risk fast path');
     await expect(page.getByTestId('queue-count')).toHaveText('2 PRs');
     await page.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1));
+    // The version in force is the built-in's plus every edit made to it, so one edit raises it by one.
+    const versionOf = async (): Promise<number> => Number(/\d+/.exec((await name.getByRole('link').textContent()) ?? '')?.[0]);
+    const before = await versionOf();
     await shot(page, testInfo, 'AC-F17-1.1', 'views-criteria-before');
 
     // The fast-path rule's line cap goes from 300 to 33: the 35-line docs PR leaves the view; the header still names the same view criterion.
@@ -68,7 +71,7 @@ test.describe('The queue follows the criteria', () => {
     expect(renamed['ok']).toBe(true);
     await expect(name.locator('strong')).toHaveText('Quick wins');
     const link = name.getByRole('link', { name: /Quick wins, criterion version/ });
-    await expect(link).toHaveText(`Criterion version ${String(renamed['criterion'].version)}`);
+    await expect(link).toHaveText(`Criterion version ${String(before + 1)}`);
     await expect(link).toHaveAttribute('href', '#tab=settings&scope=global&stab=criteria&crit=view.low-risk-fast-path');
     await expect(page.getByRole('navigation', { name: 'Queue views' }).or(page.getByRole('button', { name: /Views: Quick wins/ }))).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __kept?: number }).__kept)).toBe(1);
