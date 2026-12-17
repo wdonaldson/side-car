@@ -52,6 +52,10 @@
   filter: brightness(1.08);
 }
 
+.ui-open-in {
+  text-decoration: none;
+}
+
 .ui-btn--ghost {
   border-color: transparent;
   background: transparent;
