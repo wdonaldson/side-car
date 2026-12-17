@@ -42,6 +42,10 @@ export interface ApiClient {
   rediscoverSource(body: BodyOf<typeof routes.rediscoverSource>): Promise<ResponseOf<typeof routes.rediscoverSource>>;
   /** Removes the source and everything cached under it. */
   removeSource(body: BodyOf<typeof routes.removeSource>): Promise<ResponseOf<typeof routes.removeSource>>;
+  /** Where each source's sync stands: what the Synced chip shows. */
+  syncStatus(): Promise<ResponseOf<typeof routes.syncStatus>>;
+  /** Polls a source now, past active hours (every source when none is named). Joins a poll that is already running. */
+  syncNow(body?: BodyOf<typeof routes.syncNow>): Promise<ResponseOf<typeof routes.syncNow>>;
 }
 
 export function createApiClient(options: ClientOptions = {}): ApiClient {
@@ -86,5 +90,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     addSource: (body) => call(routes.addSource, body),
     rediscoverSource: (body) => call(routes.rediscoverSource, body),
     removeSource: (body) => call(routes.removeSource, body),
+    syncStatus: () => call(routes.syncStatus),
+    syncNow: (body = {}) => call(routes.syncNow, body),
   };
 }
