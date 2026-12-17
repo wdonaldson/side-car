@@ -172,6 +172,10 @@ test.describe('Settings → Sources', () => {
     await expect(gh.getByRole('button', { name: 'Include contoso' })).toBeVisible();
     await expect(gh.getByText('Excluded by contoso').first()).toBeVisible();
     await expect(gh.getByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    // The organisation's button is on its own row's line, like the repos' (not wrapped under it), and clear of the count.
+    const orgButton = await gh.getByRole('button', { name: 'Include contoso' }).boundingBox();
+    const orgRow = await gh.locator('summary', { hasText: 'contoso' }).first().boundingBox();
+    expect(orgButton !== null && orgRow !== null && orgButton.y >= orgRow.y - 1 && orgButton.y + orgButton.height <= orgRow.y + orgRow.height + 1).toBe(true);
     await noSidewaysScroll(page);
     await touchTargets(page);
     await shot(page, testInfo, 'sources-org-excluded');
