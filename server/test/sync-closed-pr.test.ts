@@ -118,6 +118,8 @@ describe('a cached PR closes and is reopened, seen by sync @AC-F02-7.3', () => {
     pr.status = 'active';
     delete pr.closedDate;
     pr.closedDate = null;
+    // Reactivating a PR on Azure DevOps writes a system comment on it, which is what dates the change.
+    pr.threads.push({ id: 901, status: 'closed', filePath: null, line: null, iteration: null, properties: {}, comments: [{ id: 1, parentCommentId: 0, author: pr.createdBy, commentType: 'system', content: 'reactivated the pull request', publishedDate: iso(now + 120_000) }] });
     // The platform shows a reopened PR on its list at the next poll.
     await next();
     await next();
