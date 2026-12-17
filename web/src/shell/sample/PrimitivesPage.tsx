@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppFrame } from '../AppFrame.js';
+import { ConfirmDialog } from '../ConfirmDialog.js';
 import { Sheet } from '../Sheet.js';
 import { LONG_PRS, MANY_PRS, QUEUE_500_PRS, SAMPLE_PRS, SampleTopBar, type SamplePr } from './sample.js';
 import { ComponentsGallery } from './ComponentsGallery.js';
@@ -14,6 +15,8 @@ export function PrimitivesPage() {
   const cards = params.get('cards');
   const prs: readonly SamplePr[] = cards === 'many' ? MANY_PRS : cards === '500' ? QUEUE_500_PRS : cards === 'long' ? LONG_PRS : cards === 'empty' ? [] : SAMPLE_PRS;
   const [sheet, setSheet] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [result, setResult] = useState('');
 
   useEffect(() => {
     if (params.get('theme') === 'dark') document.documentElement.dataset['theme'] = 'dark';
@@ -25,9 +28,14 @@ export function PrimitivesPage() {
       topBar={
         <SampleTopBar
           extra={
-            <button type="button" className="ui-btn ui-btn--bar" onClick={() => setSheet(true)}>
-              More
-            </button>
+            <>
+              <button type="button" className="ui-btn ui-btn--bar" onClick={() => setSheet(true)}>
+                More
+              </button>
+              <button type="button" className="ui-btn ui-btn--bar" onClick={() => setConfirm(true)}>
+                Approve
+              </button>
+            </>
           }
         />
       }
@@ -60,6 +68,24 @@ export function PrimitivesPage() {
           ))}
         </div>
       </Sheet>
+      <ConfirmDialog
+        open={confirm}
+        title="Approve billing-api#412?"
+        confirmLabel="Approve pull request"
+        onConfirm={() => {
+          setResult('Approved billing-api#412.');
+          setConfirm(false);
+        }}
+        onCancel={() => {
+          setResult('Cancelled.');
+          setConfirm(false);
+        }}
+      >
+        You have viewed all 6 files. Your approval is posted to the platform under your account.
+      </ConfirmDialog>
+      <p className="sample-result" data-testid="confirm-result">
+        {result}
+      </p>
     </AppFrame>
   );
 }
