@@ -410,7 +410,10 @@ describe('the Graph API', () => {
     expect(contributors.descriptor).toMatch(/^vssgp\./);
     const members = (await get(`${ORG}/graph/memberships/${contributors.descriptor}?direction=down`, V)).json<any>().value;
     expect(members).toHaveLength(2);
-    const ids = (await get(`${ORG}/identities?descriptors=${members.map((m: any) => m.memberDescriptor).join(',')}`, { version: '7.1-preview.1' })).json<any>().value;
+    // As on the real service: `descriptors=` with Graph subject descriptors answers 200 with a null for each; `subjectDescriptors=` answers the identities.
+    const wrong = (await get(`${ORG}/identities?descriptors=${members.map((m: any) => m.memberDescriptor).join(',')}`, { version: '7.1-preview.1' })).json<any>();
+    expect(wrong.value).toEqual([null, null]);
+    const ids = (await get(`${ORG}/identities?subjectDescriptors=${members.map((m: any) => m.memberDescriptor).join(',')}`, { version: '7.1-preview.1' })).json<any>().value;
     expect(ids.map((i: any) => i.properties.Account.$value).sort()).toEqual(['priya.raman@contoso.example', 'tomas.berg@contoso.example']);
     // Without a scope: every group of the organisation.
     expect((await get(`${ORG}/graph/groups`, V)).json<any>().count).toBeGreaterThanOrEqual(groups.length);

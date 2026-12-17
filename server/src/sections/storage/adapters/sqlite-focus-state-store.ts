@@ -46,6 +46,7 @@ export function createSqliteFocusStateTx(db: Database.Database): Sync<FocusState
   const insertHide = db.prepare('INSERT INTO hide (id, owner_id, subject, until_at, created_at) VALUES (@id, @ownerId, @subject, @untilAt, @createdAt)');
   const clearHide = db.prepare('UPDATE hide SET cleared_at = ? WHERE owner_id = ? AND subject = ? AND cleared_at IS NULL');
   const holdingHides = db.prepare('SELECT * FROM hide WHERE owner_id = ? AND cleared_at IS NULL AND until_at > ? ORDER BY created_at, id');
+  const expireOne = db.prepare('UPDATE hide SET cleared_at = ? WHERE owner_id = ? AND subject = ? AND cleared_at IS NULL');
   const expireHides = db.prepare('UPDATE hide SET cleared_at = until_at WHERE owner_id = ? AND cleared_at IS NULL AND until_at <= ?');
 
   const insertFollowUp = db.prepare(
@@ -78,7 +79,9 @@ export function createSqliteFocusStateTx(db: Database.Database): Sync<FocusState
 
     hide(row) {
       const existing = one<RawHide>(activeHide, row.ownerId, row.subject);
-      if (existing !== undefined) return { row: toHide(existing), created: false };
+      // A hide whose hour has passed is not holding, so hiding again starts a new one; it is cleared here, not left to block it.
+      if (existing !== undefined && existing.until_at > row.createdAt) return { row: toHide(existing), created: false };
+      if (existing !== undefined) expireOne.run(existing.until_at, row.ownerId, row.subject);
       insertHide.run(row);
       return { row: { ...row, clearedAt: null }, created: true };
     },

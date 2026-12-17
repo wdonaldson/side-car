@@ -265,6 +265,50 @@ describe('a PR that cannot be stored @AC-F01-3.1', () => {
     expect(OTHERS.map(asked)).toEqual(after);
   });
 
+  // T025 with T055: a closed PR is not read again, but one that failed to store is retried even when it closed meanwhile.
+  it('retries a PR that failed to store and then closed, stores it as closed once, and the status clears', async () => {
+    await poll();
+    expect(await stored(BAD)).toBe(true);
+    // It changes (a new comment) and the store of that change fails; then the PR completes before the retry.
+    const pr = ado.world.allPrs().find((x: any) => x.pr.id === BAD)?.pr as any;
+    pr.threads.push({ id: 950, status: 'active', filePath: null, line: null, iteration: null, properties: {}, comments: [{ id: 1, parentCommentId: 0, author: pr.createdBy, commentType: 'text', content: 'one more thing', publishedDate: new Date(now + POLL).toISOString() }] });
+    failing.set(BAD, 1);
+    const first = await next();
+    expect(first.state).toBe('partial');
+    expect((await cache.get(key(BAD)))?.detail.state).toBe('open');
+    pr.status = 'completed';
+    pr.closedDate = new Date(now + 60_000).toISOString();
+    const second = await next();
+    expect(second.state).toBe('ok');
+    expect((await cache.get(key(BAD)))?.detail.state).not.toBe('open');
+    expect(db.prepare('SELECT count(*) AS n FROM closed_pr WHERE pr_key = ?').get(key(BAD))).toMatchObject({ n: 1 });
+    expect(await status()).toMatchObject({ state: 'synced' });
+    const reads = ado.requestLog.list().filter((r: any) => new RegExp(`/pullrequests/${BAD}(\\?|$)`, 'i').test(String(r.path))).length;
+    await next();
+    expect(ado.requestLog.list().filter((r: any) => new RegExp(`/pullrequests/${BAD}(\\?|$)`, 'i').test(String(r.path))).length, 'not read again once closed').toBe(reads);
+  });
+
+  it('retries a closed PR whose reopening failed to store, though the cache holds it as closed', async () => {
+    const pr = ado.world.allPrs().find((x: any) => x.pr.id === BAD)?.pr as any;
+    await poll();
+    pr.status = 'completed';
+    pr.closedDate = new Date(now + 60_000).toISOString();
+    await next();
+    expect((await cache.get(key(BAD)))?.detail.state).not.toBe('open');
+    pr.status = 'active';
+    pr.closedDate = null;
+    pr.threads.push({ id: 951, status: 'closed', filePath: null, line: null, iteration: null, properties: {}, comments: [{ id: 1, parentCommentId: 0, author: pr.createdBy, commentType: 'system', content: 'reactivated the pull request', publishedDate: new Date(now + POLL - 1000).toISOString() }] });
+    failing.set(BAD, 1);
+    let first = await next();
+    for (let i = 0; i < 3 && first.state !== 'partial'; i += 1) first = await next(); // the platform shows the reopening at a poll or two later
+    expect(first.state).toBe('partial');
+    expect((await cache.get(key(BAD)))?.detail.state).not.toBe('open');
+    const second = await next();
+    expect(second.state).toBe('ok');
+    expect((await cache.get(key(BAD)))?.detail.state).toBe('open');
+    expect(await status()).toMatchObject({ state: 'synced' });
+  });
+
   // #606 follow-up: a full refresh that does not fit one window goes on where it stopped; it does not start again at the oldest PR.
   describe('a full refresh that does not fit in one rate window', () => {
     // Every open PR of the scenario: more than one window's budget (1) allows.

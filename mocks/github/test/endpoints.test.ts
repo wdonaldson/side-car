@@ -227,14 +227,26 @@ describe('GraphQL review threads', () => {
     expect(res.json().errors[0]).toMatchObject({ type: 'NOT_FOUND' });
   });
 
-  it('answers 501 naming any other operation', async () => {
+  it('answers 501 naming any valid operation it does not implement', async () => {
     const { mock } = await start();
-    const res = await post(mock, '/graphql', { query: 'mutation ResolveThread($id: ID!) { addStar(input: {starrableId: $id}) { starrable { id } } }', variables: {} });
-    expect(res.statusCode).toBe(501);
-    expect(res.json().errors[0].message).toContain('ResolveThread');
-    const anon = await post(mock, '/api/graphql', { query: '{ viewer { login } }' });
+    // Valid against the schema the mock knows, but not one it answers: a loud 501, not an empty answer.
+    const named = await post(mock, '/graphql', { query: 'query RateOnly { rateLimit { cost } }', variables: {} });
+    expect(named.statusCode).toBe(501);
+    expect(named.json().errors[0].message).toContain('RateOnly');
+    const anon = await post(mock, '/api/graphql', { query: '{ rateLimit { cost } }' });
     expect(anon.statusCode).toBe(501);
     expect(anon.json().errors[0].message).toMatch(/anonymous/i);
+  });
+
+  it('refuses a query outside the schema the mock knows as github.com refuses an invalid one: 200, errors, no data', async () => {
+    const { mock } = await start();
+    const res = await post(mock, '/graphql', { query: 'mutation ResolveThread($id: ID!) { addStar(input: {starrableId: $id}) { starrable { id } } }', variables: {} });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toBeUndefined();
+    expect(res.json().errors[0].message).toContain('addStar');
+    const viewer = await post(mock, '/api/graphql', { query: '{ viewer { login } }' });
+    expect(viewer.statusCode).toBe(200);
+    expect(viewer.json().errors[0].message).toContain('viewer');
   });
 
   it('requires credentials', async () => {

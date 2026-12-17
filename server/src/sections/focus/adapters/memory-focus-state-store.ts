@@ -49,7 +49,9 @@ export function createMemoryFocusStateStore(): FocusStateStore {
       if (!row.subject.startsWith('pr:') && !row.subject.startsWith('alert:')) return reject('a hide subject is pr:<key> or alert:<id>');
       if (row.untilAt <= row.createdAt) return reject('a hide must end after it starts');
       const existing = activeHide(row.ownerId, row.subject);
-      if (existing !== undefined) return Promise.resolve({ row: copy(existing), created: false });
+      // A hide whose hour has passed is not holding, so hiding again starts a new one.
+      if (existing !== undefined && existing.untilAt > row.createdAt) return Promise.resolve({ row: copy(existing), created: false });
+      if (existing !== undefined) existing.clearedAt = existing.untilAt;
       const saved: HideRow = { ...copy(row), clearedAt: null };
       hides.push(saved);
       return Promise.resolve({ row: copy(saved), created: true });
