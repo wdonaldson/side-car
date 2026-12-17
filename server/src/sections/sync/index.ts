@@ -11,6 +11,8 @@ export { adoPlatform, githubPlatform } from './domain/platforms.js';
 export type { SourcePlatform } from './domain/platforms.js';
 export { createPrCache, PrCacheError } from './app/pr-cache.js';
 export type { IngestInput, IngestOptions, IngestResult, InvolvementEntry, PrCache, PrCacheDeps } from './app/pr-cache.js';
+export { createVisiblePrs } from './app/visible-prs.js';
+export type { VisiblePrs, VisiblePrsDeps } from './app/visible-prs.js';
 export { keepEarlierRevisions, scopeKeyOf } from './domain/pr-cache.js';
 export { deriveEvents, mentions } from './domain/derive-events.js';
 export type { DeriveInput, DerivedEvent, MeAccount } from './domain/derive-events.js';
