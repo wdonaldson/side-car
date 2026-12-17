@@ -2,11 +2,11 @@ import type { Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentit
 import { QueueItem } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../../storage/index.js';
-import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../../sync/index.js';
-import { createCacheQueuePort, prUrl } from '../adapters/cache-queue.js';
-import { createQueue, selectQueue } from '../domain/queue.js';
-import { DEFAULT_WEIGHTS } from '../domain/weights.js';
+import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
+import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
+import { createCacheQueuePort, prUrl } from '../src/sections/ranking/adapters/cache-queue.js';
+import { createQueue, selectQueue } from '../src/sections/ranking/domain/queue.js';
+import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
 
 // F02 T020 to T022: the real read port over the real PR cache. It works out what the cache holds and marks the rest unknown.
 

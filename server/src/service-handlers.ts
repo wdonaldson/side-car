@@ -55,7 +55,6 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       log: logs.log('prdash:sync:sources'),
     });
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
-    const exclusions = createExclusions({ settings, principal, sources });
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
     const cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now });
     const prs = createVisiblePrs({ cache, excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value });
