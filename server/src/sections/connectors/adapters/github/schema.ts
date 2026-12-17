@@ -93,7 +93,7 @@ export const ProtectionResponse = Type.Object({
   required_status_checks: Type.Optional(
     Type.Object({ contexts: Type.Optional(Type.Array(Type.String())), checks: Type.Optional(Type.Array(Type.Object({ context: Str }))) }),
   ),
-  required_pull_request_reviews: Type.Optional(Type.Object({ required_approving_review_count: Type.Optional(Type.Integer()) })),
+  required_pull_request_reviews: Type.Optional(Type.Object({ required_approving_review_count: Type.Optional(Type.Integer()), require_code_owner_reviews: Type.Optional(Type.Boolean()) })),
   required_conversation_resolution: Type.Optional(Type.Object({ enabled: Type.Boolean() })),
 });
 export const RuleList = Type.Array(Type.Object({ type: Type.String(), parameters: Type.Optional(Type.Record(Type.String(), Type.Unknown())) }));
@@ -156,3 +156,5 @@ export const GqlPrDetail = Type.Object({
     }),
   ),
 });
+
+export const RepoInfo = Type.Object({ default_branch: Str });

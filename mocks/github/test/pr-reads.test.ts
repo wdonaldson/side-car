@@ -98,6 +98,25 @@ describe('what a PR requires and what ran on it', () => {
   });
 });
 
+describe('code owner review and the repo itself', () => {
+  it('shows a required code owner review in protection and in rulesets', async () => {
+    const s = scenario();
+    const web = s.repos.find((r: any) => r.name === 'web-app');
+    web.branchProtection = { codeOwnerReview: true };
+    web.rulesets = [{ name: 'owners', codeOwnerReview: true }];
+    const { get } = await start({ scenario: s });
+    expect((await get('/repos/contoso/web-app/branches/main/protection')).json<any>().required_pull_request_reviews.require_code_owner_reviews).toBe(true);
+    expect((await get('/repos/contoso/web-app/rules/branches/main')).json<any[]>()[0].parameters.require_code_owner_review).toBe(true);
+    expect((await (await start({ scenario: scenario() })).get('/repos/contoso/web-app/branches/main/protection')).json<any>().required_pull_request_reviews.require_code_owner_reviews).toBe(false);
+  });
+
+  it('answers the repo itself, with its default branch, and 404 for one that is not there', async () => {
+    const { get } = await start({ scenario: scenario() });
+    expect((await get('/repos/contoso/web-app')).json<any>()).toMatchObject({ full_name: 'contoso/web-app', default_branch: 'main' });
+    expect((await get('/repos/contoso/nope')).status).toBe(404);
+  });
+});
+
 describe('GraphQL beyond the review threads', () => {
   const post = async (mock: any, query: string, variables: object = {}): Promise<any> =>
     (await mock.app.inject({ method: 'POST', url: '/graphql', headers: AUTH, payload: { query, variables } })).json();

@@ -175,6 +175,8 @@ const Requirements = Type.Object(
     requiredApprovals: Type.Optional(Count),
     /** Every review thread must be resolved. */
     threadResolution: Type.Optional(Type.Boolean()),
+    /** A code owner's review is required (CODEOWNERS). */
+    codeOwnerReview: Type.Optional(Type.Boolean()),
   },
   strict,
 );

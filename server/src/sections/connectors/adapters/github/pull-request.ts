@@ -2,6 +2,7 @@ import type { AccountRef, ChangedPath, Check, CheckState, Iteration, PolicyRequi
 import type { Static, TArray, TSchema } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
 import type { GithubClient } from './client.js';
+import { isName } from './names.js';
 import {
   CheckRunsPage, FileList, GqlPrDetail, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
 } from './schema.js';
@@ -68,7 +69,7 @@ const gqlAccount = (a: { __typename: string; login: string; id?: string | undefi
 /** `gh:<host>/<owner>/<repo>#<n>`, or undefined for a key that is not this host's. */
 export function parsePrKey(host: string, key: string): { owner: string; repo: string; number: number } | undefined {
   const m = /^gh:([^/]+)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)#(\d+)$/.exec(key);
-  if (m?.[1] !== host || m[2] === undefined || m[3] === undefined || m[4] === undefined) return undefined;
+  if (m?.[1] !== host || m[2] === undefined || m[3] === undefined || m[4] === undefined || !isName(m[2]) || !isName(m[3])) return undefined;
   return { owner: m[2], repo: m[3], number: Number(m[4]) };
 }
 
@@ -102,19 +103,20 @@ const statusState = (state: string): CheckState => (state === 'success' ? 'succe
 
 const VOTES: Record<string, VoteValue> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes-requested', COMMENTED: 'commented', DISMISSED: 'none' };
 
-interface Requirements { checks: Set<string>; approvals: number; threadResolution: boolean }
+export interface Requirements { checks: Set<string>; approvals: number; threadResolution: boolean; codeOwners: boolean }
 
 /** Branch protection (a repo admin sees it) and rulesets (anyone who can read the repo): either, both, or neither. */
-async function readRequirements(client: GithubClient, owner: string, repo: string, base: string): Promise<Requirements> {
+export async function readRequirements(client: GithubClient, owner: string, repo: string, base: string): Promise<Requirements> {
   const what = `the merge requirements of ${owner}/${repo}`;
   const branch = base.split('/').map(encodeURIComponent).join('/');
-  const req: Requirements = { checks: new Set(), approvals: 0, threadResolution: false };
+  const req: Requirements = { checks: new Set(), approvals: 0, threadResolution: false, codeOwners: false };
   const protection = await optional(async () => parseResponse(ProtectionResponse, what, await (await client.get(`/repos/${owner}/${repo}/branches/${branch}/protection`, { what })).json()), undefined);
   if (protection !== undefined) {
     for (const c of protection.required_status_checks?.contexts ?? []) req.checks.add(c);
     for (const c of protection.required_status_checks?.checks ?? []) req.checks.add(c.context);
     req.approvals = Math.max(req.approvals, protection.required_pull_request_reviews?.required_approving_review_count ?? 0);
     req.threadResolution ||= protection.required_conversation_resolution?.enabled === true;
+    req.codeOwners ||= protection.required_pull_request_reviews?.require_code_owner_reviews === true;
   }
   const rules = await optional(async () => parseResponse(RuleList, what, await (await client.get(`/repos/${owner}/${repo}/rules/branches/${branch}`, { what })).json()), []);
   for (const rule of rules) {
@@ -125,6 +127,7 @@ async function readRequirements(client: GithubClient, owner: string, repo: strin
     if (rule.type === 'pull_request') {
       if (typeof p['required_approving_review_count'] === 'number') req.approvals = Math.max(req.approvals, p['required_approving_review_count']);
       req.threadResolution ||= p['required_review_thread_resolution'] === true;
+      req.codeOwners ||= p['require_code_owner_review'] === true;
     }
   }
   return req;
