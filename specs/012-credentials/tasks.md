@@ -68,6 +68,18 @@ description: "Tasks for F12 Credentials"
 - [ ] T032 Converge: `/speckit-converge` against the built feature, and file any gap as a `type:bug` issue under #13. (#537)
 - [x] T033 [US1] Git access: user git and ssh configuration no longer applies, the askpass helper is written safely, a truncated key answers no (bug, found by the agent review trial #583). In `server/src/sections/credentials/adapters`: every builder sets `GIT_CONFIG_GLOBAL` to the null device and `GIT_CONFIG_NOSYSTEM=1`, and the ssh builders pass `-F` with it, so `url.*.insteadOf`, `http.extraHeader` or an ssh `Host` block cannot redirect or alter the call (what is kept: the proxy variables and the agent socket, which are environment); `installAskpass` writes a temporary file and renames it, and sets the mode every time; `keyNeedsPassphrase` answers no for a key with fewer than four bytes after the magic. Plan D7 and the file header say the same. Proofs in `git-access.test.ts`, per AC-F12-1.1. (#607)
 
+
+## Phase 9: Convergence
+
+Appended by `/speckit-converge` over US1 (T015), US2 (T018) and US4 (T019 to T021), run from `main` after #658. Checked: AC-F12-1.3, AC-F12-2.1, AC-F12-4.1, AC-F12-4.2, FR-001 to FR-003, FR-005, FR-007, FR-010, FR-011, SC-F12-1, plan D6 and D8, and the constitution's V and IX. Not assessed: US3 and US6 (T023 to T028, not started), T022 (Renew) and T011 (deferred by the owner).
+
+- [ ] T034 Show the expiring credential as a Critical system item: call `expiringCredentials(now)` from the system-item list that Focus and the Full queue use (DEP-4), with a test that a credential ending in 10 days with an open PR is Critical and one with none is not, per AC-F12-4.2 (partial) (#661)
+- [ ] T035 Show the permission and expiry warnings on the source's card in Settings → Sources, with a link to the credential, at the three widths, per AC-F12-4.1 and AC-F12-4.2 (partial) (#662)
+- [ ] T036 Record the platform's token expiry when a sync cycle reads the identity (a small addition at the identity read in `server/src/sections/sync/app/`), and test it with the mock reporting an expiry 10 days away on a fixed clock, per AC-F12-4.2 and the US4 independent test (partial) (#663)
+- [ ] T037 Refresh the Credentials panel on `credential.status.changed`: a live key for the event and a re-read in `web/src/sections/credentials/`, tested over a fake live stream, per FR-011 (partial) (#664)
+
+**Result** (`/speckit-converge`): four tasks appended, none CRITICAL; T034 and T035 are HIGH, T036 and T037 MEDIUM. Every AC checked has a tagged proof, and the two earlier fixes from review (Test asks again and leaves out excluded places, #642; an expiring and failing credential gets both Activity entries, in this PR) are in. Constitution V holds: the canary scan covers the database, logs, responses, files and the export for every v0.1 kind that keeps a token, the warnings and Activity carry the name and id and no locator, and a path never leaves the server in a warning (the fix names the file only). Out of scope by decision and not a gap: `env` (owner, 2026-12-17) and the GitHub App (T011).
+
 ---
 
 ## Dependencies and order
