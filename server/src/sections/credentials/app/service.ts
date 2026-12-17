@@ -8,6 +8,7 @@ import type { TokenSource } from '@prdash/contracts';
 import { readTokenFile } from '../adapters/file.js';
 import { apiTokenAccess, sshAgentAccess, sshKeyAccess, type GitAccess, type GitPlatform } from '../adapters/git-access.js';
 import { readCliToken } from '../adapters/cli-login.js';
+import { probeGit, type GitProbeResult } from '../adapters/git-probe.js';
 import type { KeychainPort } from '../adapters/keychain.js';
 import type { RunTool } from '../adapters/run-tool.js';
 import { CredentialUnavailable } from '../domain/errors.js';
@@ -65,6 +66,11 @@ export interface CredentialsService {
   tokenSource(id: string): Promise<TokenSource>;
   /** How git reaches a repository with a `git` reference. `platform` picks the user name an HTTPS call sends. */
   gitAccess(id: string, platform: GitPlatform): Promise<GitCredential>;
+  /**
+   * Can this `git` credential read the repository at `url`? An HTTPS url must carry no user name or password. The answer is the
+   * probe's, in fixed words; a credential that cannot be read is a failed probe that says so.
+   */
+  probeGit(id: string, platform: GitPlatform, url: string): Promise<GitProbeResult>;
 }
 
 export interface CredentialsDeps {
@@ -217,6 +223,17 @@ export function createCredentialsService(deps: CredentialsDeps): CredentialsServ
           return { reveal: () => secret.reveal(), ...(expiresAt === undefined ? {} : { expiresAt }) };
         },
       };
+    },
+
+    async probeGit(id, platform, url) {
+      let access: GitCredential;
+      try {
+        access = await this.gitAccess(id, platform);
+      } catch (e) {
+        if (e instanceof CredentialUnavailable || e instanceof CredentialError) return { ok: false, reason: 'failed', detail: e.message };
+        throw e;
+      }
+      return probeGit(deps.run, { url, access: access.access, ...(access.keyPath === undefined ? {} : { keyPath: access.keyPath }) });
     },
 
     async gitAccess(id, platform) {

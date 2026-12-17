@@ -23,7 +23,8 @@ import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPl
 // and sources route called. The database file bytes, every log line, every response and every file the app wrote are scanned for
 // the canary (as it is and base64-encoded, as a Basic header would carry it) and for anything that matches `TOKEN_PATTERNS`. A
 // second assertion proves the mock saw the canary on an authenticated request, so the scan cannot pass by never using it.
-// Not yet in this test, because the thing does not exist yet: Test (T016) and an export; each adds its call to `exercise`.
+// Test (T016) is exercised through its route, `POST /sources/test`, the route that handles the token most directly. Not yet here, because
+// it does not exist yet: an export; it adds its call to `exercise`.
 
 const T0 = Date.UTC(2026, 2, 2, 10);
 /**
@@ -152,7 +153,7 @@ async function exercise(c: Case): Promise<{ artifacts: Artifacts; canary: string
   const sourceStore = createSqliteSourceStore({ db });
   const identities = createSqliteSourceIdentityStore({ db });
   const sources = createSourcesService({
-    stores: { sources: sourceStore, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, ownerId: 'owner-1', now: () => T0,
+    stores: { sources: sourceStore, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, credentialTesting: service, ownerId: 'owner-1', now: () => T0,
     log: logs.log('prdash:sync:sources'),
   });
   const cycle = createCycle({
@@ -185,13 +186,16 @@ async function exercise(c: Case): Promise<{ artifacts: Artifacts; canary: string
   expect(made.status).toBe(200);
   const id = made.json['id'] as string;
   await call('GET', '/credentials');
-  // What a Test records (T016 will run it; here the result is written as it would be).
-  await service.recordStatus(id, { identityLogin: 'priya-raman', lastTestAt: T0, lastResult: 'ok', lastResultDetail: 'Reads 2 organisations.', scopes: ['repo', 'read:org'] });
-  await call('GET', `/credentials/status?id=${id}`);
-  await call('GET', '/credentials');
-  // Sources: add through the credential, read, and run a sync cycle with it.
+  // Sources: add through the credential, then Test it (it signs in with the canary and records what it found), then read it all back.
   const added = await call('POST', '/sources', { platform: c.platform, edition, url });
   expect(added.status).toBe(200);
+  const tested = await call('POST', '/sources/test', { id: sourceId });
+  expect(tested.status).toBe(200);
+  expect(tested.json['result']).toBe('ok');
+  expect((tested.json['checks'] as { id: string }[]).map((k) => k.id)).toEqual(['identity', 'scopes', 'expiry']);
+  await call('GET', `/credentials/status?id=${id}`);
+  await call('GET', '/credentials');
+  // Sources: read, and run a sync cycle with the credential.
   await call('GET', '/sources');
   const result = await cycle.run(sourceId, { trigger: 'manual', signal: new AbortController().signal });
   await call('POST', '/sources/rediscover', { id: sourceId });
