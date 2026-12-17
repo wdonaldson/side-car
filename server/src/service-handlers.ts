@@ -3,8 +3,8 @@ import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { GLOBAL, createSettings } from './sections/settings/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { SYNC_DEFAULTS, SYNC_KEYS, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
-import { createJobQueue, createSqliteDirectoryStore, createSqliteEventLog, createSqliteJobStore, createSqliteSettingsStore, createSqliteSourceStore, createSqliteSyncStateStore, type Db } from './sections/storage/index.js';
+import { SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
+import { createJobQueue, createSqliteDirectoryStore, createSqliteEventLog, createSqliteJobStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, type Db } from './sections/storage/index.js';
 
 /**
  * The service's composition root for what it serves from the database (ADR-0008): the sync status, Sync now and the live
@@ -41,7 +41,11 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: liveKeysFor },
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
-        sourceNames: async () => new Map((await sources.list(principal.id)).map((s) => [s.id, s.displayName])),
+        sources: async () => {
+          const identities = await createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } }).read(principal.id);
+          const groups = new Map(identities.map((i) => [i.source.id, i.identity.groupsReadable]));
+          return (await sources.list(principal.id)).map((s) => ({ id: s.id, name: s.displayName, platform: s.platform, groupsReadable: groups.get(s.id) ?? null }));
+        },
       },
     };
   };

@@ -206,34 +206,5 @@ export function directoryStoreSuite(label: string, make: () => DirectoryStore): 
         expect(await store.members('t1')).toEqual([]);
       });
     });
-
-    describe('repo access', () => {
-      it('replaces what an account sees with exactly the repos given', async () => {
-        const store = await seeded();
-        await store.setRepoAccess('gh', 'g1', ['acme/api', 'acme/web'], 500);
-        await store.setRepoAccess('gh', 'g1', ['acme/web', 'acme/docs'], 600);
-        expect(await store.repoAccess('gh', 'g1')).toEqual([
-          { sourceId: 'gh', platformUserId: 'g1', repoKey: 'acme/docs', seenAt: 600 },
-          { sourceId: 'gh', platformUserId: 'g1', repoKey: 'acme/web', seenAt: 600 },
-        ]);
-        expect(await store.repoAccess('ado', 'a1')).toEqual([]);
-      });
-
-      it('finds the accounts that see a repo, on that source only', async () => {
-        const store = await seeded();
-        await store.setRepoAccess('gh', 'g1', ['acme/api'], 500);
-        await store.setRepoAccess('gh', 'g2', ['acme/api', 'acme/web'], 500);
-        await store.setRepoAccess('ado', 'a1', ['acme/api'], 500);
-        expect(await store.accountsSeeing('gh', 'acme/api')).toEqual([GH, { sourceId: 'gh', platformUserId: 'g2' }]);
-        expect(await store.accountsSeeing('gh', 'acme/web')).toEqual([{ sourceId: 'gh', platformUserId: 'g2' }]);
-        expect(await store.accountsSeeing('ado', 'acme/api')).toEqual([ADO]);
-        expect(await store.accountsSeeing('gh', 'acme/none')).toEqual([]);
-      });
-
-      it('refuses repo access for an account that does not exist', async () => {
-        const store = await seeded();
-        await expect(store.setRepoAccess('gh', 'nobody', ['acme/api'], 1)).rejects.toThrow();
-      });
-    });
   });
 }

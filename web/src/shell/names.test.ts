@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { NAMES, PLATFORM_LABEL, backTo, count, openInPlatform } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 
-describe('names (AC-F18-2.3)', () => {
+describe('names @AC-F18-2.3', () => {
   it('leaving for the platform is "Open in", and nothing else uses that phrase', () => {
     expect(openInPlatform('github')).toBe('Open in GitHub');
     expect(openInPlatform('ado')).toBe('Open in Azure DevOps');

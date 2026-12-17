@@ -137,6 +137,19 @@ for (const wiring of wirings) {
     it('ran the kit for each of them', () => {
       for (const id of wiring.expected) expect(ran.has(id), `kit did not run for ${id}`).toBe(true);
     });
+
+    it('holds both platform connectors to the whole kit: only the write part is left unfinished, until F05 @AC-F01-5.1', async () => {
+      const platforms = Object.entries(CONNECTOR_PLATFORMS);
+      expect(platforms.map(([id]) => id).sort()).toEqual(['ado', 'github']);
+      for (const [id, platform] of platforms) {
+        const connector = connectors.list().find((c) => c.id === id);
+        expect(connector, `connector ${id} is registered`).toBeDefined();
+        const under = await platform(connector as SourceConnector);
+        // The read parts (identity, discovery, search, detail, ownership, teams) run the kit; a part named here is skipped.
+        expect(under.unfinished ?? [], `the read parts of ${id} are all finished`).toEqual(['writes']);
+        await Promise.all(mocks.splice(0).map((m) => m.close()));
+      }
+    });
   });
 }
 

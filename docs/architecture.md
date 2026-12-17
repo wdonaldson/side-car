@@ -81,11 +81,11 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
 | 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
 | 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
-| 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in) | `activity_entry`, `closed_pr` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
+| 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in) | `activity_entry`, `closed_pr` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage, ui | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
 | 3 | `sync` | Polling, budgets, offline cache, normalization, change events | PR cache, `sync_cursor`, `rate_budget` | F01 | connectors, credentials, settings, storage | dedupe, ordering, replay, budgets | `e2e/sync` | `prdash:sync` |
-| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team`, `repo_access` | F01 (US6), F02 (US6), F03, F04, F14 (owner decision 6) | sync, settings, storage | identity linking | `e2e/directory` | `prdash:directory` |
+| 4 | `directory` | People, accounts per source, "me", teams, load | `platform_account`, `person`, `team` | F01 (US6), F02 (US6), F03, F04, F14 (owner decision 6) | sync, settings, storage, ui | identity linking | `e2e/directory` | `prdash:directory` |
 | 4 | `facts` | Snapshot builder: provenance, risk, ownership, readiness, content check | `pr_facts` (derived) | F04, F05, F08, F02, F03 (ownership matching) | sync, directory, criteria, settings, storage | CODEOWNERS/path-policy matching, file kinds | `e2e/facts` | `prdash:facts` |
 | 4 | `conversations` | Threads, whose-turn, replies waiting on me | derived thread state | F07 | sync, directory, facts, storage, ui | whose-turn | `e2e/conversations` | `prdash:conversations` |
 | 4 | `metrics` | p75, flow metrics, acted-on rate, export | `metric_sample`, `baseline` | F14, F02 (p75) | sync, directory, storage | business hours, p75, coverage | `e2e/metrics` | `prdash:metrics` |
@@ -170,6 +170,20 @@ flowchart TB
 ```
 
 The tiers are drawn as groups because each section depends on a different subset of the tiers below it; the table lists them one by one. [ADR-0007](adr/0007-sections-and-dependency-rule.md).
+
+### The shell's keys, confirmations, toasts and drafts
+
+Four small pieces carry the behaviour every screen shares (F18). A section uses them and never builds its own.
+
+| Piece | Where | What it does and why it is one thing |
+|---|---|---|
+| Shortcut table | `web/src/shell/app/shortcut-table.ts` | Every key the app answers to, as `{ screen, keys, label, available }`. The `?` list and the footer hints read it, so what the app does and what it says it does cannot drift. The shell owns the rows that work everywhere; a screen adds its own while it is mounted (`registerShortcuts`) and a row that does nothing yet is listed with its reason. |
+| Key routing and the Esc ladder | `web/src/shell/app/keys.ts`, `esc-layers.ts` | A single-key shortcut acts only when focus is not on something with keys of its own; Enter is never a shortcut. Esc closes the innermost thing first (a menu or dialog, which close themselves, then a composer, the search text, a multi-selection) and goes Back last. A composer registers as a layer with `useEscLayer`. |
+| `ConfirmDialog` | `web/src/ui/ConfirmDialog.tsx` | The one confirmation: a `Sheet` with the action-named button focused first, Cancel beside it, focus trapped and returned to the opener. Approve, merge and delete confirm through it; it never confirms by itself. |
+| `Toast` | `web/src/ui/Toast.tsx` | The one undo toast for a reversible action that has already happened (`useToast().show`, one at a time, six seconds). An irreversible action asks first with `ConfirmDialog` instead. |
+| `useDraft` | `web/src/shell/useDraft.ts` | A comment being typed, kept in memory under its place and anchor so leaving a review and coming Back returns it. It is never written to browser storage and never sent anywhere (ADR-0004), and Esc on a composer with text asks "Discard?" through `ConfirmDialog`. |
+
+`ConfirmDialog` and `Toast` are in `ui` (tier web, imports no section); the table, the key routing and `useDraft` are in `shell`, which sections reach through the screen seam and the shell's exports, not by importing its files.
 
 ## The dependency rule
 

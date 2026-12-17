@@ -7,7 +7,7 @@ export { canLink, emailKey, suggestLinks } from './domain/linking.js';
 export type { CanLink, LinkSuggestion } from './domain/linking.js';
 export { createMemoryDirectoryStore } from './adapters/memory-directory-store.js';
 export type {
-  AccountKey, DirectoryStore, LinkKind, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, RepoAccessRow, TeamRow,
+  AccountKey, DirectoryStore, LinkKind, LinkRefusalRow, PersonAccountRow, PersonRow, PlatformAccountRow, TeamRow,
 } from './domain/directory.js';
 export { createIdentityBuilder } from './app/identity.js';
 export type { IdentityBuilder, IdentityBuilderDeps, RefreshResult } from './app/identity.js';
@@ -17,4 +17,6 @@ export type {
   DirectoryAccountView, DirectoryPersonView, DirectorySuggestion, DirectoryView, LinkingDeps, LinkingErrorCode, LinkingService,
 } from './app/linking.js';
 export { directoryHandlers, directoryView } from './api/handlers.js';
-export type { DirectoryHandlerDeps } from './api/handlers.js';
+export type { DirectoryHandlerDeps, DirectorySourceInfo } from './api/handlers.js';
+export { DEGRADED_FEATURES, degradations } from './domain/degrade.js';
+export type { Degradation, DegradedFeature, DegradeInput } from './domain/degrade.js';

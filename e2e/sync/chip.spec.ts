@@ -150,4 +150,26 @@ test.describe('Sync now against the mock platform', () => {
     await barFits(page);
     await shot(page, testInfo, 'chip-live-update');
   });
+  test('[AC-F01-3.2] with the network down the chip says the data is stale and why, and the next poll that gets through clears it', async ({ page }, testInfo) => {
+    await onlyMine(page);
+    await page.reload();
+    await chip(page).click();
+    await expect(chip(page)).toHaveAttribute('data-state', 'synced', { timeout: 30_000 });
+
+    // The platform goes away: the app still opens (a reload) and says how old what it shows is, and why.
+    github.faults.add({ kind: 'offline', mode: 'reset' });
+    await page.reload();
+    await expect(chip(page)).toHaveAttribute('data-state', 'synced');
+    await chip(page).click();
+    await expect(chip(page)).toHaveAttribute('data-state', 'stale', { timeout: 30_000 });
+    await expect(chip(page)).toContainText(/Stale: synced (just now|\d+ minutes? ago)/);
+    await expect(page.locator('#sync-chip-detail')).toContainText('platform unreachable');
+    await barFits(page);
+    await shot(page, testInfo, 'chip-offline-stale');
+
+    // It asks again on the next tick, and a poll that goes through clears the mark.
+    github.faults.clear();
+    await chip(page).click();
+    await expect(chip(page)).toHaveAttribute('data-state', 'synced', { timeout: 30_000 });
+  });
 });

@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import './test-setup.js';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiError } from '@prdash/shared';
+import { describe, expect, it } from 'vitest';
+import { IdentityPanel } from './IdentityPanel.js';
+import { APART, LIMITED, NONE, SUGGESTED, fakeIdentityApi } from './identity-fixtures.js';
+
+// F01 T030: the identity panel. Fictional data; the service is faked at the three directory routes.
+
+const show = (opts: Parameters<typeof fakeIdentityApi>[0] = {}) => {
+  const api = fakeIdentityApi(opts);
+  render(<IdentityPanel api={api} />);
+  return api;
+};
+const card = (name: string) => screen.getByRole('listitem', { name });
+
+describe('your accounts', () => {
+  it('shows who you are on each source, with the email and whether the platform vouches for it', async () => {
+    show({ directory: APART });
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    expect(gh.getByText('priya-raman')).toBeInTheDocument();
+    expect(gh.getByText(/priya\.raman@contoso\.example/)).toBeInTheDocument();
+    expect(gh.getByText('Verified')).toBeInTheDocument();
+    expect(within(card('contoso')).getByText('priya.raman@contoso.example', { selector: 'strong' })).toBeInTheDocument();
+  });
+
+  it('says which other account is the same person once linked', async () => {
+    show();
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    expect(gh.getByText('Same person as priya.raman@contoso.example on contoso')).toBeInTheDocument();
+  });
+
+  it('says a source has no account recorded yet', async () => {
+    show({ directory: { ...APART, accounts: [] } });
+    expect((await screen.findAllByText(/No account is recorded for this source yet/)).length).toBe(2);
+  });
+});
+
+describe('what degrades when the credential cannot read groups (AC-F01-6.3)', () => {
+  it('names each feature, how it degrades and what would fix it, on the source that has the problem only', async () => {
+    show({ directory: LIMITED });
+    const gh = within(await screen.findByRole('listitem', { name: 'github.com' }));
+    const note = within(gh.getByRole('group', { name: 'What degrades on github.com' }));
+    expect(note.getByText('Cannot read teams or groups')).toBeInTheDocument();
+    expect(note.getByText(/not recognised as yours/)).toBeInTheDocument();
+    expect(note.getByText(/do not match you/)).toBeInTheDocument();
+    expect(note.getByText(/is blank|are blank|blank/)).toBeInTheDocument();
+    expect(note.getByText(/read:org/)).toBeInTheDocument();
+    expect(within(card('contoso')).queryByRole('group')).toBeNull();
+  });
+
+  it('says nothing when groups are readable', async () => {
+    show();
+    await screen.findByRole('listitem', { name: 'github.com' });
+    expect(screen.queryByText('Cannot read teams or groups')).toBeNull();
+  });
+});
+
+describe('people with more than one account', () => {
+  it('lists the accounts of a person, marks mine, and says when no one is linked', async () => {
+    show();
+    const person = within(await screen.findByRole('listitem', { name: 'Priya Raman' }));
+    expect(person.getAllByText('You')).toHaveLength(2);
+    expect(person.getByRole('button', { name: 'Unlink priya-raman on github.com' })).toBeInTheDocument();
+  });
+
+  it('says so when no account is linked yet', async () => {
+    show({ directory: APART });
+    expect(await screen.findByText('No account is linked to another yet.')).toBeInTheDocument();
+  });
+
+  it('unlinks an account: the person ends, and the panel says it will not be linked again by itself', async () => {
+    const api = show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlink priya-raman on github.com' }));
+    await waitFor(() => expect(screen.getByText('No account is linked to another yet.')).toBeInTheDocument());
+    expect(api.unlinked).toEqual([{ sourceId: 'gh:github.com', platformUserId: 'U_priya' }]);
+    expect(screen.getByText(/It will not be linked to them again unless you do it/)).toBeInTheDocument();
+  });
+
+  it('says when an unlink failed and changes nothing', async () => {
+    show({ failWrite: new ApiError(404, 'not-found', 'That account is not known. Sync the source and try again.') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlink priya-raman on github.com' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That account is not known');
+    expect(card('Priya Raman')).toBeInTheDocument();
+  });
+});
+
+describe('suggested links', () => {
+  it('suggests accounts that share an address a platform does not vouch for, and links them when asked', async () => {
+    const api = show({ directory: SUGGESTED });
+    expect(await screen.findByText(/jun-takeda on github\.com and jun\.takeda@contoso\.example on contoso share the address jun@acme\.example/)).toBeInTheDocument();
+    expect(screen.getByText(/stay apart until you say so/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link jun-takeda on github.com and jun.takeda@contoso.example on contoso' }));
+    await waitFor(() => expect(screen.getByText('No other accounts look like the same person.')).toBeInTheDocument());
+    expect(api.linked).toHaveLength(1);
+    expect(card('Jun Takeda')).toBeInTheDocument();
+  });
+
+  it('says so when nothing looks like the same person', async () => {
+    show({ directory: APART });
+    expect(await screen.findByText('No other accounts look like the same person.')).toBeInTheDocument();
+  });
+});
+
+describe('linking two accounts yourself', () => {
+  it('links the two accounts you choose, with different emails or not', async () => {
+    const api = show({ directory: APART });
+    const form = within(await screen.findByRole('form', { name: 'Link two accounts' }));
+    await userEvent.selectOptions(form.getByRole('combobox', { name: 'First account' }), 'priya-raman on github.com');
+    await userEvent.selectOptions(form.getByRole('combobox', { name: 'Second account' }), 'priya.raman@contoso.example on contoso');
+    await userEvent.click(form.getByRole('button', { name: 'Link these accounts' }));
+    await waitFor(() => expect(screen.getByRole('listitem', { name: 'Priya Raman' })).toBeInTheDocument());
+    expect(api.linked).toEqual([{ a: { sourceId: 'gh:github.com', platformUserId: 'U_priya' }, b: { sourceId: 'ado:dev.azure.com/contoso', platformUserId: 'A_priya' } }]);
+  });
+
+  it('asks for two accounts when one is missing, and says why the service refused', async () => {
+    show({ directory: APART, failWrite: new ApiError(400, 'same-account', 'An account cannot be linked to itself.') });
+    const form = within(await screen.findByRole('form', { name: 'Link two accounts' }));
+    await userEvent.click(form.getByRole('button', { name: 'Link these accounts' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('Choose two accounts.');
+    await userEvent.selectOptions(form.getByRole('combobox', { name: 'First account' }), 'priya-raman on github.com');
+    await userEvent.selectOptions(form.getByRole('combobox', { name: 'Second account' }), 'priya-raman on github.com');
+    await userEvent.click(form.getByRole('button', { name: 'Link these accounts' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('cannot be linked to itself');
+  });
+});
+
+describe('the states', () => {
+  it('says what to do when no source is connected', async () => {
+    show({ directory: NONE });
+    expect(await screen.findByText('No source is connected yet')).toBeInTheDocument();
+  });
+
+  it('says it could not load, keeps nothing, and tries again', async () => {
+    show({ failRead: true });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your accounts');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('listitem', { name: 'github.com' })).toBeInTheDocument();
+  });
+
+  it('shows a loading state first', () => {
+    show();
+    expect(screen.getByText('Loading your accounts')).toBeInTheDocument();
+  });
+});
