@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ApiError, type ApiClient, type ScopeNodeView, type SourceView } from '@prdash/shared';
+import { EDITION_NAME, NODE_ACCESS_TEXT, OFFERED, PLATFORM_NAME, SOURCE_ACCESS_TEXT, ago, describeTree, type Tone } from './labels.js';
+import './sources.css';
+
+/** What the panel needs of the API client: the four Sources routes. */
+export type SourcesApi = Pick<ApiClient, 'sources' | 'addSource' | 'rediscoverSource' | 'removeSource'>;
+
+type Load = { state: 'loading' } | { state: 'ready'; sources: SourceView[] } | { state: 'failed'; message: string };
+
+const messageOf = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
+
+function Tag({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className="sync-tag" data-tone={tone}>
+      {children}
+    </span>
+  );
+}
+
+function Button({ variant = 'default', busy = false, ...rest }: { variant?: 'default' | 'primary' | 'danger' | 'ghost'; busy?: boolean; onClick?: () => void; type?: 'button' | 'submit'; children: ReactNode; 'aria-label'?: string }) {
+  const { onClick, type = 'button', children } = rest;
+  return (
+    <button type={type} className={`sync-btn${variant === 'default' ? '' : ` sync-btn--${variant}`}`} aria-busy={busy || undefined} aria-disabled={busy || undefined} aria-label={rest['aria-label']} onClick={busy ? undefined : onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** The discovered tree of one source: organisations or projects, with their repositories under them and the access state of each. */
+function Tree({ nodes }: { nodes: readonly ScopeNodeView[] }) {
+  const keys = new Set(nodes.map((n) => n.key));
+  const top = nodes.filter((n) => n.parent === undefined || !keys.has(n.parent));
+  const childrenOf = (key: string) => nodes.filter((n) => n.parent === key);
+  const label = (n: ScopeNodeView): ReactNode => (
+    <>
+      <span className="sync-node__name">{n.name}</span>
+      {n.access === 'ok' ? null : <Tag tone="warning">{NODE_ACCESS_TEXT[n.access]}</Tag>}
+      {n.archived ? <Tag>Archived</Tag> : null}
+    </>
+  );
+  return (
+    <ul className="sync-tree">
+      {top.map((n) => {
+        const kids = childrenOf(n.key);
+        return (
+          <li key={n.key}>
+            {kids.length === 0 ? (
+              <div className="sync-node">{label(n)}</div>
+            ) : (
+              <details open>
+                <summary className="sync-node">{label(n)}<span className="sync-node__count">{kids.length}</span></summary>
+                <ul>
+                  {kids.map((r) => (
+                    <li key={r.key} className="sync-node">
+                      {label(r)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function SourceCard({ source, now, onRediscover, onRemove }: { source: SourceView; now: number; onRediscover: (s: SourceView) => Promise<string | undefined>; onRemove: (s: SourceView) => Promise<string | undefined> }) {
+  const [busy, setBusy] = useState<'rediscover' | 'remove' | undefined>();
+  const [confirming, setConfirming] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  const headingId = useId();
+  const access = source.access === 'ok' ? undefined : SOURCE_ACCESS_TEXT[source.access];
+
+  const run = async (kind: 'rediscover' | 'remove', action: (s: SourceView) => Promise<string | undefined>) => {
+    setBusy(kind);
+    setProblem(undefined);
+    const failure = await action(source);
+    setBusy(undefined);
+    if (failure !== undefined) setProblem(failure);
+    else setConfirming(false);
+  };
+
+  return (
+    <li className="sync-source" aria-labelledby={headingId}>
+      <div className="sync-source__head">
+        <h3 id={headingId} className="sync-source__name">
+          {source.displayName}
+        </h3>
+        <Tag tone="info">{PLATFORM_NAME[source.platform]}</Tag>
+        <span className="sync-source__edition">{EDITION_NAME[source.edition] ?? source.edition}</span>
+        {access === undefined ? null : <Tag tone="warning">{access.label}</Tag>}
+      </div>
+      {access === undefined ? null : <p className="sync-hint">{access.hint}</p>}
+      <p className="sync-meta">
+        {source.identity === undefined ? 'Signed in: unknown' : `Signed in as ${source.identity.login}${source.identity.kind === 'person' ? '' : ` (${source.identity.kind} account)`}`}
+        {source.lastDiscoveredAt === undefined ? ' · Not discovered yet' : ` · Discovered ${ago(source.lastDiscoveredAt, now)}`}
+      </p>
+      {source.identity?.groupsReadable === false ? (
+        <p className="sync-hint">This credential cannot read teams or groups, so reviews requested from a team and team code owners are not recognised as yours.</p>
+      ) : null}
+      <p className="sync-meta">{source.nodes.length === 0 ? 'Nothing discovered under this source.' : `Found ${describeTree(source)}.`}</p>
+      {source.nodes.length === 0 ? null : <Tree nodes={source.nodes} />}
+      {problem === undefined ? null : (
+        <p className="sync-error" role="alert">
+          {problem}
+        </p>
+      )}
+      {confirming ? (
+        <div className="sync-confirm" role="group" aria-label={`Remove ${source.displayName}`}>
+          <p>Remove {source.displayName}? Its discovered tree and cached pull requests are deleted from this machine. Nothing changes on {PLATFORM_NAME[source.platform]}.</p>
+          <div className="sync-actions">
+            <Button variant="danger" busy={busy === 'remove'} onClick={() => void run('remove', onRemove)}>
+              {`Remove ${source.displayName} and its cached data`}
+            </Button>
+            <Button onClick={() => setConfirming(false)}>Keep it</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="sync-actions">
+          <Button busy={busy === 'rediscover'} onClick={() => void run('rediscover', onRediscover)} aria-label={`Rediscover ${source.displayName}`}>
+            {busy === 'rediscover' ? 'Rediscovering…' : 'Rediscover'}
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirming(true)} aria-label={`Remove ${source.displayName}`}>
+            Remove
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function AddForm({ api, onAdded, onCancel }: { api: SourcesApi; onAdded: (s: SourceView) => void; onCancel: () => void }) {
+  const [platform, setPlatform] = useState<SourceView['platform']>('github');
+  const [edition, setEdition] = useState('github.com');
+  const [url, setUrl] = useState('');
+  const [credentialRef, setCredentialRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  const first = useRef<HTMLSelectElement>(null);
+  useEffect(() => first.current?.focus(), []);
+
+  const needsAddress = edition !== 'github.com';
+  const choosePlatform = (p: SourceView['platform']) => {
+    setPlatform(p);
+    setEdition(OFFERED[p][0] ?? '');
+    setProblem(undefined);
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      const added = await api.addSource({
+        platform,
+        edition: edition as never,
+        url: needsAddress ? url.trim() : 'github.com',
+        ...(credentialRef.trim() === '' ? {} : { credentialRef: credentialRef.trim() }),
+      });
+      onAdded(added);
+    } catch (error) {
+      setProblem(messageOf(error, 'The service did not answer. Nothing was added.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="sync-form" onSubmit={(e) => void submit(e)} aria-label="Add a source">
+      <label className="sync-field">
+        <span>Platform</span>
+        <select ref={first} value={platform} onChange={(e) => choosePlatform(e.target.value as SourceView['platform'])}>
+          <option value="github">GitHub</option>
+          <option value="ado">Azure DevOps</option>
+        </select>
+      </label>
+      <label className="sync-field">
+        <span>Edition</span>
+        <select value={edition} onChange={(e) => setEdition(e.target.value)}>
+          {OFFERED[platform].map((id) => (
+            <option key={id} value={id}>
+              {EDITION_NAME[id] ?? id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {needsAddress ? (
+        <label className="sync-field sync-field--wide">
+          <span>{platform === 'ado' ? 'Organisation address' : 'Host address'}</span>
+          <input type="text" inputMode="url" autoComplete="off" spellCheck={false} required value={url} onChange={(e) => setUrl(e.target.value)} placeholder={platform === 'ado' ? 'dev.azure.com/contoso' : edition === 'ghec' ? 'contoso.ghe.com' : 'github.contoso.test'} />
+        </label>
+      ) : null}
+      <label className="sync-field sync-field--wide">
+        <span>Credential (optional)</span>
+        <input type="text" autoComplete="off" spellCheck={false} value={credentialRef} onChange={(e) => setCredentialRef(e.target.value)} placeholder="The name of a credential in Settings" />
+      </label>
+      <p className="sync-hint sync-field--wide">Never paste a token here: this names a credential kept in your keychain or a file, and the app reads the token from there.</p>
+      {problem === undefined ? null : (
+        <p className="sync-error sync-field--wide" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="sync-actions sync-field--wide">
+        <Button type="submit" variant="primary" busy={busy}>
+          {busy ? 'Connecting…' : 'Connect'}
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+export interface SourcesPanelProps {
+  api: SourcesApi;
+  /** For "discovered 5 minutes ago". Tests and stories pass a fixed clock. */
+  now?: () => number;
+}
+
+/**
+ * Settings → Sources (F01 US1): the connected GitHub and Azure DevOps sources with a platform badge, the add flow, what was
+ * discovered under each (organisations or projects, then repositories) and what the credential may do there, rediscover and remove.
+ * Nothing here holds a secret: adding names a credential and the service reads the token itself.
+ */
+export function SourcesPanel({ api, now = Date.now }: SourcesPanelProps) {
+  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [adding, setAdding] = useState(false);
+  const [status, setStatus] = useState('');
+  const headingId = useId();
+  const addButton = useRef<HTMLButtonElement>(null);
+
+  const read = useCallback(() => {
+    setLoad({ state: 'loading' });
+    api.sources().then(
+      (r) => setLoad({ state: 'ready', sources: r.sources }),
+      (e: unknown) => setLoad({ state: 'failed', message: messageOf(e, 'The service did not answer.') }),
+    );
+  }, [api]);
+  useEffect(read, [read]);
+
+  const replace = (next: SourceView) => setLoad((l) => (l.state === 'ready' ? { state: 'ready', sources: l.sources.some((s) => s.id === next.id) ? l.sources.map((s) => (s.id === next.id ? next : s)) : [...l.sources, next] } : l));
+
+  const rediscover = async (s: SourceView): Promise<string | undefined> => {
+    try {
+      const next = await api.rediscoverSource({ id: s.id });
+      replace(next);
+      setStatus(`Rediscovered ${next.displayName}: ${describeTree(next)}.`);
+      return undefined;
+    } catch (e) {
+      return messageOf(e, 'The service did not answer. What was stored is unchanged.');
+    }
+  };
+
+  const remove = async (s: SourceView): Promise<string | undefined> => {
+    try {
+      await api.removeSource({ id: s.id });
+      setLoad((l) => (l.state === 'ready' ? { state: 'ready', sources: l.sources.filter((x) => x.id !== s.id) } : l));
+      setStatus(`Removed ${s.displayName}.`);
+      requestAnimationFrame(() => addButton.current?.focus());
+      return undefined;
+    } catch (e) {
+      return messageOf(e, 'The service did not answer. Nothing was removed.');
+    }
+  };
+
+  const added = (s: SourceView) => {
+    replace(s);
+    setAdding(false);
+    setStatus(`Connected ${s.displayName}: ${describeTree(s)}.`);
+    requestAnimationFrame(() => addButton.current?.focus());
+  };
+
+  return (
+    <section className="sync-panel" aria-labelledby={headingId}>
+      <div className="sync-panel__head">
+        <h2 id={headingId}>Sources</h2>
+        {adding ? null : (
+          <button type="button" ref={addButton} className="sync-btn sync-btn--primary" onClick={() => setAdding(true)}>
+            Add a source
+          </button>
+        )}
+      </div>
+      <p className="sync-hint">The GitHub and Azure DevOps hosts this app reads. Everything under a source is included unless you exclude it.</p>
+      <p className="sync-visually-hidden" role="status">
+        {status}
+      </p>
+      {adding ? <AddForm api={api} onAdded={added} onCancel={() => setAdding(false)} /> : null}
+      {load.state === 'loading' ? (
+        <div role="status" aria-busy="true" className="sync-loading">
+          <span className="sync-visually-hidden">Loading sources</span>
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </div>
+      ) : load.state === 'failed' ? (
+        <div className="sync-problem" role="alert">
+          <p className="sync-problem__title">Could not load your sources</p>
+          <p className="sync-hint">{load.message} Nothing was changed.</p>
+          <Button variant="primary" onClick={read}>
+            Try again
+          </Button>
+        </div>
+      ) : load.sources.length === 0 ? (
+        adding ? null : (
+          <div className="sync-empty" role="status">
+            <p className="sync-empty__title">No source is connected yet</p>
+            <p className="sync-hint">Connect GitHub or Azure DevOps to see your pull requests. Add a credential first if you have not.</p>
+          </div>
+        )
+      ) : (
+        <ul className="sync-sources" aria-label="Connected sources">
+          {load.sources.map((s) => (
+            <SourceCard key={s.id} source={s} now={now()} onRediscover={rediscover} onRemove={remove} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
