@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from 'vitest';
-import { AUTH, start } from './helpers.js';
+import { AUTH, defaultScenarioJson, start } from './helpers.js';
 
 const WEB = '/repos/contoso/web-app';
 
@@ -196,6 +196,28 @@ describe('GraphQL review threads', () => {
     expect(two.nodes).toHaveLength(1);
     expect(two.pageInfo.hasNextPage).toBe(false);
     expect(two.nodes[0].id).not.toBe(one.nodes[0].id);
+  });
+
+  it('gives a thread\'s comments 100 at a time, and the rest through node(id:)', async () => {
+    const scenario = JSON.parse(JSON.stringify(defaultScenarioJson())) as any;
+    const pr = scenario.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101);
+    pr.reviewComments.push({ id: 90_000, user: 'jun-takeda', body: 'start', path: 'a.ts', line: 1, createdAt: '2026-03-01T10:00:00Z' });
+    for (let i = 1; i < 230; i++) pr.reviewComments.push({ id: 90_000 + i, user: 'jun-takeda', body: `r${i}`, path: 'a.ts', line: 1, createdAt: '2026-03-01T10:00:00Z', replyTo: 90_000 + i - 1 });
+    const { mock } = await start({ scenario });
+    const q = `query T($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 50) { nodes { id comments(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { databaseId } } } } } } }`;
+    const threads = (await post(mock, '/graphql', { query: q, variables: { owner: 'contoso', name: 'web-app', number: 101 } })).json().data.repository.pullRequest.reviewThreads.nodes;
+    const long = threads.find((t: any) => t.comments.totalCount === 230);
+    expect(long.comments.nodes).toHaveLength(100);
+    expect(long.comments.pageInfo.hasNextPage).toBe(true);
+    const more = `query C($id: ID!, $after: String) { rateLimit { cost } node(id: $id) { ... on PullRequestReviewThread { comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { databaseId } } } } }`;
+    const two = (await post(mock, '/graphql', { query: more, variables: { id: long.id, after: long.comments.pageInfo.endCursor } })).json().data;
+    expect(two.node.comments.nodes.map((c: any) => c.databaseId)).toEqual(Array.from({ length: 100 }, (_, i) => 90_100 + i));
+    expect(two.rateLimit.cost).toBe(1);
+    const three = (await post(mock, '/graphql', { query: more, variables: { id: long.id, after: two.node.comments.pageInfo.endCursor } })).json().data;
+    expect(three.node.comments.nodes).toHaveLength(30);
+    expect(three.node.comments.pageInfo.hasNextPage).toBe(false);
+    const none = await post(mock, '/graphql', { query: more, variables: { id: 'PRRT_1' } });
+    expect(none.json().errors[0]).toMatchObject({ type: 'NOT_FOUND' });
   });
 
   it('reports a missing repository or PR as a GraphQL NOT_FOUND error', async () => {
