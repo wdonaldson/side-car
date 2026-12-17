@@ -1,6 +1,14 @@
 // Public surface of `sync` (tier 3, ADR-0011). Other sections import only from here. The section keeps the PR cache fresh:
-// sources, polling, change events, rate budgets and exclusions. Today: its settings keys.
+// sources, polling, change events, rate budgets and exclusions. Today: its settings keys, the sources service and the scope tree over `scope_node`.
 export { SYNC_DEFAULTS, SYNC_KEYS, registerSyncSettings } from './domain/settings.js';
+export { createSourcesService, SourceError } from './app/sources.js';
+export type { AddSourceInput, SourceCredentials, SourceDetails, SourceErrorCode, SourcesDeps, SourcesService } from './app/sources.js';
+export { createScopeNodeTree } from './app/scope-tree.js';
+export type { ScopeNodeTreeDeps } from './app/scope-tree.js';
+export { sourceHandlers, sourceView } from './api/handlers.js';
+export type { SourceHandlerDeps } from './api/handlers.js';
+export { adoPlatform, githubPlatform } from './domain/platforms.js';
+export type { SourcePlatform } from './domain/platforms.js';
 export { createPrCache, PrCacheError } from './app/pr-cache.js';
 export type { IngestInput, IngestOptions, IngestResult, InvolvementEntry, PrCache, PrCacheDeps } from './app/pr-cache.js';
 export { keepEarlierRevisions, scopeKeyOf } from './domain/pr-cache.js';
