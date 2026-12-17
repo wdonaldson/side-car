@@ -4,11 +4,11 @@ import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, useLa
 import { OpenInSource, QueueCard } from './QueueCard.js';
 import { QueueDetail } from './QueueDetail.js';
 import { keyFor } from './queue-keys.js';
-import { countLabel, hasFilters, readParams, toPlace, toQuery, type Params } from './queue-model.js';
+import { countLabel, hasFilters, hiddenDraftsLine, readParams, toPlace, toQuery, type Params } from './queue-model.js';
 import { useLoad } from './useLoad.js';
 import './queue.css';
 
-const NOTHING: QueueResponse = { view: 'mine', items: [], total: 0, views: [], all: 0 };
+const NOTHING: QueueResponse = { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 };
 
 /** A service with no queue route (nothing is connected yet) is an empty queue, not a failure. */
 function whenNotThere(e: unknown): QueueResponse {
@@ -132,7 +132,7 @@ export function QueueScreen({ api, place, go, replace, backTo }: ScreenProps) {
   // Nothing waits at all (or nothing is connected): the screen says so and where to go, with no columns to resize.
   if (data !== undefined && data.all === 0) {
     return (
-      <EmptyState title="The Full queue is empty" hint="No source is connected yet, or nothing is waiting on you. Connect GitHub or Azure DevOps in Settings.">
+      <EmptyState title="The Full queue is empty" hint={`No source is connected yet, or nothing is waiting on you. Connect GitHub or Azure DevOps in Settings.${data.hiddenDrafts > 0 ? ` ${hiddenDraftsLine(data.hiddenDrafts)}` : ''}`}>
         <Button variant="primary" onClick={() => go({ tab: 'settings', params: {} })}>
           Open Settings
         </Button>
@@ -189,6 +189,11 @@ export function QueueScreen({ api, place, go, replace, backTo }: ScreenProps) {
         </span>
       </p>
       {current === undefined ? null : <p className="queue-muted">{current.hint}</p>}
+      {data !== undefined && data.hiddenDrafts > 0 ? (
+        <p className="queue-muted" data-testid="queue-hidden-drafts">
+          {hiddenDraftsLine(data.hiddenDrafts)}
+        </p>
+      ) : null}
       <form className="queue-filters" role="search" aria-label="Filter the queue" onSubmit={(e) => e.preventDefault()}>
         <Select label="Source" value={f.source} onChange={(v) => change({ source: v })} options={[['', 'Any'], ['github', 'GitHub'], ['ado', 'Azure DevOps']]} />
         <Select label="Risk" value={f.risk} onChange={(v) => change({ risk: v })} options={[['', 'Any'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]} />

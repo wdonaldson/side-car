@@ -35,6 +35,14 @@ export const RESULT_TEXT: Readonly<Record<Result, { text: string; tone: Tone }>>
   'git-failed': { text: 'Git cannot read', tone: 'danger' },
 };
 
+/** What to do about a failed result, shown beside the last test when the checks of that test are no longer on the page. */
+export const RESULT_ACTION: Readonly<Partial<Record<Result, string>>> = {
+  rejected: 'Renew the token, update where it is kept, then Test again.',
+  'sso-required': 'Authorise the token for the organisation in your account settings, then Test again.',
+  'no-access': 'Ask for access, or exclude it from the source, then Test again.',
+  unreachable: 'Check the network and the address, then Test again.',
+};
+
 export const DAY = 86_400_000;
 
 /** "just now", "5 minutes ago", "1 hour ago", "2 days ago" for a time in the past. */

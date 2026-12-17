@@ -7,6 +7,8 @@ import { screenKeys } from './queue-keys.js';
 import { QueueScreen } from './QueueScreen.js';
 
 export { QueueScreen } from './QueueScreen.js';
+export { QueuePanel } from './QueuePanel.js';
+export type { QueuePanelApi } from './QueuePanel.js';
 
 /** The registration the composition root hands the shell. The label is the name the navigation already uses. */
 export const queueScreen: ScreenRegistration<ComponentType<ScreenProps>> = {

@@ -43,6 +43,7 @@ function QueueCardView({ item }: { item: QueueItem }) {
         <span className="queue-card__title">{item.title}</span>
         <span className="queue-card__meta">
           <Tag>{platformName(item.source)}</Tag>
+          {item.draft === true ? <Tag tone="warning">Draft</Tag> : null}
           <span>
             {item.repo} #{item.number}
           </span>

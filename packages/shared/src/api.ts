@@ -398,7 +398,7 @@ export type RemoveCredentialResponse = Static<typeof RemoveCredentialResponse>;
 /** One named check of testing a credential (F12): what was found, and when it failed, what to do. Phrases are written by the server, never taken from a platform. */
 export const CredentialCheckView = Type.Object(
   {
-    id: Type.Union([Type.Literal('identity'), Type.Literal('scopes'), Type.Literal('expiry'), Type.Literal('git')]),
+    id: Type.Union([Type.Literal('identity'), Type.Literal('access'), Type.Literal('scopes'), Type.Literal('expiry'), Type.Literal('git')]),
     ok: Type.Boolean(),
     phrase: Type.String(),
     action: Type.Optional(Type.String()),
@@ -665,6 +665,8 @@ export const QueueItem = Type.Object(
     stack: Type.Optional(Type.Object({ position: Type.Integer({ minimum: 1 }), of: Type.Integer({ minimum: 1 }), name: Type.String() }, { additionalProperties: false })),
     workItem: Type.Optional(Type.String()),
     summary: Type.Optional(Type.String()),
+    /** Still a draft: listed only when "Show draft PRs" is on, labelled, and never in Ready to merge or the fast path (AC-F02-1.5). Absent means not a draft. */
+    draft: Type.Optional(Type.Boolean()),
     /** The score and its signals; the points sum to the score (AC-F02-2.1). */
     score: Type.Integer(),
     factors: Type.Array(QueueFactor),
@@ -698,12 +700,18 @@ export const QueueResponse = Type.Object(
     total: Type.Integer({ minimum: 0 }),
     /** Every view with its own count, whatever the filters. The count is the number of rows the view shows unfiltered. */
     views: Type.Array(QueueViewInfo),
-    /** Open PRs in all, whatever the view and filters: zero means nothing is connected or nothing waits. */
+    /** Open PRs in all, whatever the view and filters: zero means nothing is connected or nothing waits. Drafts are counted only when they are shown. */
     all: Type.Integer({ minimum: 0 }),
+    /** Drafts left out because "Show draft PRs" is off; none are counted anywhere else (AC-F02-1.5). */
+    hiddenDrafts: Type.Integer({ minimum: 0 }),
   },
   { additionalProperties: false },
 );
 export type QueueResponse = Static<typeof QueueResponse>;
+
+/** The queue's one setting for now: whether drafts are listed (`ranking.showDrafts`, off by default; AC-F02-1.5). */
+export const QueueSettings = Type.Object({ showDrafts: Type.Boolean() }, { additionalProperties: false });
+export type QueueSettings = Static<typeof QueueSettings>;
 
 // ---- Focus (F03, ADR-0014): what needs the user now ----
 // The list is derived on read; nothing here is stored. Every text field has a fixed maximum and is shown as text, never markup,
@@ -1105,6 +1113,8 @@ export const routes = {
   intent: route('POST', `${API_PREFIX}/actions/intent`, IntentRequest, IntentResponse),
   sampleAction: route('POST', `${API_PREFIX}/actions/sample`, SampleActionRequest, SampleActionResponse),
   queue: route('GET', `${API_PREFIX}/queue`, undefined, QueueResponse, QueueQuery),
+  queueSettings: route('GET', `${API_PREFIX}/queue/settings`, undefined, QueueSettings),
+  setQueueSettings: route('POST', `${API_PREFIX}/queue/settings`, QueueSettings, QueueSettings),
   history: route('GET', `${API_PREFIX}/history`, undefined, HistoryResponse, HistoryQuery),
   historyEntry: route('GET', `${API_PREFIX}/history/entry`, undefined, HistoryDetail, HistoryEntryQuery),
   sources: route('GET', `${API_PREFIX}/sources`, undefined, SourcesResponse),
