@@ -1,5 +1,5 @@
 import { Secret, createLoggerFactory } from '@prdash/core';
-import { LIVE_KEY_DIRECTORY, LOOPBACK_HOST } from '@prdash/shared';
+import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY, LOOPBACK_HOST } from '@prdash/shared';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { readScenarioFile } from '@prdash/mock-engine';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
@@ -7,6 +7,7 @@ import { createAdoConnector, createGithubConnector } from '../sections/connector
 import type { Principal, Ulid } from '@prdash/contracts';
 import type { LiveDeps } from '../sections/service/index.js';
 import { createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
+import { createCriteria, loadBuiltinPack, registerCriteriaSettings, type CriteriaHandlerDeps } from '../sections/criteria/index.js';
 import { GLOBAL, createSettings, createSettingsRegistry } from '../sections/settings/index.js';
 import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
 import type { DirectoryHandlerDeps } from '../sections/directory/index.js';
@@ -27,6 +28,8 @@ export interface DevSources {
   live: LiveDeps;
   /** Who I am on each source and who is one person: refreshed from the identities each time it is read, since no worker runs here. */
   directory: DirectoryHandlerDeps;
+  /** The criteria routes (F17): the built-in pack, saved overrides in the in-memory database, history, Activity and events. */
+  criteria: CriteriaHandlerDeps;
   /** Where the mock platforms are, for the add flow: type these. */
   urls: { github: string; ado: string };
   close(): Promise<void>;
@@ -74,6 +77,8 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const principal: Principal = { id: 'dev-owner' as Ulid, kind: 'local' };
   const settingKeys = createSettingsRegistry();
   registerSyncSettings(settingKeys);
+  const builtin = loadBuiltinPack();
+  registerCriteriaSettings(settingKeys, builtin);
   const settings = createSettings({
     registry: settingKeys, store: createSqliteSettingsStore(db), tree: createScopeNodeTree({ sources: createSqliteSourceStore({ db }), ownerId: principal.id }),
     clock: { now, localDay: () => new Date().toISOString().slice(0, 10) }, ids: { ulid },
@@ -118,7 +123,8 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     list: () => Promise.resolve([...running.keys()].map((sourceId) => ({ id: `dev-${sourceId}`, kind: POLL_KIND, state: 'running', payload: { sourceId, manual: true } }))),
   } as unknown as Pick<JobQueueAdmin, 'enqueue' | 'list'>;
   const sync: SyncHandlerDeps = { stores: { sources: stores.sources, state: stores.state }, queue, principal, intervalMs: () => Promise.resolve(5 * 60_000), now };
-  const live: LiveDeps = { events, keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : liveKeysFor(event)), pollMs: 100 };
+  const live: LiveDeps = { events, keysFor: (event) => (event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : liveKeysFor(event)), pollMs: 100 };
+  const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, builtin }).handlers;
   const directoryStore = createSqliteDirectoryStore(db);
   const reader = createIdentityReader({ stores: { sources: stores.sources, identities: stores.identities } });
   const builder = createIdentityBuilder({ store: directoryStore, reader, ownerId: principal.id, ulid });
@@ -138,6 +144,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
     sync,
     live,
     directory,
+    criteria,
     urls: { github, ado: `${ado}/${adoOrgOf()}` },
     close: async () => {
       aborter.abort();

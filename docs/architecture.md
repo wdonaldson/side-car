@@ -80,7 +80,7 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 1 | `storage` | SQLite, migrations, backup, retention, job queue and event log | schema, `meta`, `job`, `change_event`, cursors | F13, F00 | core | migration runner, retention | `e2e/storage` | `prdash:storage` |
 | 1 | `credentials` | Credential references, read at use, test, expiry, permissions | `credential_ref`, `credential_status` | F12 | storage | expiry, permissions, `Secret` | `e2e/credentials` | `prdash:credentials` |
 | 1 | `settings` | Key registry, scope tree, resolver, overrides, export | `setting_override` | F11 | storage | resolver (property tests), `min` combine | `e2e/settings` | `prdash:settings` |
-| 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection), `criteria_result` | F17 | settings | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
+| 1 | `criteria` | Criteria engine: facts catalogue, validator, evaluator, explanations, packs | criteria (a settings collection, `criteria.items`), `criterion_version`, `criterion_seen` | F17 | settings, storage | operators, three-valued logic, floors, strata | `e2e/criteria` | `prdash:criteria` |
 | 1 | `activity` | What the app did and why; the Activity view; the History read model (closed PRs the user took part in, from the interaction record, kept for a retention period) | `activity_entry`, `closed_pr`, `pr_interaction` | F00-8.5, F02 (US7), F13 (US4; owner decision 9) | storage, ui | entry rendering, no-secret rule | `e2e/activity` | `prdash:activity` |
 | 2 | `connectors` | GitHub and Azure DevOps behind one contract; write port for `actions` only | none (recordings) | F01 | credentials | mapping (record first) | integration (contract suite) | `prdash:connectors` |
 | 2 | `workspace` | Clone discovery, PR refs, detached worktrees, range-diff, cleanup | `clone`, `worktree` | F09, F06 | credentials, settings, storage | path checks, cleanup policy | integration (real git) | `prdash:workspace` |
@@ -175,6 +175,7 @@ flowchart TB
     settings --> storage
     activity --> storage
     criteria --> settings
+    criteria --> storage
     shell --> theming
     theming --> PKG
     shell --> PKG

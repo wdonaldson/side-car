@@ -1,5 +1,6 @@
 import type { JobHandler, JobRecord, Lease, ScopeRef } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
+import { credentialWait } from '../../credentials/index.js';
 import { CancelRequestedError, JobWaitError, LeaseLostError } from '../../storage/index.js';
 import { CycleError, type Cycle } from './cycle.js';
 
@@ -61,12 +62,17 @@ export function createPollHandler(deps: PollHandlerDeps): PollHandler {
           await lease.complete({ gone: true });
           return;
         }
-        if (result.waitFor === 'credential') throw new JobWaitError('credential', `The credential for ${sourceId} was refused.`);
+        if (result.waitFor === 'credential') {
+          // A refused credential and one that cannot be read both wait; the second says which, in the credentials section's own fixed words.
+          throw new JobWaitError('credential', result.reason !== undefined && result.reason !== 'credential rejected' ? result.reason : `The credential for ${sourceId} was refused.`);
+        }
         if (result.state !== 'ok') reason = `${result.state}: ${result.reason ?? 'unknown'}`;
         if (result.resumeAt !== undefined) notBefore = Math.max(notBefore, result.resumeAt);
       } catch (e) {
         if (e instanceof JobWaitError || e instanceof CancelRequestedError || e instanceof LeaseLostError) throw e;
         if (e instanceof CycleError && e.code === 'no-credential') throw new JobWaitError('credential', e.message);
+        const unreadable = credentialWait(e);
+        if (unreadable !== undefined) throw unreadable;
         // A failed poll is not a failed job: the next tick is the retry.
         reason = `poll failed: ${e instanceof Error ? e.message : String(e)}`;
         log?.warn('poll.failed', { source: sourceId, error: reason });
