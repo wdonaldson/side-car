@@ -8,6 +8,7 @@ export { SCOPE_SEPARATOR, createSqliteLedgerStore } from './adapters/sqlite-ledg
 export type { SqliteLedgerDeps } from './adapters/sqlite-ledger-store.js';
 export { createSqliteMeta } from './adapters/sqlite-meta.js';
 export { createSqliteActivityStore, createSqliteActivityTx } from './adapters/sqlite-activity-store.js';
+export { createSqliteClosedPrStore, createSqliteClosedPrTx } from './adapters/sqlite-closed-pr-store.js';
 export { REPOSITORIES, createUnitOfWork, registerStorageRepositories } from './adapters/sqlite-unit-of-work.js';
 export type { RepositoryFactory, StorageRepositoryDeps, UnitOfWorkRegistry } from './adapters/sqlite-unit-of-work.js';
 export type { Sync } from './adapters/as-promise.js';
@@ -25,4 +26,4 @@ export { CancelRequestedError, JobWaitError, LeaseLostError, createJobQueue, def
 export type { ChildProcessRecord, DispatchOptions, JobQueueAdmin, JobQueueDeps } from './domain/job-queue.js';
 export type { JobPatch, JobRow, JobStore, JobTx } from './domain/job-store.js';
 export { createUlids } from './domain/ulid.js';
-export { ACTIVITY_V3, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';
+export { ACTIVITY_V3, ACTIVITY_V7, AGENT_RUNNER_V2, MIGRATIONS, SETTINGS_V4, STORAGE_V1, SYNC_V6 } from './migrations/index.js';
