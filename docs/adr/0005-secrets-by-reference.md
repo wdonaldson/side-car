@@ -21,6 +21,10 @@ The app needs PATs, SSH keys, API keys and license keys for many orgs and projec
 - Exports and backups are safe to share.
 - Users manage token files themselves; the UI helps with Browse and Test.
 
+## One place starts a credential tool
+
+Reading a secret through a tool (`gh auth token`, `az account get-access-token`, the keychain's `security` and `secret-tool`, `ssh-add`, the `git` probe) starts a process. `credentials` is tier 1 and `workspace` depends on it, so it cannot ask `workspace` to run them. One file, `server/src/sections/credentials/adapters/run-tool.ts`, may import `child_process`: a fixed set of programs, argument lists with no shell, an allowlisted environment, a time limit and an output limit, and stderr scrubbed of anything token-shaped. The dependency rule allows that file and no other file of the section (added 2026-12-17 with F12 T004).
+
 ## Alternatives considered
 
 | Option | Why it lost |
