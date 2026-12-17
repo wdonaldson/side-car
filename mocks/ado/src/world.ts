@@ -12,7 +12,7 @@ export const guid = (seed: string): string => {
 
 export interface WorldIdentity { key: string; id: string; displayName: string; uniqueName: string; service: boolean }
 export interface WorldToken { value: string; identity: string; expiresAt: number | null; noGraph: boolean; bearerOnly: boolean }
-export interface WorldTeam { id: string; name: string; description: string | null; members: string[] }
+export interface WorldTeam { id: string; name: string; description: string | null; members: string[]; /** Ids of the teams and groups of the project that are members of this one. */ memberGroupIds: string[] }
 export type Vote = 10 | 5 | 0 | -5 | -10;
 
 export interface WorldReviewer {
@@ -129,10 +129,16 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
 
   const projects: WorldProject[] = a.projects.map((p) => {
     const projectId = guid(`project:${p.name}`);
-    const teams: WorldTeam[] = p.teams.map((t) => ({ id: guid(`team:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
-    const groups: WorldTeam[] = (p.groups ?? []).map((t) => ({ id: guid(`group:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members] }));
+    const teams: WorldTeam[] = p.teams.map((t) => ({ id: guid(`team:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members], memberGroupIds: [] }));
+    const groups: WorldTeam[] = (p.groups ?? []).map((t) => ({ id: guid(`group:${p.name}/${t.name}`), name: t.name, description: t.description ?? null, members: [...t.members], memberGroupIds: [] }));
     const project: WorldProject = { id: projectId, name: p.name, description: p.description ?? null, teams, groups, policies: [], repos: [],
       workItems: (p.workItems ?? []).map((w) => ({ id: w.id, title: w.title, state: w.state, type: w.type ?? 'Task', priority: w.priority ?? null, tags: w.tags ?? [] })) };
+
+    const containers = new Map([...teams, ...groups].map((t) => [t.name, t]));
+    for (const t of [...p.teams, ...(p.groups ?? [])]) {
+      const own = containers.get(t.name);
+      if (own !== undefined) own.memberGroupIds = (t.memberGroups ?? []).flatMap((n) => containers.get(n)?.id ?? []);
+    }
 
     project.policies = p.policies.map((x) => ({
       id: x.id, type: x.type, repo: x.repo ?? null, refName: refOf(x.branch ?? 'main'),
