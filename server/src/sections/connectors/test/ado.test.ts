@@ -262,7 +262,7 @@ describe('security groups through the Graph API, services flavour', () => {
     const wrapped: typeof fetch = async (input, init) => {
       const res = await real(input, init);
       const url = new URL(String(input));
-      if (!url.pathname.endsWith('/identities') || url.searchParams.get('descriptors') === null) return res;
+      if (!url.pathname.endsWith('/identities') || url.searchParams.get('subjectDescriptors') === null) return res;
       const body = (await res.json()) as any;
       body.value[0].isContainer = true;
       return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -270,6 +270,58 @@ describe('security groups through the Graph API, services flavour', () => {
     const { reads, host } = await start('services', scenario(withGroups), { fetch: wrapped });
     const readers = (await all(reads.listTeams(`ado:${host}`))).find((t) => t.name.endsWith('Readers'));
     expect(readers?.memberLogins).toEqual([]);
+  });
+});
+
+describe('the members of a security group, as the real service answers (#650)', () => {
+  const withGroups = (ado: any) => {
+    ado.projects[0].groups = [
+      { name: 'Contributors', description: 'Can contribute', members: ['tomas-berg', 'priya-raman'] },
+      { name: 'Readers', members: ['jun-takeda'] },
+    ];
+  };
+
+  it('asks for Graph subject descriptors with subjectDescriptors, never with descriptors (which answers null for each)', async () => {
+    const { reads, host, mock } = await start('services', scenario(withGroups));
+    const found = await all(reads.listTeams(`ado:${host}/Billing Platform`));
+    expect(found.find((t) => t.name.endsWith('Contributors'))?.memberLogins).toHaveLength(2);
+    const asks = mock.requestLog.list().filter((r) => r.path.endsWith('/identities'));
+    expect(asks.length).toBeGreaterThan(0);
+    expect(asks.every((r) => /subjectDescriptors=/.test(String(r.query ?? r.path)) || /subjectDescriptors=/.test(JSON.stringify(r)))).toBe(true);
+    expect(JSON.stringify(mock.requestLog.list())).not.toMatch(/[?&]descriptors=/);
+  });
+
+  it('takes a null entry as a person the service does not know, not as a failure of the whole read', async () => {
+    const real = globalThis.fetch;
+    const wrapped: typeof fetch = async (input, init) => {
+      const res = await real(input, init);
+      const url = new URL(String(input));
+      if (!url.pathname.endsWith('/identities') || url.searchParams.get('subjectDescriptors') === null) return res;
+      const body = (await res.json()) as any;
+      body.value[0] = null;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const { reads, host } = await start('services', scenario(withGroups), { fetch: wrapped });
+    const contributors = (await all(reads.listTeams(`ado:${host}/Billing Platform`))).find((t) => t.name.endsWith('Contributors'));
+    expect(contributors?.memberLogins).toHaveLength(1);
+  });
+
+  it('keeps the other groups when one group\'s members cannot be read', async () => {
+    const real = globalThis.fetch;
+    let first = true;
+    const wrapped: typeof fetch = async (input, init) => {
+      if (new URL(String(input)).pathname.includes('/graph/memberships/') && first) {
+        first = false;
+        return new Response(JSON.stringify({ message: 'The service is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } });
+      }
+      return real(input, init);
+    };
+    const { reads, host } = await start('services', scenario(withGroups), { fetch: wrapped });
+    const found = await all(reads.listTeams(`ado:${host}/Billing Platform`));
+    const groups = found.filter((t) => t.kind === 'group');
+    expect(groups.map((g) => g.name.split('\\').pop()).sort()).toEqual(['Contributors', 'Readers']);
+    expect(groups.filter((g) => g.memberLogins !== undefined)).toHaveLength(1);
+    expect(groups.find((g) => g.name.endsWith('Readers'))?.memberLogins).toEqual(['jun.takeda@contoso.example']);
   });
 });
 
