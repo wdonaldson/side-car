@@ -7,7 +7,7 @@ import { createAdoConnector, createGithubConnector } from '../sections/connector
 import type { Principal, Ulid } from '@prdash/contracts';
 import type { LiveDeps } from '../sections/service/index.js';
 import { createSqliteDirectoryStore, createSqliteSettingsStore, createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type JobQueueAdmin } from '../sections/storage/index.js';
-import { createSettings, createSettingsRegistry } from '../sections/settings/index.js';
+import { GLOBAL, createSettings, createSettingsRegistry } from '../sections/settings/index.js';
 import { createIdentityBuilder, createLinkingService } from '../sections/directory/index.js';
 import type { DirectoryHandlerDeps } from '../sections/directory/index.js';
 import { POLL_KIND, SYNC_KEYS, createExclusions, createScopeNodeTree, createIdentityReader, registerSyncSettings, adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, liveKeysFor, type PollPayload, type Exclusions, type SourcesService, type SyncHandlerDeps } from '../sections/sync/index.js';
@@ -95,7 +95,7 @@ export async function createDevSources(env: NodeJS.ProcessEnv, appPort: number):
   const cycle = createCycle({
     stores, unitOfWork: registry.unitOfWork(), connectors, credentials,
     cache: createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
-    excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value, reservePercent: () => Promise.resolve(5), now, ulid,
+    excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value, reservePercent: () => Promise.resolve(5), fullRefreshEvery: async () => (await settings.resolver.get<number>(SYNC_KEYS.fullRefreshEvery, GLOBAL, principal)).value, now, ulid,
   });
   const running = new Map<string, number>();
   const aborter = new AbortController();
