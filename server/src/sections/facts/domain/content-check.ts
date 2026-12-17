@@ -75,6 +75,7 @@ export function checkContent(files: readonly ChangedPath[], blobs: PrBlobs): Con
   let depsKnown = true;
   let newDependencies = 0;
   let hookFound = false;
+  let unscanned = false;
 
   for (const b of needed) {
     const head = text(b.head);
@@ -84,7 +85,10 @@ export function checkContent(files: readonly ChangedPath[], blobs: PrBlobs): Con
       flag('ci-config', detail.length === 0 ? 'CI configuration changes.' : `CI configuration changes: ${detail.join('; ')}.`, b.path);
     }
     if (head !== undefined) {
-      for (const s of scanAddedLines(head, before)) flag('secret-like', `A secret-like value is added (${s.what}, line ${s.line}).`, b.path);
+      const scan = scanAddedLines(head, before);
+      for (const s of scan.findings) flag('secret-like', `A secret-like value is added (${s.what}, line ${s.line}).`, b.path);
+      // A line too long to scan was not looked at: the answer is not "no secret" but unknown.
+      if (scan.skipped > 0) unscanned = true;
     }
     if (b.kind !== 'manifest' || b.status === 'removed') continue;
 
@@ -113,7 +117,7 @@ export function checkContent(files: readonly ChangedPath[], blobs: PrBlobs): Con
   // A manifest or CI file the PR changes that is not in the blobs at all cannot be judged either.
   for (const { f, kind } of kinds) if ((kind === 'manifest' || kind === 'ci-config') && f.status !== 'removed' && !blobOf.has(f.path)) readable = false;
 
-  const complete = readable && parsedInstall;
+  const complete = readable && parsedInstall && !unscanned;
   flags.sort((a, b) => FLAG_CODES.indexOf(a.code) - FLAG_CODES.indexOf(b.code) || a.file.localeCompare(b.file) || a.reason.localeCompare(b.reason));
   const installFlagged = flags.some((x) => x.code === 'install-script') || hookFound;
   return {

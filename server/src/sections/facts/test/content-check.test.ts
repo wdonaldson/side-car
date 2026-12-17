@@ -141,6 +141,21 @@ describe('unknown, never false', () => {
     expect(c).toMatchObject({ complete: false, newInstallScripts: 'unknown', newDependencies: 'unknown' });
   });
 
+  it('is not complete when a line was too long to scan for a secret, and says unknown, not "no secret"', async () => {
+    const fx: Fixture = { files: [], base: {}, head: { 'package.json': `{"name":"x","note":"${'y'.repeat(5000)}"}` } };
+    const c = await run(fx, { files: [{ path: 'package.json', status: 'added', additions: 1, deletions: 0, revisionId: 'head' }] });
+    expect(c).toMatchObject({ complete: false, newInstallScripts: 'unknown', codes: 'unknown' });
+  });
+
+  it('flags the prepare and prepublish scripts npm runs on a plain install', async () => {
+    for (const hook of ['prepare', 'preprepare', 'postprepare', 'prepublish']) {
+      const fx: Fixture = { files: [], base: { 'package.json': '{}' }, head: { 'package.json': JSON.stringify({ scripts: { [hook]: 'node x.js' } }) } };
+      const c = await run(fx, { files: [{ path: 'package.json', status: 'modified', additions: 1, deletions: 0, revisionId: 'head' }] });
+      expect(c.newInstallScripts, hook).toBe(true);
+      expect(c.flags[0]?.reason, hook).toBe(`The "${hook}" script is added.`);
+    }
+  });
+
   it('ignores a lockfile too large to read: nothing the check does needs it', async () => {
     const fx: Fixture = { files: [], base: {}, head: { 'package-lock.json': 'x'.repeat(300 * 1024), 'package.json': '{}' } };
     const c = await run(fx, { files: ['package-lock.json', 'package.json'].map((path) => ({ path, status: 'modified' as const, additions: 1, deletions: 0, revisionId: 'head' })) });

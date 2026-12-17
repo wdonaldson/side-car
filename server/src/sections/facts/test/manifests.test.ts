@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dependencyNames, dependencySupport, installHooks } from '../domain/manifests.js';
-import { scanAddedLines } from '../domain/secrets.js';
+import { MAX_LINE, scanAddedLines } from '../domain/secrets.js';
 
 // F17 T014 (AC-F17-4.1): what the content check reads out of manifests, and the secret-like lines it looks for.
 
@@ -11,9 +11,11 @@ const names = (path: string, text: string): string[] => {
 };
 
 describe('install hooks', () => {
-  it('reads preinstall, install and postinstall from a package.json, and nothing else', () => {
-    const r = installHooks('{"scripts":{"build":"tsc","preinstall":"a","postinstall":"b","prepare":"c","install":"d"}}');
-    expect(r.ok && [...r.value]).toEqual([['preinstall', 'a'], ['install', 'd'], ['postinstall', 'b']]);
+  it('reads every script npm runs on a plain install of a checkout, and nothing else', () => {
+    const hooks = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
+    const scripts = Object.fromEntries([['build', 'tsc'], ['test', 't'], ['prepublishOnly', 'z'], ['prepack', 'y'], ...hooks.map((h) => [h, `run ${h}`])]);
+    const r = installHooks(JSON.stringify({ scripts }));
+    expect(r.ok && [...r.value.keys()].sort()).toEqual([...hooks].sort());
   });
   it('finds none in a manifest with no scripts, and says so when the file is not JSON', () => {
     expect(installHooks('{"name":"x"}')).toEqual({ ok: true, value: new Map() });
@@ -58,25 +60,29 @@ const ghToken = (): string => `ghp_${'a1B2c3D4e5'.repeat(3)}`;
 describe('secret-like lines', () => {
   it('finds a token-shaped value and a secret-named key with a literal value, naming the line and the key, never the value', () => {
     const text = `name: deploy\nenv:\n  DEPLOY_API_KEY: "sample-deploy-key-0123456789abcdef"\n  note: ${ghToken()}\n`;
-    const found = scanAddedLines(text, undefined);
+    const found = scanAddedLines(text, undefined).findings;
     expect(found).toEqual([{ line: 3, what: 'DEPLOY_API_KEY' }, { line: 4, what: 'GitHub token' }]);
     expect(JSON.stringify(found)).not.toContain('sample-deploy-key');
     expect(JSON.stringify(found)).not.toContain(ghToken());
+  });
+  it('does not scan a line too long to scan, and says how many it skipped', () => {
+    const long = `token: ${'a'.repeat(MAX_LINE + 10)}`;
+    expect(scanAddedLines(`${long}\nname: x\n`, undefined)).toEqual({ findings: [], skipped: 1 });
   });
   it('ignores references to a secret held elsewhere, short values and flags', () => {
     const text = [
       'token: ${{ secrets.GITHUB_TOKEN }}', 'password: $(DB_PASSWORD)', 'api_key: <your key here>', 'secret: {{ vault.x }}', 'password: ""', 'token: abc', 'verify_token: true',
       'API_KEY=${API_KEY}', 'client_secret: env.CLIENT_SECRET', 'access_key: %ACCESS%',
     ].join('\n');
-    expect(scanAddedLines(text, undefined)).toEqual([]);
+    expect(scanAddedLines(text, undefined)).toEqual({ findings: [], skipped: 0 });
   });
   it('looks only at lines the PR added', () => {
     const was = 'API_KEY: "sample-deploy-key-0123456789abcdef"\n';
-    expect(scanAddedLines(`${was}name: x\n`, was)).toEqual([]);
-    expect(scanAddedLines(`${was}PASSWORD: "another-literal-value-9876"\n`, was)).toEqual([{ line: 2, what: 'PASSWORD' }]);
+    expect(scanAddedLines(`${was}name: x\n`, was).findings).toEqual([]);
+    expect(scanAddedLines(`${was}PASSWORD: "another-literal-value-9876"\n`, was).findings).toEqual([{ line: 2, what: 'PASSWORD' }]);
   });
   it('stops after three findings in a file', () => {
     const text = Array.from({ length: 8 }, (_, i) => `SECRET_${i}: "literal-value-number-${i}-xxxxxx"`).join('\n');
-    expect(scanAddedLines(text, undefined)).toHaveLength(3);
+    expect(scanAddedLines(text, undefined).findings).toHaveLength(3);
   });
 });

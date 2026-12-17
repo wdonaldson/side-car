@@ -2,8 +2,11 @@
 // the dependency names of the manifests whose format is known. Pure text in, names out. A format not listed here is `unsupported`:
 // the check says "unknown" for it rather than guess, so a dependency added to a pom.xml is never counted as none.
 
-/** The npm lifecycle scripts that run on the machine that installs the package. */
-export const INSTALL_HOOKS: readonly string[] = ['preinstall', 'install', 'postinstall'];
+/**
+ * The npm lifecycle scripts that run on a plain `npm install` of a checkout: the install hooks, and the prepare and prepublish ones
+ * that npm also runs there (before the dependencies, after them, and on a local install).
+ */
+export const INSTALL_HOOKS: readonly string[] = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
 
 const base = (path: string): string => path.replace(/\\/g, '/').split('/').pop()?.toLowerCase() ?? '';
 
