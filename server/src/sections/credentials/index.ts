@@ -19,6 +19,7 @@ export { EXPIRY_WARN_DAYS, expiryOf } from './domain/expiry.js';
 export type { ExpiryFinding, ExpiryState } from './domain/expiry.js';
 export { permsFinding } from './domain/perms.js';
 export type { PermsFinding } from './domain/perms.js';
+export { credentialLiveKeys } from './domain/live-keys.js';
 export { credentialHandlers, credentialView, statusView } from './api/handlers.js';
 export type { CredentialHandlerDeps } from './api/handlers.js';
 export { CredentialUnavailable, isCredentialUnavailable } from './domain/errors.js';
