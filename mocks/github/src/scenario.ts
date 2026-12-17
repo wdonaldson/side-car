@@ -22,6 +22,8 @@ const Token = Type.Object(
     value: Type.String({ pattern: '^mock-[A-Za-z0-9_-]{4,}$' }),
     login: Login,
     scopes: Type.Optional(Type.Array(Type.String())),
+    /** After this time on the mock's clock the token is refused, and until then every answer says when it expires (as GitHub does for a token that has an expiry). */
+    expiresAt: Type.Optional(Time),
   },
   strict,
 );

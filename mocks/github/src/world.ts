@@ -6,7 +6,7 @@ import { parseScenario, type Scenario, type ScenarioPr } from './scenario.js';
 export interface WorldUser { login: string; id: number; name: string | null; type: 'User' | 'Bot'; email: string | null; emailPublic: boolean }
 export interface WorldTeam { slug: string; id: number; name: string; description: string | null; members: string[] }
 export interface WorldOrg { login: string; id: number; name: string | null; teams: WorldTeam[] }
-export interface WorldToken { value: string; login: string; scopes: string[] }
+export interface WorldToken { value: string; login: string; scopes: string[]; expiresAt: number | null }
 
 export interface WorldPr {
   id: number;
@@ -113,7 +113,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
       },
     ]),
   );
-  const tokens = new Map<string, WorldToken>(s.tokens.map((t) => [t.value, { value: t.value, login: t.login, scopes: t.scopes ?? ['repo'] }]));
+  const tokens = new Map<string, WorldToken>(s.tokens.map((t) => [t.value, { value: t.value, login: t.login, scopes: t.scopes ?? ['repo'], expiresAt: t.expiresAt === undefined ? null : Date.parse(t.expiresAt) }]));
 
   const repos: WorldRepo[] = s.repos.map((r, ri) => {
     const fullName = `${r.org}/${r.name}`;
