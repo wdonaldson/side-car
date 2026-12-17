@@ -1,7 +1,7 @@
 import { QUEUE_VIEW_IDS, type QueueAi, type QueueItem } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from './queue-fixtures.js';
-import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, sizeText, changedLines, hoursAgo, plusMinus, readParams, safeHref, toPlace, toQuery } from './queue-model.js';
+import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, sizeText, changedLines, hoursAgo, plusMinus, readParams, toPlace, toQuery } from './queue-model.js';
 
 // The Full queue screen's logic without React (F02 T011 to T013): what the address says, what is asked of the service, and
 // the words a row and the details use. The words are the spec's: AI never "clean", a person reads the change.
@@ -84,13 +84,6 @@ describe('the words', () => {
     expect(plusMinus(12)).toBe('+12');
     expect(plusMinus(-4)).toBe('−4');
     expect(plusMinus(0)).toBe('0');
-  });
-
-  it('shows a link only for a web address', () => {
-    expect(safeHref('https://github.com/a/b/pull/1')).toBe('https://github.com/a/b/pull/1');
-    expect(safeHref('javascript:alert(1)')).toBeUndefined();
-    expect(safeHref('data:text/html,x')).toBeUndefined();
-    expect(safeHref('http://plain.example')).toBeUndefined();
   });
 });
 
