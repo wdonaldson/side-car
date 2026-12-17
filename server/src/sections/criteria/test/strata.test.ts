@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Criterion, FactDefinition } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { FACT_CATALOGUE, evaluationOrder, strataIssues, stratumOf } from '../index.js';
+import { FACT_CATALOGUE, evaluationOrder, strataIssues, stratumOf } from './internal.js';
 import { criterion } from './helpers.js';
 
 // F17 T003: a criterion that defines a fact may read only lower strata; a cycle is rejected with the cycle named.

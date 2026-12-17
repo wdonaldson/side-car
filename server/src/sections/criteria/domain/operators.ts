@@ -107,7 +107,8 @@ export const OPERATORS: readonly CriteriaOperator[] = [
     return guard((f) => (Array.isArray(f) ? COUNTS[key](f.length, n) : undefined));
   }),
   make('glob', ['string'], '{label} matches {value}', (value) => {
-    const patterns = typeof value === 'string' ? [value] : strings(value, 'glob');
+    // An empty list is a list the user has not filled yet (a parameter such as the chosen repos): it matches nothing.
+    const patterns = typeof value === 'string' ? [value] : (list(value, 'glob').length === 0 ? [] : strings(value, 'glob'));
     if (patterns.some((p) => p === '' || p.length > MAX_PATTERN)) throw new Error(`glob patterns are 1 to ${MAX_PATTERN} characters`);
     const match = compileGlob(patterns);
     return guard((f) => (typeof f === 'string' ? match(f) : undefined));
