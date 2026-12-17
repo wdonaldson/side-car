@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Principal, ReviewEngine, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory, Registry } from '@prdash/core';
-import { ACTIVITY_RETENTION_KEY, createActivity, pruneActivity } from './sections/activity/index.js';
+import { ACTIVITY_RETENTION_KEY, HISTORY_RETENTION_KEY, createActivity, pruneActivity, pruneHistory } from './sections/activity/index.js';
 import { BREAKER_FAILURES_KEY, BREAKER_STATE_KEY, DEFAULT_BREAKER_FAILURES, createBreaker, createCapsCache, createCostLedger, createKeyValueBreakerStore, createReviewRunHandler, resolvePathCaps } from './sections/agent-runner/index.js';
 import { describeAgeTrim, describeTrim, enforceAge, enforceQuota, type ItemKind, type QuotaResult } from './sections/service/quota.js';
 import { recurringHandler, recurringKey, type RecurringSpec } from './sections/service/recurring.js';
@@ -11,7 +11,7 @@ import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting 
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
 import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
-import { createJobQueue, createSqliteActivityStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -51,6 +51,8 @@ export const localDay = (at: number): string => {
 export const ACTIVITY_PRUNE_KIND = 'activity.prune';
 export const ACTIVITY_PRUNE_EVERY_MS = 24 * 3_600_000;
 
+export const HISTORY_PRUNE_KIND = 'history.prune';
+export const HISTORY_PRUNE_EVERY_MS = 24 * 3_600_000;
 export const EVENTS_PRUNE_KIND = 'events.prune';
 export const EVENTS_PRUNE_EVERY_MS = 24 * 3_600_000;
 
@@ -121,6 +123,25 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
           retentionDays: async () => (await settings.resolver.get<number>(ACTIVITY_RETENTION_KEY, GLOBAL, principal)).value,
         });
         log.info('activity.pruned', { removed });
+      },
+      now,
+      { pausable: false },
+    );
+
+    // Housekeeping: prune History once a day, to `history.retentionDays` (AC-F02-7.3), with one Activity entry per run. Runs while paused.
+    const closedPrs = createSqliteClosedPrStore(db);
+    const historyPrune: RecurringSpec = { kind: HISTORY_PRUNE_KIND, payloadVersion: 1, payload: {}, everyMs: HISTORY_PRUNE_EVERY_MS };
+    const historyPruneJob = recurringHandler(
+      historyPrune,
+      async () => {
+        const removed = await pruneHistory({
+          closed: closedPrs,
+          ownerId: principal.id,
+          now,
+          retentionDays: async () => (await settings.resolver.get<number>(HISTORY_RETENTION_KEY, GLOBAL, principal)).value,
+          record: (detail) => record({ kind: 'system', event: 'history-pruned', detail }),
+        });
+        log.info('history.pruned', { removed });
       },
       now,
       { pausable: false },
@@ -224,6 +245,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, eventsPruneJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, eventsPrune, quota, reconcile], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, quota, reconcile], guard, niceLevel: () => nice };
   };
 }
