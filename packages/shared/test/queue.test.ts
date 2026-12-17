@@ -34,7 +34,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const views = (): QueueViewInfo[] => QUEUE_VIEW_IDS.map((id) => ({ id, label: id, group: 'My queue' as const, hint: '', count: 0 }));
-const response = (over: Record<string, unknown> = {}) => ({ view: 'mine', items: [item()], total: 1, views: views(), all: 1, ...over });
+const response = (over: Record<string, unknown> = {}) => ({ view: 'mine', items: [item()], total: 1, views: views(), all: 1, hiddenDrafts: 0, ...over });
 
 describe('QueueItem', () => {
   it('accepts a human PR with every optional field left out', () => {
