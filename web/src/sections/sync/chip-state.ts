@@ -45,6 +45,5 @@ export function chipView(sources: readonly SyncSourceStatus[], now: number): Chi
     case 'stale': return { state, label: `Stale: synced ${ago(oldest(of), now)}`, lines };
     case 'never': return { state, label: 'Not synced yet', lines };
     case 'synced': return { state, label: `Synced ${ago(oldest(of), now)}`, lines };
-    case 'none': return { state, label: '', lines };
   }
 }

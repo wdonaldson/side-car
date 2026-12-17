@@ -22,6 +22,8 @@ export interface ShellProps {
   api?: ApiClient;
   /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
   settingsPanels?: (api: ApiClient) => ReactNode;
+  /** What sits in the top bar beside the tools (the Synced chip): composed in `main.tsx`, because the shell may not import sections. */
+  barStatus?: (api: ApiClient) => ReactNode;
   /** The screens sections register (F02 decision 13), composed in `main.tsx`. A tab without one shows the shell's own screen. */
   screens?: readonly ShellScreen[];
 }
@@ -30,7 +32,7 @@ export interface ShellProps {
  * The app frame (F18): the top navigation, the places and their addresses, the keyboard basics, and the screens
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
-export function Shell({ api, settingsPanels, screens }: ShellProps) {
+export function Shell({ api, settingsPanels, barStatus, screens }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
@@ -115,7 +117,7 @@ export function Shell({ api, settingsPanels, screens }: ShellProps) {
   return (
     <AppFrame
       mainRef={main}
-      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} />}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={setSearchText} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
