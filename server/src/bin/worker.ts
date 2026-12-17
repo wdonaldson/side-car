@@ -15,7 +15,7 @@ const rotating = await createRotatingLogs({ dataDir, name: 'prdash-worker' });
 const log = rotating.factory.log('prdash:service:process');
 let worker;
 try {
-  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, connectors, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
+  worker = await startWorker({ dataDir, appVersion: APP_VERSION, now: Date.now, logs: rotating.factory, compose: workerCompose({ engines, settingKeys, connectors, env: process.env, now: Date.now, environment: hostEnvironmentFrom(process.env) }) });
 } catch (e) {
   const another = e instanceof AnotherInstanceError;
   const wrongVersion = isDatabaseVersionError(e);
