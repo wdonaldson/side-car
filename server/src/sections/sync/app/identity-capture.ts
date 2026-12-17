@@ -1,5 +1,6 @@
 import type { ConnectorReads, SourceIdentityStore, SourceRef } from '@prdash/contracts';
 import type { Logger } from '@prdash/core';
+import type { CredentialsService } from '../../credentials/index.js';
 import { groupRow, identityRow } from '../domain/source-identity.js';
 
 /** The teams a credential belongs to change slowly and cost a call per team, so they are listed this often; the identity, which is cheap, every cycle. */
@@ -9,6 +10,11 @@ export interface IdentityCaptureDeps {
   stores: { identities: SourceIdentityStore };
   now: () => number;
   log?: Logger;
+  /**
+   * The credential the source uses, to record the date the platform says its token ends (F12 T036, AC-F12-4.2), so the expiry warning
+   * follows the platform without waiting for a Test. Absent: nothing is recorded.
+   */
+  credentials?: Pick<CredentialsService, 'find' | 'status' | 'recordStatus'>;
 }
 
 export interface CaptureResult {
@@ -38,6 +44,19 @@ export function createIdentityCapture(deps: IdentityCaptureDeps): IdentityCaptur
   const groupsAt = new Map<string, number>();
   const codeOf = (e: unknown): string => (typeof e === 'object' && e !== null && 'code' in e && typeof (e as { code: unknown }).code === 'string' ? (e as { code: string }).code : 'unknown');
 
+  /** Records the platform's expiry on the source's API credential when it differs from what is kept. A failure is logged and never stops the cycle. */
+  const noteExpiry = async (sourceId: string, expiresAt: number | undefined): Promise<void> => {
+    if (deps.credentials === undefined || expiresAt === undefined) return;
+    try {
+      const credential = await deps.credentials.find(sourceId, 'api');
+      if (credential === undefined) return;
+      if ((await deps.credentials.status(credential.id))?.expiresAt === expiresAt) return;
+      await deps.credentials.recordStatus(credential.id, { expiresAt });
+    } catch (e) {
+      log.warn('identity.expiry-failed', { sourceId, code: codeOf(e) });
+    }
+  };
+
   return {
     async run(source, reads) {
       const { sourceId } = source;
@@ -49,6 +68,7 @@ export function createIdentityCapture(deps: IdentityCaptureDeps): IdentityCaptur
         return { identity: 'failed', groups: 'skipped' };
       }
       await deps.stores.identities.put(identityRow(sourceId, identity, deps.now()));
+      await noteExpiry(sourceId, identity.tokenExpiresAt);
 
       if (identity.groupsReadable === false) {
         await deps.stores.identities.replaceGroups(sourceId, []);
