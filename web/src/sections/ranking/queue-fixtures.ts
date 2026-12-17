@@ -66,3 +66,30 @@ export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: 
     },
   } as unknown as ApiClient & { asked: QueueQuery[] };
 }
+
+/** A PR read from a real source: what the app does not know yet is "unknown", never a number or a good state. */
+export const UNKNOWN_ITEM: QueueItem = {
+  ...base,
+  prKey: 'gh:contoso/jobs#12',
+  source: 'github',
+  org: 'contoso',
+  repo: 'contoso/jobs',
+  number: 12,
+  title: 'Add retry with backoff to the nightly export',
+  url: 'https://github.com/contoso/jobs/pull/12',
+  author: { kind: 'agent', agent: 'Autofix Agent', ownerUnknown: true },
+  waitHours: 96,
+  p75Hours: 24,
+  p75From: 'default',
+  size: { added: 63, deleted: 6, files: 2, budget: 400 },
+  risk: 'unknown',
+  riskFrom: 'not assessed yet',
+  ai: { state: 'not-run' },
+  checks: 'none',
+  approvals: { have: 0, need: 'unknown' },
+  conflict: 'unknown',
+  newCommits: 'unknown',
+  repliesWaiting: 'unknown',
+  score: 65,
+  factors: [{ label: 'Past p75 wait (96h vs the default 24h)', points: 65 }, { label: 'Not scored, unknown: replies waiting on you, commits since you reviewed, checks (none reported), who directs the agent', points: 0 }],
+};

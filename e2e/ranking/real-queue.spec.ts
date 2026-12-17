@@ -1,20 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine } from '@prdash/contracts';
-import { createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
-import { createMockGithub, type MockGithub } from '@prdash/mock-github';
-import { loadScenario } from '@prdash/mock-shared';
-import { TOKEN_COOKIE, createApiClient } from '@prdash/shared';
 import { expect, test } from '@playwright/test';
-import { createRegistrations } from '../../server/src/registrations.js';
-import { createGithubConnector } from '../../server/src/sections/connectors/index.js';
-import { startService, startWorker, type ServiceHandle, type WorkerHandle } from '../../server/src/sections/service/process.js';
-import { MIGRATIONS, openStorage } from '../../server/src/sections/storage/index.js';
-import { githubPlatform } from '../../server/src/sections/sync/index.js';
-import { serviceCompose } from '../../server/src/service-handlers.js';
-import { workerCompose } from '../../server/src/worker-handlers.js';
 import { shot } from '../support/shots.js';
 
 // @AC-F02-1.1 on real data (F02 T020 to T022): the real service and the real worker on one data folder, the mock GitHub as the
@@ -23,65 +9,39 @@ import { shot } from '../support/shots.js';
 // Everything is fictional; the token is the mock's own and is read from a file, never typed.
 test.use({ reducedMotion: 'reduce' });
 
+const repo = fileURLToPath(new URL('../../', import.meta.url));
 const LAUNCH = 'e2e-real-queue-launch-token';
-const MOCK_TOKEN = 'mock-token-priya';
-const NOW = Date.parse('2026-03-07T15:00:00Z');
-const webRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-let dir: string;
-let mock: MockGithub;
-let worker: WorkerHandle;
-let service: ServiceHandle;
-const closers: (() => Promise<unknown>)[] = [];
+let stack: ChildProcess;
+let url: string;
 
+// The stack runs in its own process (`server/test/support/real-stack.ts`): the real service and worker on a temporary data folder.
 test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'prdash-e2e-queue-'));
-  const migrated = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => NOW });
-  migrated.db.close();
-  mock = await createMockGithub({ scenario: JSON.parse(JSON.stringify(loadScenario('default'))), logDestination: memoryDestination() });
-  closers.push(() => mock.close());
-  const url = await mock.listen(0);
-  const tokenFile = join(dir, 'contoso.token');
-  writeFileSync(tokenFile, `${MOCK_TOKEN}\n`, { mode: 0o600 });
-
-  const { settingKeys } = await createRegistrations({});
-  const logs = createLoggerFactory({ destination: { write: () => undefined }, level: 'debug' });
-  const connectors = { list: () => [createGithubConnector({ logs })] };
-  const processes = { alive: (pid: number) => pid === process.pid, startedAt: () => undefined, killGroup: () => undefined };
-  worker = await startWorker({
-    dataDir: dir, appVersion: '0.0.1', now: () => NOW, logs, schedule: () => () => undefined, processes,
-    compose: workerCompose({ engines: createRegistry<ReviewEngine>({ contract: 'review-engine', hostVersion: REVIEW_ENGINE_CONTRACT_VERSION }), settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, now: () => NOW }),
+  stack = spawn(process.execPath, ['--import', 'tsx', 'server/test/support/real-stack.ts'], { cwd: repo, env: { ...process.env, PRDASH_TOKEN: LAUNCH, FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  url = await new Promise<string>((resolve, reject) => {
+    let out = '';
+    stack.stdout?.on('data', (d: Buffer) => {
+      out += d.toString();
+      const line = out.split('\n').find((l) => l.startsWith('{'));
+      if (line !== undefined) resolve((JSON.parse(line) as { url: string }).url);
+    });
+    stack.once('exit', (code) => reject(new Error(`the real stack stopped (${String(code)}) before it was ready`)));
+    setTimeout(() => reject(new Error('the real stack did not start in 60 s')), 60_000).unref();
   });
-  closers.push(() => worker.stop({ graceMs: 0 }));
-  service = await startService({
-    dataDir: dir, token: LAUNCH, port: 0, webRoot, now: () => NOW, appVersion: '0.0.1', logs,
-    compose: serviceCompose({ settingKeys, connectors, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => NOW }),
-  });
-  closers.push(() => service.stop());
-
-  // The app's own routes: a credential by file reference, a source, then Sync now; the worker does the polling.
-  const base = new URL(service.url).origin;
-  const headers = { cookie: `${TOKEN_COOKIE}=${LAUNCH}`, 'content-type': 'application/json' };
-  const post = (path: string, body: unknown) => fetch(`${base}/api/v1${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
-  const sourceId = githubPlatform.sourceId('ghes', githubPlatform.normaliseUrl('ghes', url));
-  expect((await post('/credentials', { name: 'Contoso token file', scopeRef: sourceId, purpose: 'api', kind: 'file', locator: tokenFile })).status).toBe(200);
-  expect((await post('/sources', { platform: 'github', edition: 'ghes', url })).status).toBe(200);
-  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${LAUNCH}` } })) as typeof fetch });
-  await api.syncNow({ sourceId });
-  for (let i = 0; i < 5; i += 1) {
-    await worker.poll();
-    await worker.idle();
-  }
 });
 
 test.afterEach(async () => {
-  while (closers.length > 0) await closers.pop()?.();
-  rmSync(dir, { recursive: true, force: true });
+  if (stack.exitCode !== null) return;
+  await new Promise<void>((resolve) => {
+    stack.once('exit', () => resolve());
+    stack.kill('SIGTERM');
+    setTimeout(() => stack.kill('SIGKILL'), 10_000).unref();
+  });
 });
 
 test.describe('Full queue on real data', () => {
   test('@AC-F02-1.1 shows the PRs a real source synced, best score first, with unknowns said and never guessed', async ({ page }, testInfo) => {
-    await page.goto(`${service.url}#tab=queue`);
+    await page.goto(`${url}#tab=queue`);
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
     const cards = page.getByRole('listbox', { name: 'Pull requests' }).getByRole('option');
     await expect(cards.first()).toBeVisible();
@@ -104,7 +64,7 @@ test.describe('Full queue on real data', () => {
   });
 
   test('@AC-F02-1.1 History reads the real stores and shows its empty state, not the fixture', async ({ page }) => {
-    await page.goto(`${service.url}#tab=history`);
+    await page.goto(`${url}#tab=history`);
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
     const history = await page.evaluate(async () => (await (await fetch('/api/v1/history')).json()) as { total: number; all: number });
     expect([history.total, history.all]).toEqual([0, 0]);

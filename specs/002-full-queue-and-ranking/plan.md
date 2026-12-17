@@ -130,7 +130,7 @@ The in-memory filter in the draft matches title, repo, number, author and work i
 
 #### D5a. The real adapter ships before F04, F07 and F14: what it does not know it says
 
-The owner's decision 4 is that real PRs in the installed app's queue come first. The cache adapter (`server/src/sections/ranking/adapters/cache-queue.ts`) therefore reads what F01 already holds: the open PRs through `createVisiblePrs` (so an excluded repo stays hidden), the signed-in account and its teams or groups from sync's identity reader, and the PR's address from its source row. From the cached detail it works out the requested reviewer (the user, or a team or group they belong to), the user's own PRs, how long the PR has waited, the size, the checks, the approvals so far, the open threads, mergeability, and the user's last response (a vote or a comment).
+The owner's decision 4 is that real PRs in the installed app's queue come first. The cache adapter (`server/src/sections/ranking/adapters/cache-queue.ts`) therefore reads what F01 already holds: the open PRs through `createVisiblePrs` (so an excluded repo stays hidden), the signed-in account and its teams or groups from sync's identity reader, and the PR's address from its source row. From the cached detail it works out the requested reviewer (the user, or a team or group they belong to), the user's own PRs, how long the PR has waited (in working hours, the active-hours window of AC-F00-9.5, counted from the user's request or the PR's opening), the size, the checks, the approvals so far, the open threads, mergeability, and the user's last response (a vote or a comment).
 
 What it cannot know yet it marks **unknown**, never guessed, never zero, never a good state, and never scored:
 
