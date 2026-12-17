@@ -63,6 +63,8 @@ export interface ApiClient {
   rediscoverSource(body: BodyOf<typeof routes.rediscoverSource>): Promise<ResponseOf<typeof routes.rediscoverSource>>;
   /** Removes the source and everything cached under it. */
   removeSource(body: BodyOf<typeof routes.removeSource>): Promise<ResponseOf<typeof routes.removeSource>>;
+  /** Excludes or includes one organisation, project or repository: nothing excluded is asked about, and its PRs leave every view. */
+  setExclusion(body: BodyOf<typeof routes.setExclusion>): Promise<ResponseOf<typeof routes.setExclusion>>;
   /** Where each source's sync stands: what the Synced chip shows. */
   syncStatus(): Promise<ResponseOf<typeof routes.syncStatus>>;
   /** Polls a source now, past active hours (every source when none is named). Joins a poll that is already running. */
@@ -117,6 +119,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     addSource: (body) => call(routes.addSource, body),
     rediscoverSource: (body) => call(routes.rediscoverSource, body),
     removeSource: (body) => call(routes.removeSource, body),
+    setExclusion: (body) => call(routes.setExclusion, body),
     syncStatus: () => call(routes.syncStatus),
     syncNow: (body = {}) => call(routes.syncNow, body),
     directory: () => call(routes.directory),
