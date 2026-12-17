@@ -123,7 +123,7 @@ Narrow below 768, medium to 1279, wide from 1280 (`BREAKPOINTS`). Every screen r
 
 ### D7. System states are one small vocabulary
 
-Loading, empty (with the cause and a way out), error (with retry), offline, rate-limited, partially synced and expired credential are variants of the same two primitives (`EmptyState`, `ErrorState`) plus a `SyncState` value from F01 that every list reads. The Synced chip is F01's component in the shell's top bar; "Synced 40s ago" is live and clicks to sync now. Loading, empty and error are built; the rest wait for F01's state.
+Loading, empty (with the cause and a way out), error (with retry), offline, rate-limited, partially synced and expired credential are variants of the same two primitives (`EmptyState`, `ErrorState`) plus a `SyncState` value from F01 that every list reads. The Synced chip is F01's component in the shell's top bar; "Synced 40s ago" is live and clicks to sync now. Loading, empty and error are built, and `SyncNotice` shows the other states from a `kind` that F01 maps its state onto (T016); the Synced chip waits for F01.
 
 ### D8. Drafts are held by their owner, restored by the place
 
