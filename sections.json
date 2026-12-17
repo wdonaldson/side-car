@@ -111,7 +111,7 @@
       "id": "sync",
       "tier": 3,
       "paths": ["server/src/sections/sync", "web/src/sections/sync", "e2e/sync"],
-      "dependsOn": ["connectors", "credentials", "settings", "storage"],
+      "dependsOn": ["connectors", "credentials", "settings", "storage", "ui"],
       "epics": ["F01"],
       "namespace": "prdash:sync",
       "suites": {
