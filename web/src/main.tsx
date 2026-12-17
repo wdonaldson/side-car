@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
 import { historyScreen } from './sections/activity/index.js';
+import { IdentityPanel } from './sections/directory/index.js';
 import { queueScreen } from './sections/ranking/index.js';
 import { SourcesPanel, SyncChip } from './sections/sync/index.js';
 import { Shell } from './shell/Shell.js';
@@ -13,6 +14,11 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Shell screens={SCREENS} settingsPanels={(api) => <SourcesPanel api={api} />} barStatus={(api) => <SyncChip api={api} />} />
+    <Shell screens={SCREENS} settingsPanels={(api) => (
+      <>
+        <SourcesPanel api={api} />
+        <IdentityPanel api={api} />
+      </>
+    )} barStatus={(api) => <SyncChip api={api} />} />
   </StrictMode>,
 );

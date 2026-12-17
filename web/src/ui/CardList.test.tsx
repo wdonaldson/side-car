@@ -220,3 +220,17 @@ describe('CardList renderAside (D8: a listbox may hold only options)', () => {
     expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+describe('CardList re-render with new data (AC-F02-5.1: keyboard focus survives)', () => {
+  it('@AC-F02-5.1 keeps the focused card focused when the same PRs arrive again as new objects, changed and reordered', () => {
+    const { rerender } = render(<CardList label="Pull requests" items={prs} getKey={(p) => p.id} renderCard={(p) => <span>{p.title}</span>} />);
+    const focused = screen.getAllByRole('option')[1] as HTMLElement;
+    focused.focus();
+    expect(focused).toHaveFocus();
+    const next = [{ id: 'c', title: 'Rename widgets (edited)' }, { id: 'b', title: 'Fix the Acme export timeout (edited)' }, { id: 'a', title: 'Add retry to the Contoso billing client' }, { id: 'd', title: 'New PR' }];
+    rerender(<CardList label="Pull requests" items={next} getKey={(p) => p.id} renderCard={(p) => <span>{p.title}</span>} />);
+    const after = screen.getByRole('option', { name: /Fix the Acme export timeout \(edited\)/ });
+    expect(after).toHaveFocus();
+    expect(after).toBe(focused);
+  });
+});

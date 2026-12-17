@@ -3,6 +3,7 @@
 import type { ScreenRegistration } from '@prdash/shared';
 import type { ComponentType } from 'react';
 import type { ScreenProps } from '@prdash/shared';
+import { screenKeys } from './queue-keys.js';
 import { QueueScreen } from './QueueScreen.js';
 
 export { QueueScreen } from './QueueScreen.js';
@@ -13,8 +14,5 @@ export const queueScreen: ScreenRegistration<ComponentType<ScreenProps>> = {
   label: 'Full queue',
   component: QueueScreen,
   layout: 'panes',
-  keys: [
-    { keys: 'n', label: 'Next PR', hint: true },
-    { keys: 'j / k', label: 'Next and previous card' },
-  ],
+  keys: screenKeys(),
 };

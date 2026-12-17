@@ -3,6 +3,7 @@ import { ApiError, type QueueItem, type QueueResponse, type QueueViewId, type Qu
 import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, useLayoutMode } from '../../ui/index.js';
 import { OpenInSource, QueueCard } from './QueueCard.js';
 import { QueueDetail } from './QueueDetail.js';
+import { keyFor } from './queue-keys.js';
 import { countLabel, hasFilters, readParams, toPlace, toQuery, type Params } from './queue-model.js';
 import { useLoad } from './useLoad.js';
 import './queue.css';
@@ -82,6 +83,12 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
     } else replace(withParams({ sel: '' }));
   };
 
+  // From the "not in this view" message: drop the selection and put the keyboard back on the list.
+  const backToList = () => {
+    closeDetail();
+    setTimeout(() => document.querySelector<HTMLElement>('[role="listbox"][aria-label="Pull requests"] [role="option"]')?.focus({ preventScroll: true }), 0);
+  };
+
   // `n`: the top PR of Waiting on me, from any view (AC-F02-1.2).
   const next = useCallback(() => {
     api
@@ -99,17 +106,24 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
       })
       .catch(() => undefined);
   }, [api, go, replace, mode]);
+  // The keys come from the one table (`queue-keys.ts`): a listed key runs its action, a disabled one does nothing.
+  // `j`, `k` and Enter belong to the list itself, and `/` and `?` to the shell.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'n' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented) return;
+      const row = keyFor(e);
+      if (row === undefined || row.disabled !== undefined) return;
       const t = e.target instanceof Element ? e.target : null;
       if (t !== null && t.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="textbox"], [role="combobox"]') !== null) return;
+      if (row.action === 'next') next();
+      else if (row.action === 'focus') go({ tab: 'focus', params: {} });
+      else if (row.action === 'health') go({ tab: 'health', params: {} });
+      else return;
       e.preventDefault();
-      next();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next]);
+  }, [next, go]);
 
   const groups = useMemo(() => (['My queue', 'Attention', 'Sources'] as const).map((group) => ({ group, views: views.filter((v) => v.group === group) })).filter((g) => g.views.length > 0), [views]);
 
@@ -220,7 +234,7 @@ export function QueueScreen({ api, place, go, replace }: ScreenProps) {
     </div>
   );
 
-  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} />;
+  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} onBackToList={backToList} onShowAll={f.view === 'all' ? undefined : () => chooseView('all')} />;
   return (
     <SplitView
       layoutId="queue"

@@ -83,7 +83,7 @@ async function rig(start = SAT_10_ET) {
     }) as typeof fetch,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) { await worker.poll(); await worker.idle(); } };
-  return { app, api, worker, clock, state, sourceId, mock, db, settle, principal };
+  return { app, api, worker, clock, state, sourceId, mock, db, settle, principal, url };
 }
 
 describe('Sync now', () => {
@@ -131,6 +131,47 @@ describe('Sync now', () => {
     const [status] = (await r.api.syncStatus()).sources;
     expect(status).toMatchObject({ state: 'partial', reason: 'rate-limited' });
     expect(status?.resumeAt).toBeGreaterThan(r.clock.now);
+  });
+});
+
+describe('the network is down', () => {
+  const pulls = (r: Awaited<ReturnType<typeof rig>>): number => (r.db.prepare('SELECT COUNT(*) AS n FROM pull_request').get() as { n: number }).n;
+
+  for (const mode of ['reset', 'refused'] as const) {
+    it(`keeps the cache, marks the data stale with its age and why, and comes back on the next poll (${mode}) @AC-F01-3.2`, async () => {
+      const r = await rig();
+      await r.api.syncNow({ sourceId: r.sourceId });
+      await r.settle();
+      const cached = pulls(r);
+      expect(cached).toBeGreaterThan(0);
+      const goodAt = r.clock.now;
+
+      r.mock.faults.add(mode === 'reset' ? { kind: 'offline', mode } : { kind: 'offline', mode, forMs: 150 });
+      r.clock.now += 20 * 60_000;
+      await r.api.syncNow({ sourceId: r.sourceId });
+      await r.settle();
+      expect((await r.api.syncStatus()).sources[0]).toMatchObject({ state: 'stale', reason: 'platform unreachable', lastGoodSyncAt: goodAt, staleAgeMs: 20 * 60_000 });
+      expect(pulls(r)).toBe(cached);
+
+      // The next tick asks again, and a poll that goes through clears the mark.
+      r.mock.faults.clear();
+      // (A refused connection ends by itself after its few milliseconds: ask on each tick until the platform answers.)
+      await expect.poll(async () => {
+        await r.api.syncNow({ sourceId: r.sourceId });
+        await r.settle();
+        return (await r.api.syncStatus()).sources[0]?.state;
+      }, { timeout: 10_000 }).toBe('synced');
+      expect((await r.api.syncStatus()).sources[0]).toMatchObject({ lastGoodSyncAt: r.clock.now, staleAgeMs: 0 });
+      expect(r.mock.writeLog.list()).toEqual([]);
+    });
+  }
+
+  it('says failed, not stale, when the platform has never been reached @AC-F01-3.2', async () => {
+    const r = await rig();
+    r.mock.faults.add({ kind: 'offline', mode: 'reset' });
+    await r.api.syncNow({ sourceId: r.sourceId });
+    await r.settle();
+    expect((await r.api.syncStatus()).sources[0]).toMatchObject({ state: 'failed', reason: 'platform unreachable', lastGoodSyncAt: null });
   });
 });
 

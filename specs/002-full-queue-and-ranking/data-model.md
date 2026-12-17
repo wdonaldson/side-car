@@ -23,7 +23,7 @@ F02 reads the PR cache and its change events (F01, `sync`), the derived facts (F
 
 | Table | Key | Columns | Note |
 |---|---|---|---|
-| `search_doc` | FTS5 virtual table, rowid = PR row id | `title`, `repo`, `number`, `author`, `work_item`, `comments` (the concatenated text of cached comments) | derived from the cache by a change-event consumer; rebuildable from the cache at any time (`rebuild-search-index` job); searched across all open PRs, not one view (decision 7) |
+| `search_doc` | FTS5 virtual table, one row per open PR, keyed by an unindexed `pr_key` (a rowid is not stable across a VACUUM) | `title`, `repo`, `number`, `author`, `work_item`, `comments` (the concatenated text of cached comments) | derived from the cache by a change-event consumer; rebuildable from the cache at any time (`rebuild-search-index` job); searched across all open PRs, not one view (decision 7) |
 
 FTS5 lives in SQLite, so the dependency rule is kept by owning the migration in `storage` and the query port in `ranking`. A PR's text is hostile input: it is indexed as text, never executed, never logged.
 

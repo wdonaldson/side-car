@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import type { ActivityData, BackgroundGate, GateDecision, JobAdmission, JobHandler, JobRecord, Lease, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AddressInfo } from 'node:net';
-import { buildApp } from '../../app.js';
+import { buildApp, type AppOptions } from '../../app.js';
 import { CancelRequestedError, LeaseLostError, MIGRATIONS, createHeartbeatWriter, createJobQueue, createSqliteJobStore, createUlids, dispatchLease, openStorage, readPrincipalId, type Db, type JobQueueAdmin } from '../storage/index.js';
 import { alwaysOpen } from './background-gate.js';
 import { startupCleanup, type CleanupReport } from './cleanup.js';
@@ -389,6 +389,12 @@ export interface ServiceDeps {
   about?: { sources?: readonly { id: string }[]; engines?: readonly { id: string }[] };
   /** The running version, published in `run/service.json` for `prdash status`. */
   appVersion?: string;
+  /**
+   * What the service serves from the database (the sync status, Sync now, the live channel, the directory), built on the service's own connection
+   * once the database is open: `bin/service.ts` passes `serviceCompose`. With no database yet (a first run before the launcher has
+   * migrated one, a test) the service mounts none of it.
+   */
+  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal }) => Pick<AppOptions, 'sync' | 'live' | 'directory'>;
 }
 
 export interface ServiceHandle {
@@ -405,15 +411,34 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
   // One service per data dir: it owns the port and the token file (ADR-0009).
   mkdirSync(runDir(deps.dataDir), { recursive: true });
   const lock = acquireLock({ path: join(runDir(deps.dataDir), 'service.lock'), name: 'service', pid: deps.pid ?? process.pid, processes: deps.processes ?? realProcessOps, now: deps.now });
-  const app = await buildApp({
-    token,
-    webRoot: deps.webRoot,
-    launch: createLaunchVerifier({ token, now: deps.now }),
-    about: { dataDir: deps.dataDir, ...deps.about, database: () => describeDatabase({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '' }) },
-  });
+  // The launcher migrated the database before PM2 started this process; the service never migrates. Where there is none yet, the
+  // service has nothing to read, so it mounts none of what comes from the database.
+  let db: Db | undefined;
+  let parts: ReturnType<NonNullable<ServiceDeps['compose']>> | undefined;
   try {
+    if (deps.compose !== undefined && existsSync(join(deps.dataDir, 'review-queue.db'))) {
+      ({ db } = await openStorage({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '', now: deps.now, migrate: false, logs: deps.logs }));
+      parts = deps.compose({ db, ulid: createUlids({ now: deps.now }), principal: { id: readPrincipalId(db), kind: 'local' } });
+    }
+  } catch (e) {
+    db?.close();
+    lock.release();
+    throw e;
+  }
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  try {
+    app = await buildApp({
+      token,
+      webRoot: deps.webRoot,
+      launch: createLaunchVerifier({ token, now: deps.now }),
+      about: { dataDir: deps.dataDir, ...deps.about, database: () => describeDatabase({ dataDir: deps.dataDir, migrations: MIGRATIONS, appVersion: deps.appVersion ?? '' }) },
+      ...(parts?.sync === undefined ? {} : { sync: parts.sync }),
+      ...(parts?.live === undefined ? {} : { live: parts.live }),
+      ...(parts?.directory === undefined ? {} : { directory: parts.directory }),
+    });
     await app.listen({ host: LOOPBACK_HOST, port: deps.port });
   } catch (e) {
+    db?.close();
     lock.release();
     throw e;
   }
@@ -436,6 +461,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
       rmSync(info, { force: true });
       removeToken(deps.dataDir);
       await app.close();
+      db?.close();
       lock.release();
       log.info('service.stopped', { port });
     },

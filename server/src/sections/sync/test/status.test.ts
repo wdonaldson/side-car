@@ -1,6 +1,6 @@
 import type { SyncCycleRow } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { RUNNING_STALE_MS, syncSourceStatus } from '../domain/status.js';
+import { RUNNING_STALE_MS, UNREACHABLE_REASON, syncSourceStatus } from '../domain/status.js';
 
 // F01 T018: what the Synced chip says (FR-011), from a source's newest cycle and its newest good one.
 
@@ -45,6 +45,22 @@ describe('the sync status of a source', () => {
 
   it('is failed with why, and keeps the last good time', () => {
     expect(status(cycle({ state: 'failed', partialReason: 'credential rejected' }), cycle())).toMatchObject({ state: 'failed', reason: 'credential rejected', lastGoodSyncAt: T0 - MIN });
+  });
+
+  it('is stale, with its age and why, when the platform cannot be reached after a good sync: the cache is what is shown @AC-F01-3.2', () => {
+    const ok = cycle({ finishedAt: T0 - 2 * MIN });
+    expect(status(cycle({ state: 'failed', partialReason: UNREACHABLE_REASON }), ok)).toEqual({
+      sourceId: 'gh:github.com', displayName: 'github.com', state: 'stale', lastGoodSyncAt: T0 - 2 * MIN, staleAgeMs: 2 * MIN, reason: UNREACHABLE_REASON,
+    });
+  });
+
+  it('is failed, not stale, when the platform cannot be reached and nothing was ever synced', () => {
+    expect(status(cycle({ state: 'failed', partialReason: UNREACHABLE_REASON }), undefined)).toMatchObject({ state: 'failed', reason: UNREACHABLE_REASON, lastGoodSyncAt: null });
+  });
+
+  it('is synced again once a poll finishes well after the network came back', () => {
+    const back = cycle({ finishedAt: T0 - 1000 });
+    expect(status(back, back)).toMatchObject({ state: 'synced', staleAgeMs: 1000 });
   });
 
   it('a skipped cycle changes nothing: the last good one still speaks', () => {

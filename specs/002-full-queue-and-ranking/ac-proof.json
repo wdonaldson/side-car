@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "proofs": {
+    "AC-F02-5.1": [
+      {
+        "kind": "integration",
+        "ref": "e2e/perf/queue-screen.perf.ts"
+      }
+    ]
+  }
+}
