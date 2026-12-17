@@ -2,7 +2,8 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import { QueueItem, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { describe, expect, it } from 'vitest';
-import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, membership, selectQueue, type QueueRecord } from '../index.js';
+import { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort, selectQueue, type QueueRecord } from '../index.js';
+import { membership } from './views-support.js';
 
 // The fixture adapter (F02 T003): development and e2e only. 50 fictional PRs that cover every case the queue has to show.
 

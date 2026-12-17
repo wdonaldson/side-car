@@ -560,8 +560,30 @@ export const LIVE_KEY_PULL_REQUESTS = 'pull-requests';
 
 /** The views of the queue, in the order the left column lists them (the walkthrough's: My queue, Attention, Sources). */
 export const QUEUE_VIEW_IDS = ['mine', 'raised', 'convo', 'team', 'authored', 'fast', 'stale', 'unowned', 'big', 'ready', 'gh', 'ado', 'agent', 'all'] as const;
-export type QueueViewId = (typeof QUEUE_VIEW_IDS)[number];
-export const QueueViewIdSchema = Type.Union(QUEUE_VIEW_IDS.map((v) => Type.Literal(v)));
+/**
+ * The short ids stay as aliases of the built-in view criteria, so every deep link keeps working (F17 plan D6).
+ * A view is a criterion of kind `view`: a custom view has an id the code did not know, so a view id is a string.
+ */
+export const QUEUE_VIEW_ALIASES = {
+  mine: 'view.waiting-on-me',
+  raised: 'view.raised-by-auto-review',
+  convo: 'view.replies-waiting-on-me',
+  team: 'view.my-teams',
+  authored: 'view.my-prs-needing-action',
+  fast: 'view.low-risk-fast-path',
+  stale: 'view.past-p75-wait',
+  unowned: 'view.unowned-agent-prs',
+  big: 'view.over-size-budget',
+  ready: 'view.ready-to-merge',
+  gh: 'view.github',
+  ado: 'view.azure-devops',
+  agent: 'view.agent-authored',
+  all: 'view.all-open',
+} as const satisfies Record<(typeof QUEUE_VIEW_IDS)[number], string>;
+/** A built-in view's short id (`mine`), or a custom view's criterion id (`view.custom.reviews-for-api`). */
+export type QueueViewId = string;
+export const VIEW_ID_PATTERN = '^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$';
+export const QueueViewIdSchema = Type.String({ pattern: VIEW_ID_PATTERN, maxLength: 100 });
 export const QUEUE_VIEW_GROUPS = ['My queue', 'Attention', 'Sources'] as const;
 
 /** One view of the left column: what it is called, what it holds, and how many PRs it holds right now. */

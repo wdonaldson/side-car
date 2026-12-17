@@ -3,28 +3,9 @@
     "node": "when",
     "result": true,
     "facts": {
-      "reviewers.viewerRequested": true,
-      "approvals.viewerApprovalStale": false
+      "reviewers.viewerRequested": true
     },
-    "text": "Every condition holds (2 of 2)",
-    "children": [
-      {
-        "node": "when.all[0]",
-        "result": true,
-        "facts": {
-          "reviewers.viewerRequested": true
-        },
-        "text": "You are a requested reviewer is yes (it is yes)"
-      },
-      {
-        "node": "when.all[1]",
-        "result": true,
-        "facts": {
-          "approvals.viewerApprovalStale": false
-        },
-        "text": "Your approval is stale is no (it is no)"
-      }
-    ]
+    "text": "You are a requested reviewer is yes (it is yes)"
   },
   "view.past-p75-wait": {
     "node": "when",

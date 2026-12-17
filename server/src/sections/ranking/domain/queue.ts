@@ -3,9 +3,10 @@
 // task: the port's adapter supplies the score and its factors. Nothing here writes.
 
 import type { Principal } from '@prdash/contracts';
-import { QUEUE_VIEW_IDS, type QueueItem, type QueueQuery, type QueueResponse, type QueueViewId, type QueueViewInfo } from '@prdash/shared';
+import type { QueueItem, QueueQuery, QueueResponse, QueueViewId, QueueViewInfo } from '@prdash/shared';
 import { rescore } from './score.js';
-import { VIEWS, type ReviewFacts } from './views.js';
+import { builtinViewSet } from '../adapters/engine-views.js';
+import { UnknownViewError, type ReviewFacts, type ViewSet } from './views.js';
 import type { RankingSettings } from './weights.js';
 
 /**
@@ -63,27 +64,29 @@ export function toItem(record: QueueRecord): QueueItem {
   return item;
 }
 
-/** The view's hint, with how many PRs it left out and why when a fact it needs is unknown for some (F02 plan D5a). */
-function hintOf(id: QueueViewId, records: readonly QueueRecord[]): string {
-  const { hint, unjudged } = VIEWS[id];
-  if (unjudged === undefined) return hint;
-  const left = records.filter((r) => !VIEWS[id].matches(r) && unjudged.test(r)).length;
-  return left === 0 ? hint : `${hint} ${left} open ${left === 1 ? 'PR is' : 'PRs are'} not judged: ${unjudged.why}.`;
-}
-
 /**
  * Drafts are left out first, before any view, count, search or page is made (AC-F02-1.5): a draft is between its author and
  * their CI, so it asks nothing of the team yet. `hiddenDrafts` says how many, so the queue can say so in one line.
+ * Every view is a `view` criterion the engine decides (F17 T015): the rows of a view and the count beside it are the same verdicts,
+ * and a PR a view could not judge is left out of both, with its hint saying how many and why (F02 plan D5a).
  */
-export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { showDrafts?: boolean } = {}): QueueResponse {
+export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { showDrafts?: boolean; views?: ViewSet } = {}): QueueResponse {
   const records = opts.showDrafts === true ? all : all.filter((r) => r.draft !== true);
   const hiddenDrafts = all.length - records.length;
-  const view = q.view ?? DEFAULT_VIEW;
-  const views: QueueViewInfo[] = QUEUE_VIEW_IDS.map((id) => ({ id, label: VIEWS[id].label, group: VIEWS[id].group, hint: hintOf(id, records), count: records.filter(VIEWS[id].matches).length }));
+  const set = opts.views ?? builtinViewSet();
+  const view = q.view ?? (set.views.some((v) => v.id === DEFAULT_VIEW) ? DEFAULT_VIEW : (set.views[0]?.id ?? DEFAULT_VIEW));
+  if (!set.views.some((v) => v.id === view)) throw new UnknownViewError(view);
+  const verdicts = new Map(records.map((r) => [r, set.verdicts(r)]));
+  const views: QueueViewInfo[] = set.views.map((v) => {
+    const held = records.filter((r) => verdicts.get(r)?.get(v.id) === true).length;
+    const left = v.why === undefined ? 0 : records.filter((r) => verdicts.get(r)?.get(v.id) === 'unknown').length;
+    const hint = left === 0 ? v.hint : `${v.hint} ${left} open ${left === 1 ? 'PR is' : 'PRs are'} not judged: ${v.why}.`;
+    return { id: v.id, label: v.label, group: v.group, hint, count: held };
+  });
   // A search covers every open PR, not only the current view (decision 7); the filters still apply.
   const searching = words(q.q).length > 0;
   const matches = records
-    .filter((r) => searching || VIEWS[view].matches(r))
+    .filter((r) => searching || verdicts.get(r)?.get(view) === true)
     .filter((r) => q.source === undefined || r.source === q.source)
     .filter((r) => q.risk === undefined || r.risk === q.risk)
     .filter((r) => q.author === undefined || r.author.kind === q.author)
@@ -104,18 +107,19 @@ export interface Queue {
  * A PR whose team has no p75 is held to the default as it stands now (AC-F02-2.4). Without it the port's own scores stand
  * (the dev fixture), where `showDrafts` alone says whether drafts are listed.
  */
-export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings>; showDrafts?: (who: Principal) => Promise<boolean> }): Queue {
+export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings>; showDrafts?: (who: Principal) => Promise<boolean>; views?: (who: Principal) => Promise<ViewSet> }): Queue {
   return {
     select: async (who, q) => {
       const records = await deps.port.list(who);
-      if (deps.settings === undefined) return selectQueue(records, q, { showDrafts: deps.showDrafts === undefined ? false : await deps.showDrafts(who) });
+      const views = deps.views === undefined ? {} : { views: await deps.views(who) };
+      if (deps.settings === undefined) return selectQueue(records, q, { showDrafts: deps.showDrafts === undefined ? false : await deps.showDrafts(who), ...views });
       const { weights, defaultP75Hours, showDrafts } = await deps.settings(who);
       const scored = records.map<QueueRecord>((r) => {
         const held = r.p75From === 'default' ? { ...r, p75Hours: defaultP75Hours } : r;
         const { score, factors } = rescore(toItem(held), { requiredReviewer: r.requiredReviewer ?? false }, weights);
         return { ...held, score, factors };
       });
-      return selectQueue(scored, q, { showDrafts });
+      return selectQueue(scored, q, { showDrafts, ...views });
     },
   };
 }

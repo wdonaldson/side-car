@@ -102,6 +102,7 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `repo` | string | platform | 0 | GitHub, Azure DevOps |  | The repository as org/name (GitHub) or project/name (Azure DevOps). Matched with glob. |
 | `reviewers.nudgeCount` | int | platform | 0 | GitHub, Azure DevOps | per viewer | How many times someone nudged you about this PR. |
 | `reviewers.rerequestCount` | int | platform | 0 | GitHub, Azure DevOps | per viewer | How many times a review was requested of you again. |
+| `reviewers.teamRequested` | bool | platform | 0 | GitHub, Azure DevOps | per viewer | A team you are in is a requested reviewer. |
 | `reviewers.viewerRequested` | bool | platform | 0 | GitHub, Azure DevOps | per viewer | You, or a team you are in, are a requested reviewer. |
 | `size.files` | int | platform | 0 | GitHub, Azure DevOps |  | The number of files the PR changes. |
 | `size.linesChanged` | int (lines) | platform | 0 | GitHub, Azure DevOps |  | Lines added plus lines deleted. |

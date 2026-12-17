@@ -57,6 +57,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'approvals.viewerApprovalStale': { type: 'bool', label: 'Your approval is stale', description: 'You approved, then the PR changed after your approval.', example: false, section: 'sync', viewer: true },
   // reviewers (sync)
   'reviewers.viewerRequested': { type: 'bool', label: 'You are a requested reviewer', description: 'You, or a team you are in, are a requested reviewer.', example: true, section: 'sync', viewer: true },
+  'reviewers.teamRequested': { type: 'bool', label: 'A team of yours is requested', description: 'A team you are in is a requested reviewer.', example: false, section: 'sync', viewer: true },
   'reviewers.rerequestCount': { type: 'int', label: 'Re-requests', description: 'How many times a review was requested of you again.', example: 0, section: 'sync', viewer: true },
   'reviewers.nudgeCount': { type: 'int', label: 'Nudges', description: 'How many times someone nudged you about this PR.', example: 0, section: 'sync', viewer: true },
   // event (sync, triggers only)

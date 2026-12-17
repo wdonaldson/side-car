@@ -1,7 +1,8 @@
 import type { QueueItem, QueueViewId } from '@prdash/shared';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { FAST_PATH_MAX_LINES, VIEWS, membership, selectQueue, waitingOnMe, type QueueRecord, type ReviewFacts } from '../index.js';
+import { FAST_PATH_MAX_LINES, selectQueue, waitingOnMe, type QueueRecord, type ReviewFacts } from '../index.js';
+import { VIEWS, membership } from './views-support.js';
 import { createFixtureQueuePort } from '../index.js';
 
 // The views as data (F02 T010, US3): each is a label, a group and one predicate; its count is the length of the rows the same
@@ -134,7 +135,7 @@ describe('the views as data', () => {
     const page = selectQueue(rows, {});
     for (const v of page.views) {
       expect(ids(rows, v.id), v.id).toHaveLength(v.count);
-      expect(rows.filter(VIEWS[v.id].matches).length, v.id).toBe(v.count);
+      expect(rows.filter(VIEWS[v.id as keyof typeof VIEWS].matches).length, v.id).toBe(v.count);
     }
     expect(page.views.find((v) => v.id === 'all')?.count).toBe(50);
   });

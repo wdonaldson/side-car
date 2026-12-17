@@ -201,9 +201,19 @@ describe('GET /api/v1/queue', () => {
     await app.close();
   });
 
-  it('refuses an unknown view or filter with a 400, and is read-only: any other method is a 404', async () => {
+  it('says a view that is not an enabled view criterion is not found (404), and a name that cannot be a view id is a 400', async () => {
     const { app } = await client([]);
-    for (const url of ['/api/v1/queue?view=everything', '/api/v1/queue?risk=extreme', '/api/v1/queue?nonsense=1', '/api/v1/queue?limit=ten']) {
+    for (const view of ['everything', 'view.custom.deleted-long-ago']) {
+      const res = await app.inject({ url: `/api/v1/queue?view=${view}`, cookies: { prdash_token: 't' } });
+      expect([res.statusCode, (res.json() as { error?: string }).error], view).toEqual([404, 'unknown-view']);
+    }
+    expect((await app.inject({ url: '/api/v1/queue?view=Not%20A%20View!', cookies: { prdash_token: 't' } })).statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('refuses an unknown filter with a 400, and is read-only: any other method is a 404', async () => {
+    const { app } = await client([]);
+    for (const url of ['/api/v1/queue?risk=extreme', '/api/v1/queue?nonsense=1', '/api/v1/queue?limit=ten']) {
       expect((await app.inject({ url, cookies: { prdash_token: 't' } })).statusCode, url).toBe(400);
     }
     for (const method of ['POST', 'PUT', 'DELETE'] as const) {

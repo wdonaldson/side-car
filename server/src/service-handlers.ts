@@ -10,7 +10,7 @@ import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, createExclusions, createPrCache, createSourcesService, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -99,6 +99,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
+    const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
     const queue = createQueue({
       port: createCacheQueuePort({
         prs,
@@ -110,6 +111,8 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         now,
       }),
       settings: (who) => readRankingSettings(settings.resolver, who),
+      // The queue's views are the `view` criteria in force at Global, decided by the engine (F17 T015).
+      views: async (who) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion)),
     });
     // History reads the real closed-PR, Activity and interaction stores: an empty state until something closes, never the fixture.
     const history = createHistory({
