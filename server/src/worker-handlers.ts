@@ -10,9 +10,10 @@ import { createResourceGuard } from './sections/service/resource-guard.js';
 import { SERVICE_DEFAULTS, SERVICE_KEYS, readResourcePolicy, readServiceSetting } from './sections/service/settings.js';
 import type { WorkerParts } from './sections/service/process.js';
 import { GLOBAL, createBackgroundGate, createSettings, createTimeModel } from './sections/settings/index.js';
-import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
+import { POLL_KIND, POLL_PAYLOAD_VERSION, SYNC_DEFAULTS, SYNC_KEYS, createCycle, createIdentityCapture, createIdentityReader, createPollHandler, createPrCache, createScopeNodeTree, type SourceCredentials } from './sections/sync/index.js';
+import { createIdentityBuilder } from './sections/directory/index.js';
 import { catchUpSearchIndex } from './sections/ranking/index.js';
-import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSearchIndex, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteInvolvementStore, createSqliteJobStore, createSqliteLedgerStore, createSqliteMeta, createSqlitePullRequestStore, createSqliteSearchIndex, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, pruneEvents, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The worker's composition root: every part the worker needs, built on its own database connection, so the cost ledger,
@@ -61,6 +62,8 @@ export const SYNC_RECONCILE_KIND = 'sync.reconcile';
 export const SEARCH_INDEX_KIND = 'search.index';
 export const SEARCH_INDEX_EVERY_MS = 30_000;
 export const SYNC_RECONCILE_EVERY_MS = 60_000;
+export const DIRECTORY_REFRESH_KIND = 'directory.refresh';
+export const DIRECTORY_REFRESH_EVERY_MS = 60_000;
 /** A new source's first poll runs within this long, spread so several added at once do not poll at the same second. */
 export const SYNC_FIRST_POLL_JITTER_MS = 30_000;
 
@@ -183,9 +186,10 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
     const unitOfWork = createUnitOfWork(db);
     registerStorageRepositories(unitOfWork, { now, ulid, localDay });
     const sourceStore = createSqliteSourceStore({ db });
+    const identityStore = createSqliteSourceIdentityStore({ db });
     const noCredentials: SourceCredentials = { tokenSource: () => undefined };
     const syncCycle = createCycle({
-      stores: { sources: sourceStore, identities: createSqliteSourceIdentityStore({ db }), state: createSqliteSyncStateStore({ db }) },
+      stores: { sources: sourceStore, identities: identityStore, state: createSqliteSyncStateStore({ db }) },
       unitOfWork: unitOfWork.unitOfWork(),
       cache: createPrCache({ unitOfWork: unitOfWork.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now }), involvement: createSqliteInvolvementStore({ db }) }, now }),
       connectors: wiring.connectors ?? { list: () => [] },
@@ -193,6 +197,7 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       excluded: async (scope) => (await settings.resolver.get<boolean>(SYNC_KEYS.excluded, scope, principal)).value,
       reservePercent: async () => (await settings.resolver.get<number>(SYNC_KEYS.rateReservePercent, GLOBAL, principal)).value,
       now, ulid, activity: record, log: logs.log('prdash:sync:cycle'),
+      identity: createIdentityCapture({ stores: { identities: identityStore }, now, log: logs.log('prdash:sync:identity') }),
     });
     const pollJob = createPollHandler({
       cycle: syncCycle,
@@ -208,6 +213,26 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
         for (const source of await sourceStore.list(principal.id)) {
           await queue.enqueue(POLL_KIND, POLL_PAYLOAD_VERSION, { sourceId: source.id }, principal, { dedupeKey: recurringKey(POLL_KIND, source.id), notBefore: now() + Math.floor(Math.random() * SYNC_FIRST_POLL_JITTER_MS) });
         }
+      },
+      now,
+      { pausable: false },
+    );
+
+    // The directory (F01 T027): accounts, "me" and teams built from what sync recorded about each source's credential. It reads
+    // sync's identity tables and writes its own; local only, so it runs while paused.
+    const directoryBuilder = createIdentityBuilder({
+      store: createSqliteDirectoryStore(db),
+      reader: createIdentityReader({ stores: { sources: sourceStore, identities: identityStore } }),
+      ownerId: principal.id,
+      ulid,
+    });
+    const directoryLog = logs.log('prdash:directory:identity');
+    const directorySpec: RecurringSpec = { kind: DIRECTORY_REFRESH_KIND, payloadVersion: 1, payload: {}, everyMs: DIRECTORY_REFRESH_EVERY_MS };
+    const directoryJob = recurringHandler(
+      directorySpec,
+      async () => {
+        const result = await directoryBuilder.refresh();
+        if (result.accounts > 0) directoryLog.debug('directory.refreshed', { ...result });
       },
       now,
       { pausable: false },
@@ -262,6 +287,6 @@ export function workerCompose(wiring: WorkerWiring): (ctx: { db: Db; ulid: () =>
       { pausable: false },
     );
 
-    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, searchJob, quotaJob, pollJob, reconcileJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, searchSpec, quota, reconcile], guard, niceLevel: () => nice };
+    return { handlers: [reviewRun, pruneJob, historyPruneJob, eventsPruneJob, searchJob, quotaJob, pollJob, reconcileJob, directoryJob], gate, activity: record, recurring: [prune, historyPrune, eventsPrune, searchSpec, quota, reconcile, directorySpec], guard, niceLevel: () => nice };
   };
 }

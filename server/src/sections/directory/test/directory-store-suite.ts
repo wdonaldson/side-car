@@ -51,6 +51,25 @@ export function directoryStoreSuite(label: string, make: () => DirectoryStore): 
         expect(await store.accounts('nobody')).toEqual([]);
       });
 
+      it('names one account "me" per source, and the next one replaces it; null leaves nobody', async () => {
+        const store = await seeded();
+        await store.setMe('me', 'gh', 'g2');
+        expect((await store.account('gh', 'g1'))?.isMeFor).toBeNull();
+        expect((await store.account('gh', 'g2'))?.isMeFor).toBe('me');
+        await store.setMe('me', 'ado', 'a1');
+        expect((await store.account('ado', 'a1'))?.isMeFor).toBe('me');
+        expect((await store.account('gh', 'g2'))?.isMeFor).toBe('me');
+        await store.setMe('me', 'gh', null);
+        expect((await store.account('gh', 'g2'))?.isMeFor).toBeNull();
+        expect((await store.account('ado', 'a1'))?.isMeFor).toBe('me');
+      });
+
+      it('refuses to name an account that does not exist as "me", and changes nothing', async () => {
+        const store = await seeded();
+        await expect(store.setMe('me', 'gh', 'nobody')).rejects.toThrow();
+        expect((await store.account('gh', 'g1'))?.isMeFor).toBe('me');
+      });
+
       it('hands out copies: changing a row that was read does not change the store', async () => {
         const store = await seeded();
         const row = await store.account('gh', 'g1');
@@ -150,6 +169,19 @@ export function directoryStoreSuite(label: string, make: () => DirectoryStore): 
         expect(again).toEqual({ ...team, name: 'Platform team', parent: 'acme' });
         expect(await store.teams('me')).toEqual([{ ...team, name: 'Platform team', parent: 'acme' }]);
         expect(await store.teams('you')).toEqual([]);
+      });
+
+      it('drops the teams of a source that are not in the list kept, with their members, and no one else’s', async () => {
+        const store = await seeded();
+        await store.putTeam(team);
+        await store.putTeam({ ...team, id: 't2', groupRef: 'acme/docs', name: 'Docs' });
+        await store.putTeam({ ...team, id: 't3', sourceId: 'ado', groupRef: '[P]\\Team', name: 'Team' });
+        await store.setMembers('t2', [GH]);
+        expect(await store.retainTeams('me', 'gh', ['acme/platform'])).toBe(1);
+        expect((await store.teams('me')).map((t) => t.name)).toEqual(['Team', 'Platform']);
+        expect(await store.members('t2')).toEqual([]);
+        expect(await store.retainTeams('me', 'gh', ['acme/platform'])).toBe(0);
+        expect(await store.retainTeams('me', 'gh', [])).toBe(1);
       });
 
       it('replaces the members with exactly the accounts given, and finds a person’s teams through them', async () => {

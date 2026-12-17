@@ -7,6 +7,7 @@ import { REPOSITORIES, type EventLogStore, type Sync } from '../../storage/index
 import { deriveEvents, type DerivedEvent, type MeAccount } from '../domain/derive-events.js';
 import type { PrCache } from './pr-cache.js';
 import type { SourceCredentials } from './sources.js';
+import type { IdentityCapture } from './identity-capture.js';
 
 /**
  * One poll of one source (plan D3). Reads what changed since the cursor, fetches those PRs, and for each one in a single
@@ -40,6 +41,8 @@ export interface CycleDeps {
   ulid: () => Ulid;
   /** The Activity writer: one `sync` entry per cycle. */
   activity?: (data: ActivityData) => Promise<void>;
+  /** Records who the credential is and its groups at the start of each cycle (F01 T027). Absent: the identity stays as `add` and rediscover left it. */
+  identity?: IdentityCapture;
   log?: Logger;
   /** Details fetched at once. Default 4. */
   concurrency?: number;
@@ -146,6 +149,7 @@ export function createCycle(deps: CycleDeps): Cycle {
       stop = { state: 'partial', reason: 'rate-limited', resumeAt: budget.resumeAt };
     }
 
+    if (stop === undefined) await deps.identity?.run(ref, reads);
     const identity = await stores.identities.get(sourceId);
     const me = meOf(identity);
     const row = await stores.state.getCursor(sourceId, WHOLE_SOURCE, CHANGES);
