@@ -161,6 +161,15 @@ test.describe('Settings → Sources', () => {
     await expect(row.getByText('Excluded', { exact: true })).toHaveCount(0);
   });
 
+  test('the Identity panel lists the account of a source as soon as it is added, with no reload', async ({ page }) => {
+    await openSources(page);
+    const identity = page.getByRole('region', { name: 'Identity' });
+    await expect(identity.getByText('No source is connected yet')).toBeVisible();
+    await connect(page, 'GitHub', githubUrl);
+    await expect(identity.getByText('No source is connected yet')).toHaveCount(0);
+    await expect(identity.getByText(new URL(githubUrl).host).first()).toBeVisible();
+  });
+
   test('[AC-F01-4.1] an excluded organisation says so on every repo under it, in words, and one repo can be included again', async ({ page }, testInfo) => {
     await openSources(page);
     await connect(page, 'GitHub', githubUrl);
@@ -172,6 +181,10 @@ test.describe('Settings → Sources', () => {
     await expect(gh.getByRole('button', { name: 'Include contoso' })).toBeVisible();
     await expect(gh.getByText('Excluded by contoso').first()).toBeVisible();
     await expect(gh.getByRole('button', { name: 'Include web-app' })).toHaveAttribute('aria-pressed', 'true');
+    // The organisation's button is on its own row's line, like the repos' (not wrapped under it), and clear of the count.
+    const orgButton = await gh.getByRole('button', { name: 'Include contoso' }).boundingBox();
+    const orgRow = await gh.locator('summary', { hasText: 'contoso' }).first().boundingBox();
+    expect(orgButton !== null && orgRow !== null && orgButton.y >= orgRow.y - 1 && orgButton.y + orgButton.height <= orgRow.y + orgRow.height + 1).toBe(true);
     await noSidewaysScroll(page);
     await touchTargets(page);
     await shot(page, testInfo, 'sources-org-excluded');
