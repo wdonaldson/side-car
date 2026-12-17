@@ -150,7 +150,7 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
   const save: CriteriaService['save'] = async ({ criterion, scope, fromVersion }, who) => {
     const refused = await check(criterion, scope, who);
     if (refused !== undefined) return refused;
-    return commit({ who, scope, id: criterion.id, action: criterion.enabled || !defaults.has(criterion.id) ? 'save' : 'disable', fromVersion, put: criterion });
+    return commit({ who, scope, id: criterion.id, action: criterion.enabled ? 'save' : 'disable', fromVersion, put: criterion });
   };
 
   const resolvedOf = async (id: string, scope: ScopeRef, who: Principal): Promise<Criterion | Refusal> => {

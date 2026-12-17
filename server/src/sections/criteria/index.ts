@@ -17,3 +17,7 @@ export { CRITERIA_SCHEMA, CRITERIA_TABLES } from './domain/history-schema.js';
 export { createMemoryCriteriaHistoryStore } from './adapters/memory-history-store.js';
 export { DEFAULT_REPOSITORIES, activityAndEvent, createCriteriaService } from './app/service.js';
 export type { ChangeRecorder, CriteriaChange, CriteriaService, CriteriaServiceDeps, Refusal, Saved } from './app/service.js';
+export { criteriaHandlers } from './api/handlers.js';
+export type { CriteriaHandlerDeps } from './api/handlers.js';
+export { createCriteria } from './app/compose.js';
+export type { Criteria } from './app/compose.js';
