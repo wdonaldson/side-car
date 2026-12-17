@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { criteriaOperatorContract } from '@prdash/contracts/kits/criteria';
 import type { Criterion } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { FACT_CATALOGUE, OPERATORS, factDefinition, operator, operatorNames, valueProblem } from '../index.js';
+import { FACT_CATALOGUE, OPERATORS, factDefinition, operator, operatorNames, valueProblem } from './internal.js';
 
 // F17 T002 (AC-F17-4.1): the operators, a table per operator. Three-valued: unknown never matches.
 
@@ -88,6 +88,11 @@ describe('the operators', () => {
     expect(run('glob', `${'a*'.repeat(120)}b`, 'a'.repeat(4000))).toBe(false);
     expect(run('glob', `${'*a'.repeat(120)}`, `${'a'.repeat(4000)}b`)).toBe(false);
     expect(Date.now() - start).toBeLessThan(2000);
+  });
+
+  it('takes an empty glob list as "not chosen yet": it matches nothing and is not unknown', () => {
+    expect(operator('glob')?.compile([])('gh:acme/api')).toBe(false);
+    expect(operator('glob')?.compile([])('unknown')).toBe('unknown');
   });
 
   it('refuses a text too long to be a path, rather than scanning it', () => {
