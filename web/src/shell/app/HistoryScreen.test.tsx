@@ -62,6 +62,68 @@ describe('History list', () => {
     expect(field('Outcome')).toHaveValue('');
   });
 
+  it('[AC-F02-7.2] filters by a custom range of days: the dates go in the address, and the service is asked for whole days', async () => {
+    const api = fakeHistoryApi();
+    const user = userEvent.setup();
+    render(<Shell api={api} />);
+    await waitFor(() => expect(cards()).toHaveLength(4));
+    expect(screen.queryByLabelText('From')).toBeNull();
+    await user.selectOptions(field('Closed'), 'range');
+    expect(hash()).toBe('#tab=history&days=range');
+    await user.type(screen.getByLabelText('From'), '2026-12-01');
+    await user.type(screen.getByLabelText('To'), '2026-12-10');
+    await waitFor(() => expect(hash()).toBe('#tab=history&days=range&from=2026-12-01&to=2026-12-10'));
+    await waitFor(() => expect(api.calls.at(-1)).toMatchObject({ since: String(new Date(2026, 11, 1).getTime()), until: String(new Date(2026, 11, 11).getTime()) }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('[AC-F02-7.2] opens a range from the address, and a preset replaces it (the dates are dropped)', async () => {
+    startAt('#tab=history&days=range&from=2026-12-01&to=2026-12-31');
+    const api = fakeHistoryApi();
+    const user = userEvent.setup();
+    render(<Shell api={api} />);
+    await waitFor(() => expect(cards()).toHaveLength(4));
+    expect(field('Closed')).toHaveValue('range');
+    expect(screen.getByLabelText('From')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-12-31');
+    await user.selectOptions(field('Closed'), '7');
+    await waitFor(() => expect(hash()).toBe('#tab=history&days=7'));
+    expect(screen.queryByLabelText('From')).toBeNull();
+    expect(api.calls.at(-1)?.until).toBeUndefined();
+    expect(Number(api.calls.at(-1)?.since)).toBeGreaterThan(Date.now() - 8 * 86_400_000);
+  });
+
+  it('[AC-F02-7.2] refuses a from after the to: it says so, asks the service for nothing, and keeps the repo choices', async () => {
+    startAt('#tab=history&days=range&from=2026-12-31&to=2026-12-01');
+    const api = fakeHistoryApi();
+    const user = userEvent.setup();
+    render(<Shell api={api} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('From is after To. Put the dates in order.');
+    expect(api.calls).toHaveLength(0);
+    expect(screen.queryByRole('listbox', { name: 'Closed pull requests' })).toBeNull();
+    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('From')).toHaveAccessibleDescription('From is after To. Put the dates in order.');
+    // Fixing the order asks again, and the list comes back.
+    await user.clear(screen.getByLabelText('To'));
+    await user.type(screen.getByLabelText('To'), '2026-12-31');
+    await user.clear(screen.getByLabelText('From'));
+    await user.type(screen.getByLabelText('From'), '2026-12-01');
+    await waitFor(() => expect(cards()).toHaveLength(4));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(api.calls.at(-1)).toMatchObject({ since: String(new Date(2026, 11, 1).getTime()), until: String(new Date(2027, 0, 1).getTime()) });
+  });
+
+  it('[AC-F02-7.2] says which range matched nothing, in words, and clears it', async () => {
+    startAt('#tab=history&days=range&from=2020-01-01&to=2020-01-05');
+    const user = userEvent.setup();
+    render(<Shell api={fakeHistoryApi()} />);
+    expect(await screen.findByText('No closed PRs match these filters')).toBeInTheDocument();
+    expect(screen.getByText(/closed from 2020-01-01 to 2020-01-05/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0] as HTMLElement);
+    await waitFor(() => expect(cards()).toHaveLength(4));
+    expect(hash()).toBe('#tab=history');
+  });
+
   it('[AC-F02-7.2] opens with the filters of the address, so a copied link shows the same list', async () => {
     startAt('#tab=history&source=github&q=saved');
     const api = fakeHistoryApi();

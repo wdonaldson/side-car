@@ -458,6 +458,33 @@ test.describe('Full queue: the selected PR on every device', () => {
     await expect(page.getByText('That PR is not in this view')).toBeVisible();
   });
 
+  test('a PR that left the view offers a way back, and the keyboard returns to the list', async ({ page }) => {
+    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=gh%3Agone`);
+    await expect(page.getByText('That PR is not in this view')).toBeVisible();
+    // The details pane (a phone's own page, a tablet's drawer) offers the way back and, off All open, Show all open.
+    const pane = page.getByRole('complementary', { name: 'Selected pull request' }).or(page.getByRole('region', { name: 'Selected pull request' }));
+    await expect(pane.getByRole('button', { name: 'Show all open' })).toBeVisible();
+    const back = pane.getByRole('button', { name: MODE(page) === 'narrow' ? 'Back to the queue' : 'Back to the list' });
+    await expect(back).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`), scheme).toEqual([]);
+    }
+    await back.click();
+    await expect.poll(() => here(page)).not.toContain('sel=');
+    await expect(page.getByText('That PR is not in this view')).toBeHidden();
+    await expect(cards(page).first()).toBeVisible();
+    if (MODE(page) !== 'narrow') await expect(cards(page).first()).toBeFocused();
+  });
+
+  test('"Show all open" from that message goes to All open', async ({ page }) => {
+    await page.goto(`/?token=${token}#tab=queue&view=stale&sel=gh%3Agone`);
+    await page.getByRole('button', { name: 'Show all open' }).click();
+    await expect(page.locator('.queue-view-name strong')).toHaveText('All open');
+    await expect(page.getByText('That PR is not in this view')).toBeHidden();
+  });
+
   test('the views column has History as a way out of the queue', async ({ page }) => {
     await open(page);
     if (MODE(page) === 'narrow') await page.getByRole('button', { name: /^Views:/ }).click();

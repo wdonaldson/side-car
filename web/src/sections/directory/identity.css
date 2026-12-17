@@ -1,0 +1,155 @@
+/* Settings → Identity. Tokens only (web/src/theme/tokens.css); every size is fluid, so the panel fits 390, 768 and 1440. */
+.directory-panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.directory-panel h2,
+.directory-panel h3,
+.directory-panel h4,
+.directory-panel p,
+.directory-panel ul {
+  margin: 0;
+}
+
+.directory-panel h2 {
+  font-size: var(--font-size-heading);
+}
+
+.directory-panel h3 {
+  font-size: var(--font-size);
+  padding-block-start: var(--space-2);
+}
+
+.directory-hint,
+.directory-meta {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.directory-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.directory-visually-hidden {
+  position: absolute;
+  inline-size: var(--border-width);
+  block-size: var(--border-width);
+  margin: calc(-1 * var(--border-width));
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.directory-list,
+.directory-accounts {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.directory-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+
+.directory-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.directory-card__name {
+  font-size: var(--font-size-heading);
+  overflow-wrap: anywhere;
+}
+
+.directory-account {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.directory-account--row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.directory-degraded {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--warning);
+  border-radius: var(--radius-1);
+  background: var(--warning-bg);
+}
+
+.directory-degraded ul {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+}
+
+.directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.directory-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+}
+
+.directory-field {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.directory-field select {
+  block-size: var(--target);
+  inline-size: 100%;
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.directory-form > .directory-error,
+.directory-form > .directory-actions {
+  flex-basis: 100%;
+}
+
+
+.directory-field select:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 1px;
+}

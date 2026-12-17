@@ -1,7 +1,7 @@
 /**
  * The single wiring file for extension points (ADR-0013): every built-in connector, engine and
  * so on is registered here, with one line. No auto-discovery, no loading from outside the repo.
- * Registries are empty until the first implementation lands, except the mock engine in dev and tests.
+ * The built-in connectors (GitHub, Azure DevOps) are always registered; the mock engine only in dev and tests.
  */
 import {
   REVIEW_ENGINE_CONTRACT_VERSION,
@@ -11,6 +11,7 @@ import {
   type SourceConnector,
 } from '@prdash/contracts';
 import { createRegistry, type Registry } from '@prdash/core';
+import { createAdoConnector, createGithubConnector } from './sections/connectors/index.js';
 import { registerActivitySettings, registerHistorySettings } from './sections/activity/index.js';
 import { registerAgentRunnerSettings } from './sections/agent-runner/index.js';
 import { registerServiceSettings } from './sections/service/settings.js';
@@ -42,7 +43,9 @@ export async function createRegistrations(env: Env) {
   registerRankingSettings(settingKeys);
   const add = <T extends Extension>(registry: Registry<T>, ext: T): void => registerExtension(registry, settingKeys, ext);
 
-  // add(connectors, githubConnector);
+  // The connectors are built without a log destination: they log nothing until a bin passes one (their errors reach the poll's own log).
+  add(connectors, createGithubConnector());
+  add(connectors, createAdoConnector());
 
   // The mock engine is for development and tests only: it is imported, and registered, only when asked for.
   const choice = env['PRDASH_ENGINE'];

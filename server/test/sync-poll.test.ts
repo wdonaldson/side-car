@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { ChangeEvent } from '@prdash/contracts';
+import type { ChangeEvent, SourceConnector } from '@prdash/contracts';
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
@@ -29,6 +29,9 @@ let excluded = new Set<string>();
 let sources: SourcesService;
 let cache: PrCache;
 let cycle: Cycle;
+let makeCycle: (extra?: Partial<Parameters<typeof createCycle>[0]>) => Cycle;
+/** What GitHub says is left, in place of what the mock says: the mock's allowance is 5000, far from the reserve. */
+let rateOverride: { limit: number; remaining: number; resetAt: number } | undefined;
 let ghId = '';
 let adoId = '';
 let counter = 0;
@@ -39,6 +42,7 @@ const scenario = (): any => JSON.parse(JSON.stringify(loadScenario('default')));
 beforeEach(async () => {
   now = T0;
   hasCredential = true;
+  rateOverride = undefined;
   excluded = new Set();
   counter = 0;
   activity.length = 0;
@@ -52,13 +56,20 @@ beforeEach(async () => {
   const registry = createUnitOfWork(db);
   registerStorageRepositories(registry, { now: () => now, ulid, localDay: () => '2026-03-02' });
   const logs = createLoggerFactory({ destination: memoryDestination(), level: 'debug' });
-  const connectors = { list: () => [createGithubConnector({ logs }), createAdoConnector({ logs })] };
+  const withRate = (c: SourceConnector): SourceConnector => ({
+    ...c,
+    create: (src, tokens) => {
+      const made = c.create(src, tokens);
+      return { ...made, reads: { ...made.reads, rateBudget: () => ({ ...made.reads.rateBudget(), ...(rateOverride ?? {}) }) } };
+    },
+  });
+  const connectors = { list: () => [withRate(createGithubConnector({ logs })), createAdoConnector({ logs })] };
   const credentials = { tokenSource: (src: { sourceId: string }) => (hasCredential ? { getToken: () => Promise.resolve(new Secret(src.sourceId.startsWith('ado:') ? ADO_TOKEN : GH_TOKEN)) } : undefined) };
   const sourceStore = createSqliteSourceStore({ db });
   const identities = createSqliteSourceIdentityStore({ db });
   sources = createSourcesService({ stores: { sources: sourceStore, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, ownerId: OWNER, now: () => now });
   cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => now }), involvement: createSqliteInvolvementStore({ db }) }, now: () => now });
-  cycle = createCycle({
+  makeCycle = (extra = {}) => createCycle({
     stores: { sources: sourceStore, identities, state: createSqliteSyncStateStore({ db }) },
     unitOfWork: registry.unitOfWork(),
     cache, connectors, credentials,
@@ -66,7 +77,9 @@ beforeEach(async () => {
     reservePercent: () => Promise.resolve(10),
     now: () => now, ulid,
     activity: (data) => { activity.push(data); return Promise.resolve(); },
+    ...extra,
   });
+  cycle = makeCycle();
   ghId = (await sources.add({ platform: 'github', edition: 'ghes', url: ghUrl })).source.id;
   adoId = (await sources.add({ platform: 'ado', edition: 'ado-services', url: `${adoUrl}/contoso` })).source.id;
 });
@@ -202,5 +215,63 @@ describe('a source that cannot be polled', () => {
     now = (resumeAt ?? now) + 1000;
     expect(await run(ghId)).toMatchObject({ state: 'ok' });
     expect(await createSqliteSyncStateStore({ db }).getBudget(ghId)).toMatchObject({ resumeAt: null });
+  });
+
+  it('stops at the reserve the user left, keeps what it read, and asks nothing more until the window resets @AC-F01-3.1', async () => {
+    const MIN = 60_000;
+    rateOverride = { limit: 100, remaining: 5, resetAt: now + 30 * MIN };
+    const one = makeCycle({ concurrency: 1 });
+    const first = await one.run(ghId, { trigger: 'scheduled', signal: new AbortController().signal });
+    expect(first).toMatchObject({ state: 'partial', reason: 'rate reserve reached', resumeAt: now + 30 * MIN });
+    expect(first).toMatchObject({ prsChanged: 1 });
+    expect(await createSqliteSyncStateStore({ db }).getBudget(ghId)).toMatchObject({ limit: 100, remaining: 5, resetAt: now + 30 * MIN, resumeAt: null });
+
+    // Shut: neither the next scheduled poll nor Sync now spends what is left for the user's own tools.
+    const requests = github.requestLog.list().length;
+    now += 5 * MIN;
+    expect(await one.run(ghId, { trigger: 'scheduled', signal: new AbortController().signal })).toMatchObject({ state: 'partial', reason: 'rate reserve reached', resumeAt: T0 + 30 * MIN });
+    expect(await one.run(ghId, { trigger: 'manual', signal: new AbortController().signal })).toMatchObject({ state: 'partial', reason: 'rate reserve reached' });
+    expect(github.requestLog.list().length).toBe(requests);
+
+    // Another source is not held by it.
+    expect(await run(adoId)).toMatchObject({ state: 'ok' });
+
+    // The window resets: the poll goes through and reads the rest.
+    now = T0 + 30 * MIN + 1000;
+    rateOverride = undefined;
+    const rest = await run(ghId);
+    expect(rest).toMatchObject({ state: 'ok' });
+    expect(rest).toMatchObject({ prsChanged: expect.any(Number) });
+    expect(rest.state === 'ok' ? rest.prsChanged : 0).toBeGreaterThan(0);
+  });
+
+  it('with a reserve of zero, reads on while anything is left @AC-F01-3.1', async () => {
+    rateOverride = { limit: 100, remaining: 5, resetAt: now + 30 * 60_000 };
+    const open = makeCycle({ concurrency: 1, reservePercent: () => Promise.resolve(0) });
+    expect(await open.run(ghId, { trigger: 'scheduled', signal: new AbortController().signal })).toMatchObject({ state: 'ok' });
+  });
+
+  it('backs off for a secondary limit by the time the platform asks, on each platform, and the other source keeps syncing @AC-F01-3.1', async () => {
+    github.faults.add({ kind: 'secondary-rate-limit', retryAfterSeconds: 120 });
+    ado.faults.add({ kind: 'throttle', retryAfterSeconds: 60 });
+    const before = Date.now();
+    const gh = await run(ghId);
+    const az = await run(adoId);
+    expect(gh).toMatchObject({ state: 'partial', reason: 'rate-limited' });
+    expect(az).toMatchObject({ state: 'partial', reason: 'rate-limited' });
+    // The connector reads the wait against its own clock (the real one here); each is the wait the platform named, not a default.
+    const ghAt = gh.state === 'partial' ? (gh.resumeAt ?? 0) : 0;
+    const azAt = az.state === 'partial' ? (az.resumeAt ?? 0) : 0;
+    expect(ghAt).toBeGreaterThanOrEqual(before + 120_000);
+    expect(ghAt).toBeLessThan(Date.now() + 121_000);
+    expect(azAt).toBeGreaterThanOrEqual(before + 60_000);
+    expect(azAt).toBeLessThan(Date.now() + 61_000);
+    expect(ghAt - azAt).toBeGreaterThan(30_000);
+
+    // One that is clear syncs while the other waits.
+    ado.faults.clear();
+    now = azAt + 1000;
+    expect(await run(adoId)).toMatchObject({ state: 'ok' });
+    expect(await run(ghId)).toMatchObject({ state: 'partial', reason: 'rate-limited', resumeAt: ghAt });
   });
 });
