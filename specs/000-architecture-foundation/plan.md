@@ -142,7 +142,7 @@ scripts/                     affected.ts, check-ac.ts, check-sections.ts, check-
 | 2 | `connectors` | none (stateless); recordings | F01 (1.1, 1.4, 5.1), F00-2.2 | integration: contract suite on recordings |
 | 2 | `workspace` | `clone`, `worktree`; range-diff | F09 (4.x), F06 (git half) | integration: real git in temp dirs |
 | 3 | `sync` | source/scope catalog, PR cache, `sync_cursor`, `rate_budget`; emits change events | F01 | `e2e/sync` |
-| 4 | `directory` | `person`, `platform_account`, `repo_access`, `team`, `membership` | orphan (owner decision 6); F02, F03, F04, F14 | `e2e/directory` |
+| 4 | `directory` | `person`, `platform_account`, `team`, `membership` | orphan (owner decision 6); F02, F03, F04, F14 | `e2e/directory` |
 | 4 | `facts` | snapshot builder; provenance, risk, ownership, readiness, content check, relations | F04, F05 (readiness), F08 (content check), F02 (fast path) | `e2e/facts` |
 | 4 | `conversations` | derived thread state; whose-turn | F07 | `e2e/conversations` |
 | 4 | `metrics` | `metric_sample`, `baseline`; p75 | F14, p75 for F02 | `e2e/metrics` |

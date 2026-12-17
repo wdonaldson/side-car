@@ -1,10 +1,10 @@
-// The persistence port for the directory: who the user is on each source, which accounts are one person, the teams the
-// accounts belong to and which repos each account sees (F01 US6, AC-F01-6.1 to 6.3). Types only. It lives here, not in
+// The persistence port for the directory: who the user is on each source, which accounts are one person and the teams the
+// accounts belong to (F01 US6, AC-F01-6.1 to 6.3). Types only. It lives here, not in
 // `directory`, so the SQLite adapter in `storage` (tier 1) can implement it without importing another section (ADR-0010).
 
 import type { AccountKind } from './source-connector.js';
 
-export const DIRECTORY_STORE_CONTRACT_VERSION = '2.0.0';
+export const DIRECTORY_STORE_CONTRACT_VERSION = '3.0.0';
 
 /** One account on one source: what the platform says about it. `isMeFor` is the owner it is the personal account of, or null. */
 export interface PlatformAccountRow {
@@ -70,12 +70,6 @@ export interface TeamRow {
   parent: string | null;
 }
 
-/** An account a credential can see in a repo (drives the "no access" states). */
-export interface RepoAccessRow extends AccountKey {
-  repoKey: string;
-  seenAt: number;
-}
-
 export interface DirectoryStore {
   /** Inserts or updates by (sourceId, platformUserId). `firstSeenAt` of an existing row is kept; everything else is replaced. */
   putAccount(row: PlatformAccountRow): Promise<void>;
@@ -116,10 +110,4 @@ export interface DirectoryStore {
   members(teamId: string): Promise<AccountKey[]>;
   /** The teams an account belongs to. */
   teamsOf(sourceId: string, platformUserId: string): Promise<TeamRow[]>;
-
-  /** Replaces what the account sees with exactly these repos, all seen at `seenAt`. */
-  setRepoAccess(sourceId: string, platformUserId: string, repoKeys: readonly string[], seenAt: number): Promise<void>;
-  repoAccess(sourceId: string, platformUserId: string): Promise<RepoAccessRow[]>;
-  /** The accounts that see a repo. */
-  accountsSeeing(sourceId: string, repoKey: string): Promise<AccountKey[]>;
 }

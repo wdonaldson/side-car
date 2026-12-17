@@ -42,7 +42,6 @@ Schema v1 as a design, not migrations. Feature plans add columns and tables thro
 | sync | `sync_cursor`, `rate_budget` | (source, scope) | cursor, last_cycle_at / remaining, reset_at |
 | directory | `platform_account` | (source, platform_user_id) | login, display, `is_me_for` (principal id or null), kind (`person`, `service`, `bot`) |
 | directory | `person`, `team`, `membership` | id | person ↔ accounts; app teams mapped to platform teams/groups and repos |
-| directory | `repo_access` | (account_id, repo) | seen_at (which credential sees which repo) |
 | facts | `pr_facts` | (pr_key, revision) | provenance, risk tier + rule, ownership matches, readiness, content-check flags, file-kind bitsets (derived, cached) |
 | conversations | (derived) | | whose-turn per thread, recomputed |
 | metrics | `metric_sample`, `baseline` | id | team, window, value, n, coverage |
