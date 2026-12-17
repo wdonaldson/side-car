@@ -283,6 +283,72 @@ describe('the pull request cache', () => {
   });
 });
 
+// F04 T003 (#49): who the platform lists as assigned, and the trailer lines of the commits. NULL is "not known"; an empty list is "none".
+describe('assignees and commit trailers (migration 15)', () => {
+  const BOT = { platformUserId: 'U_bot', login: 'acme-agent[bot]', kind: 'bot' as const };
+
+  it('is owned by sync and adds two nullable columns', () => {
+    expect(MIGRATIONS.find((m) => m.version === 15)).toMatchObject({ version: 15, section: 'sync' });
+    const cols = db.prepare("SELECT name, \"notnull\" AS nn FROM pragma_table_info('pull_request') WHERE name IN ('assignees', 'commit_trailers') ORDER BY name").all();
+    expect(cols).toEqual([{ name: 'assignees', nn: 0 }, { name: 'commit_trailers', nn: 0 }]);
+  });
+
+  it('round-trips both, in order, with the account kinds', async () => {
+    const d = detail(20, { assignees: [ME, BOT], commitTrailers: ['Co-Authored-By: Claude <noreply@example.test>', 'Signed-off-by: Ada'] });
+    await put(d);
+    const got = (await prs().get(key(20)))?.detail;
+    expect(got?.assignees).toEqual([ME, BOT]);
+    expect(got?.commitTrailers).toEqual(['Co-Authored-By: Claude <noreply@example.test>', 'Signed-off-by: Ada']);
+  });
+
+  it('reads an empty list back as empty, not as unknown', async () => {
+    await put(detail(21, { assignees: [], commitTrailers: [] }));
+    const got = (await prs().get(key(21)))?.detail;
+    expect(got?.assignees).toEqual([]);
+    expect(got?.commitTrailers).toEqual([]);
+    expect(db.prepare('SELECT assignees, commit_trailers FROM pull_request WHERE pr_key = ?').get(key(21))).toEqual({ assignees: '[]', commit_trailers: '[]' });
+  });
+
+  it('reads a PR the platform gave neither for as absent, never as an empty list, and a rewrite without them clears them', async () => {
+    await put(detail(22));
+    const first = (await prs().get(key(22)))?.detail;
+    expect(first).not.toHaveProperty('assignees');
+    expect(first).not.toHaveProperty('commitTrailers');
+    expect(db.prepare('SELECT assignees, commit_trailers FROM pull_request WHERE pr_key = ?').get(key(22))).toEqual({ assignees: null, commit_trailers: null });
+    await put(detail(22, { assignees: [ME], commitTrailers: ['a: b'] }));
+    await put(detail(22));
+    expect((await prs().get(key(22)))?.detail).not.toHaveProperty('commitTrailers');
+  });
+
+  it('reads a row cached before the migration as absent', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prdash-sync-'));
+    try {
+      const old = await openStorage({ dataDir: dir, migrations: MIGRATIONS.slice(0, 14), appVersion: '0.9.0', now: () => T0 });
+      await createSqliteSourceStore({ db: old.db }).put(source);
+      await createSqliteSourceStore({ db: old.db }).putNodes([org, repo]);
+      const before = detail(23);
+      // The row as the previous version wrote it: every column but the two new ones.
+      old.db.prepare(
+        `INSERT INTO pull_request (pr_key, source_id, scope_key, platform_id, repo, number, author_id, author_login, author_name, author_kind, state, draft, title, body,
+           base_ref, head_ref, head_sha, created_at, updated_at, closed_at, merged_at, mergeable, labels, fetched_at, stale_since)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, '[]', ?, NULL)`,
+      ).run(before.prKey, SRC, REPO, before.platformId, before.repo, 23, ME.platformUserId, ME.login, null, ME.kind, 'open', 't', 'b', 'main', 'h', 'c'.repeat(40), 1, 2, T0);
+      old.db.close();
+      const opened = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '1.0.0', now: () => T0 });
+      try {
+        const got = (await createSqlitePullRequestStore({ db: opened.db, now: () => T0 }).get(key(23)))?.detail;
+        expect(got).toBeDefined();
+        expect(got).not.toHaveProperty('assignees');
+        expect(got).not.toHaveProperty('commitTrailers');
+      } finally {
+        opened.db.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('involvement', () => {
   it('keeps first sighting and moves the last, one row per reason, and unions reasons per PR', async () => {
     await put(detail(1));
