@@ -14,6 +14,7 @@ import type { Logger, LoggerFactory } from '@prdash/core';
 import { adoEdition } from '../../domain/ado-editions.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import { createAdoClient, type AdoClient } from './client.js';
+import { readOwnershipRules } from './ownership.js';
 import { readPullRequest } from './pull-request.js';
 import { changeSource, involvement, type SearchDeps } from './search.js';
 import { isName } from './names.js';
@@ -157,7 +158,7 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
       return res.bytes();
     },
 
-    getOwnershipRules: () => Promise.reject(notBuilt('required-reviewer path policies', 'the ownership task')),
+    getOwnershipRules: (repo, ref) => readOwnershipRules(client, repo, ref, log),
 
     getIdentity: identity,
 
