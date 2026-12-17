@@ -4,7 +4,7 @@
 
 ```ts
 export const ACTIVITY_CONTRACT_VERSION = '3.0.0';
-export type ActivityKind = 'sync' | 'agent-run' | 'post' | 'settings' | 'criteria' | 'credentials' | 'notify' | 'system';
+export type ActivityKind = 'sync' | 'agent-run' | 'post' | 'settings' | 'criteria' | 'credentials' | 'focus' | 'notify' | 'system';
 export type ActivityData = {
     kind: 'sync';
     source: string;
@@ -54,6 +54,11 @@ export type ActivityData = {
     fromVersion: number;
     toVersion: number;
     scope: string;
+} | {
+    kind: 'focus';
+    event: 'snoozed' | 'unsnoozed' | 'hidden' | 'unhidden' | 'away-started' | 'away-ended' | 'routed' | 'follow-up';
+    prKey?: string;
+    detail: string;
 } | {
     kind: 'credentials';
     ref: string;

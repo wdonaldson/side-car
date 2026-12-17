@@ -28,7 +28,7 @@ export const aiRaiseSignal: RankingSignal = {
 };
 
 export const requestedReason: FocusReason = {
-  id: 'requested', contract: 'focus-reason', contractVersion: FOCUS_REASON_CONTRACT_VERSION, order: 1,
+  id: 'requested', contract: 'focus-reason', contractVersion: FOCUS_REASON_CONTRACT_VERSION, order: 1, section: 'focus.requested',
   applies: (s) => (s.get('review.requestedOfMe') === true ? { why: { text: 'A review was requested of you.' }, card: 'Review requested' } : null),
 };
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { FactSnapshot } from './criteria.js';
 import { focusApplyProblems, rankingScoreProblems } from './extension-shapes.kit.js';
 import { expectNoProblems, expectRegistersAtHostVersion } from './kit-support.js';
-import { FOCUS_REASON_CONTRACT_VERSION, RANKING_SIGNAL_CONTRACT_VERSION, type FocusReason, type RankingSignal } from './ranking-and-focus.js';
+import { FOCUS_REASON_CONTRACT_VERSION, RANKING_SIGNAL_CONTRACT_VERSION, type FocusReason, type MatchedCriterion, type RankingSignal } from './ranking-and-focus.js';
 
 export interface SignalUnderTest {
   signal: RankingSignal;
@@ -15,6 +15,8 @@ export interface SignalUnderTest {
 export interface ReasonUnderTest {
   reason: FocusReason;
   snapshots: readonly FactSnapshot[];
+  /** The criteria the host would pass. Default: one, named after the reason's section. */
+  matched?: readonly MatchedCriterion[];
 }
 
 export function rankingSignalContract(name: string, factory: () => SignalUnderTest | Promise<SignalUnderTest>): void {
@@ -42,27 +44,31 @@ export function rankingSignalContract(name: string, factory: () => SignalUnderTe
   });
 }
 
+const defaultMatched = (r: FocusReason): readonly MatchedCriterion[] => [{ id: `view.${r.section}.any`, version: 1, label: r.id }];
+
 export function focusReasonContract(name: string, factory: () => ReasonUnderTest | Promise<ReasonUnderTest>): void {
   describe(`FocusReason contract: ${name}`, () => {
-    it('registers at the host contract version and has an order from 1 to 5', async () => {
+    it('registers at the host contract version, has an order from 1 to 5 and names a focus.<id> section', async () => {
       const { reason } = await factory();
       expectRegistersAtHostVersion(reason, 'focus-reason', FOCUS_REASON_CONTRACT_VERSION);
       expect([1, 2, 3, 4, 5]).toContain(reason.order);
+      expect(reason.section).toMatch(/^focus\.[a-z][a-z0-9-]*$/);
     });
 
     it('applies to each PR with null, or a reason and the card line', async () => {
-      const { reason, snapshots } = await factory();
+      const { reason, snapshots, matched } = await factory();
       expect(snapshots.length, 'the factory must supply snapshots').toBeGreaterThan(0);
-      for (const s of snapshots) expectNoProblems(focusApplyProblems(reason.applies(s)));
+      for (const s of snapshots) expectNoProblems(focusApplyProblems(reason.applies(s, matched ?? defaultMatched(reason))));
     });
 
     it('gives the same answer for the same PR twice, and does not throw on a fact it cannot see', async () => {
-      const { reason, snapshots } = await factory();
-      for (const s of snapshots) expect(reason.applies(s)).toEqual(reason.applies(s));
+      const { reason, snapshots, matched } = await factory();
+      const m = matched ?? defaultMatched(reason);
+      for (const s of snapshots) expect(reason.applies(s, m)).toEqual(reason.applies(s, m));
       const first = snapshots[0];
       if (first === undefined) throw new Error('the factory must supply snapshots');
       const blind: FactSnapshot = { ...first, get: () => 'unknown' };
-      expectNoProblems(focusApplyProblems(reason.applies(blind)));
+      expectNoProblems(focusApplyProblems(reason.applies(blind, m)));
     });
   });
 }

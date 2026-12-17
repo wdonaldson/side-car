@@ -1,0 +1,6 @@
+// Public surface of `focus` (tier 6, ADR-0014). Other sections import only from here. The section decides what needs the user
+// now: the Focus list is derived on read from the queue, the criteria engine and the other sections' ports, and holds no table.
+// Today: the local-state tables, the in-memory store and the logger namespace. The SQLite store is in `storage`.
+export const FOCUS_NAMESPACE = 'prdash:focus';
+export { FOCUS_SCHEMA, FOCUS_TABLES, MAX_AWAY_MS, MAX_NOTE_LENGTH } from './domain/schema.js';
+export { createMemoryFocusStateStore } from './adapters/memory-focus-state-store.js';
