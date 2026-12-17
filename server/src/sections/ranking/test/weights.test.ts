@@ -1,7 +1,7 @@
 import type { Clock, Ids, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { createMemoryScopeTree, createMemorySettingsStore, createSettings, createSettingsRegistry, GLOBAL, SettingsError, type SettingChange } from '../../settings/index.js';
-import { DEFAULT_P75_HOURS, DEFAULT_SIZE_BUDGET, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings, sizeBudgetFor } from '../domain/weights.js';
+import { DEFAULT_P75_HOURS, DEFAULT_SIZE_BUDGET, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings, showDraftsOf, sizeBudgetFor } from '../domain/weights.js';
 
 // T007, AC-F02-2.2: the nine weights and the default p75 are Global settings, read only through the resolver.
 
@@ -28,10 +28,10 @@ function setup() {
 }
 
 describe('the keys', () => {
-  it('registers nine weights, the default p75 and the size budget, each named <section>.<name>', () => {
+  it('registers nine weights, the default p75, the size budget and Show draft PRs, each named <section>.<name>', () => {
     const { registry } = setup();
     const keys = Object.values(RANKING_KEYS);
-    expect(keys).toHaveLength(11);
+    expect(keys).toHaveLength(12);
     for (const k of keys) {
       expect(k).toMatch(/^ranking\.[A-Za-z][A-Za-z0-9]*$/);
       expect(registry.get(k)).toBeDefined();
@@ -60,9 +60,26 @@ describe('the keys', () => {
     const { settings } = setup();
     expect(DEFAULT_P75_HOURS).toBe(24);
     const read = await readRankingSettings(settings.resolver, me);
-    expect(read).toEqual({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400 });
+    expect(read).toEqual({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: false });
     for (const w of Object.values(DEFAULT_WEIGHTS)) expect(w).toBeGreaterThanOrEqual(0);
     expect(await settings.resolver.get(RANKING_KEYS.age, GLOBAL, me)).toMatchObject({ from: 'default' });
+  });
+});
+
+describe('Show draft PRs (AC-F02-1.5)', () => {
+  it('is a Global boolean, off by default, and a change is reported once for the Activity log', async () => {
+    const { settings, changes, registry } = setup();
+    expect(registry.get(RANKING_KEYS.showDrafts)).toMatchObject({ globalOnly: true, default: false });
+    expect(await showDraftsOf(settings.resolver, me)).toBe(false);
+    await settings.set(RANKING_KEYS.showDrafts, GLOBAL, true, me);
+    expect(await showDraftsOf(settings.resolver, me)).toBe(true);
+    expect((await readRankingSettings(settings.resolver, me)).showDrafts).toBe(true);
+    expect(changes).toEqual([expect.objectContaining({ key: RANKING_KEYS.showDrafts, from: undefined, to: true })]);
+  });
+
+  it('refuses a value that is not true or false', async () => {
+    const { settings } = setup();
+    await expect(settings.set(RANKING_KEYS.showDrafts, GLOBAL, 'yes', me)).rejects.toMatchObject({ code: 'invalid-value' });
   });
 });
 

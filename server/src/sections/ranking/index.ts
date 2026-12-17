@@ -1,5 +1,5 @@
 // Public surface of `ranking` (ADR-0006). Other sections import only from here.
-export { DEFAULT_P75_HOURS, DEFAULT_SIZE_BUDGET, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings, sizeBudgetFor } from './domain/weights.js';
+export { DEFAULT_P75_HOURS, DEFAULT_SHOW_DRAFTS, DEFAULT_SIZE_BUDGET, DEFAULT_WEIGHTS, RANKING_KEYS, readRankingSettings, registerRankingSettings, showDraftsOf, sizeBudgetFor } from './domain/weights.js';
 export type { RankingSettings, RankingWeights } from './domain/weights.js';
 export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, byRank, createQueue, matchesText, selectQueue, toItem } from './domain/queue.js';
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';

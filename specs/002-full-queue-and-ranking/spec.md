@@ -68,6 +68,10 @@ A reviewer opens the Full queue and sees every PR waiting on them across both pl
 
 - **AC-F02-1.4** **Given** two PRs with the same score, **when** the queue is sorted, **then** the one that has waited longer comes first, then the lower number, and the order is the same on every render.
 
+**Added to the epic on 2026-12-17** (owner decision D13; re-pulled into `github/`). A draft is between the person who opened it and their CI, so it asks nothing of the team yet:
+
+- **AC-F02-1.5** **Given** draft PRs in the cache, **when** the setting "Show draft PRs" is off (the default), **then** no queue view, count, search result or "next PR" includes a draft, whoever opened it, and the queue says how many are hidden; **when** it is turned on in Settings, **then** drafts are listed with a "Draft" label and are never in "Ready to merge" or the fast path; **and when** a draft is marked ready for review, **then** it joins the queue at the next sync. Both platforms.
+
 ---
 
 ### User Story 2 - Understand why a PR is ranked where it is (Priority: P1)
@@ -171,6 +175,7 @@ A reviewer opens a History view of closed PRs they took part in through this app
 
 - A PR whose repo belongs to no team, or whose team has no p75 yet, is held to the Global default p75 (24 working hours) and the breakdown says so (AC-F02-2.4).
 - Two PRs with the same score: the one that has waited longer comes first, then the lower number; the order never flickers between renders (AC-F02-1.4).
+- A draft PR: hidden from every view, count, search and Next PR by default, with one line saying how many are hidden; with "Show draft PRs" on it is listed with a "Draft" label, scored like any PR, and never in Ready to merge or the low-risk fast path. It joins the queue at the sync that sees it marked ready (AC-F02-1.5). Neither platform's PR record says when it became ready, so its wait is counted from the user's review request, or from the PR's opening, not from the moment it left draft.
 - A row whose link is not an `https:` address shows no link.
 - A PR leaves the view while it is selected (merged, snoozed, re-ranked into another view): the details pane says it is no longer in this view and offers to go back; nothing is selected silently.
 - An AI review that is skipped (size limit, cost cap, policy) shows the reason in the row, not a blank.
@@ -200,6 +205,7 @@ A reviewer opens a History view of closed PRs they took part in through this app
 - **FR-014**: A PR reopened on the platform MUST return to the queue and leave History.
 - **FR-015**: The Full queue and History MUST use the shared layout (three columns on a desktop, a drawer on a tablet, one pane at a time on a phone), with resizable columns on a desktop, and work the same for both platforms.
 - **FR-016**: Each screen MUST live in its section's web folder (`web/src/sections/<section>`) and the shell registers it (PO decision, question 13).
+- **FR-017**: A draft PR MUST be left out of the queue unless the Global setting "Show draft PRs" (`ranking.showDrafts`, off by default, switched in Settings, the change in the Activity log) is on; the queue MUST say how many it hides; a listed draft MUST be labelled and MUST NOT be in Ready to merge or the fast path (AC-F02-1.5).
 
 ### The views
 
@@ -242,6 +248,7 @@ See [data-model.md](data-model.md): the score is computed on read and has no tab
 | Teams and groups seeded | organisation teams (nested), members | project and organisation groups, members (needs the Graph or identities scope) |
 | Final state of a closed PR | merged, closed | completed, abandoned |
 | Work item | linked issue or a configured pattern | linked work item |
+| Draft | `draft` on the pull request; marked ready for review | `isDraft`; published | 
 
 Neither platform's wording leaks into the UI: the app says "merge readiness", "required reviewer" and the neutral final states, and shows the platform's own word only where the platform is named.
 
@@ -255,6 +262,7 @@ Sub-issues of the epic today (snapshot [github/issues.json](github/issues.json))
 | #40 | Full queue: views, table, keyboard flow, Next PR (parent slice; split into child sub-issues) | M1 | AC-F02-1.1 to 1.3, 3.1, 3.2, 4.2, 5.1 | partial: parked draft on `f02-queue-screen`, fixture data only, not merged |
 | #41 | Search across PRs, repos, work items and comments | M1 | AC-F02-4.1 | partial: title, repo, number, author, work item match in the parked draft; comment text not built |
 | #155 | Directory: app teams seeded from platform teams and groups, mapped to repos | M1 | AC-F02-6.1 to 6.3 (the issue body cited 5.1 to 5.3; the PO corrected it to 6.x and the re-pull shows it) | not started |
+| #610 | Draft PRs: the setting "Show draft PRs", off by default | M1 | AC-F02-1.5 | not started |
 | #192 | History view: closed PRs the user took part in | M1 | AC-F02-7.1 to 7.4 | partial: 7.2 and 7.4 on fixture data are merged (#210); 7.1 and 7.3 are not started; the issue is still open |
 
 Not covered by any sub-issue today: AC-F02-2.2 (weights in Settings), AC-F02-5.1 as a test of its own, the real read adapter (the queue reading the cache), the interaction record behind AC-F02-7.1, the retention and reopen half of AC-F02-7.3, and the teams editor UI of US6. Prerequisites outside this feature: F01 (#35 to #38, #154: the cache, change events, identity), F04 (provenance and ownership facts), F07 (whose turn: replies waiting on me), F14 (p75), F11 (the weights and retention settings UI), F18 (the shell and its primitives, built).
