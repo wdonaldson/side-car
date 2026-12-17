@@ -72,7 +72,7 @@ description: "Tasks for F01 Sources and sync"
 
 ## Phase 6: User Story 4 - Exclusions (P2)
 
-- [ ] T024 [US4] Exclusions in sync: resolve `sync.excluded` per node through the settings cascade, drop excluded nodes before any request, hide their PRs in every read, keep their rows. Proof `@AC-F01-4.1` from the request log (needs T004). (#244)
+- [x] T024 [US4] Exclusions in sync (`server/src/sections/sync`, `server/src/sections/connectors`, `packages/contracts`): resolve `sync.excluded` per node through the settings cascade, drop excluded nodes before any request, hide their PRs in every read, keep their rows. Proof `@AC-F01-4.1` from the request log (needs T004). (#244) Done: the cycle tells the connector what is excluded (`ReadOptions.excluded` on `changeSource` and `involvement`, contract 4.0.0: the checker counts a new parameter as a change); the GitHub connector never searches an owner whole when it or anything under it is excluded; `createVisiblePrs` (`sync/app/visible-prs.ts`) is the cache as other sections read it, with excluded repos hidden and their rows kept, so including a repo again shows its PRs with no request. The queue and PR routes of F02 read through it. Proof `@AC-F01-4.1` in `server/test/sync-poll.test.ts` and `github-reads.test.ts` from the mock request log. Azure DevOps reads repo scopes only, so it is unaffected. A PR changed while its repo was excluded is read again at the next full refresh, not at once.
 - [ ] T025 [US4] Exclude controls in the Sources panel (a toggle per node, inherited state shown, "Excluded by <scope>" text), stories, Playwright at three viewports. (#245)
 
 ---
