@@ -1,6 +1,6 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
 import {
-  LoopbackListener, SCENARIO_DIR, WriteLog, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
+  LoopbackListener, SCENARIO_DIR, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
   ScenarioError, type GitStore, type ListenOptions,
 } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -47,6 +47,8 @@ export interface MockGithub {
   clock: MockClock;
   /** Every write received, applied or refused (also at `/__mock/writes`). */
   writeLog: WriteLog;
+  /** Every request received, reads too (also at `/__mock/requests`). */
+  requestLog: RequestLog;
   /** The git repos, when started with `git: true`. */
   readonly git: GitStore | undefined;
   /** Rebuilds the world from a scenario, as `POST /__mock/scenario` does. */
@@ -95,6 +97,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   const clock = options.clock ?? createFixedClock(cur.world.now);
   const faults = new FaultSet([...cur.faults, ...(options.faults ?? [])]);
   const writes = new WriteLog(clock);
+  const requests = new RequestLog(clock);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const log = createLoggerFactory({ destination: options.logDestination ?? process.stderr, level: options.logLevel ?? 'info' }).log('prdash:mocks:github');
 
@@ -231,6 +234,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       reply.header('x-ratelimit-reset', String(s.rate.reset));
       reply.header('x-ratelimit-resource', 'core');
     }
+    if (s.token !== undefined) reply.header('x-oauth-scopes', (cur.world.tokens.get(s.token)?.scopes ?? []).join(', '));
     if (s.ghes) reply.header('x-github-enterprise-version', '3.12.0');
     done(null, payload);
   });
@@ -238,6 +242,18 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   app.addHook('onResponse', (req, reply, done) => {
     const s = st(req);
     const path = pathOf(req);
+    if (!path.startsWith('/__mock/')) {
+      const gql = req.method === 'POST' ? graphqlOf(req.body) : undefined;
+      requests.record({
+        method: req.method,
+        url: req.url,
+        status: reply.statusCode,
+        latencyMs: Math.round(reply.elapsedTime),
+        auth: authKindOf(req.headers.authorization),
+        ...(s.login === undefined ? {} : { login: s.login }),
+        ...(gql === undefined ? {} : { graphql: gql }),
+      });
+    }
     // A push is a write from its first request, the discovery GET.
     const push = isGitPath(path) && (path.endsWith('/git-receive-pack') || /(?:^|&)service=git-receive-pack(?:&|$)/.test(req.url.split('?')[1] ?? ''));
     if (push || isWrite(req.method, path, isReadOnlyPost(req, path))) {
@@ -296,10 +312,33 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
 
     api.get('/user', (req) => authedUserJson(ctxOf(req), st(req).login ?? ''));
 
+    // The verified addresses: only with the `user:email` scope (GitHub answers 404 without it).
+    api.get('/user/emails', (req, reply) => {
+      const token = cur.world.tokens.get(st(req).token ?? '');
+      if (token === undefined || !token.scopes.includes('user:email')) return notFound(reply);
+      const user = cur.world.users.get(st(req).login ?? '');
+      return user?.email == null ? [] : [{ email: user.email, primary: true, verified: true, visibility: user.emailPublic ? 'public' : 'private' }];
+    });
+
     api.get('/user/orgs', (req, reply) => {
       const mine = [...cur.world.orgs.values()].filter((o) => o.teams.some((t) => t.members.includes(st(req).login ?? '')));
       const ctx = ctxOf(req);
       return paginate(req, reply, mine, st(req).pageCap).map((o) => orgJson(ctx, o));
+    });
+
+    // The repos the viewer owns, collaborates on, or reaches through an organisation, by `affiliation` (default: all three).
+    api.get<{ Querystring: { affiliation?: string } }>('/user/repos', (req, reply) => {
+      const me = st(req).login ?? '';
+      const asked = (req.query.affiliation ?? 'owner,collaborator,organization_member').split(',').map((a) => a.trim());
+      const inOrg = (org: string): boolean => cur.world.orgs.get(org)?.teams.some((t) => t.members.includes(me)) === true;
+      const mine = cur.world.repos.filter(
+        (r) =>
+          (asked.includes('owner') && r.org === me) ||
+          (asked.includes('collaborator') && r.collaborators.includes(me)) ||
+          (asked.includes('organization_member') && inOrg(r.org)),
+      );
+      const ctx = ctxOf(req);
+      return paginate(req, reply, mine, st(req).pageCap).map((r) => repoJson(ctx, r));
     });
 
     api.get<{ Params: { org: string } }>('/orgs/:org/repos', (req, reply) => {
@@ -474,11 +513,13 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     faults.clear();
     for (const f of next.faults) faults.add(f);
     writes.clear();
+    requests.clear();
     windows.clear();
   };
   registerControl(app, {
     mock: 'github',
     writeLog: writes,
+    requestLog: requests,
     scenario: {
       current: () => cur.world.name,
       names: () => scenarioNames(scenarioDir),
@@ -508,6 +549,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
     faults,
     clock,
     writeLog: writes,
+    requestLog: requests,
     loadScenario: (scenario) => apply(load(scenario)),
     refuse: (forMs) => listener.refuse(forMs),
     restore: () => listener.restore(),

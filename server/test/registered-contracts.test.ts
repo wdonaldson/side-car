@@ -1,9 +1,11 @@
 import { reviewEngineContract, type EngineUnderTest } from '@prdash/contracts/kits/review-engine';
+import { settingKeysContract } from '@prdash/contracts/kits/settings-key';
 import { sourceConnectorContract, type ConnectorUnderTest } from '@prdash/contracts/kits/source-connector';
 import type { ReviewEngine, SourceConnector } from '@prdash/contracts';
 import type { Registry, Registrable } from '@prdash/core';
 import { describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
+import { createSettingsRegistry } from '../src/sections/settings/index.js';
 
 /**
  * Every implementation in `server/src/registrations.ts` is held to its contract kit (ADR-0013, AC-F00-5.x, T048).
@@ -86,3 +88,8 @@ for (const wiring of wirings) {
     });
   });
 }
+
+// The settings keys are the ninth extension point's data: every section's keys and every extension's, as `registrations.ts` ships
+// them, held to the same kit. A section that adds a key with a bad shape or a default that breaks its schema fails here (@AC-F00-2.1).
+const { settingKeys } = await createRegistrations({});
+settingKeysContract('every key registered as shipped', () => ({ definitions: settingKeys.list(), registry: createSettingsRegistry }));

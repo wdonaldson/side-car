@@ -17,6 +17,6 @@ description: Use when writing or changing GitHub or Azure DevOps API code in sid
   - GitHub CODEOWNERS: the last matching rule wins, and team membership comes from the API.
   - ADO: required-reviewer policies matched by path filter, with group membership resolved.
 - **Posting** (comments, votes, merges) only happens from a user action ([ADR-0004](../../docs/adr/0004-never-auto-post.md)). The connector method takes an explicit `actionId` from the UI request, so nothing can post without one.
-- **Credentials** come from `server/src/sections/credentials` per scope. Never read env vars or files directly.
+- **Credentials** come from the `credentials` section (declared in `sections.json`; its code lands with F12) per scope. Never read env vars or files directly.
 
 Platform mapping table: [docs/architecture.md](../../docs/architecture.md#platform-differences-the-model-hides).

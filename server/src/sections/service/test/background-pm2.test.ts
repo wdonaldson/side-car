@@ -6,7 +6,7 @@ import type { CostEstimate } from '@prdash/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readWorkerHeartbeats } from '../../storage/index.js';
 import { pausePath } from '../pause.js';
-import { alive, launcherEnv, openTestDb, prdashCli, repo, until } from './pm2-helpers.js';
+import { alive, launcherEnv, openTestDb, prdashCli, repo, scaled, serialPm2, until } from './pm2-helpers.js';
 
 // @AC-F00-9.4: with the app running under PM2 and no UI open, the user can pause everything from the command line,
 // only one worker runs jobs, and `prdash status` says what is going on. (The sleep, wake, credential, gate and clean-up
@@ -32,6 +32,8 @@ afterAll(async () => {
   if (started) await prdashCli(env, 'stop').catch(() => undefined);
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+serialPm2();
 
 // Windows is best effort until PM2 signal handling is proven there (ADR-0020), so the tests that run the real PM2 skip on it.
 describe.skipIf(process.platform === 'win32')('the background worker under PM2 (AC-F00-9.4)', () => {
@@ -59,7 +61,7 @@ describe.skipIf(process.platform === 'win32')('the background worker under PM2 (
     expect(status).toMatch(/service\s+running/);
     expect(status).toMatch(/worker\s+running/);
     expect(status).toMatch(/paused\s+yes/);
-    expect(status).toMatch(/queued 3/); // the held review, and the Activity prune and quota housekeeping
+    expect(status).toMatch(/queued 4/); // the held review, and the Activity prune, change-event prune and quota housekeeping
     expect(status).not.toMatch(/token=/);
 
     // Resume: the held job runs to the end.
@@ -68,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('the background worker under PM2 (
     await until('the held job to finish', async () => (await t.queue.get(held.id))?.state === 'succeeded', 30_000);
     expect((await prdashCli(env, 'status')).stdout).toMatch(/paused\s+no/);
     t.db.close();
-  }, 120_000);
+  }, scaled(120_000));
 
   it('does not run a second worker on the same data dir: it exits with the code PM2 does not restart, and the first carries on', async () => {
     const first = readWorkerHeartbeats(dbPath).at(-1)?.pid as number;
@@ -79,5 +81,5 @@ describe.skipIf(process.platform === 'win32')('the background worker under PM2 (
     expect(readWorkerHeartbeats(dbPath).at(-1)?.pid).toBe(first);
     const logs = (await prdashCli(env, 'logs', '-n', '50')).stdout;
     expect(logs).toMatch(/worker\.another-instance/);
-  }, 60_000);
+  }, scaled(60_000));
 });

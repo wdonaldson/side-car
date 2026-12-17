@@ -1,24 +1,6 @@
 {
   "schema_version": "1.0",
   "extensions": {
-    "github": {
-      "version": "0.1.0",
-      "source": "local",
-      "manifest_hash": "sha256:579f576a9c4e6224b7f6dbe582de3dcfd4c10e59700c585dfc3b9912605f5140",
-      "enabled": true,
-      "priority": 10,
-      "registered_commands": {
-        "claude": [
-          "speckit.github.pull",
-          "speckit.github.sync"
-        ]
-      },
-      "registered_skills": [
-        "speckit-github-pull",
-        "speckit-github-sync"
-      ],
-      "installed_at": "2026-12-16T15:36:04.638512+00:00"
-    },
     "agent-context": {
       "version": "1.0.3",
       "source": {
@@ -35,6 +17,23 @@
       },
       "registered_skills": [],
       "installed_at": "2026-12-16T15:31:20.330364+00:00"
+    },
+    "github-loop": {
+      "version": "0.1.0",
+      "source": "local",
+      "manifest_hash": "sha256:b92f00adaa2d58de9ba052e2cf9057ad0fa12d02b7fdb8b00d1bff566b16e3d0",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.github-loop.pull",
+          "speckit.github.pull",
+          "speckit.github-loop.sync",
+          "speckit.github.sync"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-16T23:35:18.853193+00:00"
     }
   }
 }

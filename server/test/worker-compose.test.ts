@@ -9,8 +9,9 @@ import { createRegistrations } from '../src/registrations.js';
 import { ACTIVITY_RETENTION_KEY, createActivity } from '../src/sections/activity/index.js';
 import { CAP_SETTING_KEYS, BREAKER_FAILURES_KEY } from '../src/sections/agent-runner/index.js';
 import { createSettings, createKeyScopeTree, GLOBAL, TIME_KEYS } from '../src/sections/settings/index.js';
+import { SYNC_KEYS } from '../src/sections/sync/index.js';
 import { startWorker, type WorkerHandle } from '../src/sections/service/process.js';
-import { MIGRATIONS, createSqliteActivityStore, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
+import { MIGRATIONS, createSqliteActivityStore, createSqliteEventLog, createSqliteSettingsStore, createUlids, openStorage, readPrincipalId, type Db } from '../src/sections/storage/index.js';
 import { createFakeEnvironment } from '../src/sections/service/environment.js';
 import { SERVICE_KEYS } from '../src/sections/service/settings.js';
 import { workerCompose } from '../src/worker-handlers.js';
@@ -185,6 +186,44 @@ describe('the daily Activity prune (AC-F13-4.4)', () => {
     expect(left.filter((id) => !/^[0-9A-Z]{26}$/.test(id)).sort()).toEqual(['new-sync', 'old-post']); // and the pause entry the test itself caused
     expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
     expect((await r.worker.queue.list({ kind: 'activity.prune' }))).toHaveLength(1);
+  });
+});
+
+describe('the daily change-event prune (ADR-0011, F01 T005)', () => {
+  it('is one recurring job that survives while paused, removes events past 90 days, keeps the rest, and re-arms itself', async () => {
+    const r = await rig(WED_10_ET);
+    const [job] = await r.worker.queue.list({ kind: 'events.prune' });
+    expect(job).toMatchObject({ state: 'queued', notBefore: WED_10_ET + DAY });
+
+    let at = WED_10_ET - 120 * DAY;
+    const log = createSqliteEventLog({ db: r.db, now: () => at, ulid: createUlids({ now: () => at }) });
+    await log.append([{ sourceId: 's', eventKey: 'old', kind: 'pr.updated', backfill: false, payload: {} }]);
+    at = WED_10_ET - 10 * DAY;
+    await log.append([{ sourceId: 's', eventKey: 'recent', kind: 'pr.updated', backfill: false, payload: {} }]);
+
+    const { setPaused } = await import('../src/sections/service/pause.js');
+    setPaused(r.dir, true);
+    r.clock.now = WED_10_ET + DAY;
+    await r.settle();
+    expect((await log.readAfter(0, 10)).map((e) => e.eventKey)).toEqual(['recent']);
+    expect(await r.worker.queue.get(job?.id as Ulid)).toMatchObject({ state: 'deferred', notBefore: WED_10_ET + 2 * DAY });
+    expect(await r.worker.queue.list({ kind: 'events.prune' })).toHaveLength(1);
+  });
+});
+
+describe('the change-event prune reads sync.eventRetentionDays (F01 T006)', () => {
+  it('keeps events for as many days as the setting says, read at each run', async () => {
+    const r = await rig(WED_10_ET);
+    let at = WED_10_ET - 45 * DAY;
+    const log = createSqliteEventLog({ db: r.db, now: () => at, ulid: createUlids({ now: () => at }) });
+    await log.append([{ sourceId: 's', eventKey: 'forty-five', kind: 'pr.updated', backfill: false, payload: {} }]);
+    at = WED_10_ET - 10 * DAY;
+    await log.append([{ sourceId: 's', eventKey: 'ten', kind: 'pr.updated', backfill: false, payload: {} }]);
+
+    await r.settings.set(SYNC_KEYS.eventRetentionDays, GLOBAL, 30, r.principal);
+    r.clock.now = WED_10_ET + DAY;
+    await r.settle();
+    expect((await log.readAfter(0, 10)).map((e) => e.eventKey)).toEqual(['ten']);
   });
 });
 

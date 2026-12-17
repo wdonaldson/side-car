@@ -13,6 +13,52 @@
         "ref": "check:docs"
       }
     ],
+    "AC-F00-2.1": [
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/fake-connector.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/fake-engine.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/ranking-signal.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/focus-reason.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/notification-channel.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/settings-key.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/theme-pack.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/fact-provider.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/criteria-operator.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "packages/contracts/test/system-alert-source.contract.test.ts"
+      },
+      {
+        "kind": "unit",
+        "ref": "server/test/registered-contracts.test.ts"
+      }
+    ],
     "AC-F00-2.4": [
       {
         "kind": "check",
@@ -20,6 +66,12 @@
       }
     ],
     "AC-F00-3.1": [
+      {
+        "kind": "check",
+        "ref": "check:adrs"
+      }
+    ],
+    "AC-F00-3.2": [
       {
         "kind": "check",
         "ref": "check:adrs"

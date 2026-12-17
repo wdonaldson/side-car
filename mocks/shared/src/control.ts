@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { ScenarioError } from './scenario-error.js';
+import type { RequestLog } from './requests.js';
 import type { WriteLog } from './writes.js';
 
 /**
@@ -7,14 +8,17 @@ import type { WriteLog } from './writes.js';
  * API: no credentials, no faults, no rate limit, and loopback only like the rest.
  *
  * - `GET /__mock/writes` lists every write received; `DELETE` clears it.
+ * - `GET /__mock/requests` lists every request received, reads included (method, path, query, status, latency, auth kind,
+ *   never a credential); `DELETE` clears it. `/__mock/*` itself is not logged.
  * - `GET /__mock/scenario` names the scenario and lists the others; `POST {"name": "empty-org"}` switches to one
- *   (state, faults and the write log start over), `POST {"scenario": {...}}` loads one you send.
+ *   (state, faults and both logs start over), `POST {"scenario": {...}}` loads one you send.
  * - `GET /__mock/faults` lists the active faults; `POST {"faults": ["latency:250", {"kind": "server-error"}]}` adds some;
  *   `DELETE` clears them.
  */
 export interface ControlHooks {
   mock: string;
   writeLog: WriteLog;
+  requestLog: RequestLog;
   scenario: {
     current(): string;
     names(): string[];
@@ -40,6 +44,15 @@ export function registerControl(app: FastifyInstance, hooks: ControlHooks): void
   });
   app.delete('/__mock/writes', (_req, reply) => {
     hooks.writeLog.clear();
+    return reply.code(204).send();
+  });
+
+  app.get('/__mock/requests', () => {
+    const requests = hooks.requestLog.list();
+    return { count: requests.length, requests };
+  });
+  app.delete('/__mock/requests', (_req, reply) => {
+    hooks.requestLog.clear();
     return reply.code(204).send();
   });
 

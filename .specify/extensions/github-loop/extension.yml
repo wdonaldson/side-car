@@ -1,0 +1,43 @@
+schema_version: "1.0"
+
+extension:
+  id: github-loop
+  name: "GitHub Project loop"
+  version: "0.1.0"
+  description: "The GitHub project is the source of truth for scope and outstanding work. Pull a feature (epic) down into specs/ for spec-kit execution, and close the loop back: tasks become and close as GitHub issues, bugs are filed in GitHub, and the epic and board show execution status."
+  author: side-car
+  repository: https://github.com/wdonaldson/side-car
+  license: MIT
+
+requires:
+  speckit_version: ">=0.11.0"
+
+provides:
+  commands:
+    - name: speckit.github-loop.pull
+      file: commands/speckit.github-loop.pull.md
+      aliases: [speckit.github.pull]
+      description: "Pull a feature epic and its sub-issues from GitHub into specs/<NNN-feature>/ and start the specification from them"
+    - name: speckit.github-loop.sync
+      file: commands/speckit.github-loop.sync.md
+      aliases: [speckit.github.sync]
+      description: "Close the loop: tasks to sub-issues, bugs to issues, board Status, and the epic's Execution section"
+
+hooks:
+  after_tasks:
+    command: speckit.github-loop.sync
+    optional: false
+    description: "Every task becomes (or links to) a sub-issue of the feature's epic"
+  after_implement:
+    command: speckit.github-loop.sync
+    optional: false
+    description: "Report finished tasks, file bugs, update the board and the epic"
+  after_converge:
+    command: speckit.github-loop.sync
+    optional: false
+    description: "Remaining work found by converge becomes sub-issues"
+
+tags:
+  - "github"
+  - "project"
+  - "issues"

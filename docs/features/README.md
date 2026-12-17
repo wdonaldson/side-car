@@ -24,6 +24,7 @@ Code is built through [spec-kit](https://github.com/github/spec-kit): `/speckit-
 | F15 | [Notifications, nudges and digest](https://github.com/wdonaldson/side-car/issues/16) | M5 | [visuals](../visuals/F15-notifications/) | `specs/015-…` once pulled |
 | F16 | [Theming and brand packs](https://github.com/wdonaldson/side-car/issues/113) | M1, M2, M4 | [visuals](../visuals/F16-theming/) | `specs/016-…` once pulled |
 | F17 | [Configurable views and criteria](https://github.com/wdonaldson/side-car/issues/118) | M1, M2, M4 | [visuals](../visuals/F17-criteria/) | `specs/017-…` once pulled |
+| F18 | [App shell: navigation, keyboard and accessibility](https://github.com/wdonaldson/side-car/issues/123) | M1, M2 | [visuals](../visuals/F18-app-shell/) | [`specs/018-app-shell-navigation-keyboard-and-access/`](../../specs/018-app-shell-navigation-keyboard-and-access/) |
 
 F00 comes first: no feature work starts until its architecture decisions are accepted.
 

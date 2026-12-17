@@ -37,7 +37,7 @@ function make(): { db: Db; store: LedgerStore } {
 
 describe('the cost_ledger table', () => {
   it('is created by migration 2, tagged for agent-runner, on top of the storage tables', () => {
-    expect(MIGRATIONS.map((m) => [m.version, m.section])).toEqual([[1, 'storage'], [2, 'agent-runner'], [3, 'activity'], [4, 'settings']]);
+    expect(MIGRATIONS.map((m) => [m.version, m.section])).toEqual([[1, 'storage'], [2, 'agent-runner'], [3, 'activity'], [4, 'settings'], [5, 'storage'], [6, 'sync']]);
   });
 
   it('upgrades an existing version 1 database, with a verified backup, and keeps its data', async () => {
