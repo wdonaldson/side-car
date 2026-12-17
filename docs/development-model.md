@@ -117,6 +117,36 @@ Execution block + board Status ◀──/speckit-github-sync──────�
 
 **Scope drift** (the spec needs something the epic doesn't say) is never fixed in the spec alone: sync comments on the epic and adds `needs-decision`; the owner updates the epic; the feature is re-pulled.
 
+## The loop on F00: the trial (T070)
+
+F00 was the first feature taken through the whole loop (pull, plan, tasks, sync, implement, converge) as a trial of the process itself. Where it stands, and what the trial taught:
+
+**Converge rounds.**
+
+| Round | When | Result |
+|---|---|---|
+| 1 | 2026-12-16, on `main` at 370c963 (#222) | Not Converged. 12 findings: 5 missing, 7 partial, none contradicting or unrequested. 10 were already carried by an open task; 2 became new tasks (T071 declare AC-F00-3.2 as a `check` proof, T072 lint `console.*`). T073 (the AC-F00-2.2 proof, #264) and T074 (the UnitOfWork, #271) were appended afterwards. |
+| 2 | after T015, T016, T034, T051, T069 and T070 are merged | Recorded here when it runs. The loop ends when it reports Converged and every sub-issue is closed. |
+
+At the last sync, 67 of 74 tasks were done. The ACs with a proof on `main` went from 22 of 28 (round 1) to 27 of 28; AC-F00-2.2 waits for the F02 Full queue and F03 Focus screens (T073, #264). The first run of the quickstart (T069) is recorded at the end of `specs/000-architecture-foundation/quickstart.md` and handed its gaps to round 2.
+
+**What worked.**
+
+- Sync turned `tasks.md` into sub-issues of the epic with `(#N)` references, and later ticked tasks whose issues merged (T015, T016 and T049 were delivered but unticked until it read the closed issues).
+- A merged PR with `Closes #N` closed its task; the epic's Execution block (`extensions/github-loop/scripts/bash/gh-epic-execution.sh`) carries the counts, the open tasks and the converge result, so the owner reads status in one place.
+- Converge found work a closed issue hid: T051 was closed under the quality-attributes issue while the shared accessibility helper was never built, and the unbuilt part came back as its own sub-issue (#227). A closed task list is not the end; the Converged result is.
+- Bugs found by running the product went in as `type:bug` sub-issues of the epic with the failed AC (the PM2 and manual-review test flakes, the Windows gate timeouts, a settings override bug), and each fix named the bug in its PR.
+
+**What broke, and the fix.**
+
+- The extension's id `github` collided with an unrelated catalog extension, so `specify extension update` could replace ours. It is `github-loop` now, with the old command names kept as aliases.
+- The `spec-kit task` check (a PR that changes code names a task from a pulled `tasks.md` and that task's issue) rejected PRs that merely mentioned another task. It now judges only the task the PR delivers, and a failure says which task and issue it wants.
+- A YAML mistake in the workflow stopped the whole file from loading, so none of its required checks reported and the PR sat blocked for no visible reason. `check:workflows` now parses every workflow.
+- Tests that read the host's battery and network state passed in CI and failed on a laptop. The worker's host reading is off in every test (`PRDASH_HOST_ENVIRONMENT=none`), and a guard test keeps it that way.
+- Sub-issues attach by the issue's `id`, not its number (`gh api .../sub_issues -F sub_issue_id=<id>`); sync does this, and a hand fix must too.
+
+**Still open for the loop** (tracked by the tasks above and by round 2, not by this page): the checks in `quickstart.md`'s gaps list, and the owner's decision to require `spec-kit task` on `main`.
+
 ## Flow of one change
 
 1. **Pick.** Open the *Agent queue* view. Take the highest-priority issue in the current milestone that nobody has claimed and whose area nobody else is changing. First check open PRs: `gh pr list --state open --limit 200 --json number,title,files`.
