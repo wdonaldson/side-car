@@ -10,7 +10,7 @@ import { identityRow } from '../domain/source-identity.js';
 /** Why a source operation was refused, as a code the UI can act on and a message fit to show. Never carries a token. */
 export type SourceErrorCode =
   | 'unknown-platform' | 'unknown-edition' | 'bad-url' | 'already-added' | 'not-found' | 'no-connector' | 'no-credential'
-  | 'credential-rejected' | 'no-access' | 'sso-required' | 'unreachable' | 'rate-limited' | 'unsupported' | 'nothing-found' | 'key-clash';
+  | 'credential-rejected' | 'credential-unavailable' | 'no-access' | 'sso-required' | 'unreachable' | 'rate-limited' | 'unsupported' | 'nothing-found' | 'key-clash';
 
 export class SourceError extends Error {
   constructor(readonly code: SourceErrorCode, message: string, readonly retryAt?: number) {
@@ -93,6 +93,8 @@ const KNOWN_CODES: readonly ConnectorErrorCode[] = ['rate-limited', 'no-access',
 /** What a connector's failure means here. Anything that is not a connector failure is a bug and is not translated. */
 function failureOf(error: unknown): SourceError | undefined {
   if (!(error instanceof Error)) return undefined;
+  // The credential's own reason (the file is missing, the keychain refused, the login is signed out), in the words the credentials section wrote: the credential's name, never where or what it holds.
+  if (isCredentialUnavailable(error)) return new SourceError('credential-unavailable', error.message);
   const { code, retryAt } = error as { code?: unknown; retryAt?: unknown };
   if (typeof code !== 'string' || !KNOWN_CODES.includes(code as ConnectorErrorCode)) return undefined;
   const map: Record<ConnectorErrorCode, SourceErrorCode> = {
@@ -134,9 +136,9 @@ export function createSourcesService(deps: SourcesDeps): SourcesService {
   async function read(platform: string, src: SourceRef, credentialRef: string | undefined): Promise<{ identity: IdentityDto; nodes: ScopeNodeDto[] }> {
     const connector = deps.connectors.list().find((c) => c.platform === platform);
     if (connector === undefined) throw new SourceError('no-connector', `No connector for ${platform} is installed.`);
-    const tokens = await deps.credentials.tokenSource(src, credentialRef);
-    if (tokens === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
     try {
+      const tokens = await deps.credentials.tokenSource(src, credentialRef);
+      if (tokens === undefined) throw new SourceError('no-credential', 'No credential is set up for this source. Add one in Settings, then try again.');
       const { reads } = connector.create(src, tokens);
       const identity = await reads.getIdentity();
       const nodes = await collect(reads.discover(src));
