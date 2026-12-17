@@ -94,7 +94,7 @@ export interface ResolveDeps {
 /**
  * The criteria in force at a scope. Read only through the settings resolver: `explain` gives every layer's items, nearest
  * first, then the built-in defaults. The effective item starts from the one at Global (or the default) and takes only
- * `enabled` and `params` from each nearer layer. Its `version` is the sum of the versions it is made from, so any change at
+ * `enabled` and `params` from each nearer layer. Its `version` is the built-in's plus every stored layer's, so any change at
  * any layer makes a new version and the compiler's cache is never stale.
  */
 export async function resolveCriteria(deps: ResolveDeps, scope: ScopeRef, who: Principal): Promise<ResolvedCriterion[]> {
@@ -120,25 +120,23 @@ export async function resolveCriteria(deps: ResolveDeps, scope: ScopeRef, who: P
     const base = baseLayer?.item ?? fromDefault;
     const nearer = farthest.filter((l) => l.from.level !== 'global');
     let effective: Criterion | undefined = base;
-    let version = base?.version ?? 0;
+    // Every layer's version only grows, so the sum is a new number whenever anything at any layer changes (and the built-in's
+    // version counts, so the first edit of a built-in is never the same number as the built-in). The compile cache is keyed on it.
+    const version = (fromDefault?.version ?? 0) + stored.reduce((n, l) => n + l.item.version, 0);
     const issues: ValidationIssue[] = [];
     if (base === undefined) {
       // An item only below Global with nothing to override: a custom criterion that belongs to that scope.
       const first = nearer[0];
       if (first === undefined) continue;
       effective = first.item;
-      version = first.item.version;
       for (const l of nearer.slice(1)) {
         issues.push(...overrideProblems(effective, l.item));
         effective = { ...effective, enabled: l.item.enabled, ...(l.item.params === undefined ? {} : { params: l.item.params }) };
-        version += l.item.version;
       }
     } else {
       for (const l of nearer) {
         const bad = overrideProblems(base, l.item);
         issues.push(...bad);
-        // An override that breaks the rule changes nothing but still counts toward the version, which only ever grows.
-        version += l.item.version;
         if (bad.length === 0) effective = { ...(effective as Criterion), enabled: l.item.enabled, ...(l.item.params === undefined ? {} : { params: l.item.params }) };
       }
     }

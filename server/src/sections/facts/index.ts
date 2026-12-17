@@ -3,3 +3,8 @@ export { FILE_KINDS, fileKind } from './domain/file-kind.js';
 export type { FileKind } from './domain/file-kind.js';
 export { FILE_PROVIDER_ID, createFileFactProvider } from './app/file-provider.js';
 export type { FileFactsDeps } from './app/file-provider.js';
+export { BLOB_KINDS, MAX_BLOB_BYTES, MAX_BLOB_FILES, planBlobs } from './domain/blob-plan.js';
+export type { BlobKind, PlannedFile } from './domain/blob-plan.js';
+export { currentFiles } from './domain/current-files.js';
+export { createManifestBlobs } from './adapters/manifest-blobs.js';
+export type { Blob, BlobFile, BlobReader, BlobUnknown, ManifestBlobs, ManifestBlobsDeps, PrBlobs } from './adapters/manifest-blobs.js';

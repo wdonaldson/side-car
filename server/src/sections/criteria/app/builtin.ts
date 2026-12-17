@@ -1,7 +1,7 @@
 // The built-in pack, read from `packs/builtin.json` (F17 T008). The file is the one source of the defaults; the setting's
 // default, the benchmark and the tests all read it here. An invalid built-in is a start-up failure that names every reason.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Criterion } from '@prdash/contracts';
 import { catalogueIds } from '../domain/catalogue.js';
@@ -16,7 +16,9 @@ export interface BuiltinPack {
   criteria: Criterion[];
 }
 
-const FILE = fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url));
+/** From the checkout the file is five folders up; in the release the three bundles sit in `server/src/bin` and the pack beside `sections.json`, three up. */
+const CANDIDATES = ['../../../../../packs/builtin.json', '../../../packs/builtin.json'].map((p) => fileURLToPath(new URL(p, import.meta.url)));
+const FILE = CANDIDATES.find((f) => existsSync(f)) ?? (CANDIDATES[0] as string);
 
 /** Reads and validates the pack against the catalogue and the engine's own checks. Throws, listing every reason, when it is not valid. */
 export function loadBuiltinPack(file: string = FILE): BuiltinPack {

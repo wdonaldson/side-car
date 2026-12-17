@@ -5,6 +5,7 @@ import { routes, type AboutItem, type SchemaInfo } from '@prdash/shared';
 import { handler, mountRoutes } from './api.js';
 import { actionHandlers, type ActionsDeps } from './sections/actions/index.js';
 import { credentialHandlers, type CredentialHandlerDeps } from './sections/credentials/index.js';
+import { criteriaHandlers, type CriteriaHandlerDeps } from './sections/criteria/index.js';
 import { directoryHandlers, type DirectoryHandlerDeps } from './sections/directory/index.js';
 import { historyHandlers, type HistoryHandlerDeps } from './sections/activity/index.js';
 import { queueHandlers, type QueueHandlerDeps } from './sections/ranking/index.js';
@@ -33,6 +34,8 @@ export interface AppOptions {
   readonly sync?: SyncHandlerDeps;
   /** Who I am on each source and who is one person, with link and unlink. Without it the service has no directory routes. Composed by the caller, which holds the database. */
   readonly directory?: DirectoryHandlerDeps;
+  /** Views, urgency, auto-review and the rest as data: list, save, restore and the fact catalogue (F17). Without it the service has no criteria routes. Composed by the caller, which holds the database. */
+  readonly criteria?: CriteriaHandlerDeps;
   /** The live channel: a WebSocket that says which data to read again when the worker records a change. Without it the service has none. */
   readonly live?: LiveDeps;
   /** What About shows besides the version: the data folder, the connected sources and the engines. Ids only, never a secret. */
@@ -71,6 +74,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.credentials === undefined ? [] : credentialHandlers(opts.credentials)),
     ...(opts.sync === undefined ? [] : syncHandlers(opts.sync)),
     ...(opts.directory === undefined ? [] : directoryHandlers(opts.directory)),
+    ...(opts.criteria === undefined ? [] : criteriaHandlers(opts.criteria)),
   ]);
 
   if (existsSync(opts.webRoot)) {
