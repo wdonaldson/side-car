@@ -20,7 +20,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 | Open a 2,000-file diff | < 2 s | `perf:diff-open` | `npm run perf` | coming: F06 in-app review (the diff viewer) |
 | Evaluate every criterion over 500 PRs | < 50 ms in the worker | `bench:criteria` | `npm run perf` | coming: F17 criteria engine |
 | Read API p95 on 500 PRs | < 50 ms | `bench:api` | `npm run perf` | coming: F02 queue read API |
-| Change event to UI invalidation | < 1 s (250 ms tail) | `e2e/sync timing assertion` | `npm run e2e` | coming: F01 sync and the change-event pipeline |
+| Change event to UI invalidation | < 1 s (250 ms tail) | `server/test/sync-now.test.ts (the live channel, inside a second)` | every `npm run ci` | active |
 | Sync within the platform rate budget | one poll cycle over 500 PRs in 50 repos <= 100 requests; at the default interval <= 25% of the hourly limit | `server/test/sync-rate-budget.test.ts` | every `npm run ci` | active |
 | Cold start to first paint | < 3 s | `perf:cold-start` | `npm run perf` | active |
 | Memory, service process | < 300 MB (PM2 max_memory_restart 300M) | `perf:memory` | `npm run perf` | active |
@@ -30,7 +30,7 @@ Each budget has a named check. **Active** means the check exists and runs today;
 | Behaviour | Check | State |
 |---|---|---|
 | Offline: the service keeps running, queued work waits with reason network and resumes | `server/test/offline.test.ts` | active |
-| Offline: cached PRs stay readable and are marked stale | `e2e/sync offline scenario` | coming: F01 sync and the PR cache |
+| Offline: cached PRs stay readable and are marked stale | `server/test/sync-now.test.ts and e2e/sync/chip.spec.ts (the network is down)` | active |
 | Accessibility: axe in light and dark, keyboard, labels | `e2e/shell/primitives.spec.ts; e2e/shell/components.spec.ts` | active |
 | Logs and diagnostics bundle: no secret | `server/src/sections/activity/test (diagnostics) and packages/core tests` | active |
 <!-- budgets:end -->
