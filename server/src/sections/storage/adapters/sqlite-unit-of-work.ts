@@ -4,6 +4,7 @@ import { asPromise } from './as-promise.js';
 import { createSqliteActivityTx } from './sqlite-activity-store.js';
 import { createSqliteCredentialTx } from './sqlite-credential-store.js';
 import { createSqliteCriteriaHistoryTx } from './sqlite-criteria-history-store.js';
+import { createSqliteFocusStateTx } from './sqlite-focus-state-store.js';
 import { createSqliteDirectoryTx } from './sqlite-directory-store.js';
 import { createSqliteEventLogTx } from './sqlite-event-log.js';
 import { createSqliteJobStore } from './sqlite-job-store.js';
@@ -80,7 +81,7 @@ export function createUnitOfWork(db: Database.Database): UnitOfWorkRegistry {
 export const REPOSITORIES = {
   jobs: 'jobs', ledger: 'cost-ledger', events: 'event-log', settings: 'settings', activity: 'activity',
   sources: 'sources', sourceIdentities: 'source-identities', syncState: 'sync-state', pullRequests: 'pull-requests', involvement: 'involvement', directory: 'directory',
-  credentials: 'credentials', criteriaHistory: 'criteria-history',
+  credentials: 'credentials', criteriaHistory: 'criteria-history', focusState: 'focus-state',
 } as const;
 
 export interface StorageRepositoryDeps extends Pick<Clock, 'localDay'> {
@@ -108,4 +109,5 @@ export function registerStorageRepositories(registry: UnitOfWorkRegistry, deps: 
   registry.register('directory', REPOSITORIES.directory, (db) => createSqliteDirectoryTx(db));
   registry.register('credentials', REPOSITORIES.credentials, (db) => createSqliteCredentialTx(db));
   registry.register('criteria', REPOSITORIES.criteriaHistory, (db) => createSqliteCriteriaHistoryTx(db));
+  registry.register('focus', REPOSITORIES.focusState, (db) => createSqliteFocusStateTx(db));
 }
