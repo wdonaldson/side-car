@@ -88,7 +88,7 @@ description: "Tasks for F18 App shell: navigation, keyboard and accessibility"
 ## Phase 7: Polish
 
 - [ ] T026 Retag the existing shell tests `@AC-F18-x.y` (they are titled `[AC-F18-x.y]`) once the spec is merged, and keep `@AC-F00-8.6` where F00 owns the proof. (#282)
-- [ ] T027 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. (#282)
+- [x] T027 `ac-proof.json` declaring the proof of every AC and SC above, `check:ac` green. **Done without a file**: `ac-proof.json` is for proofs that carry no tag (a `check` script, an integration run), and F18 has none; its unit proofs carry `@AC-F18-x.y` and count by themselves. This task tagged the last four unit tests in `web/src/shell` (`useDraft`) and `web/src/ui` (`ConfirmDialog`, `SyncNotice`, `Toast`). With T026 (#428), `check:ac` shows every F18 AC with a proof except AC-F18-1.2, 1.3, 1.4 (T004 to T006: review Back, the active-tab rule, multi-selection; F06 and F07) and AC-F18-5.1, 5.2 (T020, T021: the phone review); the format has no "pending" entry, so they stay unproven in the report until those tasks land. (#282)
 - [ ] T028 Retake the walkthrough visuals in `docs/visuals/F18-app-shell/` with `scripts/shoot-visuals.sh`; the extra phone, tablet and About shots are listed in the spec's Visuals; the epic's table still shows four (decision 9). (#282)
 - [ ] T029 Update `docs/architecture.md` for the shell's shortcut table, `ConfirmDialog`, `Toast` and `useDraft`. (#282)
 - [ ] T030 `/speckit-converge`: every AC proven, spec status updated, the owner asked to close the epic. (#282)
