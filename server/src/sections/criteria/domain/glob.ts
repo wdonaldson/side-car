@@ -88,17 +88,65 @@ function matchTokens(t: readonly Token[], s: string): boolean {
   return reach[m] === true;
 }
 
+/**
+ * The shapes real patterns take, matched with string operations instead of the dynamic program (the benchmark in F17 T007 runs
+ * thousands of path matches per sync). Every shape here is exactly equivalent to what the program decides; a test compares them.
+ * Anything else, and any literal containing a `/` where the shape's meaning depends on one, uses the program.
+ */
+function fastMatcher(t: readonly Token[]): ((s: string) => boolean) | undefined {
+  const lits: string[] = [];
+  const kinds: string[] = [];
+  for (const tok of t) {
+    if (tok.k === 'lit') {
+      if (kinds[kinds.length - 1] === 'lit') lits[lits.length - 1] += tok.c;
+      else {
+        kinds.push('lit');
+        lits.push(tok.c);
+      }
+    } else kinds.push(tok.k);
+  }
+  const shape = kinds.join(' ');
+  const lit = lits[0] as string | undefined;
+  switch (shape) {
+    case 'lit':
+      return (s) => s === lit;
+    case 'lit globstar':
+      return (s) => s.startsWith(lit as string);
+    case 'dirs lit':
+      return (s) => s === lit || s.endsWith(`/${lit}`);
+    case 'dirs lit globstar':
+      return (s) => s.startsWith(lit as string) || s.includes(`/${lit}`);
+    // `*` stops at `/`, so with a literal that holds none the text may hold none; `**/*lit` lets the directories absorb any `/`.
+    case 'star lit':
+      if (lit?.includes('/') === true) return undefined;
+      return (s) => s.endsWith(lit as string) && !s.includes('/');
+    case 'dirs star lit':
+      if (lit?.includes('/') === true) return undefined;
+      return (s) => s.endsWith(lit as string);
+    default:
+      return undefined;
+  }
+}
+
 /** Compiles one or more globs to a test over text. Throws, naming the problem, for a pattern it will not take. */
+/** The program alone, for the test that the fast shapes agree with it. */
+export const matchByProgram = (pattern: string, text: string): boolean => matchTokens(tokenize(pattern), text);
+
 export function compileGlob(patterns: string | readonly string[]): (text: string) => boolean {
   const list = typeof patterns === 'string' ? [patterns] : patterns;
-  const compiled: Token[][] = [];
+  const compiled: ((s: string) => boolean)[] = [];
+  const add = (tokens: Token[]): void => void compiled.push(fastMatcher(tokens) ?? ((s) => matchTokens(tokens, s)));
   for (const p of list) {
     if (p === '' || p.length > MAX_PATTERN) throw new Error(`glob patterns are 1 to ${MAX_PATTERN} characters`);
     for (const alt of expandBraces(p)) {
-      compiled.push(tokenize(alt));
+      add(tokenize(alt));
       // `dir/**` also matches `dir` itself
-      if (alt.endsWith('/**')) compiled.push(tokenize(alt.slice(0, -3)));
+      if (alt.endsWith('/**')) add(tokenize(alt.slice(0, -3)));
     }
   }
-  return (text) => text.length <= MAX_TEXT && compiled.some((t) => matchTokens(t, text));
+  return (text) => {
+    if (text.length > MAX_TEXT) return false;
+    for (const m of compiled) if (m(text)) return true;
+    return false;
+  };
 }
