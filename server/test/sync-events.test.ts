@@ -9,7 +9,7 @@ import { createAdoConnector, createGithubConnector } from '../src/sections/conne
 import {
   createSqliteEventLog, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
 } from '../src/sections/storage/index.js';
-import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, type Cycle } from '../src/sections/sync/index.js';
+import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform, type Cycle, type PrCache } from '../src/sections/sync/index.js';
 
 // F01 T020 (AC-F01-2.3, AC-F01-2.4): the nine kinds of change event, each played on both mock platforms, with the real connectors
 // and the real poll. Someone else does the thing on the platform (the mock's own write routes, as another person would); the
@@ -32,6 +32,7 @@ let db: Db;
 let now = T0;
 let counter = 0;
 let cycle: Cycle;
+let cache: PrCache;
 let ghId = '';
 let adoId = '';
 let adoMe = '';
@@ -57,10 +58,11 @@ beforeEach(async () => {
   const sourceStore = createSqliteSourceStore({ db });
   const identities = createSqliteSourceIdentityStore({ db });
   const sources = createSourcesService({ stores: { sources: sourceStore, identities }, unitOfWork: registry.forSection('sync'), connectors, platforms: [githubPlatform, adoPlatform], credentials, ownerId: OWNER, now: () => now });
+  cache = createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => now }), involvement: createSqliteInvolvementStore({ db }) }, now: () => now });
   cycle = createCycle({
     stores: { sources: sourceStore, identities, state: createSqliteSyncStateStore({ db }) },
     unitOfWork: registry.unitOfWork(),
-    cache: createPrCache({ unitOfWork: registry.unitOfWork(), stores: { pullRequests: createSqlitePullRequestStore({ db, now: () => now }), involvement: createSqliteInvolvementStore({ db }) }, now: () => now }),
+    cache,
     connectors, credentials,
     excluded: () => Promise.resolve(false),
     reservePercent: () => Promise.resolve(10),
@@ -257,21 +259,43 @@ describe('the nine kinds of change event', () => {
   }
 });
 
+/** Every comment the cache holds for the PR the news is about. */
+const cachedComments = async (event: ChangeEvent): Promise<string[]> => {
+  const held = await cache.get(event.prKey as never);
+  return (held?.detail.threads ?? []).flatMap((t) => t.comments.map((c) => c.body));
+};
+
 describe('a new comment', () => {
-  it('[AC-F01-2.3] is one comment event across two polls, on GitHub', async () => {
+  it('[AC-F01-2.3] appears in the cache and is one comment event across two polls, on GitHub', async () => {
     await poll(ghId);
+    const key = (await cache.list()).find((p) => p.prKey.endsWith('/contoso/web-app#102'))?.prKey;
+    expect(key, 'the PR is cached after the first poll').toBeDefined();
+    const before = await cache.get(key as never);
+    expect(before).toBeDefined();
+    expect((before?.detail.threads ?? []).flatMap((t) => t.comments.map((c) => c.body))).not.toContain('Please add a test.');
     await asTomas('POST', `${WEB}/issues/102/comments`, { body: 'Please add a test.' });
     await later(ghId);
+    const [added, ...rest] = ofKind(await news(ghId), 'comment.added');
+    expect(rest).toEqual([]);
+    expect(await cachedComments(added as ChangeEvent)).toContain('Please add a test.');
     await later(ghId);
     expect(ofKind(await news(ghId), 'comment.added')).toHaveLength(1);
+    expect(await cachedComments(added as ChangeEvent)).toContain('Please add a test.');
   });
 
-  it('[AC-F01-2.3] is one comment event across two polls, on Azure DevOps', async () => {
+  it('[AC-F01-2.3] appears in the cache and is one comment event across two polls, on Azure DevOps', async () => {
     await poll(adoId);
+    const key = (await cache.list()).find((p) => p.prKey.endsWith('#2002') || p.prKey.endsWith('!2002'))?.prKey;
+    expect(key, 'the PR is cached after the first poll').toBeDefined();
+    expect((await cache.get(key as never))?.detail.threads.flatMap((t) => t.comments.map((c) => c.body))).not.toContain('Please add a test.');
     await asPriya('POST', `${BILLING}/2002/threads`, { comments: [{ parentCommentId: 0, content: 'Please add a test.', commentType: 1 }], status: 1 });
     await later(adoId);
+    const [added, ...rest] = ofKind(await news(adoId), 'comment.added');
+    expect(rest).toEqual([]);
+    expect(await cachedComments(added as ChangeEvent)).toContain('Please add a test.');
     await later(adoId);
     expect(ofKind(await news(adoId), 'comment.added')).toHaveLength(1);
+    expect(await cachedComments(added as ChangeEvent)).toContain('Please add a test.');
   });
 
   it('is not an event of the other source', async () => {
