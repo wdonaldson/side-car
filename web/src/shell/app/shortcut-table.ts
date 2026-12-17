@@ -19,6 +19,8 @@ export interface ShortcutRow {
   available: boolean;
   /** Also shown in the footer hints (a few keys the screen is used with). */
   hint?: boolean;
+  /** Why the key does nothing yet ("arrives with reviewing"). It is still listed, shown disabled with the reason, and the screen ignores it. */
+  disabled?: string;
 }
 
 export const BUILT_IN_SHORTCUTS: readonly ShortcutRow[] = [
