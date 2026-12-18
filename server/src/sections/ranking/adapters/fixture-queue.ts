@@ -247,6 +247,13 @@ export function filesFor(spec: Pick<Spec, 'riskFrom' | 'files'>): RecordFile[] {
   });
 }
 
+/** The rule that set the fixture row's tier and the first changed path it matched, as `facts.risk` gives them for a real PR. */
+const RISK_RULE = { high: 'High: sensitive paths', medium: 'Medium: source code', low: 'Low: docs, tests and lockfiles only' } as const;
+function riskRuleOf(spec: Spec): { riskRule?: string; riskPath?: string } {
+  const path = spec.risk === 'low' ? undefined : filesFor(spec)[0]?.path;
+  return { riskRule: RISK_RULE[spec.risk], ...(path === undefined ? {} : { riskPath: path }) };
+}
+
 function build(spec: Spec, now: number): QueueRecord {
   const ai: QueueRecord['ai'] =
     spec.ai.state === 'findings-at'
@@ -275,6 +282,7 @@ function build(spec: Spec, now: number): QueueRecord {
     size: { added: spec.add, deleted: spec.del, files: spec.files, budget: BUDGET },
     risk: spec.risk,
     riskFrom: spec.riskFrom,
+    ...riskRuleOf(spec),
     ai,
     checks: spec.checks,
     approvals: { have: spec.appr[0], need: spec.appr[1] },

@@ -184,8 +184,12 @@ export const QueueItem = Type.Object(
       { additionalProperties: false },
     ),
     risk: OrUnknown(Type.Union(QUEUE_RISKS.map((r) => Type.Literal(r)))),
-    /** What decided the risk tier (a path rule, a content check). */
+    /** What decided the risk tier (a path rule, a content check), as one line: the rule, and the path when one matched. */
     riskFrom: Type.String(),
+    /** The name of the rule that set the tier (F04 T016); absent when the tier is unknown. */
+    riskRule: Type.Optional(Type.String()),
+    /** The changed path that matched the rule; absent when the rule matched on content, not on a path, or the tier is unknown. */
+    riskPath: Type.Optional(Type.String()),
     ai: QueueAi,
     checks: Type.Union(QUEUE_CHECKS.map((c) => Type.Literal(c))),
     approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false }),

@@ -77,7 +77,7 @@ History's date filter (`from`, `to`, or a preset that resolves to them) is a que
 
 Typed in `packages/shared/src/api.ts`, validated at the edge. A draft exists on the parked branch (`QueueItem`, `QueueQuery`, `QueueResponse`, route `GET /api/v1/queue`); the plan keeps its shape, which the owner can still change before it merges:
 
-- `QueueItem`: `prKey`, `source`, `org`, `repo`, `number`, `title`, `url`, `author` (human, or agent with the directing human or none), `waitHours`, `p75Hours`, `p75From` (`team` or `default`), `size` (added, deleted, files, budget), `risk` and `riskFrom`, `ai` (findings with counts and `raised`, none, not-run, skipped with a reason: never "clean"), `checks`, `approvals`, `openThreads`, `conflict`, `newCommits`, `repliesWaiting`, optional `stack`, `workItem`, `summary`, and `score` with `factors[]`.
+- `QueueItem`: `prKey`, `source`, `org`, `repo`, `number`, `title`, `url`, `author` (human, or agent with the directing human or none), `waitHours`, `p75Hours`, `p75From` (`team` or `default`), `size` (added, deleted, files, budget), `risk` and `riskFrom` (the one line), with `riskRule` (the rule's name) and `riskPath` (the changed path that matched) when they are known (F04 T016), `ai` (findings with counts and `raised`, none, not-run, skipped with a reason: never "clean"), `checks`, `approvals`, `openThreads`, `conflict`, `newCommits`, `repliesWaiting`, optional `stack`, `workItem`, `summary`, and `score` with `factors[]`.
 - `QueueQuery`: `view`, `q` (searches all open PRs, whatever the view: decision 7), `source`, `risk`, `author`, `limit`, `offset`.
 - `QueueResponse`: `view`, `items`, `total`, `views` (each with its count, whatever the filters), `all`.
 
