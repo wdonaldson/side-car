@@ -38,6 +38,8 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen:web-compose` after adding one (`npm run check:web-compose` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
+
 A section's fixtures in the development server (`npm run dev`, which the browser tests run against) are one file, `server/src/bin/dev-parts/<name>.dev.ts`; run `npm run gen:dev-parts` after adding one (`npm run check:dev-parts` fails when the list is stale).
 
 A schema migration is one file, `server/src/sections/storage/migrations/<version>-<section>.ts`, and what `storage` exports is one file per feature in `server/src/sections/storage/exports/`; run `npm run gen:storage-registry` after adding either (`npm run check:storage-registry` fails when a list is stale). If two PRs take the same version number, the check names both files: the PR merged second renames its file and version to the next free number.
