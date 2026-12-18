@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "autoreview.re-review-on-push",
+  "kind": "auto-review",
+  "version": 1,
+  "label": "Re-review on push",
+  "description": "Only the changes since the last reviewed commit.",
+  "enabled": true,
+  "on": [
+    "pr.pushed"
+  ],
+  "when": {
+    "all": [
+      {
+        "fact": "ai.state",
+        "op": "in",
+        "value": [
+          "findings",
+          "none"
+        ]
+      },
+      {
+        "fact": "event.backfill",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "review": {
+      "model": "tier",
+      "preset": "re-review"
+    },
+    "backfill": false
+  }
+}

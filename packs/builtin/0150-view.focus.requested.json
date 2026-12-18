@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.requested",
+  "kind": "view",
+  "version": 1,
+  "label": "Review requested of you",
+  "description": "A review was requested of me, directly or through a team or group, and I have not approved the latest push. Not my own PR.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "reviewers.viewerRequested",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "approvals.viewerApprovalStale",
+        "op": "eq",
+        "value": false
+      },
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.requested",
+    "order": 1,
+    "sort": "score"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.unowned-agent-pr-closing",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Unowned agent PR about to auto-close",
+  "enabled": false,
+  "params": {
+    "hours": {
+      "type": "integer",
+      "default": 24,
+      "min": 1
+    }
+  },
+  "when": {
+    "all": [
+      {
+        "fact": "author.type",
+        "op": "eq",
+        "value": "agent"
+      },
+      {
+        "fact": "author.accountableHuman",
+        "op": "isEmpty",
+        "value": true
+      },
+      {
+        "fact": "autoClose.in",
+        "op": "lte",
+        "value": {
+          "duration": {
+            "param": "hours"
+          },
+          "unit": "hours"
+        }
+      }
+    ]
+  },
+  "then": {
+    "urgency": "soon"
+  }
+}
