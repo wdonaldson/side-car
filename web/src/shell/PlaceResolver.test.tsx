@@ -9,7 +9,7 @@ import { Shell } from './Shell.js';
 
 // The edge cases of F18: a place that no longer exists returns to its list with a note, and a link to a pull
 // request the user cannot see says so and opens Focus. The status comes from a stand-in the test controls.
-const api = { version: () => Promise.resolve({ api: 'v1', app: 'prdash', version: '1', dataDir: '/x', licence: 'MIT', sources: [], engines: [] }) } as unknown as ApiClient;
+const api = { dataState: () => Promise.resolve({ phase: 'ready', sources: [], openPrs: 0 }), version: () => Promise.resolve({ api: 'v1', app: 'prdash', version: '1', dataDir: '/x', licence: 'MIT', sources: [], engines: [] }) } as unknown as ApiClient;
 const GH = 'gh:github.com/acme/api#412';
 const startAt = (hash: string) => window.history.replaceState(null, '', `/${hash}`);
 const hash = () => window.location.hash;

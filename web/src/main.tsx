@@ -18,7 +18,7 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Shell screens={SCREENS} settingsPanels={(api) => (
+    <Shell screens={SCREENS} live={browserLive} settingsPanels={(api) => (
       <>
         <CredentialsPanel api={api} changes={changes} live={browserLive} />
         <SourcesPanel api={api} changes={changes} />
