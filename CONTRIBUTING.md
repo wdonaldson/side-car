@@ -22,7 +22,7 @@ The service prints a link with a launch token; it refuses any request without th
 
 ### Task lists
 
-A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and its issue), never a neighbour's, and a blank line stands between every two task lines so two PRs on neighbouring tasks merge without a conflict. `npm run check:tasks-layout` (part of `npm run ci`) fails when two task lines touch; `npm run check:tasks-layout -- --write` fixes it. The reason, and the same rule for the other files every PR used to edit, is [ADR-0025](docs/adr/0025-hotspot-files-one-file-per-contribution.md).
+A PR does not tick its task in `specs/<NNN>-*/tasks.md`: `npm run tasks:sync` does, from GitHub, after a train (a task is ticked when its issue is closed by a merged PR that names the task; `npm run tasks:sync -- --commit --issue N` puts the ticks on their own branch and PR, never on main). A PR edits a task line only to change its text, never a neighbour's, and a blank line stands between every two task lines so two PRs on neighbouring tasks merge without a conflict. `npm run check:tasks-layout` (part of `npm run ci`) fails when two task lines touch; `npm run check:tasks-layout -- --write` fixes it. The reason, and the same rule for the other files every PR used to edit, is [ADR-0025](docs/adr/0025-hotspot-files-one-file-per-contribution.md).
 
 ### Tests
 
@@ -37,6 +37,8 @@ npm run test:stories:affected   # only the stories of the affected sections (wha
 npm run perf           # the timing budgets (cold start, memory, queue render); slow, not part of ci. See docs/architecture/quality-attributes.md
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
+
+Source files are held to a size: ESLint warns past 400 lines and fails past 600 (tests, stories and end-to-end specs are not counted). A long file is where merge conflicts come from, so split it by concern. A file that cannot be split yet is listed in `scripts/lib/size-limits.ts` with the task that splits it; add a line there only with a task from tasks.md, and remove it in the PR that does the split. `npm run report:hotspots` prints the files touched by the most merged changes in the last seven days (a report, it never fails), so a new hotspot shows before it hurts.
 
 A mocked platform's API is one file per area, `mocks/<platform>/src/routes/<area>.routes.ts` (pull requests, checks, organisations, ...); a file exports a `RouteGroup` and the generated `routes/index.ts` lists them. Add an endpoint to the area's file, or a new area as a new file, then run `npm run gen:mock-routes` (`npm run check:mock-routes` fails when an index is stale). `server.ts` keeps what every request goes through: faults, authentication, rate limits, the control routes.
 
