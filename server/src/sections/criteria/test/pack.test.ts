@@ -63,7 +63,9 @@ describe('the built-in pack, packs/builtin.json', () => {
     const ids = builtin.criteria.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     // Pack 2.0.0 changed these (the fast path, the four locked platform views, and the three views corrected to say what the queue says); the rest are at 1.
-    const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action']);
+    const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action',
+      // F04 T023: the Claude trailer rule matches the key at the start of a line.
+      'agent.claude-trailer']);
     for (const c of builtin.criteria) expect([c.schemaVersion, c.version], c.id).toEqual(['1.0.0', atTwo.has(c.id) ? 2 : 1]);
   });
 
