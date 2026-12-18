@@ -335,7 +335,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T092 [US8] Built-in extensions register from their own files (`server/src/registration/`); `registrations.ts` lists none by hand (#797)
 
-- [ ] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
+- [x] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
 
 - [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
 
