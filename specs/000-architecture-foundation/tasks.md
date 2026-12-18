@@ -323,7 +323,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T086 [US8] One runner discovers the per-feature `check:` scripts so `package.json` is not edited to add one (#788)
 
-- [ ] T087 [US8] Each fact provider registers itself from its own file; `server/src/fact-providers.ts` and `server/src/sections/facts/index.ts` list nothing by hand (#789)
+- [x] T087 [US8] Each fact provider registers itself from its own file; `server/src/fact-providers.ts` and `server/src/sections/facts/index.ts` list nothing by hand (#789)
 
 - [ ] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged (#790)
 
