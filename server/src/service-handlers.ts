@@ -7,7 +7,7 @@ import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { composeCredentials, type CredentialsWiring } from './credentials-wiring.js';
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
-import { createCriteria, type Engine } from './sections/criteria/index.js';
+import { createCriteria, type Criteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
@@ -86,8 +86,16 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       reads.set(sourceId, { credentialId: credential.id, reads: made });
       return made;
     };
-    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) });
+    // `facts.provenance` reads the criteria service, which is built with the providers: it is looked up when a PR is read, not when composed.
+    const criteriaRef: { current?: Criteria } = {};
+    const providers = createFactProviders({
+      prs,
+      blobReader,
+      belowReserve: (budget) => belowReserve(budget, reservePercent),
+      criteria: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [],
+    });
     const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
+    criteriaRef.current = criteria;
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
       unitOfWork: registry.forSection('sync'),
