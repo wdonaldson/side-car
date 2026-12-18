@@ -44,4 +44,4 @@ An issue with an open dependency also gets `blocked`. Ready to pick = `agent-rea
 
 ## Milestones
 
-M0 Foundations (F00 first), M1 v0.1, M2 v0.2, M3 v0.3, M4 v0.4, M5 v0.5, plus no milestone for Later. Priority (P0/P1/P2) and size are board fields, not labels.
+M0 Foundations (F00 first), M1 v0.1, M2 v0.2, M4 v0.4, Phase 2 (agentic review, team health and pilot; formerly M3 and M5, now closed), plus no milestone for Later. Priority (P0/P1/P2) and size are board fields, not labels.

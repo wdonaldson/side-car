@@ -16,7 +16,7 @@ import { adoPlatform, githubPlatform } from '../src/sections/sync/index.js';
 import { serviceCompose } from '../src/service-handlers.js';
 import { workerCompose } from '../src/worker-handlers.js';
 
-// F05 T019 (AC-F05-1.1; SC-001, SC-002): every PR of the readiness scenario, on both mocks, through the real connectors, the real PR cache and
+// F05 T019 (@AC-F05-1.1; SC-001, SC-002): every PR of the readiness scenario, on both mocks, through the real connectors, the real PR cache and
 // the real queue. The checklist's verdict is what the scenario's expected file says the platform stands for, and what GitHub's own merge state
 // says (never "ready" when GitHub says anything but clean); the row, the facts-backed "Ready to merge" view and the lines agree; and every unknown
 // line says why. Fictional names throughout.

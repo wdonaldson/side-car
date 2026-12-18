@@ -48,7 +48,19 @@ export const CRITERIA: CriteriaItem[] = [
     { from: { level: 'global', key: 'global' } },
   ),
   item({ id: 'view.past-p75-wait', label: 'Past p75 wait', group: 'Views', enabled: false }),
-  item({ id: 'urgency.stale-review', label: 'Review waiting past p75', kind: 'urgency', group: 'Urgency', version: 3 }, { from: { level: 'repo', key: 'gh:github.com/acme/api' } }),
+  item(
+    {
+      id: 'urgency.stale-review',
+      label: 'Review waiting past p75',
+      kind: 'urgency',
+      group: 'Urgency',
+      version: 3,
+      params: { days: { type: 'integer', default: 3, min: 1, max: 10 }, paths: { type: 'string[]', default: ['docs/**'] } },
+      when: { all: [{ fact: 'reviewers.viewerRequested', op: 'eq', value: true }, { fact: 'wait.onViewer', op: 'gte', value: { duration: { param: 'days' }, unit: 'businessDays' } }] },
+      then: { urgency: 'soon' },
+    },
+    { from: { level: 'repo', key: 'gh:github.com/acme/api' } },
+  ),
 ];
 
 /** The custom view the editor tests and stories open. */
