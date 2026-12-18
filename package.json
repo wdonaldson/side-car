@@ -70,6 +70,7 @@
     "perf:memory": "playwright test --config playwright.perf.config.ts service -g memory",
     "e2e": "playwright test",
     "e2e:affected": "tsx scripts/affected.ts --run playwright",
+    "test:stories:affected": "tsx scripts/affected.ts --run stories",
     "affected": "tsx scripts/affected.ts"
   },
   "devDependencies": {
