@@ -5,7 +5,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine } from '@prdash/contr
 import { createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { TOKEN_COOKIE, createApiClient } from '@prdash/shared';
+import { tokenCookieName, createApiClient } from '@prdash/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
@@ -68,7 +68,7 @@ async function rig() {
   });
   closers.push(() => service.stop());
   const base = new URL(service.url).origin;
-  const headers = { cookie: `${TOKEN_COOKIE}=${LAUNCH}`, 'content-type': 'application/json' };
+  const headers = { cookie: `${tokenCookieName(Number(new URL(base).port))}=${LAUNCH}`, 'content-type': 'application/json' };
   const post = async (path: string, body: unknown) => {
     const res = await fetch(`${base}/api/v1${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
     return { status: res.status, text: await res.text() };
@@ -77,7 +77,7 @@ async function rig() {
     const res = await fetch(`${base}/api/v1${path}`, { headers });
     return { status: res.status, text: await res.text() };
   };
-  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${LAUNCH}` } })) as typeof fetch });
+  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${tokenCookieName(Number(new URL(base).port))}=${LAUNCH}` } })) as typeof fetch });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) { await worker.poll(); await worker.idle(); } };
   const sourceId = githubPlatform.sourceId('ghes', githubPlatform.normaliseUrl('ghes', url));
   return { dir, mock, url, tokenFile, written, post, get, api, settle, sourceId, clock };
