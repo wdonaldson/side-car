@@ -125,6 +125,7 @@ export interface MergeRules {
     cause?: MergeRulesCause;
     staleApprovalsDismissed?: boolean;
     upToDateRequired?: boolean;
+    behind?: boolean;
     threadResolutionRequired?: boolean;
     checksComplete?: boolean;
 }

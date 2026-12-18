@@ -66,3 +66,18 @@ export const FailedToLoad: Story = {
     await expect(await c.findByRole('listitem', { name: 'Waiting on me' })).toBeInTheDocument();
   },
 };
+
+export const OpenedFromTheAddress: Story = {
+  args: { crit: 'view.custom.small-docs' },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole('heading', { name: 'Edit Small docs PRs' })).toBeInTheDocument();
+  },
+};
+
+export const EditDisabledOnPlatformViewsAndFloors: Story = {
+  play: async ({ canvasElement }) => {
+    const github = within(await within(canvasElement).findByRole('listitem', { name: 'GitHub' }));
+    await expect(github.getByRole('button', { name: 'Edit GitHub' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(github.getByRole('button', { name: 'View GitHub' })).toBeEnabled();
+  },
+};

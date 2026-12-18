@@ -171,14 +171,15 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
           if (cached === undefined) continue;
           const { detail } = cached;
           if (detail.title.trim() === '') continue;
-          const facts = factsOf(detail, meBySource.get(row.sourceId));
           const engineRead = await deps.engineFacts.read(cached, who);
+          const risk = await riskOf(engineRead, async (id) => deps.engineFacts.ruleName?.(who, row.scopeKey, id));
+          // The views read the tier of the row, so a row and the views that depend on it cannot differ.
+          const facts: ReviewFacts = { ...factsOf(detail, meBySource.get(row.sourceId)), risk: risk.risk };
           const files = currentFiles(detail);
           const comments = detail.threads.flatMap((t) => t.comments.map((c) => c.body)).join('\n').slice(0, SEARCH_TEXT_MAX);
           const workItem = detail.workItems[0]?.ref;
           // One answer to "can this merge": the row, the facts, the views and the checklist all read it (plan P1).
           const readiness = readinessOf(detail);
-          const risk = await riskOf(engineRead, async (id) => deps.engineFacts.ruleName?.(who, row.scopeKey, id));
           const author = await authorOf(detail, row.sourceId, engineRead, deps.engineFacts.personName);
           derived = {
             engine: engineVersion,
