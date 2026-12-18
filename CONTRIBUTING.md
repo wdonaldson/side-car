@@ -38,6 +38,8 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+A schema migration is one file, `server/src/sections/storage/migrations/<version>-<section>.ts`, and what `storage` exports is one file per feature in `server/src/sections/storage/exports/`; run `npm run gen:storage-registry` after adding either (`npm run check:storage-registry` fails when a list is stale). If two PRs take the same version number, the check names both files: the PR merged second renames its file and version to the next free number.
+
 `packs/sample-pack.json` is generated from the mocks and the storage schema (`npm run build:sample`) and stays committed (ADR-0024): a PR that changes `mocks/`, a scenario or the schema rebuilds it. If it conflicts when you merge main, take either side of the file and run `npm run build:sample`; do not merge its rows by hand.
 
 The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.

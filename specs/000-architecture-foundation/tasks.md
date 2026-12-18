@@ -329,7 +329,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
 
-- [ ] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
+- [x] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
 
 - [ ] T091 [US8] The worker's wiring is one file per section (`server/src/worker-compose/`), like the service's (#796)
 
