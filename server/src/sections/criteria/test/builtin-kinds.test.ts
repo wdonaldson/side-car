@@ -1,17 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Criterion, FactSnapshot, PrKey, Principal, Tri, Ulid } from '@prdash/contracts';
 import { criterionProblems } from '@prdash/contracts/kits/extension-shapes';
 import { describe, expect, it } from 'vitest';
 import { createCriteriaEngine, floors } from '../index.js';
 import { GLOBAL, snap } from './helpers.js';
 import { compile, evaluate } from './internal.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T017 (AC-F17-1.1): the nine built-in `urgency` criteria and the five `auto-review` rules, as data, proven at the seam: each is
 // evaluated over a snapshot through the engine (`evaluate(kind, snapshot)`, `user AND floor`), and each passes the extension kit's
 // criterion check. Routing F03's Critical list and F10's trigger through the engine are those features' tasks, recorded in their plans.
 
-const builtin = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
+const builtin = readBuiltinPack();
 const PR = 'gh:github.com/acme/api#1' as PrKey;
 const me: Principal = { id: '01KITKITKITKITKITKITKITKIT' as Ulid, kind: 'local' };
 const H = 3_600_000;

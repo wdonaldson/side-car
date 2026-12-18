@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.yours-ready",
+  "kind": "view",
+  "version": 1,
+  "label": "Ready to merge",
+  "description": "My PR is approved, green and ready to merge.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "readiness.ready",
+        "op": "eq",
+        "value": true
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.yours",
+    "order": 5,
+    "sort": "score"
+  }
+}

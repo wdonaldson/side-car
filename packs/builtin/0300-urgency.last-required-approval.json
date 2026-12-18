@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.last-required-approval",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Your approval is the last one needed",
+  "enabled": false,
+  "when": {
+    "all": [
+      {
+        "fact": "approvals.viewerIsLastRequired",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "approvals.required",
+        "op": "gte",
+        "value": 2
+      }
+    ]
+  },
+  "then": {
+    "urgency": "soon"
+  }
+}

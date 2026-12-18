@@ -325,7 +325,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T087 [US8] Each fact provider registers itself from its own file; `server/src/fact-providers.ts` and `server/src/sections/facts/index.ts` list nothing by hand (#789)
 
-- [ ] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged (#790)
+- [x] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged; the criteria, facts and focus tests and benches read it through `readBuiltinPack` (server/src/sections/criteria, server/src/sections/facts, server/src/sections/focus) (#790)
 
 - [ ] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
 
@@ -335,7 +335,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T092 [US8] Built-in extensions register from their own files (`server/src/registration/`); `registrations.ts` lists none by hand (#797)
 
-- [ ] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
+- [x] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
 
 - [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
 

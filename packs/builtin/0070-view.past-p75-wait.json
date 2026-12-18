@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.past-p75-wait",
+  "kind": "view",
+  "version": 1,
+  "label": "Past p75 wait",
+  "enabled": true,
+  "when": {
+    "fact": "wait.vsTeamP75",
+    "op": "gt",
+    "value": 1
+  },
+  "then": {
+    "section": "attention",
+    "order": 1,
+    "sort": "age"
+  }
+}
