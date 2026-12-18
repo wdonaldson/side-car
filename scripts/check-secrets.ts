@@ -6,7 +6,7 @@
  *
  *   tsx scripts/check-secrets.ts [path ...]
  *
- * With no paths it scans the repository's test data (fixtures and mock scenarios) and a `.review-queue/` data directory
+ * With no paths it scans the repository's test data (fixtures, mock scenarios and the sample pack) and a `.review-queue/` data directory
  * if one is present. To scan your own data: `npm run check:secrets -- ~/.review-queue`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -34,7 +34,7 @@ const TEXT = /\.(log|jsonl|ndjson|json|txt|md|csv|ya?ml|sql)$/i;
 const SQLITE = /\.(db|sqlite|sqlite3)$/i;
 const ARCHIVE = /\.(zip|gz|tgz|tar|7z)$/i;
 const MAX_TEXT_BYTES = 100 * 1024 * 1024;
-const DEFAULT_ROOTS = ['.review-queue', 'fixtures', 'mocks/scenarios', 'e2e/fixtures', 'server/test/fixtures'];
+const DEFAULT_ROOTS = ['.review-queue', 'fixtures', 'mocks/scenarios', 'e2e/fixtures', 'server/test/fixtures', 'packs/sample-pack.json'];
 
 export function defaultRoots(root: string): string[] {
   const roots = DEFAULT_ROOTS.filter((r) => existsSync(resolve(root, r)));

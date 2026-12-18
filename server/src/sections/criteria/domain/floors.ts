@@ -76,6 +76,9 @@ const FLOOR_LIST: readonly Floor[] = [
     check: (s, o) => [{ text: 'not a backfill event (or backfill is on)', ok: o.backfillOptIn === true || is(s, 'event.backfill', false), facts: { 'event.backfill': known(s.get('event.backfill')) ? s.get('event.backfill') : 'unknown' } }],
   },
   { id: 'urgency', kind: 'urgency', text: 'Criteria choose who is on the Critical list, never how it is shown. The list stays short on purpose.' },
+  // Checked when a criterion is saved (an `ai.*` fact in a guarded kind is refused, schema.ts), so it has no kind and no check here;
+  // it is listed so the refusal and the editor name it in words.
+  { id: 'ai-quarantine', text: 'AI findings never make a PR lower risk or part of a fast path. A criterion of a guarded kind cannot read an ai fact.' },
   { id: 'approve-gate', text: 'Approve is not a criterion. It unlocks only after every changed file is viewed.' },
   { id: 'no-write', text: 'No criterion approves, merges, posts or changes anything on a platform. Criteria only group, rank and notify.' },
 ];

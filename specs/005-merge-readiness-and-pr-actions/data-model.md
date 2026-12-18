@@ -18,6 +18,7 @@ What the connector could read of the rules for the PR's target branch. Absent me
 | `cause` | `no-access` \| `not-found` \| `not-supported` \| `failed` (optional) | why, in the connectors' own error codes; shown as words, never as a message from the platform |
 | `staleApprovalsDismissed` | boolean (optional) | the target branch dismisses approvals when new commits are pushed (GitHub "dismiss stale pull request approvals"; Azure DevOps "reset votes on push"); absent means not known |
 | `upToDateRequired` | boolean (optional) | the platform requires the branch to be up to date before merge (GitHub strict required checks); absent means not known |
+| `behind` | boolean (optional) | the head branch is behind its base: true when GitHub says BEHIND, false when the branch must be up to date and GitHub says every requirement is met, absent otherwise (GitHub says BLOCKED, not BEHIND, when something else blocks); read with `upToDateRequired` for the `upToDate` line |
 | `threadResolutionRequired` | boolean (optional) | unresolved threads block the merge (GitHub required conversation resolution; Azure DevOps comment requirements); absent means not known |
 
 ### `PolicyRequirement` (existing; four optional fields added)

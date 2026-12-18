@@ -160,7 +160,7 @@ test.describe('Full queue: the key table', () => {
     await open(page);
     const foot = page.getByRole('contentinfo', { name: 'Keyboard hints' }).or(page.locator('footer[aria-label="Keyboard hints"]'));
     await expect(foot).toContainText('Next PR');
-    for (const [key, reason] of [['a', 'arrives with reviewing'], ['r', 'arrives with reviewing'], ['s', 'arrives with snoozing'], ['x', 'arrives with bulk actions'], ['g', 'arrives with grouping']] as const) {
+    for (const [key, reason] of [['a', 'arrives with reviewing (v0.2)'], ['r', 'arrives with reviewing (v0.2)'], ['s', 'arrives with reviewing (v0.2)'], ['x', 'arrives with bulk actions'], ['g', 'arrives with grouping']] as const) {
       const hint = foot.locator('[data-disabled]').filter({ has: page.locator('kbd', { hasText: new RegExp(`^${key}$`) }) });
       await expect(hint, key).toContainText(`(${reason})`);
     }
@@ -173,7 +173,7 @@ test.describe('Full queue: the key table', () => {
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(sheet).toBeVisible();
     for (const text of ['Next and previous card', 'Open the selected PR', 'Next PR', 'Go to Focus', 'Go to Team health', 'Approve', 'Request changes', 'Snooze', 'Select', 'Group by']) await expect(sheet).toContainText(text);
-    await expect(sheet).toContainText('(arrives with reviewing)');
+    await expect(sheet).toContainText('(arrives with reviewing (v0.2))');
     await page.keyboard.press('Escape');
   });
 
@@ -326,7 +326,11 @@ test.describe('Full queue: why it is ranked here and the AI state', () => {
     await cards(page).first().click();
     const detail = page.getByRole('article');
     await expect(detail).toBeVisible();
-    const why = detail.getByRole('heading', { name: 'Ranking and provenance' }).locator('xpath=..');
+    // Collapsed by default: the header says the score, and opening it lists the factors.
+    const why = detail.locator('details.queue-rank');
+    await expect(why).not.toHaveAttribute('open', '');
+    await why.locator('summary').click();
+    await expect(why).toHaveAttribute('open', '');
     const rows = await why.locator('.queue-why li:not(.queue-why__sum)').all();
     expect(rows.length).toBeGreaterThan(2);
     let sum = 0;
@@ -649,4 +653,25 @@ test.describe('Full queue: a source that is down', () => {
       await expect(page.getByText('The Full queue is empty')).toBeHidden();
     });
   }
+});
+
+test.describe('Full queue: merge readiness and the action column in the details', () => {
+  test('@AC-F05-1.1 the details show the actions, all disabled with their reason, then Merge readiness collapsed with its verdict word', async ({ page }, testInfo) => {
+    await open(page);
+    await cards(page).first().click();
+    const detail = page.getByRole('article');
+    await expect(detail).toBeVisible();
+    const actions = detail.getByRole('group', { name: 'Actions' });
+    await expect(actions.getByRole('button')).toHaveCount(6);
+    for (const b of await actions.getByRole('button').all()) await expect(b).toHaveAttribute('aria-disabled', 'true');
+    await expect(actions.getByRole('button', { name: 'Review' })).toHaveAccessibleDescription(/arrives with reviewing/);
+    const readiness = detail.locator('details.readiness');
+    await expect(readiness).not.toHaveAttribute('open', '');
+    await expect(readiness.locator('.readiness__verdict')).toHaveText(/ready|not ready|not known/);
+    await readiness.locator('summary').click();
+    // Which lines it holds for each fixture PR is proved over the readiness scenario (T019); here it opens to lines, or to "not known" for a PR not yet fully read.
+    await expect(readiness.locator('.readiness__lines, p.readiness__text').first()).toBeVisible();
+    await expect(detail).not.toContainText('arrive with the review screen');
+    await shot(page, testInfo, 'queue-detail-actions-readiness');
+  });
 });

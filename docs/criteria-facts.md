@@ -65,13 +65,13 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `readiness.autoMergeOn` | bool | derived | 2 | GitHub, Azure DevOps |  | Auto-merge is enabled on the PR. |
 | `readiness.conflict` | bool | derived | 2 | GitHub, Azure DevOps |  | The PR has a merge conflict. |
 | `readiness.mergeable` | bool | derived | 2 | GitHub, Azure DevOps |  | The platform says the PR can be merged. |
-| `readiness.ready` | bool | derived | 2 | GitHub, Azure DevOps |  | Approvals and required checks complete, no open threads, no conflict. |
+| `readiness.ready` | bool | derived | 2 | GitHub, Azure DevOps |  | What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read. |
 | `relations.blocksCount` | int | derived | 1 | GitHub, Azure DevOps |  | How many other PRs wait on this one. |
 | `relations.isStackBase` | bool | derived | 1 | GitHub, Azure DevOps |  | Other PRs in a stack are based on this one. |
 | `repo` | string | platform | 0 | GitHub, Azure DevOps |  | The repository as org/name (GitHub) or project/name (Azure DevOps). Matched with glob. |
 | `risk.matchedPath` | string | derived | 2 | GitHub, Azure DevOps |  | The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path. |
 | `risk.ruleMatched` | ref | criteria | 2 | GitHub, Azure DevOps |  | The id of the risk-tier criterion that set the tier. |
-| `risk.tier` | enum: high, medium, low | criteria | 2 | GitHub, Azure DevOps |  | The first matching risk-tier criterion. AI never lowers it. |
+| `risk.tier` | enum: high, medium, low | criteria | 2 | GitHub, Azure DevOps |  | The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it. |
 
 ## Owned by `metrics`
 
