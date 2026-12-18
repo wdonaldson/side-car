@@ -105,7 +105,7 @@ describe('the running service, with a worker on the same data directory', () => 
   it('says no-source on a clean folder, first-sync before the first poll, then ready with the open count @AC-F18-8.2 @AC-F18-8.3 @AC-F18-8.6', async () => {
     const empty = await service(tmp(), { now: SAT });
     // A folder with no database yet mounts no sync route, so the data state is not there to read: the service starts and answers 404.
-    expect((await fetch(`${empty.base}/api/v1/data-state`, { headers: { cookie: `${TOKEN_COOKIE}=${TOKEN}` } })).status).toBe(404);
+    expect((await fetch(`${empty.base}/api/v1/data-state`, { headers: { cookie: `${tokenCookieName(Number(new URL(empty.base).port))}=${TOKEN}` } })).status).toBe(404);
 
     const dir = tmp();
     (await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => SAT })).db.close();
