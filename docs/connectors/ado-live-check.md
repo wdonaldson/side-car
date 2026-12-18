@@ -127,7 +127,18 @@ Expected from the mock: the same results (`connectors/test/ado.test.ts`), though
 2. Record which of the four headers the service sent on ordinary calls (the service sends them only when usage is approaching a limit, so none is a likely and acceptable answer), and, if `x-ratelimit-delay` or `x-ratelimit-resource` appear, that they are ignored without harm.
 3. The reserve (default 5% of the window): the cycle's request total against the assumed window is the figure to compare with a real window if one is reported. Throttling is not provoked.
 
-## 12. Azure DevOps Server (not part of the first run)
+## 12. The commits read for provenance (F04, T019)
+
+The connector reads `GET .../pullRequests/{id}/commits?$top=100` once for a PR, only when the head commit changed since it last looked (`readTrailers` in `adapters/ado/pull-request.ts`), and uses the lines found as the PR's trailers (`commits.trailers`). The list endpoint may cut a long commit comment and mark it `commentTruncated`; a trailer sits at the end of a message, so a cut message has lost it. The connector then reads `unknown` for the PR unless the whole commits carry a trailer. What the mock cannot say is whether the real service returns the comment whole at the lengths people write.
+
+1. Make a PR on the test data whose commits have messages of different lengths, each ending with a `Co-Authored-By: Claude` trailer: one line, a 20-line body, and a message of more than 4,000 characters.
+2. Sync now and read the PR's trailers from the app (the PR view's provenance, or `GET /api/v1/queue` for the row and its author type). Expect the trailer found on the first two. For the long message, record whether the service sent `commentTruncated: true` (it is in the response; read it with a read-only `GET` in the browser or `az devops invoke`) and where it cut.
+3. Record the answer to the question: do commit comments arrive whole in the commits list? If the long message is cut, the PR must show `unknown` (never "human"); a PR whose trailer sits in a cut message and is not found elsewhere must not read as a person's.
+4. Confirm the read happens once per head: Sync now twice with no push and count the commits requests (the first reads, the second does not).
+
+Record: the longest comment that arrived whole, whether `commentTruncated` ever appeared, and the commits requests in a cycle.
+
+## 13. Azure DevOps Server (not part of the first run)
 
 Needs a server, a collection URL, an account on it and a PAT with the same read-only scopes (`ado-server`, API version 7.0, no Graph API). Steps 2 to 6 of the setup with the collection URL; part 2 without groups; check that every query is accepted by the server's version and note the version. Behind a proxy or a private authority: `HTTPS_PROXY` and `PRDASH_CA_BUNDLE` (docs/onboarding.md, "Behind a company network") must be enough. This stays "not run" until a server and an approved account exist.
 
@@ -147,7 +158,8 @@ Needs a server, a collection URL, an account on it and a PAT with the same read-
 | 9 Completed and abandoned | in part | as above | | | 1 completed PR, kept out of the queue | no. Closing during the run not run |
 | 10 A late comment | no | | | | | not run: needs a second person |
 | 11 Rate-limit headers | no | | | | | not run |
-| 12 Azure DevOps Server | no | | | | | not run: no server |
+| 12 Commits read for provenance (F04) | no | | | | | not run: the item is written; the answer is for the coordinator's run (T019) |
+| 13 Azure DevOps Server | no | | | | | not run: no server |
 
 Filled on 2026-12-17 from two runs on a test organisation with six made-up PRs and one account: the first found #650, #651 and #652, and the second was on main after the fixes for #650 and #652. The parts marked as not run are still open (T058).
 
