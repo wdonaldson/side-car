@@ -67,17 +67,17 @@ const get = async (url: string): Promise<any> => (await app.inject({ method: 'GE
 const post = async (url: string, payload: unknown): Promise<any> => (await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST }, payload: payload as never })).json();
 const detail = async (id: string, scope: ScopeRef = GLOBAL): Promise<any> => get(`/criteria/item?id=${id}${q(scope)}`);
 
-/** The built-in fast path, with its line cap made a parameter (so a scope can override it), saved at Global. */
+/** The built-in fast path, with its line cap a parameter (so a scope can override it), saved at Global. From pack 2.1.0 the pack declares `maxLines` itself; before, this declares it. */
 async function declareCap(): Promise<void> {
   const base = (await detail(FAST)).item.criterion;
-  const when = { ...base.when, all: base.when.all.map((c: any) => (c.fact === 'size.linesChanged' ? { ...c, value: { param: 'cap' } } : c)) };
-  const saved = await post('/criteria/save', { criterion: { ...base, when, params: { cap: { type: 'integer', default: 300, min: 1, max: 5000 } } }, scope: GLOBAL, fromVersion: 0 });
+  const when = { ...base.when, all: base.when.all.map((c: any) => (c.fact === 'size.linesChanged' ? { ...c, value: { param: 'maxLines' } } : c)) };
+  const saved = await post('/criteria/save', { criterion: { ...base, when, params: { ...(base.params ?? {}), maxLines: { type: 'integer', default: 300, min: 1, max: 5000 } } }, scope: GLOBAL, fromVersion: 0 });
   expect(saved.ok, JSON.stringify(saved)).toBe(true);
 }
 const overrideAt = async (scope: ScopeRef, cap: number): Promise<any> => {
   const found = await detail(FAST, scope);
   const base = found.item.criterion;
-  return post('/criteria/save', { criterion: { ...base, params: { cap: { ...base.params.cap, default: cap } } }, scope, fromVersion: found.latestVersion });
+  return post('/criteria/save', { criterion: { ...base, params: { ...base.params, maxLines: { ...base.params.maxLines, default: cap } } }, scope, fromVersion: found.latestVersion });
 };
 
 async function fastByRepo(): Promise<Map<string, number>> {
