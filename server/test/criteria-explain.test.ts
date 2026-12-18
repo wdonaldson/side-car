@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Principal, Ulid } from '@prdash/contracts';
-import { LIVE_KEY_CRITERIA } from '@prdash/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -140,7 +139,7 @@ describe('POST /criteria/preview', () => {
 });
 
 describe('GET /criteria/explain', () => {
-  const firstPr = async (): Promise<string> => (await createFixtureQueuePort(NOW).list(principal)).find((r) => r.draft !== true)!.prKey;
+  const firstPr = async (): Promise<string> => (await createFixtureQueuePort(NOW).list(principal)).find((r) => r.draft !== true)?.prKey ?? '';
 
   it('@AC-F17-2.1 says each condition of the criterion in force with the PR\'s value and a verdict, with its version and scope', async () => {
     const prKey = await firstPr();
