@@ -95,7 +95,7 @@ The commits read is one request per detail refresh, **only when the head SHA cha
 
 - **Agent**: of the detectors that are `true`, the highest `then.confidence` wins; ties go to the earlier criterion in the pack's order. `author.agentName` is its `then.agent`, `author.agentRule` its id; `author.type` is its `then.type` (default `agent`). If none is `true` and any is `unknown`, `author.type` is `unknown` (a `human` answer needs every detector evaluated).
 - **Accountable human**: only for `agent` PRs: the author when `author.accountKind` is `person`; else the first person assignee; else, when assignees are known, empty (unowned); else `unknown`, except on Azure DevOps (question 2: empty). An assignee that is `service`, `bot` or a team is not a person.
-- **Risk**: criteria in order; the first `true` supplies the tier and rule; an earlier `unknown` rule whose tier is higher than the matched one makes the tier `unknown` (question 2); no `true` is `unknown`, never `low`. `risk.matchedPath` is the first matching path from the explanation's trace (the engine's `explain` is on-demand, so the provider reads it only for the one matched rule).
+- **Risk**: the highest tier among the criteria that are `true` is the tier (D1), the first criterion at that tier is the rule; an `unknown` rule whose tier is higher than that one makes the tier `unknown` (question 2); no `true` is `unknown`, never `low`. `risk.matchedPath` is the first matching path from the explanation's trace (the engine's `explain` is on-demand, so the provider reads it only for the one matched rule).
 - The engine's code floors still apply on top (the risk-tier floor; the fast path and bulk approve refuse on `unknown`).
 
 ### D6. Trailer extraction: bounded, deterministic, untrusted
@@ -151,7 +151,7 @@ T003 ──────────┘      └─ T011 ─ T012 ─ T013
 | AC-F04-1.1 | integration test over both mock platforms: one PR per detection rule (bot author, trailer, branch prefix, label) and one human PR; each flagged with the right agent name and rule; `@AC-F04-1.1` | T008 |
 | AC-F04-1.2 | Playwright at 390, 768, 1440: the Author column shows the agent and "for <name>"; screenshot | T017 |
 | AC-F04-2.1 | Playwright: the badge and the Unowned view list the unowned PR and not the owned one; the unknown-owner PR is counted in the hint; axe | T017 |
-| AC-F04-3.1 | integration test: overlapping rules, the first matching rule sets the tier, `risk.matchedPath` is a matching changed path; per-scope override; the conservative unknown; `@AC-F04-3.1` | T013 |
+| AC-F04-3.1 | integration test: overlapping rules, the highest matching tier sets the tier (a low rule listed first does not lower it), `risk.matchedPath` is a matching changed path; per-scope override; the conservative unknown; `@AC-F04-3.1` | T013 |
 | SC-F04-1 | pilot measure (not built); the view lists them | n/a |
 | AC-F04-2.2, 2.3 | #51, M2, not planned here | n/a |
 | AC-F04-2.4, 3.2 | not scheduled (question 3) | n/a |

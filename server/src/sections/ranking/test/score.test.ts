@@ -196,12 +196,12 @@ describe('score and factors', () => {
 });
 
 describe('what is unknown (F02 plan D5a)', () => {
-  const unknown = base({ repliesWaiting: 'unknown', newCommits: 'unknown', checks: 'none', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true } });
+  const unknown = base({ repliesWaiting: 'unknown', newCommits: 'unknown', checks: 'unknown', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true } });
 
   it('adds no points for an unknown input, and one row of zero points says which', () => {
     const r = score(unknown, W);
     expect(r.score).toBe(0);
-    expect(r.factors).toEqual([{ signal: 'unknown', label: 'Not scored, unknown: replies waiting on you, commits since you reviewed, checks (none reported), who directs the agent', points: 0 }]);
+    expect(r.factors).toEqual([{ signal: 'unknown', label: 'Not scored, unknown: replies waiting on you, commits since you reviewed, checks (which are required is not known), who directs the agent', points: 0 }]);
   });
 
   it('is not a good state: unknown replies and new commits score nothing even at the highest weights, and no checks is neither green nor failing', () => {

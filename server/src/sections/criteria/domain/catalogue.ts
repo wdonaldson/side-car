@@ -107,10 +107,10 @@ const SPECS: Readonly<Record<string, Spec>> = {
   // readiness (facts, level 2)
   'readiness.conflict': { type: 'bool', label: 'Merge conflict', description: 'The PR has a merge conflict.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.mergeable': { type: 'bool', label: 'Mergeable', description: 'The platform says the PR can be merged.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
-  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'Approvals and required checks complete, no open threads, no conflict.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
+  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
-  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The first matching risk-tier criterion. AI never lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
+  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
   'risk.matchedPath': { type: 'string', label: 'Risk rule matched path', description: 'The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path.', example: 'infra/prod.tf', section: 'facts', stratum: 2, origin: 'derived' },
   'risk.ruleMatched': { type: 'ref', label: 'Risk rule matched', description: 'The id of the risk-tier criterion that set the tier.', example: 'risk.low', section: 'facts', stratum: 2, origin: 'criteria' },
   'fastPath.eligible': { type: 'bool', label: 'On the fast path', description: 'The fast-path criterion matches and no floor refuses. AI findings can only remove a PR from it.', example: true, section: 'facts', stratum: 3, origin: 'criteria' },

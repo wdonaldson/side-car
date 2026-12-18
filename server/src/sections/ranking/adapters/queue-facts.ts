@@ -21,14 +21,18 @@ const linesOf = (r: QueueItem): number | undefined => (r.size.added === UNKNOWN 
 /** `true` when the rule matches, `unknown` when it could not judge, else `false`. */
 const tri = (matches: boolean, unjudged: boolean): boolean | typeof UNKNOWN => (matches ? true : unjudged ? UNKNOWN : false);
 
-const CHECKS = { pass: 'passing', fail: 'failing', running: 'pending', none: 'none' } as const;
+const CHECKS = { pass: 'passing', fail: 'failing', running: 'pending', none: 'none', unknown: UNKNOWN } as const;
 
 /** The facts the built-in views, and the fast-path criterion they read `fastPath.eligible` from, read for one record. */
 export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UNKNOWN> {
   const lines = linesOf(r);
   const need = r.approvals.need;
   const agent = r.author.kind === 'agent';
-  const ready = r.draft !== true && r.checks === 'pass' && need !== UNKNOWN && r.approvals.have >= need && r.openThreads === 0 && r.conflict === false;
+  // The platform's own answer, worked out once on the server (F05): ready, not ready, or not known. A row with no readiness (the sample queue) keeps the old rule.
+  const ready: boolean | typeof UNKNOWN =
+    r.readiness !== undefined
+      ? r.draft === true ? false : r.readiness.state === 'unknown' ? UNKNOWN : r.readiness.state === 'ready'
+      : tri(r.draft !== true && r.checks === 'pass' && need !== UNKNOWN && r.approvals.have >= need && r.openThreads === 0 && r.conflict === false, r.draft !== true && r.checks === 'pass' && (need === UNKNOWN || r.conflict === UNKNOWN));
   return new Map<string, Value | typeof UNKNOWN>([
     ['platform', r.source],
     // "Waiting on me" is requested of me or my team and not answered since the last push or request: the one fact carries all of it until sync gives the response times.
@@ -45,7 +49,7 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
     ['checks.required', CHECKS[r.checks]],
     ['wait.vsTeamP75', r.p75Hours > 0 ? r.waitHours / r.p75Hours : r.waitHours > 0 ? Number.MAX_SAFE_INTEGER : 0],
     ['size.overBudget', lines === undefined ? UNKNOWN : lines > r.size.budget],
-    ['readiness.ready', tri(ready, r.draft !== true && r.checks === 'pass' && (need === UNKNOWN || r.conflict === UNKNOWN))],
+    ['readiness.ready', ready],
     ['isDraft', r.draft === true],
     ['size.linesChanged', lines ?? UNKNOWN],
     ['files', r.files === undefined ? UNKNOWN : r.files.map((f) => ({ 'file.kind': f.kind, 'file.path': f.path }))],
