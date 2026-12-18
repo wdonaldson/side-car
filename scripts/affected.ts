@@ -10,7 +10,7 @@
  * means a wrong `dependsOn`.
  *
  * Environment (what CI sets): AFFECTED_ALL=1 is `--all` (main and `train/*` pull requests); AFFECTED_ENFORCE=1 is `--enforce`: a run over
- * its budget then fails, unless every project ran, or half of them or more (a full or wide run has no budget). AFFECTED_BASE is the ref to diff against.
+ * its budget then warns, and fails past 1.5 times it, unless every project ran, or half of them or more (a full or wide run has no budget); the budget grows with the projects a run covers. AFFECTED_BASE is the ref to diff against.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,14 @@ export interface Plan {
 export type Tool = 'vitest' | 'playwright' | 'stories';
 
 const BUDGETS: Record<Tool, number> = { vitest: 90_000, playwright: 180_000, stories: 180_000 };
-export const budgetFor = (tool: Tool): number => BUDGETS[tool];
+/** What each project a narrow run covers adds to its budget: a PR that touches a section many others use runs more projects and takes longer. */
+const PER_PROJECT: Record<Tool, number> = { vitest: 4_000, playwright: 20_000, stories: 10_000 };
+/** A run over its budget only warns; it fails past this many times its budget (a real regression, not a wide section). */
+export const FAIL_FACTOR = 1.5;
+
+/** The budget of a run: the flat figure for a narrow run, more as it covers more projects. */
+export const budgetFor = (tool: Tool, projects = 0): number => Math.max(BUDGETS[tool], PER_PROJECT[tool] * projects);
+export const failAbove = (tool: Tool, projects = 0): number => budgetFor(tool, projects) * FAIL_FACTOR;
 
 /**
  * A run that reaches at least half of all the projects is a wide run, not a narrow one: a section many others depend on (facts, ranking, sync) pulls
@@ -163,17 +170,21 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
   return { all: false, reason: '', changed: ids.filter((id) => changed.has(id)), sections, vitest, playwright, allE2e, stories, allStories, totals, ignored };
 }
 
-/** Whether a run fails: it did not pass, or (when enforced, and not every project ran) it went over its budget. */
-export function runFails(run: { tool: Tool; ms: number; passed: boolean; enforce: boolean; all: boolean }): boolean {
-  return !run.passed || (run.enforce && !run.all && run.ms > budgetFor(run.tool));
+/** Whether a run fails: it did not pass, or (when enforced, and not every project ran) it went past 1.5 times its budget. Between the two it only warns. */
+export function runFails(run: { tool: Tool; projects?: number; ms: number; passed: boolean; enforce: boolean; all: boolean }): boolean {
+  return !run.passed || (run.enforce && !run.all && run.ms > failAbove(run.tool, run.projects));
 }
 
 export function formatSummary(run: { tool: Tool; projects: number; ms: number; passed: boolean }): string {
-  const budget = budgetFor(run.tool);
+  const budget = budgetFor(run.tool, run.projects);
   const secs = (ms: number): string => (ms >= 100_000 ? `${Math.round(ms / 1000)}` : (ms / 1000).toFixed(1));
   const head = `affected ${run.tool}: ${run.projects} project${run.projects === 1 ? '' : 's'}, ${secs(run.ms)} s of ${budget / 1000} s budget`;
   if (!run.passed) return `${head}: FAILED`;
-  return run.ms <= budget ? `${head}: within budget` : `${head}: OVER BUDGET; fix the slowest tests, never skip them`;
+  if (run.ms <= budget) return `${head}: within budget`;
+  const hard = failAbove(run.tool, run.projects);
+  return run.ms <= hard
+    ? `${head}: over budget (a warning; it fails above ${secs(hard)} s): look at the slowest tests, never skip them`
+    : `${head}: OVER BUDGET (fails above ${secs(hard)} s); fix the slowest tests, never skip them`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -263,7 +274,7 @@ function execute(root: string, tool: Tool, cmd: string[], projects: number, plan
   const reach = tool === 'vitest' ? [plan.vitest.length, plan.totals.vitest] : tool === 'playwright' ? [plan.playwright.length, plan.totals.playwright] : [plan.stories.length, plan.totals.stories];
   const all = plan.all || (tool === 'stories' && plan.allStories) || (tool === 'playwright' && plan.allE2e) || isWide(reach[0] ?? 0, reach[1] ?? 0);
   process.stdout.write(`${formatSummary({ tool, projects, ms, passed })}${enforce && all ? ' (a full or wide run, half of the projects or more, has no budget)' : ''}\n`);
-  return runFails({ tool, ms, passed, enforce, all }) ? 1 : 0;
+  return runFails({ tool, projects, ms, passed, enforce, all }) ? 1 : 0;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
