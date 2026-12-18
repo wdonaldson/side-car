@@ -29,7 +29,7 @@ describe('the built-in pack, packs/builtin.json', () => {
 
   it('holds the views, urgency criteria, auto-review rules, risk tiers, fast path, bulk pre-filter and agent detectors', () => {
     const by = (kind: string): string[] => builtin.criteria.filter((c) => c.kind === kind).map((c) => c.id);
-    expect(by('view')).toHaveLength(14);
+    expect(by('view').filter((id) => !id.startsWith('view.focus.'))).toHaveLength(14); // the queue's views; the nine `view.focus.*` are Focus's reasons (F03 T006)
     expect(by('urgency')).toHaveLength(9); // the tenth, credential expiry, is a system alert source: code, not a PR criterion
     expect(by('auto-review')).toEqual(['autoreview.review-requests-to-me', 'autoreview.agent-prs-in-my-teams', 'autoreview.low-risk-fast-path', 'autoreview.re-review-on-push', 'autoreview.everything-in-chosen-repos']);
     expect(by('risk-tier')).toEqual(['risk.high', 'risk.medium', 'risk.low']); // first match wins, so the order is the rule
