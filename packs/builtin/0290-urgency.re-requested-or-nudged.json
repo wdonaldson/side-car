@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.re-requested-or-nudged",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Review re-requested or nudged twice",
+  "enabled": false,
+  "when": {
+    "any": [
+      {
+        "fact": "reviewers.rerequestCount",
+        "op": "gte",
+        "value": 2
+      },
+      {
+        "fact": "reviewers.nudgeCount",
+        "op": "gte",
+        "value": 2
+      }
+    ]
+  },
+  "then": {
+    "urgency": "soon"
+  }
+}

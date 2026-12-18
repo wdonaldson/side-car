@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.raised",
+  "kind": "view",
+  "version": 1,
+  "label": "Raised by the auto-review",
+  "description": "The AI review raised findings on a PR that is not mine.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "ai.raised",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.raised",
+    "order": 2,
+    "sort": "score"
+  }
+}
