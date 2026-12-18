@@ -132,7 +132,7 @@ Nothing is paused. The plan awaits the PO's approval at the spec and plan gates;
 
 - [ ] T024 The readiness provider logs under `prdash:facts:readiness`: one line per read of the list with the counts by state and by cause and the correlation id, never a title, a PR key or a check name, with a test over a list holding ready, not-ready and unknown rows, per data-model: Events and logs and Constitution XI (missing) (#858)
 
-- [ ] T025 Declare SC-003 as a measure in `ac-proof.json` (kind `e2e`, `e2e/facts/readiness.spec.ts`, the test that checks the header word and the first blocker) so `check:ac` keeps its proof, per SC-003 and plan: the proofs table (partial) (#859)
+- [x] T025 Declare SC-003 as a measure in `ac-proof.json` (kind `e2e`, `e2e/facts/readiness.spec.ts`, the test that checks the header word and the first blocker) so `check:ac` keeps its proof, per SC-003 and plan: the proofs table (partial) (#859)
 
 - [x] T026 A row with no readiness gives `readiness.ready` unknown in `queueFacts` (`server/src/sections/ranking`) and the old rule is dropped; the fixture queue's rows carry a readiness result so the views and the column agree, with a test that the Ready to merge count equals the rows whose readiness is ready, per FR-009, FR-011, FR-017, SC-002 (contradicts) (#860)
 
