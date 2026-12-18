@@ -72,6 +72,13 @@ describe('the state of an empty screen', () => {
     expect(words({ view: 'health', facts: { historyDays: 0, neededDays: 14 } }).hint).toBe('You have no history yet.');
   });
 
+  it('a queue view with nothing in it names the view, says what it is for, and offers Show all open with the count @AC-F18-8.5', () => {
+    const w = words({ view: 'queue', facts: { total: 0, viewLabel: 'Waiting on me', viewHint: 'Pull requests that need your review.', showAll: 7 } });
+    expect(w).toMatchObject({ kind: 'empty', title: 'No pull requests in Waiting on me', hint: 'Pull requests that need your review.', action: { id: 'show-all', label: 'Show all open (7)' } });
+    expect(words({ view: 'queue', facts: { total: 0, viewLabel: 'Waiting on me', showAll: null } }).action).toMatchObject({ label: 'Show all open' });
+    expect(words({ view: 'queue', facts: { total: 0, viewLabel: 'All open' } }).action).toBeUndefined();
+  });
+
   it('in sample data never says no source, first sync or a problem, and still says what a filter did @AC-F18-8.10', () => {
     const real = data({ phase: 'no-source', sources: [], openPrs: null });
     expect(words({ read: { state: 'ready', data: real }, sample: true })).toMatchObject({ kind: 'empty', title: 'Nothing waiting on you' });
