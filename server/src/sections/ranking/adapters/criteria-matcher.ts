@@ -6,7 +6,7 @@
 import type { CompiledCriterion, Criterion, Principal, ScopeRef, Tri } from '@prdash/contracts';
 import type { CriteriaMatcher, MatchedPr, MatchReport } from '../../criteria/index.js';
 import { byRank, type QueueReadPort, type QueueRecord } from '../domain/queue.js';
-import { createSnapshotFactory, repoKeyOf, type ViewSetFactoryDeps } from './engine-views.js';
+import { QUEUE_FACTS, createSnapshotFactory, repoKeyOf, type ViewSetFactoryDeps } from './engine-views.js';
 
 export interface CriteriaMatcherDeps extends ViewSetFactoryDeps {
   port: QueueReadPort;
@@ -29,6 +29,8 @@ export function createCriteriaMatcher(deps: CriteriaMatcherDeps): CriteriaMatche
   const { snapshots } = createSnapshotFactory(deps);
 
   return {
+    supplied: QUEUE_FACTS,
+
     async preview(who, draft, current, limit, scope = GLOBAL_SCOPE): Promise<MatchReport> {
       const all = (await deps.port.list(who)).filter((r) => covers(scope, r.prKey));
       const records = (await deps.showDrafts(who)) ? all : all.filter((r) => r.draft !== true);
