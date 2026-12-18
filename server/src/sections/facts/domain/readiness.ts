@@ -106,7 +106,7 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
 
 // ---- approvals
 
-function latestVotes(votes: readonly Vote[]): Vote[] {
+export function latestVotes(votes: readonly Vote[]): Vote[] {
   const latest = new Map<string, Vote>();
   for (const v of votes) {
     const had = latest.get(v.reviewerRef);
