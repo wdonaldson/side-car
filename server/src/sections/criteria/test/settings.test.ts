@@ -37,7 +37,7 @@ const base = (id: string): Criterion => builtin.criteria.find((c) => c.id === id
 
 describe('the pack that is the default', () => {
   it('loads and validates the built-in pack, and says why when it is not valid', () => {
-    expect(builtin.criteria.length).toBe(40);
+    expect(builtin.criteria.length).toBe(49);
     expect(() => loadBuiltinPack(new URL('./fixtures/bad-pack.json', import.meta.url).pathname)).toThrow(/not valid.*view\.bad.*gone\.fact/s);
   });
 
@@ -58,7 +58,7 @@ describe('resolveCriteria', () => {
   it('returns the built-in pack, from default, when nothing is stored', async () => {
     const { resolve } = setup();
     const all = await resolve(repoA);
-    expect(all).toHaveLength(40);
+    expect(all).toHaveLength(49);
     expect(all.every((r) => r.from === 'default' && r.issues.length === 0 && r.overriddenAt.length === 0)).toBe(true);
     expect(all.find((r) => r.criterion.id === 'risk.high')?.criterion).toEqual(base('risk.high'));
   });
@@ -129,7 +129,7 @@ describe('resolveCriteria', () => {
     await settings.set(CRITERIA_KEY, repoA, mine, me, 'view.custom.tiny');
     expect((await get(resolve, repoA, 'view.custom.tiny'))?.from).toEqual(repoA);
     expect(await get(resolve, repoB, 'view.custom.tiny')).toBeUndefined();
-    expect((await resolve(repoA)).length).toBe(41);
+    expect((await resolve(repoA)).length).toBe(50);
   });
 
   it('returns a stored criterion that no longer validates disabled, with its reasons, and keeps the rest', async () => {
@@ -140,7 +140,7 @@ describe('resolveCriteria', () => {
     const r = all.find((x) => x.criterion.id === 'view.custom.old');
     expect(r?.criterion.enabled).toBe(false);
     expect(r?.issues.length).toBeGreaterThan(0);
-    expect(all.filter((x) => x.issues.length === 0)).toHaveLength(40);
+    expect(all.filter((x) => x.issues.length === 0)).toHaveLength(49);
   });
 
   it('is per owner: another principal sees the defaults', async () => {

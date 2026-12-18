@@ -33,6 +33,10 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
+
+A job of the worker is one file, `server/src/worker-compose/<name>.contribution.ts` (its handlers, its recurring spec and its job kind), and the service's wiring is `server/src/compose/` the same way; run `npm run gen:worker-compose` after adding one (`npm run check:worker-compose` fails when the list is stale).
+
 Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it.
 
 Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.

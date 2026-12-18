@@ -3,7 +3,7 @@
  * the server (to validate) and the client (to type) read. Paths start with `/api/v1`; adding a field or a route is
  * compatible, anything else is `/api/v2`. This file holds data only.
  */
-import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { Type, type Static, type TLiteral, type TSchema } from '@sinclair/typebox';
 
 export const API_PREFIX = '/api/v1';
 
@@ -457,6 +457,44 @@ export type SyncSourceStatus = Static<typeof SyncSourceStatus>;
 export const SyncStatusResponse = Type.Object({ sources: Type.Array(SyncSourceStatus) }, { additionalProperties: false });
 export type SyncStatusResponse = Static<typeof SyncStatusResponse>;
 
+// ---- The state of the data (F18 story 8: why a screen is empty) ----
+
+/** Which phase the data is in, computed once on the server: no source yet, the first sync still reading, a source that is not delivering, or ready. */
+export const DATA_PHASES = ['no-source', 'first-sync', 'problem', 'ready'] as const;
+export type DataPhase = (typeof DATA_PHASES)[number];
+
+/**
+ * What the last poll says about a source's credential, from the sync alone: `ok` (a poll reached the platform with it), `refused`
+ * (the platform said no; an expired token reads the same), `missing` (the app could not read the secret where it was told it is),
+ * or `unknown` (no poll has used it yet). Never a token and never platform text.
+ */
+export const DATA_CREDENTIALS = ['ok', 'missing', 'refused', 'unknown'] as const;
+export type DataCredential = (typeof DATA_CREDENTIALS)[number];
+
+export const DataStateSource = Type.Object(
+  {
+    sourceId: Type.String({ minLength: 1 }),
+    displayName: Type.String(),
+    state: Type.Union(SYNC_STATES.map((k) => Type.Literal(k))),
+    reason: Type.Optional(Type.String()),
+    resumeAt: Type.Optional(Type.Number()),
+    credential: Type.Union(DATA_CREDENTIALS.map((k) => Type.Literal(k))),
+  },
+  { additionalProperties: false },
+);
+export type DataStateSource = Static<typeof DataStateSource>;
+
+/** `sources` lists the worst first. `openPrs` is the open pull requests the snapshots hold, or null when that is not known (nothing has synced well): never 0 for unknown. */
+export const DataStateResponse = Type.Object(
+  {
+    phase: Type.Union(DATA_PHASES.map((k) => Type.Literal(k))),
+    sources: Type.Array(DataStateSource),
+    openPrs: Type.Union([Type.Number(), Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+export type DataStateResponse = Static<typeof DataStateResponse>;
+
 /** `sourceId` omitted means every source. */
 export const SyncNowRequest = Type.Object({ sourceId: Type.Optional(Type.String({ minLength: 1 })) }, { additionalProperties: false });
 export type SyncNowRequest = Static<typeof SyncNowRequest>;
@@ -605,8 +643,11 @@ export const QueueViewInfo = Type.Object(
 export type QueueViewInfo = Static<typeof QueueViewInfo>;
 
 export const QUEUE_RISKS = ['high', 'medium', 'low'] as const;
-/** `none`: the platform reports no checks for the PR, which is not the same as passing. */
-export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none'] as const;
+/**
+ * `none`: nothing is required of the PR's checks, which is not the same as passing. `unknown`: the rules for the branch could not be read, so what
+ * is required is not known (F05): never shown as passing, never scored.
+ */
+export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none', 'unknown'] as const;
 
 /**
  * A fact the app does not have yet, said so (F02 plan D5a): never guessed, never zero, never a good state, and never scored.
@@ -615,7 +656,54 @@ export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none'] as const;
 export const UNKNOWN = 'unknown' as const;
 const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
 
-/** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
+const READINESS_LINES = ['checks', 'approvals', 'threads', 'conflicts', 'owner', 'workItem', 'draft', 'upToDate'] as const;
+export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached', 'checks-truncated'] as const;
+/** The words shown for why a line is not known, on the server's text and in the checklist (one list, so they cannot differ). */
+export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[number], string>> = {
+  'rules-unreadable': "the token cannot read this repository's branch rules",
+  'rules-not-read': 'merge rules not read yet',
+  'not-computed': 'the platform has not worked this out yet',
+  'not-provided': 'the platform does not say',
+  'owner-not-known': 'accountable human not known yet',
+  'not-cached': 'this PR has not been fully read yet',
+  'checks-truncated': 'not all checks were read',
+};
+const lit = <const T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)) as unknown as TLiteral<T[number]>[]);
+
+/** One line of a PR's merge readiness: what the platform's merge box would show, worked out once on the server (F05, plan P1). */
+export const QueueReadinessLine = Type.Object(
+  {
+    id: lit(READINESS_LINES),
+    state: lit(['met', 'not-met', 'waiting', 'unknown'] as const),
+    /** A platform requirement makes this line count toward ready. */
+    gates: Type.Boolean(),
+    /** Short words built from counts and fixed phrases; never PR text. */
+    text: Type.String(),
+    cause: Type.Optional(lit(READINESS_CAUSES)),
+    /** Each check by name (text, at most 120 characters); required is true, false or unknown. */
+    checks: Type.Optional(Type.Array(Type.Object({ name: Type.String(), state: lit(['pending', 'success', 'failure', 'neutral', 'skipped'] as const), required: OrUnknown(Type.Boolean()) }, { additionalProperties: false }))),
+    reviewers: Type.Optional(Type.Array(Type.Object({ name: Type.String(), kind: lit(['account', 'team', 'group'] as const), state: lit(['approved', 'waiting', 'changes-requested'] as const) }, { additionalProperties: false }))),
+    counts: Type.Optional(Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false })),
+    /** On the threads line: how many are unresolved. */
+    open: Type.Optional(Type.Integer({ minimum: 0 })),
+  },
+  { additionalProperties: false },
+);
+export type QueueReadinessLine = Static<typeof QueueReadinessLine>;
+
+export const QueueReadiness = Type.Object(
+  {
+    state: lit(['ready', 'not-ready', 'unknown'] as const),
+    lines: Type.Array(QueueReadinessLine),
+    /** The gating lines that are not met or still waiting, in order. */
+    blockers: Type.Array(lit(READINESS_LINES)),
+    unknownBecause: Type.Array(Type.Object({ line: lit(READINESS_LINES), cause: lit(READINESS_CAUSES) }, { additionalProperties: false })),
+  },
+  { additionalProperties: false },
+);
+export type QueueReadiness = Static<typeof QueueReadiness>;
+
+/** Who wrote the PR, as the provenance facts say. An agent PR names the human directing it, or none (no owner). */
 export const QueueAuthor = Type.Union([
   Type.Object({ kind: Type.Literal('human'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
   Type.Object(
@@ -628,6 +716,10 @@ export const QueueAuthor = Type.Union([
     },
     { additionalProperties: false },
   ),
+  /** An automation account the detectors name as a bot (a dependency updater): it has no accountable human by design. */
+  Type.Object({ kind: Type.Literal('bot'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+  /** Whether a person, an agent or a bot wrote it is not known: a detector could not be judged. Never shown as a person. */
+  Type.Object({ kind: Type.Literal('unknown'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
 ]);
 export type QueueAuthor = Static<typeof QueueAuthor>;
 
@@ -692,6 +784,8 @@ export const QueueItem = Type.Object(
     approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false }),
     openThreads: Type.Integer({ minimum: 0 }),
     conflict: OrUnknown(Type.Boolean()),
+    /** The merge readiness these four fields are read from. Absent on a row the server has not worked it out for: shown as not known, never as ready. */
+    readiness: Type.Optional(QueueReadiness),
     /** Commits pushed since this reviewer last reviewed. */
     newCommits: OrUnknown(Type.Integer({ minimum: 0 })),
     /** Replies in threads waiting on this reviewer. */
@@ -1223,6 +1317,7 @@ export const routes = {
   testSource: route('POST', `${API_PREFIX}/sources/test`, SourceIdRequest, TestSourceResponse),
   setExclusion: route('POST', `${API_PREFIX}/sources/exclusion`, SetExclusionRequest, SourceView),
   syncStatus: route('GET', `${API_PREFIX}/sync/status`, undefined, SyncStatusResponse),
+  dataState: route('GET', `${API_PREFIX}/data-state`, undefined, DataStateResponse),
   syncNow: route('POST', `${API_PREFIX}/sync/now`, SyncNowRequest, SyncNowResponse),
   credentials: route('GET', `${API_PREFIX}/credentials`, undefined, CredentialsResponse),
   createCredential: route('POST', `${API_PREFIX}/credentials`, CreateCredentialRequest, CredentialView),

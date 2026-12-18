@@ -71,6 +71,13 @@ export function buildConfig(manifest: Manifest): Config {
       to: { path: '^web/' },
     },
     {
+      name: 'server-production-never-imports-mocks',
+      comment: 'The mocks are development dependencies and are never in the production path (ADR-0022, ADR-0024): sample data is a committed pack built from them by scripts/build-sample-pack.ts, not the mocks. Only tests, the dev entry points under server/src/bin the baseline report, registrations.ts and registration/engine-mock.registration.ts (which imports the mock engine lazily, only when PRDASH_ENGINE=mock) may import them. Fix: read the committed pack, or move the code to a test or a script.',
+      severity: 'error',
+      from: { path: '^server/src/', pathNot: ['(^|/)test/', '^server/src/bin/', '^server/src/baseline\\.ts$', '^server/src/registrations\\.ts$', '^server/src/registration/engine-mock\\.registration\\.ts$'] },
+      to: { path: '^mocks/|(^|/)node_modules/@prdash/mock-' },
+    },
+    {
       name: 'web-imports-shared-only',
       comment: 'The web imports only @prdash/shared (ADR-0007 rule 5, ADR-0012): never the server, core, contracts or a mock. Fix: put the type or schema in packages/shared.',
       severity: 'error',

@@ -63,7 +63,7 @@ describe('reading', () => {
     const r = await get('/criteria');
     expect(r.status).toBe(200);
     expect(r.body.scope).toEqual({ level: 'global', key: 'global' });
-    expect(r.body.criteria).toHaveLength(40);
+    expect(r.body.criteria).toHaveLength(49);
     expect(r.body.criteria.every((c: any) => c.from === 'default' && c.issues.length === 0 && typeof c.locked === 'boolean')).toBe(true);
   });
 
@@ -124,7 +124,7 @@ describe('writing', () => {
     expect(ai.body.issues.map((i: any) => i.floor)).toContain('ai-quarantine');
     const write = await post('/criteria/save', { criterion: mine('y', { then: { section: 'my-queue', approve: true } }), scope: GLOBAL, fromVersion: 0 });
     expect(write.body.issues.map((i: any) => i.floor)).toContain('no-write');
-    expect((await get('/criteria')).body.criteria).toHaveLength(40);
+    expect((await get('/criteria')).body.criteria).toHaveLength(49);
   });
 
   it('refuses a stale save with the latest version, and a request with the wrong shape as a bad request', async () => {
@@ -180,7 +180,7 @@ describe('the catalogue, the floors and the views', () => {
 
   it('lists the enabled views in order, and drops one that is turned off', async () => {
     const before = (await get('/criteria/views')).body.views;
-    expect(before.length).toBe(14);
+    expect(before.length).toBe(23); // the 14 views of the queue and the nine `view.focus.*` of Focus (F03 T006)
     // The four platform views are locked (pack 2.0.0), so one that can be turned off is chosen.
     await post('/criteria/disable', { criterionId: 'view.past-p75-wait', scope: GLOBAL, fromVersion: 0 });
     const after = (await get('/criteria/views')).body.views;

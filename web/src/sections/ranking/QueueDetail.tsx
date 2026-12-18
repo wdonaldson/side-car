@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { safeHref, type QueueItem } from '@prdash/shared';
 import { Button, EmptyState, Icon, OpenInPlatform, Tag, type LayoutMode } from '../../ui/index.js';
+import { ReadinessChecklist } from '../facts/index.js';
 import { aiSentence, authorLabel, detailModel, hoursAgo, platformName } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
@@ -16,14 +17,19 @@ export interface QueueDetailProps {
   onBackToList: () => void;
   /** Shown beside it when the view is not "All open", where the PR may still be. */
   onShowAll?: (() => void) | undefined;
+  /**
+   * The action buttons for the shown PR, under its header. The composition root gives them, because `ranking` does not depend on the section
+   * that owns them (F05 T010). Absent: no column of actions.
+   */
+  actions?: ((item: QueueItem) => ReactNode) | undefined;
 }
 
 /**
- * The details column (AC-F02-1.1, 1.2, 2.1, 2.2): merge readiness, the AI review in words, the wait against p75, and
- * "Ranking and provenance" listing every factor with its points and the total. M1 shows no actions; they arrive with
- * the review screen.
+ * The details column (AC-F02-1.1, 1.2, 2.1, 2.2; AC-F05-1.1), in the order of the prototype: the header with Open in source, the action
+ * buttons (all disabled with their reason in v0.1), the AI review in words, the wait against p75, then "Merge readiness" and "Ranking and
+ * provenance", each collapsed: one word and one line say what is in them, and the factors with their points and the total are inside.
  */
-export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShowAll }: QueueDetailProps) {
+export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShowAll, actions }: QueueDetailProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const shown = item?.prKey;
   useEffect(() => {
@@ -71,6 +77,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
           <OpenInPlatform platform={item.source === 'github' ? 'github' : 'ado'} href={href} />
         </p>
       )}
+      {actions === undefined ? null : <div className="queue-detail__actions">{actions(item)}</div>}
       <p>
         <Tag tone={RISK_TONE[item.risk]}>{RISK_NAME[item.risk]}</Tag> <span className="queue-muted">{item.risk === 'unknown' ? item.riskFrom : `from ${item.riskFrom}`}</span>
       </p>
@@ -91,29 +98,19 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
         ) : null}
       </section>
 
-      <section aria-labelledby="q-ready">
-        <h3 id="q-ready">Merge readiness</h3>
-        <ul className="queue-checks">
-          {m.readiness.map((r) => (
-            <li key={r.label} className="queue-check">
-              <Icon name={r.ok ? 'check' : 'close'} />
-              <span className="queue-check__label">{r.label}</span>
-              <span>
-                {r.ok ? 'Yes: ' : 'No: '}
-                {r.text}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
       <section aria-labelledby="q-wait">
         <h3 id="q-wait">Waiting</h3>
         <p>{m.wait}</p>
       </section>
 
-      <section aria-labelledby="q-why">
-        <h3 id="q-why">Ranking and provenance</h3>
+      <ReadinessChecklist readiness={item.readiness} />
+
+      <details className="queue-rank">
+        <summary className="queue-rank__summary">
+          <Icon name="chevron-right" />
+          <h3 id="q-why">Ranking and provenance</h3>
+          <span className="queue-muted">score {item.score}</span>
+        </summary>
         <p className="queue-score">
           <span>Why it is ranked here</span> <strong>Score {item.score}</strong>
         </p>
@@ -137,7 +134,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
             {who.name} ({item.author.kind})
           </dd>
           <dt>Directed by</dt>
-          <dd>{item.author.kind === 'human' ? 'n/a' : (item.author.directedBy ?? 'nobody assigned')}</dd>
+          <dd>{item.author.kind === 'agent' ? (item.author.directedBy ?? 'nobody assigned') : item.author.kind === 'unknown' ? 'not known' : 'n/a'}</dd>
           <dt>Work item</dt>
           <dd>{item.workItem ?? 'none linked'}</dd>
           <dt>Risk tier from</dt>
@@ -145,8 +142,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
           <dt>Stack</dt>
           <dd>{item.stack === undefined ? 'standalone' : `${item.stack.name}, ${String(item.stack.position)} of ${String(item.stack.of)}`}</dd>
         </dl>
-      </section>
-      <p className="queue-muted">Review, approve and the other actions arrive with the review screen.</p>
+      </details>
     </article>
   );
 }

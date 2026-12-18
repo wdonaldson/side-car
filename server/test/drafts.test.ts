@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { queueEngineFacts } from './fakes/queue-engine-facts.js';
 import type { Principal, Ulid } from '@prdash/contracts';
 import { Secret, createLoggerFactory, memoryDestination } from '@prdash/core';
 import { createMockAdo, type MockAdo } from '@prdash/mock-ado';
@@ -71,7 +72,7 @@ async function connect(): Promise<Rig> {
   let showDrafts = false;
   const queue = createQueue({
     port: createCacheQueuePort({
-      prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }), sources, identities: createIdentityReader({ stores: { sources, identities } }),
+      prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }), engineFacts: queueEngineFacts(cache), sources, identities: createIdentityReader({ stores: { sources, identities } }),
       sizeBudgetFor: () => Promise.resolve(400), defaultP75Hours: () => Promise.resolve(24), workingWindow: () => Promise.resolve(ALWAYS), now: () => T0 + 3 * 24 * 3_600_000,
     }),
     settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts }),
