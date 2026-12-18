@@ -2,7 +2,7 @@ import type { Criterion, FactDefinition, FactProvider, FactSnapshot, LowerFacts,
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import { factDefinition } from '../../criteria/index.js';
 import type { PrCache } from '../../sync/index.js';
-import { firstPath, resolveRisk, type RiskRuleResult } from '../domain/risk.js';
+import { firstPath, resolveRisk, withoutContent, type RiskRuleResult } from '../domain/risk.js';
 import { createJudge } from './judge.js';
 
 // The risk tier of a PR as facts (F04 T012, AC-F04-3.1, decision D1). A stratum-2 provider: it judges the enabled `risk-tier`
@@ -59,7 +59,23 @@ export function createRiskFactProvider(deps: RiskDeps): FactProvider {
       // The explanation is asked of the one matched rule only: it is on demand and dearer than judging.
       const matched = rules.find((r) => r.c.id === risk.ruleMatched);
       const trace = matched === undefined ? undefined : judge.explain(matched.c, scope, snapshot);
-      const path = trace === undefined ? undefined : firstPath(trace);
+      let path = trace === undefined ? undefined : firstPath(trace);
+      // The rule matched on content, which names no path: the path comes from the path condition beside it that also held, or from the first other rule at
+      // the same tier that matched on a path. None of them matched on a path: no path is shown.
+      // (The variant has its own id: the engine compiles by id and version.)
+      if (path === undefined && matched !== undefined) {
+        const pathOnly = withoutContent(matched.c.when);
+        const others = rules.filter((r) => r !== matched && r.result.result === true && r.result.tier === risk.tier).map((r) => r.c);
+        const asked: Criterion[] = [...(pathOnly === undefined ? [] : [{ ...matched.c, id: `${matched.c.id}-path-only`, when: pathOnly } as Criterion]), ...others];
+        for (const c of asked) {
+          const t = judge.explain(c, scope, snapshot);
+          const found = t === undefined || t.result !== true ? undefined : firstPath(t);
+          if (found !== undefined) {
+            path = found;
+            break;
+          }
+        }
+      }
       if (path !== undefined) into.set('risk.matchedPath', path);
     },
   };

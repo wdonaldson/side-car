@@ -86,9 +86,24 @@ describe('@AC-F04-3.1 the risk facts', () => {
     expect(await riskOf(GH)).toEqual({ tier: 'high', rule: 'risk.high', path: 'src/payments/ledger.ts' });
   });
 
-  it('is high for a CI configuration change, which a content rule matches and no path names', async () => {
+  it('is high for a CI configuration change, and names the workflow path the rule\'s path condition also matched', async () => {
     await ghFiles('src/a.ts', '.github/workflows/ci.yml');
-    expect(await riskOf(GH)).toMatchObject({ tier: 'high', rule: 'risk.high' });
+    expect(await riskOf(GH)).toEqual({ tier: 'high', rule: 'risk.high', path: '.github/workflows/ci.yml' });
+  });
+
+  it('@AC-F04-3.1 names no path when the rule matched on content alone, and never invents one', async () => {
+    // A CI file of a platform whose pipeline file no path glob names: the content rule matches, and there is no path to show.
+    await adoFiles('azure-pipelines.yml');
+    const risk = await riskOf(ADO);
+    expect(risk).toMatchObject({ tier: 'high', rule: 'risk.high' });
+    expect(risk.path).toBe('unknown');
+  });
+
+  it('@AC-F04-3.1 takes the path from another rule at the same tier that matched on a path, when the first rule at that tier matched on content', async () => {
+    const content = { ...rule('risk.high'), id: 'risk.ci', when: { fact: 'content.ciConfigChanged', op: 'eq', value: true } } as Criterion;
+    const byPath = { ...rule('risk.high'), id: 'risk.paths', when: { anyFile: { fact: 'file.path', op: 'glob', value: ['**/payments/**'] } } } as Criterion;
+    await ghFiles('src/payments/ledger.ts', '.github/workflows/ci.yml');
+    expect(await riskOf(GH, READABLE, () => [content, byPath, rule('risk.medium')])).toEqual({ tier: 'high', rule: 'risk.ci', path: 'src/payments/ledger.ts' });
   });
 
   it('is medium for source only and low for docs only, on both platforms', async () => {
