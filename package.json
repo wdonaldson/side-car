@@ -45,6 +45,8 @@
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
     "gen:registration": "tsx scripts/gen-registration.ts",
     "check:registration": "tsx scripts/gen-registration.ts --check",
+    "gen:worker-compose": "tsx scripts/gen-worker-compose.ts",
+    "check:worker-compose": "tsx scripts/gen-worker-compose.ts --check",
     "gen:facts": "tsx scripts/gen-facts.ts",
     "bench:criteria": "tsx scripts/bench-criteria.ts",
     "bench:provenance": "tsx scripts/bench-provenance.ts",
