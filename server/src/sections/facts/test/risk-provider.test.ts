@@ -138,6 +138,17 @@ describe('@AC-F04-3.1 the risk facts', () => {
     expect(await riskOf(GH, READABLE)).toMatchObject({ tier: 'high', rule: 'risk.high' });
   });
 
+  it('@AC-F04-3.1 a file moved out of a sensitive path still counts as a change to it: the old path is judged too, on both platforms (the spec\'s edge case)', async () => {
+    const moved = (from: string, to: string): PullRequestDetail['files'][number] => ({ ...file(to), status: 'renamed', oldPath: from });
+    await ingest(GH_SRC, detail(GH, 'acme/api', 1, { files: [moved('src/auth/token.ts', 'src/util/token.ts')] }));
+    await ingest(ADO_SRC, detail(ADO, 'Payments/ledger', 2, { files: [moved('src/payments/ledger.cs', 'src/util/ledger.cs')] }));
+    expect(await riskOf(GH)).toEqual({ tier: 'high', rule: 'risk.high', path: 'src/auth/token.ts' });
+    expect(await riskOf(ADO)).toEqual({ tier: 'high', rule: 'risk.high', path: 'src/payments/ledger.cs' });
+    // A move that touches nothing sensitive at either end changes nothing, and an unmoved file is judged once.
+    await ingest(GH_SRC, detail(GH, 'acme/api', 1, { files: [moved('src/a.ts', 'src/b.ts')] }));
+    expect((await riskOf(GH)).tier).toBe('medium');
+  });
+
   it('names the path a changed file has, and gives nothing for a PR the cache does not hold', async () => {
     await ghFiles('src/payments/renamed.ts');
     expect((await riskOf(GH)).path).toBe('src/payments/renamed.ts');
