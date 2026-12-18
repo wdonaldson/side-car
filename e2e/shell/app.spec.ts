@@ -160,13 +160,13 @@ test.describe('app shell: navigation and addresses', () => {
 test.describe('app shell: keyboard', () => {
   test('@AC-F18-2.1 Enter on a focused button or link activates it and no global shortcut fires', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Open Settings' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await main(page).getByRole('link', { name: 'Full queue' }).focus();
+    await page.getByRole('button', { name: 'Open Full queue' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Full queue' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await main(page).getByRole('link', { name: 'History' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   });
 
   test('Tab reaches every control in reading order and each shows a focus ring, in every browser @AC-F18-2.3 @AC-F18-7.1', async ({ page }) => {
@@ -182,10 +182,10 @@ test.describe('app shell: keyboard', () => {
       expect(info.ring, `${info.name} shows a focus ring`).toBe(true);
       seen.push(info.name);
     }
-    for (const name of ['Focus', 'Full queue', 'History', 'Team health', 'About', 'Settings', 'Open Settings']) expect(seen.some((s) => s.startsWith(name)), name).toBe(true);
+    for (const name of ['Focus', 'Full queue', 'History', 'Team health', 'About', 'Settings', 'Open Full queue']) expect(seen.some((s) => s.startsWith(name)), name).toBe(true);
     // Reading order is the visual order: the main places come before the tools at the top; on a phone they close the page.
     const at = (name: string) => seen.findIndex((s) => s === name);
-    if (modeOf(page) === 'narrow') expect(at('Focus')).toBeGreaterThan(at('Open Settings'));
+    if (modeOf(page) === 'narrow') expect(at('Focus')).toBeGreaterThan(at('Open Full queue'));
     else expect(at('Focus')).toBeLessThan(at('Settings'));
   });
 

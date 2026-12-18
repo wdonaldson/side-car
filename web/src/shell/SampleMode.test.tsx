@@ -14,7 +14,7 @@ const memoryStore = (initial?: string): SampleStore & { value: () => string | nu
   let v: string | null = initial ?? null;
   return { getItem: () => v, setItem: (_k, x) => void (v = x), removeItem: () => void (v = null), value: () => v };
 };
-const real = (sources: () => Promise<{ sources: unknown[] }>): ApiClient => ({ version: () => Promise.resolve({}), sources }) as unknown as ApiClient;
+const real = (sources: () => Promise<{ sources: unknown[] }>): ApiClient => ({ version: () => Promise.resolve({}), dataState: () => Promise.resolve({ phase: 'ready', sources: [], openPrs: 0 }), sources }) as unknown as ApiClient;
 const sampleApi = { name: 'sample' } as unknown as ApiClient;
 const realOf = { name: 'real' };
 

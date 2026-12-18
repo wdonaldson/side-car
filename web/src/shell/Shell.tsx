@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
+import { ApiError, createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
+import { NoDataProvider, OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useDataState, useLayoutMode, useSessionLost, type DataStateLive, type NoDataActionId, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { PlaceNoteContext } from './app/PlaceNote.js';
 import { SampleBanner } from './app/SampleBanner.js';
@@ -44,6 +44,8 @@ export interface ShellProps {
    * somewhere useful with a note. Defaults to the stand-in over the queue and History reads (F18 T007); tests pass a fake.
    */
   prStatus?: PrStatusSource;
+  /** The live channel, for the data state a screen's empty message reads (composed in `main.tsx`: the shell may not import sections). Without it the state is read once per screen change. */
+  live?: DataStateLive;
   /** Sample data (F18 story 8): where the tab's choice is kept and the client for sample reads. Defaults to the tab's session storage and `/sample`; tests pass fakes. */
   sample?: SampleModeOptions;
 }
@@ -63,12 +65,14 @@ export function Shell(props: ShellProps) {
   );
 }
 
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions , session = browserSession }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, live, sample: sampleOptions, session = browserSession }: ShellProps) {
   // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
   const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
   const signedOut = useSessionLost();
   // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
   const sample = useSampleMode(client, { ...sampleOptions, onUnauthorized: session.lose });
+  // Why a screen may be empty (F18 story 8): one read of the real data state for the whole shell, never of the sample client.
+  const dataState = useDataState(client, live);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
@@ -109,9 +113,28 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const registered = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab) : undefined;
   const goTo = useCallback((next: Place) => go(next), [go]);
   const screen = { titleRef: title, place, go: goTo, back, backTo };
+  const { retry: rereadDataState } = dataState;
+  // What the buttons of an empty screen do (they are the same on every screen, so they are the shell's).
+  const act = useCallback(
+    (id: NoDataActionId) => {
+      if (id === 'open-sources' || id === 'open-credentials') goTo({ tab: 'settings', params: {} });
+      else if (id === 'open-queue') goTo({ tab: 'queue', params: {} });
+      else if (id === 'try-sample') sample.enter();
+      else if (id === 'retry') rereadDataState();
+      else if (id === 'sync-now') {
+        client.syncNow().then(
+          () => setSaid('Syncing now.'),
+          (e: unknown) => setSaid(e instanceof ApiError ? e.message : 'The service did not answer.'),
+        );
+      }
+    },
+    [goTo, sample, rereadDataState, client],
+  );
+  const noData = useMemo(() => ({ read: dataState.read, sample: sample.on, canSample: !sample.on, act }), [dataState.read, sample.on, act]);
   return (
     <PlaceNoteContext.Provider value={placeNote}>
     <OpenInHosts hosts={openInHosts}>
+    <NoDataProvider value={noData}>
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
@@ -143,6 +166,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
         {said}
       </p>
     </AppFrame>
+    </NoDataProvider>
     </OpenInHosts>
     </PlaceNoteContext.Provider>
   );
