@@ -75,11 +75,17 @@ function contentFacts(r: ViewRecord): [string, Value | typeof UNKNOWN][] {
 }
 const CONTENT = new WeakMap<readonly object[], [string, Value | typeof UNKNOWN][]>();
 
+/**
+ * The facts the queue's list still reads from its row but that `facts.readiness` provides (F05 T007): the row's values are derived from the
+ * same `readinessOf`, so they agree. They left the bridge's declaration so that one provider claims each id; the list needs no round trip for them.
+ */
+export const READINESS_ROW_FACTS = ['readiness.conflict', 'checks.required', 'readiness.ready'] as const;
+
 /** The ids the bridge fills, for the provider's declaration and the test that ties each to the catalogue. */
 export const BRIDGE_FACTS = [
   'platform', 'reviewers.viewerRequested', 'reviewers.teamRequested', 'ai.raised', 'threads.waitingOnViewer', 'mentions.unansweredOfViewer',
-  'author.isViewer', 'author.type', 'author.accountableHuman', 'threads.unresolved', 'readiness.conflict', 'checks.required', 'wait.vsTeamP75',
-  'size.overBudget', 'readiness.ready', 'isDraft', 'size.linesChanged', 'files', 'content.ciConfigChanged', 'content.newInstallScripts',
+  'author.isViewer', 'author.type', 'author.accountableHuman', 'threads.unresolved', 'wait.vsTeamP75',
+  'size.overBudget', 'isDraft', 'size.linesChanged', 'files', 'content.ciConfigChanged', 'content.newInstallScripts',
 ] as const;
 
 /**
@@ -95,7 +101,7 @@ export function createQueueFactProvider(deps: { facts: readonly FactDefinition[]
     facts: deps.facts.filter((f) => wanted.has(f.id)),
     provide: (pr, who, into) => {
       const record = deps.lookup(pr, who);
-      if (record !== undefined) for (const [id, v] of queueFacts(record)) into.set(id, v);
+      if (record !== undefined) for (const [id, v] of queueFacts(record)) if (wanted.has(id)) into.set(id, v);
       return Promise.resolve();
     },
   } as FactProvider;

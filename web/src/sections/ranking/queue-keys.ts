@@ -3,7 +3,7 @@
 // and what it does cannot drift apart. `/` is the shell's (it focuses the top-bar search). A key whose feature has not
 // arrived is listed, disabled, with the reason; pressing it does nothing.
 
-import type { ScreenKey } from '@prdash/shared';
+import { ACTIONS_ARRIVE_WITH, type ScreenKey } from '@prdash/shared';
 
 export type QueueKeyAction =
   /** `j` and `k` move the selection and Enter opens it: the list handles these itself. */
@@ -33,9 +33,9 @@ export const QUEUE_KEYS: readonly QueueKey[] = [
   { keys: 'n', press: ['n'], label: 'Next PR', action: 'next', hint: true },
   { keys: 'f', press: ['f'], label: 'Go to Focus', action: 'focus' },
   { keys: 'h', press: ['h'], label: 'Go to Team health', action: 'health' },
-  { keys: 'a', press: ['a'], label: 'Approve', action: 'blocked', disabled: 'arrives with reviewing', hint: true },
-  { keys: 'r', press: ['r'], label: 'Request changes', action: 'blocked', disabled: 'arrives with reviewing', hint: true },
-  { keys: 's', press: ['s'], label: 'Snooze', action: 'blocked', disabled: 'arrives with snoozing', hint: true },
+  { keys: 'a', press: ['a'], label: 'Approve', action: 'blocked', disabled: ACTIONS_ARRIVE_WITH, hint: true },
+  { keys: 'r', press: ['r'], label: 'Request changes', action: 'blocked', disabled: ACTIONS_ARRIVE_WITH, hint: true },
+  { keys: 's', press: ['s'], label: 'Snooze', action: 'blocked', disabled: ACTIONS_ARRIVE_WITH, hint: true },
   { keys: 'x', press: ['x'], label: 'Select', action: 'blocked', disabled: 'arrives with bulk actions', hint: true },
   { keys: 'g', press: ['g'], label: 'Group by', action: 'blocked', disabled: 'arrives with grouping', hint: true },
 ];
