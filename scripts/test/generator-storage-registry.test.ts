@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { declaredIn, migrationProblems, readExports, readMigrations, renderExports, renderMigrations } from '../gen-storage-registry.js';
+import { declaredIn, migrationProblems, readExports, readMigrations, renderExports, renderMigrations } from '../generators/storage-registry.js';
 
 // F00 T090 (ADR-0025): a migration is a file named for its version, and the storage public surface is one file per feature.
 
