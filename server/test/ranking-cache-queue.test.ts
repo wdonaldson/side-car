@@ -318,6 +318,8 @@ function portDeps() {
 
 describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', () => {
   const file = (path: string, over: Record<string, unknown> = {}) => ({ path, status: 'modified' as const, additions: 5, deletions: 1, revisionId: sha('a'), ...over });
+  // The fast path needs green required checks, and which checks are required is known only once the rules for the branch were read (F05).
+  const readDetail = (n: number, over: Partial<PullRequestDetail> = {}): PullRequestDetail => detail(n, { mergeRules: { state: 'read' }, ...over });
   const green = [{ name: 'ci', state: 'success' as const, required: true, revisionId: sha('a') }];
   const fastOf = async (): Promise<{ numbers: number[]; hint: string | undefined }> => {
     const page = await createQueue({ port: port() }).select(who, { view: 'fast', limit: '500' });
@@ -325,7 +327,7 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   };
 
   it('carries what each changed file is, from its path, on the record and never to a client', async () => {
-    await put(detail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
+    await put(readDetail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
     const r = await row(70);
     expect(r.files).toEqual([
       { path: 'docs/guide.md', kind: 'docs', status: 'modified' }, { path: 'src/a.ts', kind: 'source', status: 'modified' },
@@ -336,28 +338,28 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   });
 
   it('puts a docs or tests PR with green checks and no conflict on the fast path, and leaves off the rest, from the cache alone', async () => {
-    await put(detail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
-    await put(detail(72, { files: [file('src/a.ts')], checks: green }));
-    await put(detail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
-    await put(detail(74, { files: [file('docs/guide.md')] }));
-    await put(detail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
-    await put(detail(76, { files: [file('docs/auth/guide.md')], checks: green }));
-    await put(detail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
-    await put(detail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
+    await put(readDetail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
+    await put(readDetail(72, { files: [file('src/a.ts')], checks: green }));
+    await put(readDetail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
+    await put(readDetail(74, { files: [file('docs/guide.md')] }));
+    await put(readDetail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
+    await put(readDetail(76, { files: [file('docs/auth/guide.md')], checks: green }));
+    await put(readDetail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
+    await put(readDetail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
     const { numbers } = await fastOf();
     // 72 is source (medium), 73 conflicts, 74 has no checks, 75 is over the line cap, 76 is under a path the high tier names? (auth), 77 edits a manifest, 78 is a draft.
     expect(numbers).toEqual([71]);
   });
 
   it('a PR that edits a manifest is left off the fast path with no blob read: a manifest is not a docs, test or lockfile kind, so it is judged and not "not judged"', async () => {
-    await put(detail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
+    await put(readDetail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).not.toContain('not judged');
   });
 
   it('a PR whose platform gives no line counts is not judged on the fast path (an Azure DevOps PR)', async () => {
-    await put(detail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
+    await put(readDetail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).toContain('1 open PR is not judged');
