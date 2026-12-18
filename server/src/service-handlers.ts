@@ -216,6 +216,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         queue: createJobQueue({ store: createSqliteJobStore(db), now, ulid }),
         principal,
         paused: () => isPaused(dataDir),
+        openPrs: async () => (await prs.list({ state: 'open' })).length,
         intervalMs: async () => (await settings.resolver.get<number>(SYNC_KEYS.intervalMinutes, GLOBAL, principal)).value * 60_000 || SYNC_DEFAULTS.intervalMinutes * 60_000,
         now,
       },
