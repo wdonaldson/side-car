@@ -590,7 +590,16 @@ export const QUEUE_VIEW_GROUPS = ['My queue', 'Attention', 'Sources'] as const;
 
 /** One view of the left column: what it is called, what it holds, and how many PRs it holds right now. */
 export const QueueViewInfo = Type.Object(
-  { id: QueueViewIdSchema, label: Type.String(), group: Type.Union(QUEUE_VIEW_GROUPS.map((g) => Type.Literal(g))), hint: Type.String(), count: Type.Integer({ minimum: 0 }) },
+  {
+    id: QueueViewIdSchema,
+    label: Type.String(),
+    group: Type.Union(QUEUE_VIEW_GROUPS.map((g) => Type.Literal(g))),
+    hint: Type.String(),
+    count: Type.Integer({ minimum: 0 }),
+    /** The criterion that decides this view and the version of it in force: the header names both and links to it (F17 T018). */
+    criterionId: Type.String({ minLength: 1 }),
+    version: Type.Integer({ minimum: 1 }),
+  },
   { additionalProperties: false },
 );
 export type QueueViewInfo = Static<typeof QueueViewInfo>;
