@@ -16,7 +16,7 @@ import { adoPlatform, githubPlatform } from '../src/sections/sync/index.js';
 import { serviceCompose } from '../src/service-handlers.js';
 import { workerCompose } from '../src/worker-handlers.js';
 
-// F05 T019 (AC-F05-1.1; SC-001, SC-002): every PR of the readiness scenario, on both mocks, through the real connectors, the real PR cache and
+// F05 T019 (@AC-F05-1.1; SC-001, SC-002): every PR of the readiness scenario, on both mocks, through the real connectors, the real PR cache and
 // the real queue. The checklist's verdict is what the scenario's expected file says the platform stands for, and what GitHub's own merge state
 // says (never "ready" when GitHub says anything but clean); the row, the facts-backed "Ready to merge" view and the lines agree; and every unknown
 // line says why. Fictional names throughout.
@@ -120,8 +120,10 @@ describe('the readiness scenario, end to end (plan P3, SC-001)', () => {
         const res = await r.github.app.inject({ method: 'POST', url: '/graphql', headers: { authorization: `Bearer ${GH_TOKEN}` }, payload: { query: GRAPH, variables: { owner, name, number: Number(number) } } });
         const status = (res.json() as { data: { repository: { pullRequest: { mergeStateStatus: string } } } }).data.repository.pullRequest.mergeStateStatus;
         expect(status, key).toBe((want as { mergeStateStatus: string }).mergeStateStatus);
-        // GitHub says clean exactly when the checklist says ready; it is never ready when GitHub says it cannot merge.
-        expect(item.readiness?.state === 'ready', `${key} ${status}`).toBe(CLEAN.has(status));
+        // GitHub says clean exactly when the checklist says ready; it is never ready when GitHub says it cannot merge. The one allowed gap goes the
+        // safe way: GitHub says clean but the app could not see every check (more than it reads), so it says "not known", never ready.
+        const cutRead = want.section === 'unknown' && CLEAN.has(status);
+        expect(item.readiness?.state === 'ready', `${key} ${status}`).toBe(CLEAN.has(status) && !cutRead);
       }
     }
     // Every PR the table names was read: none was dropped on the way through the connector, the cache or the queue.

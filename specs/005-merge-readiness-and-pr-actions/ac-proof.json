@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "proofs": {
+    "AC-F05-1.1": [
+      { "kind": "unit", "ref": "server/src/sections/facts/test/readiness.test.ts" },
+      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+    ],
+    "AC-F05-3.1": [
+      { "kind": "check", "ref": "check:open-in" }
+    ]
+  },
+  "deferred": {
+    "AC-F05-2.1": "M2: Approve and its unlock arrive with reviewing (v0.2)",
+    "AC-F05-2.2": "M2: the blocked cases of Approve arrive with reviewing (v0.2)",
+    "AC-F05-2.3": "M2: the confirmation of a public action arrives with the write path (v0.2)",
+    "AC-F05-2.4": "M2: Merge when ready (auto-merge, auto-complete) arrives with the write path (v0.2)",
+    "AC-F05-2.5": "M2: the approval that predates new commits arrives with reviewing (v0.2)",
+    "AC-F05-2.6": "M2: the platform's response to an action arrives with the write path (v0.2)"
+  },
+  "measures": {
+    "SC-001": [
+      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+    ],
+    "SC-002": [
+      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+    ]
+  }
+}
