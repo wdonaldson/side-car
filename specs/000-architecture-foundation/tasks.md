@@ -346,3 +346,13 @@ description: "Tasks for F00 Architecture foundation"
 - [ ] T097 [US8] A size guard: ESLint max-lines (warn 400, error 600, exceptions name a task) and `npm run report:hotspots` for the most-touched files (#803)
 
 - [ ] T098 [US8] Split the GitHub pull-request adapter (631 lines) by concern, then remove its size-guard exception (#840)
+
+- [ ] T099 [US8] PRs stop ticking their own task: `npm run tasks:sync` (`scripts/tasks-sync.ts`) ticks a task whose issue a merged PR that names it closed; idempotent; `--commit --issue N` opens a "chore: tick tasks" PR, never pushes main (#899)
+
+- [ ] T100 [US8] Generators and checks are files under `scripts/generators/` and `scripts/checks/`, found by `npm run gen` and `npm run checks`; the existing `check:*` scripts keep working and move over gradually (#900)
+
+- [ ] T101 [US8] `CONTRIBUTING.md` is assembled from one file per topic under `docs/contributing/`, with a check that it is current (#901)
+
+- [ ] T102 [US8] `sections.json` is assembled from `sections/<id>.json`; `.dependency-cruiser.cjs` is generated and not committed (#903)
+
+- [ ] T103 [US8] `Shell.tsx` provider and notice extensions are one file each under `web/src/shell/app/ext/`, listed by a generated index (#904)

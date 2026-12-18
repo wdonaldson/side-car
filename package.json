@@ -39,6 +39,7 @@
     "shots:spec": "tsx scripts/shots-spec.ts",
     "report:ac": "tsx scripts/report-ac.ts",
     "check:docs": "tsx scripts/check-docs.ts",
+    "tasks:sync": "tsx scripts/tasks-sync.ts",
     "check:speckit": "tsx scripts/check-speckit.ts",
     "gen:compose": "tsx scripts/gen-compose.ts",
     "check:compose": "tsx scripts/gen-compose.ts --check",
