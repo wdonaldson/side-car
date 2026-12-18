@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Principal, Ulid } from '@prdash/contracts';
+import { tokenCookieName } from '@prdash/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -11,7 +12,10 @@ import { createCriteriaMatcher, createFixtureQueuePort } from '../src/sections/r
 // F17 T024 (AC-F17-2.1, AC-F17-2.2) over the wire: a draft is previewed over the queue's PRs and one PR is explained, without writing
 // anything; a draft that does not validate answers with its issues and the floor; an unknown fact is unknown in the trace.
 
-const COOKIE = 'prdash_token_80=launch-token-0123456789';
+// An injected request has no socket, so the service names the cookie for the port in its Host header: say which port, and name the cookie from it.
+const PORT = 8123;
+const HOST = `127.0.0.1:${PORT}`;
+const COOKIE = `${tokenCookieName(PORT)}=launch-token-0123456789`;
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
 
@@ -52,11 +56,11 @@ afterEach(async () => {
 });
 
 const get = async (url: string): Promise<{ status: number; body: any }> => {
-  const res = await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE } });
+  const res = await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST } });
   return { status: res.statusCode, body: res.json() };
 };
 const post = async (url: string, payload: unknown): Promise<{ status: number; body: any }> => {
-  const res = await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE }, payload: payload as never });
+  const res = await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST }, payload: payload as never });
   return { status: res.statusCode, body: res.json() };
 };
 const mine = (label: string, over: Record<string, unknown> = {}): any => ({
