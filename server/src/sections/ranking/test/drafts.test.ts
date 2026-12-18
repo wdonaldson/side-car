@@ -2,7 +2,7 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WEIGHTS, type QueueRecord } from '../index.js';
-import { VIEWS, createQueue, selectQueue } from './views-support.js';
+import { VIEWS, createQueue, selectQueue, withReadiness } from './views-support.js';
 
 // F02 T044 (AC-F02-1.5): a draft is between the person who opened it and their CI, so by default it asks nothing of the team.
 // Off: no view, count, search result or Next PR holds a draft, whoever opened it, and the response says how many are hidden.
@@ -11,13 +11,12 @@ import { VIEWS, createQueue, selectQueue } from './views-support.js';
 const me: Principal = { id: 'me' as Ulid, kind: 'local' };
 
 function record(over: Partial<QueueRecord> & { prKey: string; number: number }): QueueRecord {
-  return {
+  return withReadiness({
     source: 'github', org: 'contoso', repo: 'contoso/docs-site', title: 'A title', url: 'https://github.example/contoso/docs-site/pull/1',
     author: { kind: 'human', name: 'Riley Quinn' }, waitHours: 5, p75Hours: 24, p75From: 'team', size: { added: 10, deleted: 2, files: 1, budget: 1000 },
     risk: 'low', riskFrom: 'docs/**', ai: { state: 'not-run' }, checks: 'pass', approvals: { have: 1, need: 1 }, openThreads: 0, conflict: false,
     newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs', status: 'modified' }],
-    facts: { requestedMe: true, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false }, ...over,
-  };
+    facts: { requestedMe: true, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false }, ...over,});
 }
 
 const ready = record({ prKey: 'gh:a#1', number: 1, title: 'Fix the footer' });

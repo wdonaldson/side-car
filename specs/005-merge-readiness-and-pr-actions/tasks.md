@@ -134,6 +134,6 @@ Nothing is paused. The plan awaits the PO's approval at the spec and plan gates;
 
 - [ ] T025 Declare SC-003 as a measure in `ac-proof.json` (kind `e2e`, `e2e/facts/readiness.spec.ts`, the test that checks the header word and the first blocker) so `check:ac` keeps its proof, per SC-003 and plan: the proofs table (partial) (#859)
 
-- [ ] T026 A row with no readiness gives `readiness.ready` unknown in `queueFacts` and the old rule is dropped; the fixture queue's rows carry a readiness result so the views and the column agree, with a test that the Ready to merge count equals the rows whose readiness is ready, per FR-009, FR-011, FR-017, SC-002 (contradicts) (#860)
+- [x] T026 A row with no readiness gives `readiness.ready` unknown in `queueFacts` (`server/src/sections/ranking`) and the old rule is dropped; the fixture queue's rows carry a readiness result so the views and the column agree, with a test that the Ready to merge count equals the rows whose readiness is ready, per FR-009, FR-011, FR-017, SC-002 (contradicts) (#860)
 
 - [ ] T027 Close the loop with `/speckit-github-sync`: the epic's Execution block, #52 and #53 closed, spec.md's Status line and tasks.md's Paused note updated to say M1 is built and the actions wait for M2, per Constitution III (partial) (#861)
