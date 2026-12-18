@@ -98,15 +98,19 @@ describe('the real service serves the queue from the cache', () => {
     expect(all.total).toBe(all.all);
     for (const item of all.items) {
       expect(item.url, item.prKey).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[^/]+\/[^/]+\/pull\/\d+$/);
-      expect([item.risk, item.repliesWaiting, item.newCommits, item.approvals.need, item.ai.state], item.prKey).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'not-run']);
+      expect([item.repliesWaiting, item.newCommits, item.ai.state], item.prKey).toEqual(['unknown', 'unknown', 'not-run']);
+      // The risk is `facts.risk`'s: a tier with the rule that gave it, or unknown with the reason, never a guess (F04 T014).
+      expect(['high', 'medium', 'low', 'unknown'], item.prKey).toContain(item.risk);
+      expect(item.riskFrom.length, item.prKey).toBeGreaterThan(0);
+      // What the platform requires comes from the rules the connector read for the branch (F05): this mock repository has none, so none is needed; it is not left "unknown".
+      expect(item.approvals.need, item.prKey).toEqual(expect.any(Number));
       expect(item.p75From, item.prKey).toBe('default');
       expect(item.factors.reduce((n, f) => n + f.points, 0), item.prKey).toBe(item.score);
     }
-    // The bot's PR is an agent author with no owner known; "Unowned agent PRs" does not count it.
-    const bots = all.items.filter((i) => i.author.kind === 'agent');
+    // The mock's bot account is a bot, with no accountable human by design: "Unowned agent PRs" does not count it, and it is never shown as a person (F04 T014).
+    const bots = all.items.filter((i) => i.author.kind === 'bot');
     expect(bots.length).toBeGreaterThan(0);
-    for (const b of bots) expect(b.author).toMatchObject({ ownerUnknown: true });
-    expect(all.views.find((v) => v.id === 'unowned')?.count).toBe(0);
+    expect(all.items.filter((i) => i.author.kind === 'agent' && i.author.directedBy === undefined && i.author.ownerUnknown !== true)).toHaveLength(all.views.find((v) => v.id === 'unowned')?.count ?? -1);
     // Waiting on me is what asks the token's owner, and only that.
     const mine = await r.api.queue({ view: 'mine', limit: '500' });
     expect(mine.total).toBeGreaterThan(0);

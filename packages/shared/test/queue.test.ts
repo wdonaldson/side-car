@@ -68,6 +68,9 @@ describe('the author', () => {
     expect(Value.Check(QueueAuthor, { kind: 'human', name: 'Riley Quinn' })).toBe(true);
     expect(Value.Check(QueueAuthor, { kind: 'agent', agent: 'build-bot', directedBy: 'Riley Quinn' })).toBe(true);
     expect(Value.Check(QueueAuthor, { kind: 'agent', agent: 'build-bot' })).toBe(true);
+    expect(Value.Check(QueueAuthor, { kind: 'bot', name: 'dependabot[bot]' })).toBe(true);
+    expect(Value.Check(QueueAuthor, { kind: 'unknown', name: 'Riley Quinn' })).toBe(true);
+    expect(Value.Check(QueueAuthor, { kind: 'unknown' })).toBe(false);
   });
   it('rejects an agent with no name and a human with an agent field', () => {
     expect(Value.Check(QueueAuthor, { kind: 'agent', agent: '' })).toBe(false);

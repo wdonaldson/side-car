@@ -5,14 +5,15 @@ export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, byRank, createQueue, matchesText,
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
 export { BUILTIN_HINTS, FAST_PATH_MAX_LINES, GROUPS, UnknownViewError, viewIdOf, waitingOnMe } from './domain/views.js';
 export type { RecordFile, ReviewFacts, ViewRecord, ViewSet, ViewSpec } from './domain/views.js';
-export { BRIDGE_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
-export { builtinViewSet, createViewSetFactory, resolveTier } from './adapters/engine-views.js';
+export { BRIDGE_FACTS, READINESS_ROW_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
+export { builtinViewSet, createViewSetFactory } from './adapters/engine-views.js';
 export { queueHandlers } from './handlers.js';
 export type { QueueHandlerDeps } from './handlers.js';
 export { SIGNALS, inputsOf, rescore, score, toQueueFactors } from './domain/score.js';
 export type { ScoreExtras, ScoreFactor, ScoreInputs, Scored } from './domain/score.js';
 export { DEV_QUEUE_PRINCIPAL, createFixtureQueuePort } from './adapters/fixture-queue.js';
 export { createCacheQueuePort } from './adapters/cache-queue.js';
+export { createEngineFacts } from './adapters/engine-facts.js';
 export type { CacheQueueDeps } from './adapters/cache-queue.js';
 export { heldTo, withHeldTo } from './domain/p75.js';
 export type { HeldTo } from './domain/p75.js';

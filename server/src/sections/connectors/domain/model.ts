@@ -91,6 +91,7 @@ const MergeRulesSchema = Type.Object(
     staleApprovalsDismissed: Type.Optional(Type.Boolean()),
     upToDateRequired: Type.Optional(Type.Boolean()),
     threadResolutionRequired: Type.Optional(Type.Boolean()),
+    checksComplete: Type.Optional(Type.Boolean()),
   },
   closed,
 );

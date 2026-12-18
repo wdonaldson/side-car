@@ -1,15 +1,17 @@
 // The queue's real read port (F02 T020, plan D5a): rows from the PR cache that sync keeps, for the person signed in on each
-// source. It reads only what F01 holds. Whatever F04 (risk), F07 (replies, new commits) and F14 (team p75) will supply is
+// source. It reads what F01 holds, and who wrote a PR and its risk tier from the engine's facts (F04: `facts.provenance` and
+// `facts.risk`), never a guess of its own. Whatever F07 (replies, new commits) and F14 (team p75) will supply is
 // marked unknown, never guessed, never zero and never a good state; the scorer and the views leave an unknown out and say so.
 // Nothing here writes, and nothing from a PR (a title, a comment) is logged.
 
-import type { CachedPullRequest, Principal, PrKey, PullRequestDetail, SourceStore, Vote } from '@prdash/contracts';
-import type { QueueAuthor, QueueItem } from '@prdash/shared';
+import type { CachedPullRequest, FactSnapshot, Principal, PrKey, PullRequestDetail, SourceStore } from '@prdash/contracts';
+import { QUEUE_RISKS, type QueueAuthor, type QueueItem } from '@prdash/shared';
 import { webUrlOf } from '../../connectors/index.js';
-import { currentFiles, fileKind } from '../../facts/index.js';
+import { currentFiles, fileKind, readinessOf } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
 import { mentions, type IdentityReader, type SourceIdentityView, type VisiblePrs } from '../../sync/index.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
+import { rowFromReadiness } from '../domain/readiness-row.js';
 import type { ReviewFacts } from '../domain/views.js';
 import { withHeldTo } from '../domain/p75.js';
 
@@ -17,12 +19,26 @@ const HOUR = 3_600_000;
 /** What the search index may match from a PR's comments: a bounded amount, never sent to a client. */
 const SEARCH_TEXT_MAX = 4000;
 
+/** What the engine's fact providers say about one cached PR: who wrote it and how risky it is are theirs to say, not this port's. */
+export interface EngineFacts {
+  /** The facts of one cached PR (`facts.pr`, `facts.provenance`, `facts.risk` and what they read) at the scope of its repository. The PR is handed over, already read, so the providers do not read it again. */
+  read(cached: CachedPullRequest, who: Principal): Promise<Pick<FactSnapshot, 'get'>>;
+  /** A number that changes when anything those facts depend on does (the criteria in force), so an answer kept for a PR is let go. */
+  version(): number;
+  /** The name a person gave a risk rule (`then.rule`), for the words "from <rule>"; the rule's id when it has none. */
+  ruleName?(who: Principal, scopeKey: string, ruleId: string): Promise<string | undefined>;
+  /** The display name of a directory person, for the accountable human of an agent PR a linked account stands for. */
+  personName?(personId: string): Promise<string | undefined>;
+}
+
 export interface CacheQueueDeps {
   /** The cache as everything else reads it: a repo the user excluded is not there. */
   prs: Pick<VisiblePrs, 'list' | 'get'>;
   sources: Pick<SourceStore, 'list'>;
   /** Who the user is on each source, and the teams and groups they are in. */
   identities: IdentityReader;
+  /** Author type, accountable human and risk tier, as the engine's providers give them. */
+  engineFacts: EngineFacts;
   /** The size budget in force for a repo scope (the resolved `ranking.sizeBudget`). */
   sizeBudgetFor(who: Principal, scopeKey: string): Promise<number>;
   /** The Global default p75 in working hours (AC-F02-2.4); there is no per-team p75 until F14. */
@@ -42,32 +58,39 @@ function linesOf(files: readonly { additions?: number; deletions?: number }[]): 
 
 const orgOf = (repo: string): string => repo.split('/')[0] ?? repo;
 
-function authorOf(detail: PullRequestDetail): QueueAuthor {
+/** The name of whoever the accountable-human fact points at: a directory person, or an account of this PR (its author or an assignee). */
+async function nameOfRef(ref: string, sourceId: string, detail: PullRequestDetail, personName: EngineFacts['personName']): Promise<string | undefined> {
+  for (const a of [detail.author, ...(detail.assignees ?? [])]) if (ref === `acct:${sourceId}:${a.platformUserId}`) return a.displayName ?? a.login;
+  return ref.startsWith('acct:') ? undefined : await personName?.(ref);
+}
+
+/** Who wrote it, from `author.type`, `author.agentName` and `author.accountableHuman`: unknown stays unknown, never a person. */
+async function authorOf(detail: PullRequestDetail, sourceId: string, facts: Pick<FactSnapshot, 'get'>, personName: EngineFacts['personName']): Promise<QueueAuthor> {
   const { author } = detail;
   const name = author.displayName ?? author.login;
-  // The platform says a bot or service account wrote it; who directs it is F04's to know.
-  return author.kind === 'person' ? { kind: 'human', name } : { kind: 'agent', agent: name, ownerUnknown: true };
+  const type = facts.get('author.type');
+  if (type === 'human') return { kind: 'human', name };
+  if (type === 'bot') return { kind: 'bot', name };
+  if (type !== 'agent') return { kind: 'unknown', name };
+  const named = facts.get('author.agentName');
+  const agent = typeof named === 'string' && named.trim() !== '' ? named : name;
+  const owner = facts.get('author.accountableHuman');
+  if (owner === '') return { kind: 'agent', agent };
+  const directedBy = typeof owner === 'string' && owner !== 'unknown' ? await nameOfRef(owner, sourceId, detail, personName) : undefined;
+  // Someone is accountable but the name cannot be read, or the fact is not known: the owner is not known, which is not "no owner".
+  return directedBy === undefined ? { kind: 'agent', agent, ownerUnknown: true } : { kind: 'agent', agent, directedBy };
 }
 
-function checksOf(detail: PullRequestDetail): QueueItem['checks'] {
-  const latest = detail.revisions.reduce<(typeof detail.revisions)[number] | undefined>((a, r) => (a === undefined || r.pushedAt >= a.pushedAt ? r : a), undefined)?.revisionId;
-  const onHead = detail.checks.filter((c) => latest === undefined || c.revisionId === latest);
-  const required = onHead.filter((c) => c.required);
-  const set = required.length > 0 ? required : onHead;
-  if (set.length === 0) return 'none';
-  if (set.some((c) => c.state === 'failure')) return 'fail';
-  if (set.some((c) => c.state === 'pending')) return 'running';
-  return 'pass';
-}
-
-/** Distinct reviewers whose latest vote still stands as an approval. */
-function approvalsOf(votes: readonly Vote[]): number {
-  const latest = new Map<string, Vote>();
-  for (const v of votes) {
-    const had = latest.get(v.reviewerRef);
-    if (had === undefined || v.votedAt >= had.votedAt) latest.set(v.reviewerRef, v);
-  }
-  return [...latest.values()].filter((v) => v.value === 'approved' && !v.stale).length;
+/** The tier `facts.risk` gave, and the rule and path it came from; unknown when no rule applies or one could not be judged. */
+async function riskOf(facts: Pick<FactSnapshot, 'get'>, ruleName: (id: string) => Promise<string | undefined>): Promise<Pick<QueueItem, 'risk' | 'riskFrom'>> {
+  const tier = facts.get('risk.tier');
+  const risk = QUEUE_RISKS.find((r) => r === tier);
+  if (risk === undefined) return { risk: 'unknown', riskFrom: 'no risk rule gives it a tier, or one could not be judged' };
+  const rule = facts.get('risk.ruleMatched');
+  const path = facts.get('risk.matchedPath');
+  const ruleText = typeof rule === 'string' && rule !== 'unknown' ? ((await ruleName(rule)) ?? rule) : 'a risk rule';
+  // A fact the PR has no value for reads as the text "unknown": a rule that matched on content, not on a path, names no path.
+  return { risk, riskFrom: typeof path === 'string' && path !== 'unknown' ? `${ruleText}, on ${path}` : ruleText };
 }
 
 function factsOf(detail: PullRequestDetail, me: Me | undefined): ReviewFacts {
@@ -97,6 +120,8 @@ function factsOf(detail: PullRequestDetail, me: Me | undefined): ReviewFacts {
 
 /** What one cached PR becomes before the clock and the Global default are applied: it changes only when the PR, who I am, or its size budget does. */
 interface Derived {
+  /** The version of what the engine's facts depend on, when they were read. */
+  engine: number;
   fetchedAt: number;
   updatedAt: number;
   /** Who I am on the source and the groups I am in, as they were when this was worked out. */
@@ -132,6 +157,7 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
         return value;
       };
       const now = deps.now();
+      const engineVersion = deps.engineFacts.version();
       const out: QueueRecord[] = [];
       const present = new Set<string>();
       for (const row of listed) {
@@ -140,16 +166,22 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
         const budget = await budgetOf(row.scopeKey);
         const whoNow = whoBySource.get(row.sourceId) ?? '-';
         let derived = kept.get(row.prKey);
-        if (derived === undefined || derived.fetchedAt !== row.fetchedAt || derived.updatedAt !== row.updatedAt || derived.who !== whoNow || derived.budget !== budget) {
+        if (derived === undefined || derived.fetchedAt !== row.fetchedAt || derived.updatedAt !== row.updatedAt || derived.who !== whoNow || derived.budget !== budget || derived.engine !== engineVersion) {
           const cached: CachedPullRequest | undefined = await deps.prs.get(row.prKey as PrKey);
           if (cached === undefined) continue;
           const { detail } = cached;
           if (detail.title.trim() === '') continue;
           const facts = factsOf(detail, meBySource.get(row.sourceId));
+          const engineRead = await deps.engineFacts.read(cached, who);
           const files = currentFiles(detail);
           const comments = detail.threads.flatMap((t) => t.comments.map((c) => c.body)).join('\n').slice(0, SEARCH_TEXT_MAX);
           const workItem = detail.workItems[0]?.ref;
+          // One answer to "can this merge": the row, the facts, the views and the checklist all read it (plan P1).
+          const readiness = readinessOf(detail);
+          const risk = await riskOf(engineRead, async (id) => deps.engineFacts.ruleName?.(who, row.scopeKey, id));
+          const author = await authorOf(detail, row.sourceId, engineRead, deps.engineFacts.personName);
           derived = {
+            engine: engineVersion,
             fetchedAt: row.fetchedAt,
             updatedAt: row.updatedAt,
             who: whoNow,
@@ -163,17 +195,14 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
               number: detail.number,
               title: detail.title,
               url: webUrlOf(source, detail.repo, detail.number),
-              author: authorOf(detail),
+              author,
               waitHours: 0,
               ...withHeldTo(undefined, defaultP75),
               size: { ...linesOf(files), files: files.length, budget },
-              risk: 'unknown',
-              riskFrom: 'not assessed yet',
+              ...risk,
               ai: { state: 'not-run' },
-              checks: checksOf(detail),
-              approvals: { have: approvalsOf(detail.votes), need: 'unknown' },
-              openThreads: detail.threads.filter((t) => !t.resolved).length,
-              conflict: detail.mergeable === 'conflicting' ? true : detail.mergeable === 'mergeable' ? false : 'unknown',
+              ...rowFromReadiness(readiness),
+              readiness,
               newCommits: 'unknown',
               repliesWaiting: 'unknown',
               ...(workItem === undefined ? {} : { workItem }),

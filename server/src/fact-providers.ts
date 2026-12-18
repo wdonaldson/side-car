@@ -1,5 +1,5 @@
-import type { FactProvider } from '@prdash/contracts';
-import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
+import type { AccountRef, Criterion, FactProvider, Principal, ScopeRef } from '@prdash/contracts';
+import { createContentFactProvider, createFileFactProvider, createManifestBlobs, createPrFactProvider, createProvenanceFactProvider, createReadinessFactProvider, createRiskFactProvider, type ManifestBlobsDeps } from './sections/facts/index.js';
 import type { PrCache } from './sections/sync/index.js';
 
 /**
@@ -13,9 +13,21 @@ export interface FactProviderDeps {
   blobReader: ManifestBlobsDeps['reader'];
   /** Sync's rate-reserve rule with the `sync.rateReservePercent` setting read when asked. */
   belowReserve: ManifestBlobsDeps['belowReserve'];
+  /** The criteria in force at a scope for a person: the detectors of `facts.provenance` and `facts.risk` are read from them when asked, so a rule change shows on the next read. */
+  criteria: (scope: ScopeRef, who: Principal) => Promise<readonly Criterion[]>;
+  /** The directory person an account is linked to, when it is: the accountable human is then that person, not the platform account. */
+  personOf?: (sourceId: string, account: AccountRef) => Promise<string | undefined>;
 }
 
 export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
   const blobs = createManifestBlobs({ prs: deps.prs, reader: deps.blobReader, belowReserve: deps.belowReserve });
-  return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
+  const personOf = deps.personOf === undefined ? {} : { personOf: deps.personOf };
+  return [
+    createPrFactProvider({ prs: deps.prs }),
+    createProvenanceFactProvider({ prs: deps.prs, criteria: deps.criteria, ...personOf }),
+    createRiskFactProvider({ prs: deps.prs, criteria: deps.criteria }),
+    createFileFactProvider({ prs: deps.prs }),
+    createContentFactProvider({ prs: deps.prs, blobs }),
+    createReadinessFactProvider({ prs: deps.prs }),
+  ];
 }

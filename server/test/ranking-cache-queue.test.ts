@@ -1,4 +1,6 @@
-import type { Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentityRow, SourceRow, ScopeNodeRow, Ulid } from '@prdash/contracts';
+import { loadBuiltinPack } from '../src/sections/criteria/index.js';
+import { queueEngineFacts } from './fakes/queue-engine-facts.js';
+import type { Criterion, Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentityRow, SourceRow, ScopeNodeRow, Ulid } from '@prdash/contracts';
 import { QueueItem } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -38,8 +40,18 @@ function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDe
     revisions: [{ revisionId: sha('a'), kind: 'head-sha', sha: sha('a'), pushedAt: T0 - 20 * HOUR, forcePush: false }],
     files: [{ path: 'src/a.ts', status: 'modified', additions: 30, deletions: 10, revisionId: sha('a') }],
     workItems: [],
+    // Said to be none, so the provenance detectors can judge: an absent list is unknown, and the author type with it.
+    assignees: [],
+    commitTrailers: [],
     ...over,
   };
+}
+
+/** A PR without a list the platform did not give (absent is unknown, an empty list is none). */
+function without(d: PullRequestDetail, field: 'assignees' | 'commitTrailers'): PullRequestDetail {
+  const { [field]: _gone, ...rest } = d;
+  void _gone;
+  return rest;
 }
 
 let db: Db;
@@ -50,6 +62,7 @@ const budgets = new Map<string, number>();
 const port = () =>
   createCacheQueuePort({
     prs: createVisiblePrs({ cache, excluded: (scope) => Promise.resolve(excluded.has(scope.key)) }),
+    engineFacts: queueEngineFacts(cache),
     sources: createSqliteSourceStore({ db }),
     identities: createIdentityReader({ stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) } }),
     sizeBudgetFor: (_who, scopeKey) => Promise.resolve(budgets.get(scopeKey) ?? 400),
@@ -99,19 +112,63 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await weekdays.list(who))[0]?.waitHours).toBe(8);
   });
 
-  it('says what it does not know: risk, replies, new commits, approvals needed, AI; never a number or a good state', async () => {
+  it('says what it does not know: replies, new commits, approvals needed, AI; never a number or a good state', async () => {
     await put(detail(3));
-    expect(await row(3)).toMatchObject({ risk: 'unknown', riskFrom: 'not assessed yet', repliesWaiting: 'unknown', newCommits: 'unknown', approvals: { have: 0, need: 'unknown' }, ai: { state: 'not-run' } });
+    expect(await row(3)).toMatchObject({ repliesWaiting: 'unknown', newCommits: 'unknown', approvals: { have: 0, need: 'unknown' }, ai: { state: 'not-run' } });
   });
 
-  it('reads the checks of the newest revision, preferring the required ones, and says "none" when there are none', async () => {
+  it('takes the risk tier from facts.risk, with the rule that gave it and the path it matched on (F04 T014, AC-F04-3.1)', async () => {
+    await put(detail(60, { files: [{ path: 'src/a.ts', status: 'modified', additions: 3, deletions: 1, revisionId: sha('a') }] }));
+    await put(detail(61, { files: [{ path: 'docs/a.md', status: 'modified', additions: 3, deletions: 1, revisionId: sha('a') }] }));
+    expect(await row(60)).toMatchObject({ risk: 'medium', riskFrom: 'Medium: source or manifest changes' });
+    expect(await row(61)).toMatchObject({ risk: 'low', riskFrom: 'Low: docs, tests and lockfiles only' });
+  });
+
+  it('says the risk is unknown, never low, when no risk rule applies, and follows a change to the criteria', async () => {
+    const facts = queueEngineFacts(cache, { criteria: () => [] });
+    const none = createCacheQueuePort({ ...portDeps(), engineFacts: facts });
+    await put(detail(62));
+    expect((await none.list(who)).find((r) => r.number === 62)).toMatchObject({ risk: 'unknown', riskFrom: expect.stringContaining('no risk rule') });
+    const rules = loadBuiltinPack().criteria;
+    let inForce: readonly Criterion[] = [];
+    const live = queueEngineFacts(cache, { criteria: () => inForce });
+    const port2 = createCacheQueuePort({ ...portDeps(), engineFacts: live });
+    expect((await port2.list(who)).find((r) => r.number === 62)?.risk).toBe('unknown');
+    inForce = rules;
+    // Nothing about the PR changed, so the kept row stands until the criteria say they changed.
+    expect((await port2.list(who)).find((r) => r.number === 62)?.risk).toBe('unknown');
+    live.changed();
+    expect((await port2.list(who)).find((r) => r.number === 62)?.risk).toBe('medium');
+  });
+
+  it('reads the checks of the newest revision from the readiness: the required ones, "none" when nothing is required', async () => {
     const check = (state: 'success' | 'failure' | 'pending', required: boolean, revisionId = sha('a')) => ({ name: `c-${state}-${String(required)}`, state, required, revisionId });
-    await put(detail(4));
-    await put(detail(5, { checks: [check('success', true), check('failure', false)] }));
-    await put(detail(6, { checks: [check('success', true), check('failure', true)] }));
-    await put(detail(7, { checks: [check('success', true), check('pending', true)] }));
-    await put(detail(8, { checks: [check('failure', true, sha('0'))] }));
+    const read = { mergeRules: { state: 'read' as const } };
+    await put(detail(4, read));
+    await put(detail(5, { ...read, checks: [check('success', true), check('failure', false)] }));
+    await put(detail(6, { ...read, checks: [check('success', true), check('failure', true)] }));
+    await put(detail(7, { ...read, checks: [check('success', true), check('pending', true)] }));
+    await put(detail(8, { ...read, checks: [check('failure', true, sha('0'))] }));
     expect(await Promise.all([4, 5, 6, 7, 8].map(async (n) => (await row(n)).checks))).toEqual(['none', 'pass', 'fail', 'running', 'none']);
+  });
+
+  it('says the checks are not known when the rules for the branch were not read, and not "none"', async () => {
+    const c = { name: 'ci', state: 'success' as const, required: false, revisionId: sha('a') };
+    await put(detail(40, { checks: [c] }));
+    await put(detail(41, { checks: [c], mergeRules: { state: 'unreadable', cause: 'no-access' } }));
+    expect(await Promise.all([40, 41].map(async (n) => (await row(n)).checks))).toEqual(['unknown', 'unknown']);
+  });
+
+  it('reads approvals and the need from the platform\'s rules, and a repository with no required checks is ready when nothing is against it', async () => {
+    const vote = { reviewerRef: 'U_a', value: 'approved' as const, platformValue: 'approved', votedAt: 1, stale: false };
+    await put(detail(42, { mergeRules: { state: 'read' }, votes: [vote], policies: [{ name: '1 approving review', kind: 'min-reviewers', state: 'satisfied', blocking: true, approvalsRequired: 1 }] }));
+    await put(detail(43, { mergeRules: { state: 'read' } }));
+    await put(detail(44, { mergeRules: { state: 'partial', cause: 'no-access' } }));
+    expect(await row(42)).toMatchObject({ approvals: { have: 1, need: 1 }, checks: 'none', readiness: { state: 'ready' } });
+    expect(await row(43)).toMatchObject({ approvals: { have: 0, need: 0 }, readiness: { state: 'ready' } });
+    expect((await row(44)).readiness?.state).toBe('unknown');
+    const { views } = await createQueue({ port: port() }).select(who, {});
+    expect(views.find((v) => v.id === 'ready')?.count).toBe(2);
   });
 
   it('counts approvals from each reviewer\'s latest standing vote, and mergeability as the platform said it', async () => {
@@ -122,9 +179,42 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await row(10)).conflict).toBe('unknown');
   });
 
-  it('shows a bot as an agent author whose owner is not known yet', async () => {
+  it('shows a bot account as a bot, which has no accountable human by design (F04 T014)', async () => {
     await put(detail(11, { author: BOT }));
-    expect((await row(11)).author).toEqual({ kind: 'agent', agent: 'build-bot[bot]', ownerUnknown: true });
+    expect((await row(11)).author).toEqual({ kind: 'bot', name: 'build-bot[bot]' });
+  });
+
+  it('shows the author type as not known, never a person, while a detector cannot be judged (F04 T014, AC-F04-1.2)', async () => {
+    await put(without(detail(63), 'commitTrailers'));
+    expect((await row(63)).author).toEqual({ kind: 'unknown', name: 'Sam Rivera' });
+  });
+
+  it('shows an agent PR with the person accountable for it, from the provenance facts (F04 T014, AC-F04-2.1)', async () => {
+    await put(detail(64, { commitTrailers: ['Co-Authored-By: Claude <noreply@anthropic.com>'] }));
+    expect((await row(64)).author).toEqual({ kind: 'agent', agent: 'Claude', directedBy: 'Sam Rivera' });
+  });
+
+  it('names the directory person an agent PR\'s linked author stands for', async () => {
+    const linked = queueEngineFacts(cache, {
+      personOf: (_source, account) => Promise.resolve(account.platformUserId === 'U_sam' ? 'person-1' : undefined),
+      personName: (id) => Promise.resolve(id === 'person-1' ? 'Samantha Rivera' : undefined),
+    });
+    await put(detail(65, { commitTrailers: ['Co-Authored-By: Claude <noreply@anthropic.com>'] }));
+    expect((await createCacheQueuePort({ ...portDeps(), engineFacts: linked }).list(who)).find((r) => r.number === 65)?.author).toMatchObject({ kind: 'agent', directedBy: 'Samantha Rivera' });
+    // A person the directory cannot name leaves the owner not known, not a guess.
+    const unnamed = queueEngineFacts(cache, { personOf: () => Promise.resolve('person-9') });
+    expect((await createCacheQueuePort({ ...portDeps(), engineFacts: unnamed }).list(who)).find((r) => r.number === 65)?.author).toMatchObject({ kind: 'agent', ownerUnknown: true });
+  });
+
+  it('shows an agent PR from a service account as owned by nobody, or the owner as not known when assignees are not (F04 T014)', async () => {
+    const SERVICE = { platformUserId: 'U_svc', login: 'svc-account', kind: 'service' as const };
+    const trailer = ['Co-Authored-By: Claude <noreply@anthropic.com>'];
+    await put(detail(66, { author: SERVICE, commitTrailers: trailer, assignees: [] }));
+    await put(without(detail(67, { author: SERVICE, commitTrailers: trailer }), 'assignees'));
+    await put(detail(68, { author: SERVICE, commitTrailers: trailer, assignees: [OTHER] }));
+    expect((await row(66)).author).toEqual({ kind: 'agent', agent: 'Claude' });
+    expect((await row(67)).author).toEqual({ kind: 'agent', agent: 'Claude', ownerUnknown: true });
+    expect((await row(68)).author).toEqual({ kind: 'agent', agent: 'Claude', directedBy: 'Sam Rivera' });
   });
 
   it('gives each row the address of the PR on its platform, from the one builder', async () => {
@@ -262,7 +352,7 @@ describe('the kept answer follows exclusions and who I am (T045, #611)', () => {
 
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
-    await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
+    await put(detail(30, { mergeRules: { state: 'read' }, mergeable: 'unknown', reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
     const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: false }) });
     const { items, views } = await queue.select(who, { view: 'mine' });
     const [item] = items;
@@ -272,21 +362,27 @@ describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () =>
     // A source change is medium risk by the criteria, so it is judged and left off the fast path; the views that need a fact that is unknown leave the PR out and say how many and why.
     const fast = views.find((v) => v.id === 'fast');
     expect([fast?.count, fast?.hint]).toEqual([0, expect.not.stringContaining('not judged')]);
-    expect(views.find((v) => v.id === 'ready')?.hint).toContain('how many approvals they need');
+    expect(views.find((v) => v.id === 'ready')?.hint).toContain('what the platform requires of them');
     expect(views.find((v) => v.id === 'unowned')?.count).toBe(0);
   });
 
-  it('does not count an unowned agent PR until it knows who directs the agent', async () => {
-    await put(detail(31, { author: BOT }));
-    const { views } = await createQueue({ port: port() }).select(who, {});
-    expect(views.find((v) => v.id === 'unowned')).toMatchObject({ count: 0, hint: expect.stringContaining('who directs an agent is not known yet') });
-    expect(views.find((v) => v.id === 'agent')?.count).toBe(1);
+  it('does not count an agent PR as unowned until it knows who directs the agent, and counts one nobody directs', async () => {
+    const SERVICE = { platformUserId: 'U_svc', login: 'svc-account', kind: 'service' as const };
+    const trailer = ['Co-Authored-By: Claude <noreply@anthropic.com>'];
+    await put(without(detail(31, { author: SERVICE, commitTrailers: trailer }), 'assignees'));
+    const unknownOwner = await createQueue({ port: port() }).select(who, {});
+    expect(unknownOwner.views.find((v) => v.id === 'unowned')).toMatchObject({ count: 0, hint: expect.stringContaining('who directs an agent is not known yet') });
+    expect(unknownOwner.views.find((v) => v.id === 'agent')?.count).toBe(1);
+    await put(detail(31, { author: SERVICE, commitTrailers: trailer, assignees: [] }));
+    const nobody = await createQueue({ port: port() }).select(who, {});
+    expect(nobody.views.find((v) => v.id === 'unowned')?.count).toBe(1);
   });
 });
 
 function portDeps() {
   return {
     prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }),
+    engineFacts: queueEngineFacts(cache),
     sources: createSqliteSourceStore({ db }),
     identities: createIdentityReader({ stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) } }),
     sizeBudgetFor: () => Promise.resolve(400),
@@ -298,6 +394,8 @@ function portDeps() {
 
 describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', () => {
   const file = (path: string, over: Record<string, unknown> = {}) => ({ path, status: 'modified' as const, additions: 5, deletions: 1, revisionId: sha('a'), ...over });
+  // The fast path needs green required checks, and which checks are required is known only once the rules for the branch were read (F05).
+  const readDetail = (n: number, over: Partial<PullRequestDetail> = {}): PullRequestDetail => detail(n, { mergeRules: { state: 'read' }, ...over });
   const green = [{ name: 'ci', state: 'success' as const, required: true, revisionId: sha('a') }];
   const fastOf = async (): Promise<{ numbers: number[]; hint: string | undefined }> => {
     const page = await createQueue({ port: port() }).select(who, { view: 'fast', limit: '500' });
@@ -305,7 +403,7 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   };
 
   it('carries what each changed file is, from its path, on the record and never to a client', async () => {
-    await put(detail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
+    await put(readDetail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
     const r = await row(70);
     expect(r.files).toEqual([
       { path: 'docs/guide.md', kind: 'docs', status: 'modified' }, { path: 'src/a.ts', kind: 'source', status: 'modified' },
@@ -316,28 +414,28 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   });
 
   it('puts a docs or tests PR with green checks and no conflict on the fast path, and leaves off the rest, from the cache alone', async () => {
-    await put(detail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
-    await put(detail(72, { files: [file('src/a.ts')], checks: green }));
-    await put(detail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
-    await put(detail(74, { files: [file('docs/guide.md')] }));
-    await put(detail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
-    await put(detail(76, { files: [file('docs/auth/guide.md')], checks: green }));
-    await put(detail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
-    await put(detail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
+    await put(readDetail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
+    await put(readDetail(72, { files: [file('src/a.ts')], checks: green }));
+    await put(readDetail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
+    await put(readDetail(74, { files: [file('docs/guide.md')] }));
+    await put(readDetail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
+    await put(readDetail(76, { files: [file('docs/auth/guide.md')], checks: green }));
+    await put(readDetail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
+    await put(readDetail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
     const { numbers } = await fastOf();
     // 72 is source (medium), 73 conflicts, 74 has no checks, 75 is over the line cap, 76 is under a path the high tier names? (auth), 77 edits a manifest, 78 is a draft.
     expect(numbers).toEqual([71]);
   });
 
   it('a PR that edits a manifest is left off the fast path with no blob read: a manifest is not a docs, test or lockfile kind, so it is judged and not "not judged"', async () => {
-    await put(detail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
+    await put(readDetail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).not.toContain('not judged');
   });
 
   it('a PR whose platform gives no line counts is not judged on the fast path (an Azure DevOps PR)', async () => {
-    await put(detail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
+    await put(readDetail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).toContain('1 open PR is not judged');

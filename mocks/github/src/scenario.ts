@@ -102,6 +102,8 @@ const Check = Type.Object(
     startedAt: Type.Optional(Time),
     completedAt: Type.Optional(Time),
     app: Type.Optional(Type.String()),
+    /** This many checks, one per number: the name must hold `{n}`, which becomes 001, 002, ... (a head commit with more checks than a page). */
+    repeat: Type.Optional(Type.Integer({ minimum: 2, maximum: 1000 })),
   },
   strict,
 );
@@ -301,6 +303,9 @@ export function parseScenario(json: unknown): Scenario {
       for (const c of rc) {
         if (c.replyTo !== undefined && !ids.has(c.replyTo)) problems.push(`${at} review comment ${c.id}: replyTo ${c.replyTo} does not exist`);
         if (c.reviewId !== undefined && !reviewIds.has(c.reviewId)) problems.push(`${at} review comment ${c.id}: reviewId ${c.reviewId} does not exist`);
+      }
+      for (const c of pr.checks ?? []) {
+        if (c.repeat !== undefined && !c.name.includes('{n}')) problems.push(`${at} check "${c.name}": repeat needs {n} in the name`);
       }
       if (pr.merged && pr.state !== 'closed') problems.push(`${at}: merged needs state "closed"`);
     }
