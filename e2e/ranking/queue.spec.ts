@@ -160,7 +160,7 @@ test.describe('Full queue: the key table', () => {
     await open(page);
     const foot = page.getByRole('contentinfo', { name: 'Keyboard hints' }).or(page.locator('footer[aria-label="Keyboard hints"]'));
     await expect(foot).toContainText('Next PR');
-    for (const [key, reason] of [['a', 'arrives with reviewing'], ['r', 'arrives with reviewing'], ['s', 'arrives with snoozing'], ['x', 'arrives with bulk actions'], ['g', 'arrives with grouping']] as const) {
+    for (const [key, reason] of [['a', 'arrives with reviewing (v0.2)'], ['r', 'arrives with reviewing (v0.2)'], ['s', 'arrives with reviewing (v0.2)'], ['x', 'arrives with bulk actions'], ['g', 'arrives with grouping']] as const) {
       const hint = foot.locator('[data-disabled]').filter({ has: page.locator('kbd', { hasText: new RegExp(`^${key}$`) }) });
       await expect(hint, key).toContainText(`(${reason})`);
     }
@@ -173,7 +173,7 @@ test.describe('Full queue: the key table', () => {
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(sheet).toBeVisible();
     for (const text of ['Next and previous card', 'Open the selected PR', 'Next PR', 'Go to Focus', 'Go to Team health', 'Approve', 'Request changes', 'Snooze', 'Select', 'Group by']) await expect(sheet).toContainText(text);
-    await expect(sheet).toContainText('(arrives with reviewing)');
+    await expect(sheet).toContainText('(arrives with reviewing (v0.2))');
     await page.keyboard.press('Escape');
   });
 
