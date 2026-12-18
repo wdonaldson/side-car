@@ -39,7 +39,7 @@ describe('the Author column on a row', () => {
 
 describe('the risk tag', () => {
   it('@AC-F04-3.1 names the rule on the row, and the details give the rule and the matched path', () => {
-    const item = row({ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts' });
+    const item = row({ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts', riskRule: 'Auth and payments', riskPath: 'src/auth/login.ts' });
     const { unmount } = render(<QueueCard item={item} />);
     expect(screen.getByText('High risk: Auth and payments')).toBeInTheDocument();
     unmount();

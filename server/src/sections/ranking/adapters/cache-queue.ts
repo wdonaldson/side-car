@@ -85,7 +85,7 @@ async function authorOf(detail: PullRequestDetail, sourceId: string, facts: Pick
 }
 
 /** The tier `facts.risk` gave, and the rule and path it came from; unknown when no rule applies or one could not be judged. */
-async function riskOf(facts: Pick<FactSnapshot, 'get'>, ruleName: (id: string) => Promise<string | undefined>): Promise<Pick<QueueItem, 'risk' | 'riskFrom'>> {
+async function riskOf(facts: Pick<FactSnapshot, 'get'>, ruleName: (id: string) => Promise<string | undefined>): Promise<Pick<QueueItem, 'risk' | 'riskFrom' | 'riskRule' | 'riskPath'>> {
   const tier = facts.get('risk.tier');
   const risk = QUEUE_RISKS.find((r) => r === tier);
   if (risk === undefined) return { risk: 'unknown', riskFrom: 'no risk rule gives it a tier, or one could not be judged' };
@@ -93,7 +93,8 @@ async function riskOf(facts: Pick<FactSnapshot, 'get'>, ruleName: (id: string) =
   const path = facts.get('risk.matchedPath');
   const ruleText = typeof rule === 'string' && rule !== 'unknown' ? ((await ruleName(rule)) ?? rule) : 'a risk rule';
   // A fact the PR has no value for reads as the text "unknown": a rule that matched on content, not on a path, names no path.
-  return { risk, riskFrom: typeof path === 'string' && path !== 'unknown' ? `${ruleText}, on ${path}` : ruleText };
+  const matched = typeof path === 'string' && path !== 'unknown' ? path : undefined;
+  return { risk, riskFrom: matched === undefined ? ruleText : `${ruleText}, on ${matched}`, riskRule: ruleText, ...(matched === undefined ? {} : { riskPath: matched }) };
 }
 
 function factsOf(detail: PullRequestDetail, me: Me | undefined): ReviewFacts {
