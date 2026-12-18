@@ -36,6 +36,8 @@ export interface ReadinessLine {
   checks?: ReadinessCheck[];
   reviewers?: ReadinessReviewer[];
   counts?: { have: number; need: number | 'unknown' };
+  /** On the `threads` line: how many threads are unresolved (those a platform can resolve, as the line counts them). */
+  open?: number;
 }
 
 export interface Readiness {
@@ -172,10 +174,10 @@ function threadsLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const open = d.threads.filter((t) => !t.resolved && (isAdo(d) || t.kind === 'review')).length;
   const policy = d.policies.find((p) => p.kind === 'comments-resolved' && p.blocking && p.state !== 'not-applicable');
   const required: boolean | undefined = rules.threadResolutionRequired ?? (policy !== undefined ? true : rules.state === 'read' ? false : undefined);
-  if (open === 0) return { id: 'threads', state: 'met', gates: required === true, text: 'none open' };
+  if (open === 0) return { id: 'threads', state: 'met', gates: required === true, text: 'none open', open };
   const words = plural(open, 'thread', 'threads') + ' unresolved';
-  if (required === undefined) return { id: 'threads', state: 'unknown', gates: false, cause: rules.cause, text: `${words}, whether they block is not known` };
-  return { id: 'threads', state: 'not-met', gates: required, text: required ? words : `${words}, does not block` };
+  if (required === undefined) return { id: 'threads', state: 'unknown', gates: false, cause: rules.cause, text: `${words}, whether they block is not known`, open };
+  return { id: 'threads', state: 'not-met', gates: required, text: required ? words : `${words}, does not block`, open };
 }
 
 function conflictsLine(d: PullRequestDetail): ReadinessLine {

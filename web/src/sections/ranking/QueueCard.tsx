@@ -60,8 +60,8 @@ function QueueCardView({ item }: { item: QueueItem }) {
           <Tag tone={RISK_TONE[item.risk]} {...(item.risk === 'high' ? { icon: 'alert' as const } : {})}>
             {RISK_NAME[item.risk]}
           </Tag>
-          <Tag tone={item.checks === 'pass' ? 'success' : item.checks === 'fail' ? 'danger' : 'neutral'} icon={item.checks === 'pass' ? 'check' : item.checks === 'fail' ? 'close' : item.checks === 'none' ? 'alert' : 'spinner'}>
-            {item.checks === 'pass' ? 'Checks passed' : item.checks === 'fail' ? 'Checks failed' : item.checks === 'none' ? 'No checks reported' : 'Checks running'}
+          <Tag tone={item.checks === 'pass' ? 'success' : item.checks === 'fail' ? 'danger' : 'neutral'} icon={item.checks === 'pass' ? 'check' : item.checks === 'fail' ? 'close' : item.checks === 'none' || item.checks === 'unknown' ? 'alert' : 'spinner'}>
+            {item.checks === 'pass' ? 'Checks passed' : item.checks === 'fail' ? 'Checks failed' : item.checks === 'none' ? 'No checks required' : item.checks === 'unknown' ? 'Checks not known' : 'Checks running'}
           </Tag>
           <Tag tone={typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need ? 'success' : 'neutral'}>
             {item.approvals.have}/{item.approvals.need === 'unknown' ? 'unknown' : item.approvals.need} approvals
