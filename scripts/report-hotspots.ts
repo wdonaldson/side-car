@@ -34,14 +34,14 @@ export function countByFile(log: string): Hotspot[] {
 /** Files that are not worth a line: lock files, generated packs and the like change with every PR for reasons that are not a design problem. */
 const NOISE = [/(^|\/)package-lock\.json$/, /^packs\//, /^docs\/.*\.png$/, /\.snap$/, /^specs\//];
 
-export function render(rows: readonly (Hotspot & { lines: number | undefined })[], days: number): string {
+export function render(rows: readonly (Hotspot & { lines: number | undefined })[], days: number, exceptions: Readonly<Record<string, string>> = SIZE_EXCEPTIONS): string {
   if (rows.length === 0) return `No merged changes on the main branch in the last ${days} days.\n`;
   const width = Math.max(...rows.map((r) => r.file.length));
   const out = [`Files touched by the most merged changes in the last ${days} days:`, ''];
   for (const r of rows) {
     const size = r.lines === undefined ? '' : `${String(r.lines).padStart(5)} lines`;
     const flag =
-      r.lines === undefined ? '' : SIZE_EXCEPTIONS[r.file] !== undefined ? `  (exception, ${SIZE_EXCEPTIONS[r.file]})` : r.lines > ERROR_LINES ? '  OVER THE LIMIT' : r.lines > WARN_LINES ? '  long' : '';
+      r.lines === undefined ? '' : exceptions[r.file] !== undefined ? `  (exception, ${exceptions[r.file]})` : r.lines > ERROR_LINES ? '  OVER THE LIMIT' : r.lines > WARN_LINES ? '  long' : '';
     out.push(`${String(r.changes).padStart(4)}  ${r.file.padEnd(width)}  ${size}${flag}`);
   }
   out.push('', `A file that many changes edit is a wiring list or a monolith: split it so each change adds a file (ADR-0025). Limits: warn at ${WARN_LINES} lines, fail at ${ERROR_LINES}.`);
