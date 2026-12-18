@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.my-prs-needing-action",
+  "kind": "view",
+  "version": 2,
+  "label": "My PRs needing action",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "any": [
+          {
+            "fact": "threads.unresolved",
+            "op": "gt",
+            "value": 0
+          },
+          {
+            "fact": "readiness.conflict",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "checks.required",
+            "op": "eq",
+            "value": "failing"
+          }
+        ]
+      }
+    ]
+  },
+  "then": {
+    "section": "my-queue",
+    "order": 5,
+    "sort": "score"
+  }
+}

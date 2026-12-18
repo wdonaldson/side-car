@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.copilot",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Copilot agent author",
+  "enabled": true,
+  "when": {
+    "fact": "author.login",
+    "op": "in",
+    "value": [
+      "copilot-swe-agent[bot]",
+      "Copilot"
+    ]
+  },
+  "then": {
+    "agent": "Copilot",
+    "confidence": 1.0
+  }
+}

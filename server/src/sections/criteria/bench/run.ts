@@ -6,13 +6,12 @@
 // from a measured baseline with at least three times headroom (see the baseline in plan.md's risk table). A regression of the
 // kind that matters (a recompile per PR, a quadratic walk) moves the median by an order of magnitude, far past this line.
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Criterion } from '@prdash/contracts';
 import { FACT_CATALOGUE } from '../domain/catalogue.js';
 import { createCriteriaEngine } from '../domain/engine.js';
 import { measure, type Measurement } from './harness.js';
 import { syntheticSnapshots } from './synthetic.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 export const BUDGET_MS = 50;
 export const CEILING_MS = 12;
@@ -30,8 +29,7 @@ export interface BenchReport extends Measurement {
 }
 
 export function builtinCriteria(): Criterion[] {
-  const file = fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url));
-  return (JSON.parse(readFileSync(file, 'utf8')) as { criteria: Criterion[] }).criteria;
+  return readBuiltinPack().criteria;
 }
 
 export function runBenchmark(opts: { prs?: number; runs?: number; criteria?: Criterion[]; ceilingMs?: number } = {}): BenchReport {

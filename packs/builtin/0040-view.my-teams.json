@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.my-teams",
+  "kind": "view",
+  "version": 2,
+  "label": "My teams",
+  "enabled": true,
+  "when": {
+    "fact": "reviewers.teamRequested",
+    "op": "eq",
+    "value": true
+  },
+  "then": {
+    "section": "my-queue",
+    "order": 4,
+    "sort": "score"
+  }
+}
