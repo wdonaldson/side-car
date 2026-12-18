@@ -11,7 +11,7 @@ import { createCriteriaMatcher, createFixtureQueuePort, createViewSetFactory, cr
 // F17 T022 (AC-F17-1.2): a scope overrides a criterion's `enabled` and `params`; the PRs of that scope (and only those) are judged by the
 // result, the panel's list says which scopes override what, and explain can be asked at a repository's scope.
 
-const COOKIE = 'prdash_token=launch-token-0123456789';
+const COOKIE = 'prdash_token_80=launch-token-0123456789';
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
 const SOURCE: ScopeRef = { level: 'source', key: 'gh:github.com' };

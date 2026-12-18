@@ -11,7 +11,7 @@ import { createCriteriaMatcher, createFixtureQueuePort } from '../src/sections/r
 // F17 T024 (AC-F17-2.1, AC-F17-2.2) over the wire: a draft is previewed over the queue's PRs and one PR is explained, without writing
 // anything; a draft that does not validate answers with its issues and the floor; an unknown fact is unknown in the trace.
 
-const COOKIE = 'prdash_token=launch-token-0123456789';
+const COOKIE = 'prdash_token_80=launch-token-0123456789';
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
 

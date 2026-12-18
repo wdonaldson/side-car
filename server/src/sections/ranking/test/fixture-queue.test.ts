@@ -72,6 +72,33 @@ describe('the fixture', () => {
     for (const id of ['mine', 'stale', 'unowned', 'big', 'ready', 'raised', 'convo', 'fast', 'team', 'authored'] as const) expect(page(all, id).length, id).toBeGreaterThan(0);
   });
 
+  it('@AC-F05-1.1 every row carries a readiness, and Ready to merge is exactly the rows whose readiness is ready (FR-009, SC-002, T026)', async () => {
+    const all = await load();
+    expect(all.every((r) => r.readiness !== undefined)).toBe(true);
+    const readyRows = all.filter((r) => r.readiness?.state === 'ready').map((r) => r.prKey).sort();
+    expect(readyRows.length).toBeGreaterThan(0);
+    const view = selectQueue(all, { view: 'ready', limit: '500' });
+    expect(view.items.map((i) => i.prKey).sort()).toEqual(readyRows);
+    expect(view.views.find((v) => v.id === 'ready')?.count).toBe(readyRows.length);
+    // The row's own merge fields say what its readiness says.
+    for (const r of all) {
+      const gating = r.readiness?.lines.filter((l) => l.gates) ?? [];
+      expect(r.readiness?.state === 'ready', r.prKey).toBe(gating.every((l) => l.state === 'met'));
+      expect(r.checks === 'pass', r.prKey).toBe(gating.find((l) => l.id === 'checks')?.state === 'met');
+      expect(r.openThreads === 0, r.prKey).toBe(gating.find((l) => l.id === 'threads')?.state === 'met');
+      expect(r.conflict === false, r.prKey).toBe(gating.find((l) => l.id === 'conflicts')?.state === 'met');
+    }
+  });
+
+  it('@AC-F05-1.1 a row the server has no readiness for is not ready to merge: its row fields are never worked into one (FR-009, FR-017, T026)', async () => {
+    const [first] = await load();
+    const { readiness: _dropped, ...bare } = first as QueueRecord;
+    void _dropped;
+    // Everything else qualifies, and it is still not in Ready to merge.
+    const everythingElse: QueueRecord = { ...bare, checks: 'pass', approvals: { have: 2, need: 1 }, openThreads: 0, conflict: false };
+    expect(selectQueue([everythingElse], { view: 'ready', limit: '500' }).items).toEqual([]);
+  });
+
   it('AI findings add priority but never lower a risk tier: a raised PR keeps the tier its path rule gave', async () => {
     const raised = (await load()).filter((r) => r.ai.state === 'findings' && r.ai.raised);
     expect(raised.length).toBeGreaterThan(0);

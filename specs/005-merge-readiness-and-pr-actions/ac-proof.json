@@ -27,6 +27,12 @@
     "AC-F05-2.6": "M2: the platform's response to an action arrives with the write path (v0.2)"
   },
   "measures": {
+    "SC-003": [
+      {
+        "kind": "e2e",
+        "ref": "e2e/facts/readiness.spec.ts"
+      }
+    ],
     "SC-001": [
       {
         "kind": "integration",

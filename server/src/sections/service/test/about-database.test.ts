@@ -91,7 +91,7 @@ describe('GET /api/v1/version with a database', () => {
     });
     const api = createApiClient({
       fetch: (async (url: string) => {
-        const res = await app.inject({ url, cookies: { prdash_token: 't' } });
+        const res = await app.inject({ url, cookies: { prdash_token_80: 't' } });
         return new Response(res.body, { status: res.statusCode });
       }) as typeof fetch,
     });
@@ -106,7 +106,7 @@ describe('GET /api/v1/version with a database', () => {
 
   it('has no schema when no database is given', async () => {
     const app = await buildApp({ token: 't', webRoot: '/nonexistent-web-root' });
-    const res = await app.inject({ url: '/api/v1/version', cookies: { prdash_token: 't' } });
+    const res = await app.inject({ url: '/api/v1/version', cookies: { prdash_token_80: 't' } });
     expect(res.json()).not.toHaveProperty('schema');
     await app.close();
   });

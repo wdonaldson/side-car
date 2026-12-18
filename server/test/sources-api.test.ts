@@ -76,7 +76,7 @@ const client = (): ReturnType<typeof createApiClient> =>
   createApiClient({
     fetch: (async (url: string, init?: RequestInit) => {
       const res = await app.inject({
-        method: (init?.method ?? 'GET') as 'GET' | 'POST', url, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: 'prdash_token=launch-token-0123456789' },
+        method: (init?.method ?? 'GET') as 'GET' | 'POST', url, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: 'prdash_token_80=launch-token-0123456789' },
         ...(typeof init?.body === 'string' ? { payload: init.body } : {}),
       });
       return new Response(res.body, { status: res.statusCode });
