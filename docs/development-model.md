@@ -61,7 +61,7 @@ The project uses GitHub's Feature release template.
 | Status | Backlog → Ready → In progress → In review → Done | `Ready` means `agent-ready` and not `blocked` |
 | Priority | P0, P1, P2 | P0: the milestone can't ship without it. P1: should ship. P2: may slip. |
 | Size | XS, S, M, L, XL | XS under an hour, S half a day, M a day or two, L most of a week, XL: split it |
-| Milestone / Release | M0 … M5, Later | One release per milestone |
+| Milestone / Release | M0, M1, M2, M4, Phase 2, Later | One release per milestone |
 | Area | from the `area:*` label | For parallel work without collisions |
 
 Views:
@@ -78,9 +78,8 @@ Views:
 | <a id="milestone-0"></a>M0 Foundations | – | Stack decided, repo scaffolded, `npm run ci` gate, claim and triage bots, fixtures. Agents can work safely in parallel. M0 epic: [#1](https://github.com/wdonaldson/side-car/issues/1). |
 | M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and ADO, ranked, with provenance and merge readiness, opening each PR in its source. Credentials and SQLite in place. |
 | M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, conversations, "changes since my last review". |
-| M3 Agentic review | v0.3 | Worktrees, `claude -p`, prompts, findings, auto-detect and auto-review rules, Raised in Focus. |
 | M4 Bulk and scoped settings | v0.4 | Grouping, bulk actions, the full settings cascade and per-scope credentials, more engines. |
-| M5 Team health and pilot | v0.5 | Queue metrics, Team health, nudges and digest, the pilot measurement kit. |
+| Phase 2 | after v0.4 | Agentic review (worktrees, `claude -p`, prompts, findings, auto-detect and auto-review rules, Raised in Focus: F09, F10) and team health and pilot (queue metrics, Team health, nudges and digest, the pilot measurement kit: F14, F15). Formerly M3 (v0.3) and M5 (v0.5), now closed. |
 
 A milestone closes when all its P0 and P1 issues are Done. Then the owner tags the release and updates ROADMAP.md, and P2 leftovers move to the next milestone.
 
