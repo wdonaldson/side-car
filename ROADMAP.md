@@ -14,9 +14,8 @@ M0 Foundations is nearly done: the architecture ([F00, #101](https://github.com/
 |---|---|---|
 | M1 Read-only queue | v0.1 | Focus and Full queue across GitHub and Azure DevOps, in a layout that fits phone, tablet and desktop. Ranked, with provenance, merge readiness and "Open in GitHub / Azure DevOps". Views as criteria (F17), with the content check. Identity and teams across platforms, team p75, the Activity log. The click-only write path core. Credentials by file path or keychain. Local SQLite. Built against the mock servers and in Storybook. |
 | M2 Review in the app | v0.2 | Diff, inline comments, drafts, submit review, one conversation list per PR, "replies waiting on me", "changes since my last review". |
-| M3 Agentic review | v0.3 | `claude -p` reviews in a worktree per PR. Editable prompts, ranked findings, auto-review rules, and "Raised by auto-review" in Focus. |
 | M4 Bulk and scoped settings | v0.4 | Grouping and bulk actions. Settings and credentials that cascade from Global to source to org or project to repo. More AI engines. |
-| M5 Team health and pilot | v0.5 | Queue metrics, Team health, nudges and digest, and the pilot measurement kit. |
+| Phase 2: agentic review, and team health and pilot | after v0.4 | Agentic review (F09, F10 and Focus's "Raised by auto-review"): `claude -p` reviews in a worktree per PR, editable prompts, ranked findings, auto-review rules. Team health and pilot (F14, F15): queue metrics, Team health, nudges and digest, the pilot measurement kit. Formerly M3 (v0.3) and M5 (v0.5); those milestones are closed and their issues are in the Phase 2 milestone. |
 
 ## Later
 
