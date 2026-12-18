@@ -4,8 +4,13 @@
 #   - `gate`: the static checks and unit tests (`npm run ci:core`) on Linux;
 #   - `browser`: the Storybook story tests and the Playwright suites (phone 390, tablet 768, desktop 1440) in Chromium.
 #     Together they are `npm run ci` plus `npm run e2e`.
-# Heavy jobs (the timing budgets, visual snapshots) run only when the pull request carries the `approved-for-ci` label,
-# and on main. docs/practices/repo-and-ci-practices.md, sections 5 and 7.
+# What runs (D32, ADR-0018): a pull request runs only the sections it touches and the sections that depend on them
+# (`scripts/affected.ts`: unit tests in the gate, stories and Playwright in the browser job), inside the 90 s budget. Everything runs
+# (every project, every story, the heavy jobs below) on a push to main and on a merge-train pull request (head branch `train/*`), and
+# when a shared root changes (packages, sections.json, root config: the plan says so). A miss on a narrow run is a wrong `dependsOn`,
+# and the train run catches it before main. The heavy jobs (the timing budgets, visual snapshots, all tests) also run on any pull
+# request that carries the `approved-for-ci` label. Job names are the required checks: do not rename them.
+# docs/practices/repo-and-ci-practices.md, sections 5 and 7.
 #
 # Rules this file keeps (scripts/check-workflows.ts, part of npm run ci):
 #   - every action is pinned by its full commit SHA, with the version in a comment;
@@ -70,6 +75,9 @@ jobs:
         env:
           # On main the diff is the push itself; on a pull request it is origin/main (the script's default).
           AFFECTED_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          # A push to main and a merge-train pull request run every project; a narrow run must finish inside its budget.
+          AFFECTED_ALL: ${{ (github.event_name == 'push' || startsWith(github.head_ref, 'train/')) && '1' || '' }}
+          AFFECTED_ENFORCE: '1'
 
   # Story tests and e2e in Chromium. Firefox and WebKit run in cross-browser.yml. Change the list and the required checks
   # together.
@@ -84,21 +92,29 @@ jobs:
         browser: [chromium]
     env:
       PRDASH_E2E_BROWSERS: ${{ matrix.browser }}
+      AFFECTED_ALL: ${{ (github.event_name == 'push' || startsWith(github.head_ref, 'train/')) && '1' || '' }}
+      AFFECTED_ENFORCE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history: the affected plan diffs against origin/main.
+          fetch-depth: 0
           persist-credentials: false
+      - name: Fetch main
+        run: git fetch --no-tags origin main
+        shell: bash
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # The affected sections' stories on a pull request, every story on main and on a train (AFFECTED_ALL).
       - name: Storybook story tests (render, play function, axe; light and dark)
-        run: npm run test:stories
-      # Every Playwright project: each section at 390, 768 and 1440 px, against the built shell and the mocks.
+        run: npm run test:stories:affected
+      # The affected sections' Playwright projects (each at 390, 768 and 1440 px, against the built shell and the mocks), or all of them.
       - name: Playwright suites
-        run: npm run e2e
+        run: npm run e2e:affected
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,10 +124,10 @@ jobs:
             test-results/
           retention-days: 7
 
-  # Everything the gate skips by diff: all unit and integration tests, on main only.
+  # Everything the gate skips by diff: all unit and integration tests, on main and on merge-train pull requests.
   full-tests:
     name: all tests (main)
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'train/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -127,7 +143,7 @@ jobs:
 
   perf:
     name: perf budgets
-    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'train/') || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -145,7 +161,7 @@ jobs:
 
   visual:
     name: visual snapshots (linux)
-    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'train/') || contains(github.event.pull_request.labels.*.name, 'approved-for-ci')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
