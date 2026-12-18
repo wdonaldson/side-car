@@ -183,9 +183,11 @@ test.describe('Settings → Identity', () => {
     };
     let current: unknown = empty;
     await page.route('**/api/v1/directory', (route) => route.fulfill({ json: current }));
-    let push: (message: string) => void = () => undefined;
+    // Every panel on the page that listens opens its own socket, so a message goes to all of them, whichever opened last.
+    const sockets: Array<{ send: (message: string) => void }> = [];
+    const push = (message: string): void => sockets.forEach((ws) => ws.send(message));
     await page.routeWebSocket('**/api/v1/live', (ws) => {
-      push = (message) => ws.send(message);
+      sockets.push(ws);
       ws.send(JSON.stringify({ type: 'hello', seq: 0 }));
     });
     await openIdentity(page);
