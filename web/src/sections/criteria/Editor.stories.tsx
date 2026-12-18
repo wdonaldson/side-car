@@ -122,3 +122,50 @@ export const FailedToLoad: Story = {
     await expect(await within(canvasElement).findByRole('alert')).toHaveTextContent('Could not load the criterion');
   },
 };
+
+const STALE = 'urgency.stale-review';
+
+export const AddingAConditionAndAGroup: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click((await c.findAllByRole('button', { name: 'Add a condition' })).at(-1) as HTMLElement);
+    await expect(await c.findByRole('group', { name: 'Condition 5' })).toBeInTheDocument();
+    await userEvent.click(c.getAllByRole('button', { name: 'Add a group' }).at(-1) as HTMLElement);
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Any of these' }));
+    await expect(await c.findByRole('group', { name: 'Condition 6' })).toBeInTheDocument();
+  },
+};
+
+export const GroupsAllAnyNotAndFiles: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole('list', { name: 'Group 3: not this' })).toBeInTheDocument();
+    await expect(c.getByRole('list', { name: 'Group 4: every changed file where' })).toBeInTheDocument();
+  },
+};
+
+export const ParametersAndAValueFromOne: Story = {
+  args: { api: fakeCriteriaApi({ latest: { [STALE]: 3 } }), id: STALE },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole('group', { name: 'Parameter days' })).toBeInTheDocument();
+    await expect(within(await c.findByRole('group', { name: 'Condition 2' })).getByLabelText('Value from')).toHaveValue('days');
+  },
+};
+
+export const ParameterInUseCannotBeRemoved: Story = {
+  args: { api: fakeCriteriaApi({ latest: { [STALE]: 3 } }), id: STALE },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole('button', { name: 'Remove parameter days' })).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+export const ParameterRefused: Story = {
+  args: { api: fakeCriteriaApi({ latest: { [STALE]: 3 }, refuse: () => [{ criterionId: STALE, path: 'params.days.default', message: 'is above max 10' }] }), id: STALE },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.type(await c.findByLabelText('Description'), 'x');
+    await userEvent.click(c.getByRole('button', { name: 'Save as next version' }));
+    await expect(await within(await c.findByRole('group', { name: 'Parameter days' })).findByText('is above max 10')).toBeInTheDocument();
+  },
+};
