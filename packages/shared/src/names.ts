@@ -32,6 +32,20 @@ export const backTo = (place: string): string => `Back to ${place}`;
 export const count = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;
 
 /**
+ * The host a source's pull requests are on: the host of its web address (GitHub: the origin, GitHub Enterprise Server its own host; Azure DevOps:
+ * the address of the organisation or collection). The one place that derives it, for the check that "Open in" links to a configured source and
+ * to nothing else. `undefined` when the address is not a web address.
+ */
+export const webHostOf = (source: { baseUrl: string }): string | undefined => {
+  try {
+    const host = new URL(source.baseUrl).hostname.toLowerCase();
+    return host === '' ? undefined : host;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * A link is made only from a web address: http or https with a host. A script, a data URL or anything else is never made
  * clickable. Plain http is allowed because a self-hosted platform, and the local mock servers, may be served over it; the link
  * is for the user to open in a new tab, never for the app to fetch.

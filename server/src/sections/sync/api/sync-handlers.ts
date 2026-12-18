@@ -3,10 +3,11 @@ import { routes, type SyncSourceStatus } from '@prdash/shared';
 import { ApiFailure, handler, type Handler } from '../../../api.js';
 import type { JobQueueAdmin } from '../../storage/index.js';
 import { POLL_KIND, POLL_PAYLOAD_VERSION, type PollPayload } from '../app/poll-handler.js';
+import { dataStateOf } from '../domain/data-state.js';
 import { RUNNING_STALE_MS, STALE_AFTER_INTERVALS, syncSourceStatus } from '../domain/status.js';
 
 /**
- * `GET /sync/status` and `POST /sync/now` (F01 T018). The status is read from the cycle rows the worker writes; Sync now puts a
+ * `GET /sync/status`, `GET /data-state` (F18 T036) and `POST /sync/now` (F01 T018). The status is read from the cycle rows the worker writes; Sync now puts a
  * manual poll on the job queue, which the worker leases at its next pass, past the active-hours gate (owner decision on #152).
  * Neither route holds a credential or talks to a platform: the service only reads the database and enqueues.
  */
@@ -20,6 +21,8 @@ export interface SyncHandlerDeps {
   intervalMs(): Promise<number>;
   /** True while Pause all is on: the worker leases no sync then, so Sync now says so instead of answering `started` and waiting in silence (#652). */
   paused?(): boolean;
+  /** How many open pull requests the snapshots hold (what is visible, exclusions applied). Absent, or throwing, the data state says the count is unknown. */
+  openPrs?(): Promise<number>;
   now: () => number;
 }
 
@@ -48,6 +51,14 @@ export function syncHandlers(deps: SyncHandlerDeps): Handler[] {
     handler(routes.syncStatus, async () => {
       const list = await stores.sources.list(deps.principal.id);
       return { sources: await Promise.all(list.map((s) => statusOf(s.id, s.displayName))) };
+    }),
+    // Why a screen may be empty, in one read: the sources, how each one's sync ended, and what the snapshots hold. It shares the
+    // sync status's live key, so the first sync's progress reaches an open screen without polling.
+    handler(routes.dataState, async () => {
+      const list = await stores.sources.list(deps.principal.id);
+      const facts = await Promise.all(list.map(async (s) => ({ status: await statusOf(s.id, s.displayName), latest: await stores.state.latestCycle(s.id) })));
+      const openPrs = await (deps.openPrs?.() ?? Promise.resolve(null)).catch(() => null);
+      return dataStateOf({ sources: facts, openPrs });
     }),
     handler(routes.syncNow, async ({ body }) => {
       const all = await stores.sources.list(deps.principal.id);
