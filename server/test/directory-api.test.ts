@@ -17,7 +17,7 @@ import { adoPlatform, createIdentityReader, createSourcesService, githubPlatform
 
 const OWNER = 'owner-1';
 const T0 = Date.UTC(2026, 2, 2, 10);
-const COOKIE = 'prdash_token=launch-token-0123456789';
+const COOKIE = 'prdash_token_80=launch-token-0123456789';
 
 let github: MockGithub;
 let ado: MockAdo;
