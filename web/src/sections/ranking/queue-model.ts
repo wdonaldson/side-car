@@ -72,11 +72,27 @@ export const sizeText = (item: Pick<QueueItem, 'size'>): string =>
 
 export const plusMinus = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0 ? `−${String(Math.abs(n))}` : '0');
 
-export function authorLabel(a: QueueItem['author']): { name: string; note: string } {
-  if (a.kind === 'human') return { name: a.name, note: 'human' };
-  if (a.kind === 'bot') return { name: a.name, note: 'bot' };
-  if (a.kind === 'unknown') return { name: a.name, note: 'author type not known' };
-  return { name: a.agent, note: a.directedBy === undefined ? (a.ownerUnknown === true ? 'agent, owner not known yet' : 'agent, no owner') : `agent, directed by ${a.directedBy}` };
+/**
+ * The Author column (AC-F04-1.2, AC-F04-2.1): an agent PR shows the agent and "for <name>", the accountable human; an agent PR nobody is accountable for
+ * has `noOwner` (the "No owner" badge); one whose owner is not known yet says so and is not badged (not known is not none); a PR whose type could not be
+ * judged says "author type not known".
+ */
+export function authorLabel(a: QueueItem['author']): { name: string; note: string; noOwner: boolean } {
+  if (a.kind === 'human') return { name: a.name, note: 'human', noOwner: false };
+  if (a.kind === 'bot') return { name: a.name, note: 'bot', noOwner: false };
+  if (a.kind === 'unknown') return { name: a.name, note: 'author type not known', noOwner: false };
+  if (a.directedBy !== undefined) return { name: a.agent, note: `for ${a.directedBy}`, noOwner: false };
+  return a.ownerUnknown === true ? { name: a.agent, note: 'owner not known yet', noOwner: false } : { name: a.agent, note: 'agent', noOwner: true };
+}
+
+/**
+ * The risk rule and the path that matched, from the one text the server gives (`riskFrom`: "<rule name>, on <path>", the rule alone when it matched on
+ * content, or a plain reason when the tier is unknown). The card's tag names the rule; the Why details give the path (AC-F04-3.1).
+ */
+export function riskParts(item: Pick<QueueItem, 'risk' | 'riskFrom'>): { rule?: string; path?: string; reason?: string } {
+  if (item.risk === 'unknown') return { reason: item.riskFrom };
+  const at = item.riskFrom.indexOf(', on ');
+  return at < 0 ? { rule: item.riskFrom } : { rule: item.riskFrom.slice(0, at), path: item.riskFrom.slice(at + ', on '.length) };
 }
 
 /** The AI state in a few words for a row: findings, none, not run, or skipped. Never "clean". */

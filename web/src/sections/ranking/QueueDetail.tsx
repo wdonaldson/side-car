@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { safeHref, type QueueItem } from '@prdash/shared';
 import { Button, EmptyState, Icon, OpenInPlatform, Tag, type LayoutMode } from '../../ui/index.js';
 import { ReadinessChecklist } from '../facts/index.js';
-import { aiSentence, authorLabel, detailModel, hoursAgo, platformName } from './queue-model.js';
+import { aiSentence, authorLabel, detailModel, hoursAgo, platformName, riskParts } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
 const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
@@ -61,6 +61,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
   }
   const m = detailModel(item);
   const who = authorLabel(item.author);
+  const risk = riskParts(item);
   const ai = item.ai;
   const href = safeHref(item.url);
   return (
@@ -79,7 +80,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
       )}
       {actions === undefined ? null : <div className="queue-detail__actions">{actions(item)}</div>}
       <p>
-        <Tag tone={RISK_TONE[item.risk]}>{RISK_NAME[item.risk]}</Tag> <span className="queue-muted">{item.risk === 'unknown' ? item.riskFrom : `from ${item.riskFrom}`}</span>
+        <Tag tone={RISK_TONE[item.risk]}>{RISK_NAME[item.risk]}</Tag> <span className="queue-muted">{risk.reason ?? `from ${risk.rule ?? ''}`}</span>
       </p>
       <p>
         {m.sizeLine}
@@ -132,13 +133,16 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
           <dt>Written by</dt>
           <dd>
             {who.name} ({item.author.kind})
+            {who.noOwner ? <> <Tag tone="warning">No owner</Tag></> : null}
           </dd>
           <dt>Directed by</dt>
-          <dd>{item.author.kind === 'agent' ? (item.author.directedBy ?? 'nobody assigned') : item.author.kind === 'unknown' ? 'not known' : 'n/a'}</dd>
+          <dd>{item.author.kind === 'agent' ? (item.author.directedBy ?? (item.author.ownerUnknown === true ? 'not known yet' : 'nobody assigned')) : item.author.kind === 'unknown' ? 'not known' : 'n/a'}</dd>
           <dt>Work item</dt>
           <dd>{item.workItem ?? 'none linked'}</dd>
-          <dt>Risk tier from</dt>
-          <dd className="queue-path">{item.riskFrom}</dd>
+          <dt>Risk rule</dt>
+          <dd>{risk.rule ?? risk.reason}</dd>
+          <dt>Matched path</dt>
+          <dd className="queue-path">{risk.path ?? (risk.reason === undefined ? 'none: the rule did not match on a path' : 'none')}</dd>
           <dt>Stack</dt>
           <dd>{item.stack === undefined ? 'standalone' : `${item.stack.name}, ${String(item.stack.position)} of ${String(item.stack.of)}`}</dd>
         </dl>
