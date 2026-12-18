@@ -1,3 +1,4 @@
+import { tokenCookieName } from '@prdash/shared';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -76,7 +77,7 @@ describe('prdash open', () => {
     const first = await fetch(url, { redirect: 'manual' });
     expect(first.status).toBe(302);
     expect(first.headers.get('location')).toBe('/');
-    expect(first.headers.get('set-cookie')).toContain('prdash_token=');
+    expect(first.headers.get('set-cookie')).toContain(`${tokenCookieName(Number(new URL(url).port))}=`); // named for the port the browser reached (AC-F18-8.15)
     expect((await fetch(url, { redirect: 'manual' })).status).toBe(401);
   });
 
