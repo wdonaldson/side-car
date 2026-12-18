@@ -45,6 +45,7 @@ describe('the hotspot report', () => {
         { file: 'c.ts', changes: 2, lines: 30 },
       ],
       7,
+      { 'mocks/ado/src/server.ts': 'T096' },
     );
     expect(text).toContain('OVER THE LIMIT');
     expect(text).toContain('(exception, T096)');

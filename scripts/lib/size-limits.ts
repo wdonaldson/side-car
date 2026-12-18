@@ -14,12 +14,6 @@ export const ERROR_LINES = 600;
  * removing two lines do not conflict.
  */
 export const SIZE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'mocks/ado/src/server.ts': 'T096',
-
-  'mocks/github/src/server.ts': 'T096',
-
-  'server/src/sections/storage/migrations/index.ts': 'T090',
-
   'server/src/sections/connectors/adapters/github/pull-request.ts': 'T098',
 };
 
