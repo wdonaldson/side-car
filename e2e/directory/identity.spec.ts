@@ -182,7 +182,12 @@ test.describe('Settings → Identity', () => {
       accounts: [{ ...key('U1'), sourceName: 'live.test', login: 'riley-quinn', kind: 'person', isMe: true, personId: null }],
     };
     let current: unknown = empty;
-    await page.route('**/api/v1/directory', (route) => route.fulfill({ json: current }));
+    // The reads of the directory the page makes (a request with `probe` in it is the test's own and is not counted).
+    let reads = 0;
+    await page.route('**/api/v1/directory*', (route) => {
+      if (!route.request().url().includes('probe')) reads += 1;
+      return route.fulfill({ json: current });
+    });
     // Every panel on the page that listens opens its own socket, so a message goes to all of them, whichever opened last.
     const sockets: Array<{ send: (message: string) => void }> = [];
     const push = (message: string): void => sockets.forEach((ws) => ws.send(message));
@@ -190,17 +195,46 @@ test.describe('Settings → Identity', () => {
       sockets.push(ws);
       ws.send(JSON.stringify({ type: 'hello', seq: 0 }));
     });
+    // After the socket route, so it wraps the route's socket: the page counts the sockets it opens and the messages they receive, so the test knows when a message has arrived rather than guessing a delay.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __live: { opened: number; messages: number } };
+      w.__live = { opened: 0, messages: 0 };
+      const Native = window.WebSocket;
+      window.WebSocket = class extends Native {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols as string);
+          w.__live.opened += 1;
+          this.addEventListener('message', () => (w.__live.messages += 1));
+        }
+      };
+    });
+    const live = () => page.evaluate(() => (window as unknown as { __live: { opened: number; messages: number } }).__live);
+    /** Sends `message` to every socket and waits until the page has received it on each. */
+    const send = async (message: string): Promise<void> => {
+      const before = (await live()).messages;
+      const to = sockets.length;
+      push(message);
+      await expect.poll(async () => (await live()).messages - before).toBe(to);
+    };
     await openIdentity(page);
     const card = panel(page).getByRole('listitem', { name: 'live.test', exact: true });
     await expect(card.getByText(/No account is recorded for this source yet/)).toBeVisible();
+    // Every socket the page opened is connected, and has said hello, before the test speaks.
+    await expect.poll(async () => (await live()).opened).toBeGreaterThan(0);
+    await expect.poll(async () => [sockets.length, (await live()).messages]).toEqual([(await live()).opened, (await live()).opened]);
     await shot(page, testInfo, 'AC-F01-6.1', 'identity-before-live');
 
+    // Not the directory key: nothing is read. The page has the message; a request of its own, sent after it, comes back before the check.
+    const readsBefore = reads;
+    await send(JSON.stringify({ type: 'invalidate', keys: ['sync.status'], seq: 1 }));
+    await page.evaluate(() => fetch('/api/v1/directory?probe=1').then((r) => r.status));
+    expect(reads).toBe(readsBefore);
+    await expect(card.getByText(/No account is recorded for this source yet/)).toBeVisible();
+
     current = recorded;
-    push(JSON.stringify({ type: 'invalidate', keys: ['sync.status'], seq: 1 }));
-    await page.waitForTimeout(300);
-    await expect(card.getByText(/No account is recorded for this source yet/)).toBeVisible(); // not the directory key: unchanged
-    push(JSON.stringify({ type: 'invalidate', keys: ['directory'], seq: 2 }));
+    await send(JSON.stringify({ type: 'invalidate', keys: ['directory'], seq: 2 }));
     await expect(card.getByText('riley-quinn', { exact: true })).toBeVisible();
+    expect(reads).toBe(readsBefore + 1);
     await expect(panel(page).getByText('Loading your accounts')).toHaveCount(0);
     await noSidewaysScroll(page);
     await shot(page, testInfo, 'AC-F01-6.1', 'identity-after-live');
