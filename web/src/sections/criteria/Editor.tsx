@@ -3,12 +3,13 @@ import { ApiError, LIVE_KEY_CRITERIA, type ApiClient, type CriteriaFactsResponse
 import { Button, ConfirmDialog, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
 import { Conditions, IssueList, type ConditionsContext } from './Conditions.js';
 import { Params } from './Params.js';
+import { Preview, type CriteriaPreviewApi } from './Preview.js';
 import { ReasonButton } from './ReasonButton.js';
 import { Field } from './ValueInput.js';
 import { allPaths, getAt, kindOf, ownerOf, paramUses, paramsOf, pathKey, setAt, sameCriterion, toWire, unfilled, type ParamDef, type Path } from './editor-model.js';
 
 /** What the editor needs of the API client. */
-export type CriteriaEditorApi = Pick<ApiClient, 'criterion' | 'criteriaFacts' | 'saveCriterion'>;
+export type CriteriaEditorApi = Pick<ApiClient, 'criterion' | 'criteriaFacts' | 'saveCriterion'> & CriteriaPreviewApi;
 /** Tells the listener which keys the service says to read again; returns the way to stop listening (the shell's live channel). */
 export type EditorLive = (listener: (keys: readonly string[]) => void) => () => void;
 
@@ -31,7 +32,7 @@ const messageOf = (e: unknown): string => (e instanceof ApiError ? e.message : '
  * version at Global and names the version it started from, so a second window's save is refused with the newer version shown,
  * never overwritten. A refusal lists each reason where it applies and names the floor that decided it. A platform view opens read only.
  */
-export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditorApi; id: string; floors: readonly { id: string; text: string }[]; live?: EditorLive | undefined; onClose: () => void }) {
+export function Editor({ api, id, floors, live, onClose, previewWait }: { api: CriteriaEditorApi; id: string; floors: readonly { id: string; text: string }[]; live?: EditorLive | undefined; onClose: () => void; previewWait?: number }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [base, setBase] = useState<CriterionDto | undefined>();
@@ -234,6 +235,8 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
         </p>
       ) : null}
 
+      <div className="crit-editor__split">
+      <div className="crit-editor__form">
       <div className="crit-editor__fields">
         <Field label="Name" wide>
           <input type="text" id={nameId} value={draft.label} maxLength={120} disabled={locked} autoComplete="off" onChange={(e) => edit({ label: e.target.value })} />
@@ -299,6 +302,10 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
           Save as next version
         </ReasonButton>
         {reason !== undefined && !locked ? <span className="crit-hint">{reason}</span> : null}
+      </div>
+
+      </div>
+      {locked ? null : <Preview api={api} draft={empty !== undefined && empty.conditions.length + empty.params.length === 0 ? toWire(draft) : undefined} changed={dirty} {...(previewWait === undefined ? {} : { wait: previewWait })} />}
       </div>
 
       <ConfirmDialog open={leaving} title="Discard your changes" confirmLabel="Discard changes" tone="danger" onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); onClose(); }}>

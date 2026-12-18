@@ -9,6 +9,8 @@ import {
   type CriteriaIssue,
   type CriteriaItem,
   type CriteriaListResponse,
+  type CriteriaPreviewRequest,
+  type CriteriaPreviewResponse,
   type CriteriaSaveRequest,
   type CriteriaWriteResponse,
   type CriterionDetailResponse,
@@ -135,7 +137,40 @@ export interface FakeCriteriaOptions {
   latest?: Record<string, number>;
   /** The detail read fails with this. */
   failDetail?: ApiError;
+  /** What the preview answers for a draft; the default is `PREVIEW`. */
+  preview?: (req: CriteriaPreviewRequest) => CriteriaPreviewResponse | Promise<CriteriaPreviewResponse>;
+  /** The preview fails with this. */
+  failPreview?: ApiError;
 }
+
+const line = (depth: number, result: 'true' | 'false' | 'unknown', text: string) => ({ depth, result, text });
+/** A preview over 14 PRs of a fictional team: two would join, one would leave, two could not be judged. */
+export const PREVIEW: Extract<CriteriaPreviewResponse, { ok: true }> = {
+  ok: true,
+  considered: 14,
+  was: 5,
+  matching: 6,
+  unknown: 2,
+  joined: 2,
+  left: 1,
+  joins: [
+    {
+      prKey: 'gh:github.com/acme/api#412', repo: 'acme/api', number: 412, title: 'Clarify the retry text in the docs', now: 'true', before: 'false',
+      trace: [line(0, 'true', 'all of these hold'), line(1, 'true', 'Changed lines is at most 80: 34'), line(1, 'true', 'Checks is passing: passing')],
+    },
+    {
+      prKey: 'ado:dev.azure.com/contoso/shop#88', repo: 'contoso/shop', number: 88, title: 'Rename the checkout banner', now: 'true', before: 'false',
+      trace: [line(0, 'true', 'all of these hold'), line(1, 'true', 'Changed lines is at most 80: 12')],
+    },
+  ],
+  leaves: [
+    {
+      prKey: 'gh:github.com/acme/web#97', repo: 'acme/web', number: 97, title: 'Update the sample config', now: 'false', before: 'true',
+      trace: [line(0, 'false', 'all of these hold'), line(1, 'false', 'Changed lines is at most 80: 120')],
+    },
+  ],
+};
+
 
 /** An in-memory stand-in for the criteria routes; `set` is what the service says from now on, after a change; `saves` are the saves it took. */
 export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
@@ -170,6 +205,12 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       const item = criteria.find((c) => c.criterion.id === id);
       if (item === undefined) return Promise.reject(new ApiError(404, 'not-found', `There is no criterion ${id} at this scope.`));
       return Promise.resolve({ item, layers: [{ from: item.from, criterion: item.criterion }], latestVersion: latest[id] ?? 0 });
+    },
+    previews: [] as CriteriaPreviewRequest[],
+    criteriaPreview: (req: CriteriaPreviewRequest): Promise<CriteriaPreviewResponse> => {
+      api.previews.push(req);
+      if (opts.failPreview !== undefined) return Promise.reject(opts.failPreview);
+      return Promise.resolve(opts.preview === undefined ? PREVIEW : opts.preview(req));
     },
     saveCriterion: (req: CriteriaSaveRequest): Promise<CriteriaWriteResponse> => {
       api.saves.push(req);

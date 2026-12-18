@@ -193,4 +193,39 @@ test.describe('The criteria editor', () => {
     await page.getByRole('button', { name: /^Load version \d+ and drop my edits$/ }).click();
     await expect(mine).toHaveValue('Theirs');
   });
+
+  test('@AC-F17-2.2 the preview follows an edit before it is saved: who would leave and why, beside the form at 1440 and below it narrower', async ({ page }, testInfo) => {
+    await open(page, 'fastpath.default');
+    // A literal in the rule before pack 2.1.0, the `maxLines` parameter's default from it: either way, one field.
+    const cap = page.getByLabel('Number (lines)').or(page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default'));
+    await expect(cap).toHaveValue('300');
+    const preview = page.getByRole('region', { name: 'Preview' });
+    await expect(preview.getByText('Change a condition to see who would join or leave.')).toBeVisible();
+    const before = (await itemOf(page, 'fastpath.default'))['version'];
+    await cap.fill('33');
+    await expect(preview.getByText(/Matches 1 of \d+ PRs?, it was 2\./)).toBeVisible();
+    const leaves = preview.getByRole('region', { name: 'Would leave' });
+    await expect(leaves).toBeVisible();
+    await leaves.getByText(/^Why, for /).first().click();
+    await expect(leaves.getByText(/Changed lines is below 33 \(it is 35\)/)).toBeVisible();
+    // The reason a PR leaves is the condition and its value, as text, with a verdict.
+    await expect(leaves.locator('.crit-trace__line[data-result="false"]', { hasText: 'Changed lines is below 33' })).toBeVisible();
+    // Layout: side by side where there is room (the desktop project), below the form where there is not.
+    const form = await page.getByRole('button', { name: 'Save as next version' }).boundingBox();
+    const box = await preview.boundingBox();
+    expect(form !== null && box !== null).toBe(true);
+    if ((page.viewportSize()?.width ?? 0) >= 1200) {
+      expect((box as { x: number }).x).toBeGreaterThan((form as { x: number }).x + (form as { width: number }).width);
+    } else {
+      expect((box as { y: number }).y).toBeGreaterThan((form as { y: number }).y);
+    }
+    expect(await axeViolations(page, { within: '.crit-preview' }), 'axe (WCAG 2.2 AA)').toEqual([]);
+    await shot(page, testInfo, 'AC-F17-2.2', 'criteria-editor-preview');
+    // Nothing was saved by looking.
+    expect((await itemOf(page, 'fastpath.default'))['version']).toBe(before);
+    await noSidewaysScroll(page);
+    // A value left blank is not asked about.
+    await cap.fill('');
+    await expect(preview.getByText('Fill in every value to see the preview.')).toBeVisible();
+  });
 });
