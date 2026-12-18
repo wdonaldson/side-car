@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Principal, Ulid } from '@prdash/contracts';
+import { tokenCookieName } from '@prdash/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -10,7 +11,9 @@ import { createSqliteSettingsStore, createUnitOfWork, openMemoryStorage, registe
 // F17 T023 (AC-F17-1.1, AC-F17-1.3): a change made through the routes the editor uses is in the Activity log and announces itself on
 // the change-event log (which is what makes the queue follow with no restart). There is no Activity route yet, so the rows are read.
 
-const COOKIE = 'prdash_token=launch-token-0123456789';
+const PORT = 8123;
+const HOST = `127.0.0.1:${PORT}`;
+const COOKIE = `${tokenCookieName(PORT)}=launch-token-0123456789`;
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 let db: Db;
 let app: FastifyInstance;
@@ -35,8 +38,8 @@ afterEach(async () => {
   db.close();
 });
 
-const get = async (url: string): Promise<any> => (await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE } })).json();
-const post = async (url: string, payload: unknown): Promise<any> => (await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE }, payload: payload as never })).json();
+const get = async (url: string): Promise<any> => (await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST } })).json();
+const post = async (url: string, payload: unknown): Promise<any> => (await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST }, payload: payload as never })).json();
 const activity = () => db.prepare("SELECT summary, data FROM activity_entry WHERE kind = 'criteria' ORDER BY at, id").all() as { summary: string; data: string }[];
 const events = () => db.prepare("SELECT event_key FROM change_event WHERE kind = 'criteria.changed' ORDER BY seq").all() as { event_key: string }[];
 
