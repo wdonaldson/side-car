@@ -22,7 +22,7 @@ let app: FastifyInstance;
 async function boot(): Promise<void> {
   db = openMemoryStorage();
   let n = 0;
-  let t = 1_000;
+  let t = 1_800_000_000_000;
   const ulid = (): Ulid => `ULID${String(++n).padStart(20, '0')}` as Ulid;
   const now = (): number => (t += 5);
   const registry = createUnitOfWork(db);
@@ -73,6 +73,21 @@ describe('reading', () => {
     const r = await post('/criteria/disable', { criterionId: 'view.github', scope: GLOBAL, fromVersion: 0 });
     expect(r.body).toMatchObject({ ok: false, reason: 'locked' });
     expect((await get('/criteria/views')).body.views.map((v: any) => v.id)).toContain('view.github');
+  });
+
+  it('says a criterion matches nothing when it has not matched for 30 days, and only then @AC-F17-1.1', async () => {
+    const day = 86_400_000;
+    const at = 1_800_000_000_000;
+    const seen = db.prepare('INSERT INTO criterion_seen (owner_id, scope_key, criterion_id, first_evaluated_at, last_matched_at, version) VALUES (?, ?, ?, ?, ?, 1)');
+    seen.run(principal.id, 'global', 'view.past-p75-wait', at - 90 * day, at - 31 * day);
+    seen.run(principal.id, 'global', 'view.github', at - 90 * day, at - 2 * day);
+    seen.run(principal.id, 'global', 'view.all-open', at - 90 * day, null);
+    const list: any[] = (await get('/criteria')).body.criteria;
+    const since = (id: string): unknown => list.find((c) => c.criterion.id === id)?.matchesNothingSince;
+    expect(since('view.past-p75-wait')).toBe(at - 31 * day);
+    expect(since('view.all-open')).toBe(at - 90 * day);
+    expect(since('view.github')).toBeUndefined();
+    expect(since('view.mine')).toBeUndefined();
   });
 
   it('reads one criterion with each layer, and says 404 for one that is not there', async () => {

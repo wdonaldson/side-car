@@ -51,7 +51,7 @@
       "id": "criteria",
       "tier": 1,
       "paths": ["server/src/sections/criteria", "web/src/sections/criteria", "e2e/criteria"],
-      "dependsOn": ["settings", "storage"],
+      "dependsOn": ["settings", "storage", "ui"],
       "epics": ["F17"],
       "namespace": "prdash:criteria",
       "suites": {
@@ -273,10 +273,25 @@
       }
     },
     {
+      "id": "sample",
+      "tier": 7,
+      "paths": ["server/src/sections/sample", "web/src/sections/sample", "e2e/sample"],
+      "dependsOn": ["storage"],
+      "epics": ["F18"],
+      "namespace": "prdash:sample",
+      "suites": {
+        "unit": "sample",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/sample"
+        }
+      }
+    },
+    {
       "id": "service",
       "tier": 7,
       "paths": ["server/src/sections/service", "server/src/bin", "web/src/sections/service", "e2e/service"],
-      "dependsOn": ["storage", "credentials", "settings", "criteria", "activity", "connectors", "workspace", "sync", "directory", "facts", "conversations", "metrics", "agent-runner", "review", "ranking", "focus", "actions", "notifications"],
+      "dependsOn": ["storage", "credentials", "settings", "criteria", "activity", "connectors", "workspace", "sync", "directory", "facts", "conversations", "metrics", "agent-runner", "review", "ranking", "focus", "actions", "notifications", "sample"],
       "epics": ["F00", "F13"],
       "namespace": "prdash:service",
       "suites": {

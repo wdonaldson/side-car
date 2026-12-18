@@ -619,7 +619,7 @@ export const UNKNOWN = 'unknown' as const;
 const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
 
 const READINESS_LINES = ['checks', 'approvals', 'threads', 'conflicts', 'owner', 'workItem', 'draft', 'upToDate'] as const;
-export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached'] as const;
+export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached', 'checks-truncated'] as const;
 /** The words shown for why a line is not known, on the server's text and in the checklist (one list, so they cannot differ). */
 export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[number], string>> = {
   'rules-unreadable': "the token cannot read this repository's branch rules",
@@ -628,6 +628,7 @@ export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[num
   'not-provided': 'the platform does not say',
   'owner-not-known': 'accountable human not known yet',
   'not-cached': 'this PR has not been fully read yet',
+  'checks-truncated': 'not all checks were read',
 };
 const lit = <const T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)) as unknown as TLiteral<T[number]>[]);
 
@@ -1110,6 +1111,8 @@ export const CriteriaItem = Type.Object(
     overriddenAt: Type.Array(CriteriaScope),
     /** Why a stored criterion that no longer validates was returned off. */
     issues: Type.Array(CriteriaIssue),
+    /** When it last matched a PR (or was first judged, if it never has), set only when that is 30 days ago or more: the editor says it matches nothing. Left out when unknown. */
+    matchesNothingSince: Type.Optional(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
 );
