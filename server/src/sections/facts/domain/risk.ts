@@ -41,6 +41,19 @@ export function resolveRisk(rules: readonly RiskRuleResult[]): RiskResult {
 }
 
 /**
+ * A rule's condition with the content conditions left out, so the path that also matched can be found: an `any` explains only the first condition that held, and
+ * when that is a content one (a CI configuration changed) the path condition beside it is never asked. Only a condition that is an `any` at its root has such
+ * a variant; undefined for any other shape, or when no path condition is left.
+ */
+export function withoutContent(when: unknown): Record<string, unknown> | undefined {
+  if (typeof when !== 'object' || when === null) return undefined;
+  const any = (when as { any?: unknown }).any;
+  if (!Array.isArray(any)) return undefined;
+  const kept = any.filter((child) => !JSON.stringify(child).includes('"content.'));
+  return kept.length === 0 || kept.length === any.length ? undefined : { ...(when as Record<string, unknown>), any: kept };
+}
+
+/**
  * The first changed path a rule matched on, from the explanation of that one rule: the first node that held and names a `file.path`.
  * A rule that matched on content (a manifest or CI configuration the file list does not name) has none, and none is shown.
  */
