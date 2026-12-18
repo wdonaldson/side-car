@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fastpath.default",
+  "kind": "fast-path",
+  "version": 2,
+  "label": "Low-risk fast path",
+  "description": "Docs, test and lockfile PRs under 300 changed lines with passing required checks and no merge conflict, never a draft. No ai.* input: open AI findings only ever remove eligibility, in code.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "isDraft",
+        "op": "eq",
+        "value": false
+      },
+      {
+        "fact": "risk.tier",
+        "op": "eq",
+        "value": "low"
+      },
+      {
+        "fact": "checks.required",
+        "op": "eq",
+        "value": "passing"
+      },
+      {
+        "fact": "readiness.conflict",
+        "op": "eq",
+        "value": false
+      },
+      {
+        "fact": "size.linesChanged",
+        "op": "lt",
+        "value": 300
+      },
+      {
+        "allFiles": {
+          "fact": "file.kind",
+          "op": "in",
+          "value": [
+            "docs",
+            "test",
+            "lockfile"
+          ]
+        }
+      }
+    ]
+  }
+}

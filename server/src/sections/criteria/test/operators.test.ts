@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { criteriaOperatorContract } from '@prdash/contracts/kits/criteria';
-import type { Criterion } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { FACT_CATALOGUE, OPERATORS, factDefinition, operator, operatorNames, valueProblem } from './internal.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T002 (AC-F17-4.1): the operators, a table per operator. Three-valued: unknown never matches.
 
@@ -102,7 +100,7 @@ describe('the operators', () => {
   it('applies each operator only to fact types of the catalogue it can be used with', () => {
     for (const o of OPERATORS) expect(o.appliesTo.length).toBeGreaterThan(0);
     // every operator the built-in pack uses on a fact applies to that fact's type
-    const pack = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
+    const pack = readBuiltinPack();
     const visit = (n: unknown): void => {
       if (typeof n !== 'object' || n === null) return;
       const r = n as Record<string, unknown>;

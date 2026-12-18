@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.agent-authored",
+  "kind": "view",
+  "version": 2,
+  "label": "Agent-authored",
+  "enabled": true,
+  "when": {
+    "fact": "author.type",
+    "op": "eq",
+    "value": "agent"
+  },
+  "then": {
+    "section": "sources",
+    "order": 3,
+    "sort": "score",
+    "locked": true
+  }
+}

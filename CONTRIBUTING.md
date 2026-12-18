@@ -38,6 +38,8 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.
+
 A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen:fact-registry` after adding either (`npm run check:fact-registry` fails when a list is stale).
 
 A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
