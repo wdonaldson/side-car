@@ -2,7 +2,7 @@ import { Button, IconButton } from '../../ui/index.js';
 import { Icon, ICON_NAMES } from '../../ui/index.js';
 import { Menu } from '../../ui/index.js';
 import { Popover } from '../../ui/index.js';
-import { ErrorState } from '../../ui/index.js';
+import { ErrorState, NoData, type DataStateRead, type NoDataFacts, type NoDataView } from '../../ui/index.js';
 import { Toggle } from '../../ui/index.js';
 import { ScreenHeader } from '../app/ScreenHeader.js';
 import '../app/app.css';
@@ -114,6 +114,12 @@ export function ComponentsGallery() {
         <Button variant="primary">Retry</Button>
       </ErrorState>
       <ErrorState tone="warning" title="You are offline" hint="Showing the list from 14 minutes ago." />
+      <h2>Why a screen is empty</h2>
+      <div className="gallery-no-data">
+        {NO_DATA_STATES.map((n) => (
+          <NoData key={n.name} read={n.read} view={n.view} facts={n.facts ?? {}} now={() => NO_DATA_NOW} canSample={n.canSample ?? false} onAction={() => undefined} />
+        ))}
+      </div>
       <h2>Icons</h2>
       <ul className="gallery-icons">
         {ICON_NAMES.map((name) => (
@@ -126,3 +132,19 @@ export function ComponentsGallery() {
     </div>
   );
 }
+
+const NO_DATA_NOW = Date.UTC(2026, 11, 16, 14, 0);
+const ready = (phase: 'no-source' | 'first-sync' | 'problem' | 'ready', sources: Extract<DataStateRead, { state: 'ready' }>['data']['sources'], openPrs: number | null): DataStateRead => ({ state: 'ready', data: { phase, sources, openPrs } });
+const contoso = { sourceId: 'gh:contoso', displayName: 'Contoso', state: 'synced', credential: 'ok' } as const;
+/** Every state of `NoData`, so the gallery's axe run covers each in both themes. */
+const NO_DATA_STATES: readonly { name: string; read: DataStateRead; view: NoDataView; facts?: NoDataFacts; canSample?: boolean }[] = [
+  { name: 'no source', read: ready('no-source', [], null), view: 'focus', canSample: true },
+  { name: 'first sync', read: ready('first-sync', [{ ...contoso, state: 'syncing', credential: 'unknown' }], null), view: 'queue' },
+  { name: 'refused', read: ready('problem', [{ ...contoso, state: 'failed', credential: 'refused', reason: 'credential rejected' }], null), view: 'queue' },
+  { name: 'rate limited', read: ready('problem', [{ ...contoso, state: 'partial', reason: 'rate-limited', resumeAt: NO_DATA_NOW + 300_000 }], null), view: 'history' },
+  { name: 'filtered', read: ready('ready', [contoso], 6), view: 'queue', facts: { total: 6, filteredOut: 6, filters: 'Source: GitHub' } },
+  { name: 'nothing waiting', read: ready('ready', [contoso], 4), view: 'focus', facts: { openInSources: 4 } },
+  { name: 'planned', read: ready('ready', [contoso], 4), view: 'focus', facts: { planned: true } },
+  { name: 'not enough history', read: ready('ready', [contoso], 4), view: 'health', facts: { historyDays: 1, neededDays: 14 } },
+  { name: 'read failed', read: { state: 'failed', message: 'The service did not answer.' }, view: 'queue' },
+];

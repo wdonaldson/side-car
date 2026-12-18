@@ -5,6 +5,7 @@ import { builtinModules } from 'node:module';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { build, type Plugin } from 'esbuild';
+import { readBuiltinPack } from '../criteria/index.js';
 import { parseSemver } from './version-guard.js';
 
 /**
@@ -122,7 +123,8 @@ export async function buildRelease(opts: ReleaseOptions): Promise<ReleaseResult>
   copyFileSync(join(opts.repoRoot, 'LICENSE'), join(stageDir, 'LICENSE'));
   copyFileSync(join(opts.repoRoot, 'sections.json'), join(stageDir, 'sections.json')); // for `prdash diag`
   mkdirSync(join(stageDir, 'packs'), { recursive: true });
-  copyFileSync(join(opts.repoRoot, 'packs', 'builtin.json'), join(stageDir, 'packs', 'builtin.json')); // the default criteria (F17)
+  // The default criteria (F17), assembled from packs/builtin/, one file per criterion (ADR-0025), into the one published file.
+  writeFileSync(join(stageDir, 'packs', 'builtin.json'), `${JSON.stringify(readBuiltinPack(join(opts.repoRoot, 'packs', 'builtin.json')), null, 2)}\n`);
   copyFileSync(join(opts.repoRoot, 'packs', 'sample-pack.json'), join(stageDir, 'packs', 'sample-pack.json')); // the sample data's made-up PRs (F18, ADR-0024)
   cpSync(opts.webDist, join(stageDir, 'web', 'dist'), { recursive: true });
   writeFileSync(

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "autoreview.low-risk-fast-path",
+  "kind": "auto-review",
+  "version": 1,
+  "label": "Low-risk fast path",
+  "enabled": true,
+  "on": [
+    "pr.opened",
+    "pr.pushed"
+  ],
+  "when": {
+    "all": [
+      {
+        "fact": "fastPath.eligible",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "event.backfill",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "review": {
+      "model": "tier",
+      "preset": "fast-path"
+    },
+    "backfill": false
+  }
+}

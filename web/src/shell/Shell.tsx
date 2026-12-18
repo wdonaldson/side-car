@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { OpenInHosts, SessionContext, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
+import { OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
-import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
-import { describeTarget, keyAction } from './app/keys.js';
 import { PlaceNoteContext } from './app/PlaceNote.js';
 import { SampleBanner } from './app/SampleBanner.js';
-import { SAMPLE_HOST, useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
+import { useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
 import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen, type SettingsPlace } from './app/Screens.js';
@@ -16,10 +14,13 @@ import { SessionLost } from './app/SessionLost.js';
 import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
-import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
 import { useConfiguredHosts } from './app/useConfiguredHosts.js';
 import { usePlaceResolver } from './app/usePlaceResolver.js';
+import { useQueueSearch } from './app/useQueueSearch.js';
+import { useSampleLinkBlock } from './app/useSampleLinkBlock.js';
+import { useShellKeys } from './app/useShellKeys.js';
+import { useThemeChoice } from './app/useThemeChoice.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 
@@ -62,10 +63,7 @@ export function Shell(props: ShellProps) {
   );
 }
 
-/** How long typing in the search pauses before the queue lists the matches. */
-const SEARCH_DELAY_MS = 200;
-
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions, session = browserSession }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions , session = browserSession }: ShellProps) {
   // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
   const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
   const signedOut = useSessionLost();
@@ -81,7 +79,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const placeNote = usePlaceResolver(place, go, status);
   // Sample data has its own hosts, so the check against the configured sources is off while it is shown.
   const openInHosts = useConfiguredHosts(client, !sample.on, place.tab);
-  const [searchText, setSearchText] = useState(place.params['q'] ?? '');
+  const { searchText, setSearchText, searchQueue, typeSearch } = useQueueSearch(place, go);
   const [keysOpen, setKeysOpen] = useState(false);
   // The keys of the registered screen join the table while it is shown.
   const screenKeys = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab)?.keys : undefined;
@@ -91,118 +89,22 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   }, [screenKeys, place.tab]);
   const [said, setSaid] = useState('');
   const keys = useShortcutRows(place.tab);
-  const [theme, setTheme] = useState<ThemeChoice>(() => readTheme(browserStore()));
-
-  // The system choice is the page's own default, so it is only written when the user changes it (or has chosen light/dark).
-  const themeTouched = useRef(theme !== 'system');
-  useEffect(() => {
-    if (theme !== 'system') themeTouched.current = true;
-    if (themeTouched.current) applyTheme(theme);
-  }, [theme]);
-  const chooseTheme = useCallback((choice: ThemeChoice) => {
-    writeTheme(browserStore(), choice);
-    setTheme(choice);
-  }, []);
-
-  // The search box shows the search of the place: it follows Back, Forward and a copied link.
-  useEffect(() => {
-    const q = place.tab === 'queue' ? (place.params['q'] ?? '') : '';
-    // Text the user is typing (a trailing space, say) is not overwritten by the same search read back from the address.
-    setSearchText((typed) => (typed.trim() === q ? typed : q));
-  }, [place]);
-
-  // On the Full queue, typing lists the matches as you go (AC-F02-4.1); on any other screen the search waits for Enter.
-  const liveSearch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(liveSearch.current), []);
-  const searchQueue = useCallback(
-    (text: string, now: boolean) => {
-      clearTimeout(liveSearch.current);
-      const q = text.trim();
-      const run = (): void => {
-        const { sel: _selection, q: _was, ...rest } = place.params;
-        void _selection;
-        void _was;
-        if (q === (place.params['q'] ?? '')) return;
-        go({ tab: 'queue', params: q === '' ? rest : { ...rest, q } }, { replace: true });
-      };
-      if (now) run();
-      else liveSearch.current = setTimeout(run, SEARCH_DELAY_MS);
-    },
-    [place, go],
-  );
-  const typeSearch = useCallback(
-    (text: string) => {
-      setSearchText(text);
-      if (place.tab === 'queue') searchQueue(text, false);
-    },
-    [place.tab, searchQueue],
-  );
+  const { theme, chooseTheme } = useThemeChoice();
 
   useEffect(() => {
     document.title = sample.on ? `Sample data: ${titleOf(place)}` : titleOf(place);
   }, [place, sample.on]);
 
-  // Links to a platform in sample data go nowhere (their hosts are made up): they are left as they are on the page and do nothing.
-  useEffect(() => {
-    if (!sample.on) return undefined;
-    const block = (e: MouseEvent): void => {
-      const a = (e.target as Element | null)?.closest?.('a[href]');
-      if (a === null || a === undefined) return;
-      try {
-        if (SAMPLE_HOST.test(new URL((a as HTMLAnchorElement).href).hostname)) e.preventDefault();
-      } catch {
-        // not a URL: nothing to block
-      }
-    };
-    document.addEventListener('click', block, true);
-    document.addEventListener('auxclick', block, true);
-    return () => {
-      document.removeEventListener('click', block, true);
-      document.removeEventListener('auxclick', block, true);
-    };
-  }, [sample.on]);
+  useSampleLinkBlock(sample.on);
 
   // A move to a new screen puts focus at its top, where a keyboard or screen-reader user starts reading.
   useEffect(() => {
     if (moves > 0) title.current?.focus({ preventScroll: true });
   }, [moves]);
 
-  const canGoBack = HAS_BACK.includes(place.tab);
-  const onKey = useCallback(
-    (e: KeyboardEvent) => {
-      const action = keyAction(e, {
-        target: describeTarget(e.target),
-        layerOpen: keysOpen,
-        canGoBack,
-        searchHasText: (search.current?.value ?? '') !== '',
-        composerOpen: topEscLayer() !== undefined,
-        selection: currentSelection(),
-      });
-      if (action === null) return;
-      e.preventDefault();
-      if (action === 'layer') topEscLayer()?.onEscape();
-      else if (action === 'warn-selection') {
-        warnSelection();
-        setSaid(`${currentSelection().count} selected. Press Esc again to clear the selection.`);
-      } else if (action === 'clear-selection') {
-        clearSelection();
-        setSaid('Selection cleared.');
-      } else if (action === 'focus-search') search.current?.focus();
-      else if (action === 'shortcuts') setKeysOpen(true);
-      else if (action === 'clear-search') {
-        setSearchText('');
-        if (place.tab === 'queue') searchQueue('', true);
-      }
-      else if (action === 'blur') (document.activeElement as HTMLElement | null)?.blur();
-      else back();
-    },
-    [keysOpen, canGoBack, back, place.tab, searchQueue],
-  );
-  // On the window, after the document: a menu or sheet that handled Esc has already said so (defaultPrevented).
-  useEffect(() => {
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onKey]);
+  const openKeys = useCallback(() => setKeysOpen(true), []);
+  const clearSearchText = useCallback(() => setSearchText(''), [setSearchText]);
+  useShellKeys({ place, search, keysOpen, openKeys, say: setSaid, clearSearchText, searchQueue, back });
 
   const registered = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab) : undefined;
   const goTo = useCallback((next: Place) => go(next), [go]);
@@ -212,7 +114,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
     <OpenInHosts hosts={openInHosts}>
     <AppFrame
       mainRef={main}
-      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
       {...(signedOut
         ? { notice: <SessionLost /> }
         : sample.on
