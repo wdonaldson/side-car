@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "autoreview.everything-in-chosen-repos",
+  "kind": "auto-review",
+  "version": 1,
+  "label": "Everything in chosen repos",
+  "description": "Off until repos are chosen.",
+  "enabled": false,
+  "on": [
+    "pr.opened"
+  ],
+  "params": {
+    "repos": {
+      "type": "string[]",
+      "default": []
+    }
+  },
+  "when": {
+    "all": [
+      {
+        "fact": "repo",
+        "op": "glob",
+        "value": {
+          "param": "repos"
+        }
+      },
+      {
+        "fact": "event.backfill",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "review": {
+      "model": "tier",
+      "preset": "standard"
+    },
+    "backfill": false
+  }
+}

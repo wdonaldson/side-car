@@ -40,6 +40,10 @@ npm run test:stories     # every Storybook story as a test in a browser (renders
 
 What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen:web-compose` after adding one (`npm run check:web-compose` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
 
+The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.
+
+A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen:fact-registry` after adding either (`npm run check:fact-registry` fails when a list is stale).
+
 A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
 
 A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).

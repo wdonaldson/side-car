@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.claude-trailer",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Claude Co-Authored-By trailer",
+  "enabled": true,
+  "when": {
+    "fact": "commits.trailers",
+    "op": "containsAny",
+    "value": [
+      "Co-Authored-By: Claude"
+    ]
+  },
+  "then": {
+    "agent": "Claude",
+    "confidence": 0.9
+  }
+}

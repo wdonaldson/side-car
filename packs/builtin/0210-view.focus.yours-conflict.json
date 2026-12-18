@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.yours-conflict",
+  "kind": "view",
+  "version": 1,
+  "label": "Conflict",
+  "description": "My PR has a merge conflict.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "readiness.conflict",
+        "op": "eq",
+        "value": true
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.yours",
+    "order": 5,
+    "sort": "score"
+  }
+}

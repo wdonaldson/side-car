@@ -186,7 +186,7 @@ describe('GET /api/v1/queue', () => {
     const app = await buildApp({ token: 't', webRoot: '/nonexistent-web-root', queue: { queue: createQueue({ port }), principal: me } });
     const api = createApiClient({
       fetch: (async (url: string) => {
-        const res = await app.inject({ url, cookies: { prdash_token: 't' } });
+        const res = await app.inject({ url, cookies: { prdash_token_80: 't' } });
         return new Response(res.body, { status: res.statusCode });
       }) as typeof fetch,
     });
@@ -205,20 +205,20 @@ describe('GET /api/v1/queue', () => {
   it('says a view that is not an enabled view criterion is not found (404), and a name that cannot be a view id is a 400', async () => {
     const { app } = await client([]);
     for (const view of ['everything', 'view.custom.deleted-long-ago']) {
-      const res = await app.inject({ url: `/api/v1/queue?view=${view}`, cookies: { prdash_token: 't' } });
+      const res = await app.inject({ url: `/api/v1/queue?view=${view}`, cookies: { prdash_token_80: 't' } });
       expect([res.statusCode, (res.json() as { error?: string }).error], view).toEqual([404, 'unknown-view']);
     }
-    expect((await app.inject({ url: '/api/v1/queue?view=Not%20A%20View!', cookies: { prdash_token: 't' } })).statusCode).toBe(400);
+    expect((await app.inject({ url: '/api/v1/queue?view=Not%20A%20View!', cookies: { prdash_token_80: 't' } })).statusCode).toBe(400);
     await app.close();
   });
 
   it('refuses an unknown filter with a 400, and is read-only: any other method is a 404', async () => {
     const { app } = await client([]);
     for (const url of ['/api/v1/queue?risk=extreme', '/api/v1/queue?nonsense=1', '/api/v1/queue?limit=ten']) {
-      expect((await app.inject({ url, cookies: { prdash_token: 't' } })).statusCode, url).toBe(400);
+      expect((await app.inject({ url, cookies: { prdash_token_80: 't' } })).statusCode, url).toBe(400);
     }
     for (const method of ['POST', 'PUT', 'DELETE'] as const) {
-      expect((await app.inject({ method, url: '/api/v1/queue', cookies: { prdash_token: 't' }, payload: {} })).statusCode, method).toBe(404);
+      expect((await app.inject({ method, url: '/api/v1/queue', cookies: { prdash_token_80: 't' }, payload: {} })).statusCode, method).toBe(404);
     }
     expect((await app.inject({ url: '/api/v1/queue' })).statusCode).toBe(401);
     await app.close();
@@ -226,7 +226,7 @@ describe('GET /api/v1/queue', () => {
 
   it('has no queue route unless the caller composes it', async () => {
     const bare = await buildApp({ token: 't', webRoot: '/nonexistent-web-root' });
-    expect((await bare.inject({ url: '/api/v1/queue', cookies: { prdash_token: 't' } })).statusCode).toBe(404);
+    expect((await bare.inject({ url: '/api/v1/queue', cookies: { prdash_token_80: 't' } })).statusCode).toBe(404);
     await bare.close();
   });
 });

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "bulkprefilter.default",
+  "kind": "bulk-prefilter",
+  "version": 1,
+  "label": "Eligible for bulk approve",
+  "description": "The cap of 5 per batch and the AI-findings check are in the action code, not here.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.type",
+        "op": "eq",
+        "value": "human"
+      },
+      {
+        "fact": "risk.tier",
+        "op": "eq",
+        "value": "low"
+      },
+      {
+        "fact": "checks.required",
+        "op": "eq",
+        "value": "passing"
+      },
+      {
+        "fact": "review.allFilesViewed",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "content.newDependencies",
+        "op": "eq",
+        "value": 0
+      },
+      {
+        "fact": "content.newInstallScripts",
+        "op": "eq",
+        "value": false
+      },
+      {
+        "fact": "content.ciConfigChanged",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  }
+}

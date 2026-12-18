@@ -12,7 +12,7 @@ import { serviceCompose } from '../src/service-handlers.js';
 // F17 T011 (AC-F17-1.1, AC-F17-4.1) over the wire: the criteria routes list, save, copy, disable, delete, reset and restore a
 // criterion, answer a refusal with the issues and the floor that refused it, and return no credential.
 
-const COOKIE = 'prdash_token=launch-token-0123456789';
+const COOKIE = 'prdash_token_80=launch-token-0123456789';
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 const repo = { level: 'repo', key: 'gh:github.com/acme/api' };
 

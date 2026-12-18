@@ -170,8 +170,8 @@ describe('launch token @AC-F00-4.1', () => {
     expect((await app.inject({ url: '/api/health?token=nope' })).statusCode).toBe(401);
     expect((await app.inject({ url: `/api/health?token=${wrongSameLength}` })).statusCode).toBe(401);
     expect((await app.inject({ url: '/api/health?token=' })).statusCode).toBe(401);
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: wrongSameLength } })).statusCode).toBe(401);
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: 'short' } })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: wrongSameLength } })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: 'short' } })).statusCode).toBe(401);
   });
 
   it('refuses a token sent as an array or a header @TM-LOOP-TOKEN', async () => {
@@ -192,7 +192,7 @@ describe('launch token @AC-F00-4.1', () => {
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).toContain('Path=/');
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: token } })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: token } })).statusCode).toBe(200);
   });
 });
 

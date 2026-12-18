@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.yours-replies",
+  "kind": "view",
+  "version": 1,
+  "label": "Replies waiting",
+  "description": "My PR has comments waiting on me.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "threads.waitingOnViewer",
+        "op": "gt",
+        "value": 0
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.yours",
+    "order": 5,
+    "sort": "score"
+  }
+}
