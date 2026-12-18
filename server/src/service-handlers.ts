@@ -12,7 +12,7 @@ import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createCriteriaMatcher, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -112,6 +112,14 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       now,
     });
     const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
+    // The criteria editor's preview and explain judge a criterion over the same PRs with the same facts as the queue's views (F17 T024).
+    const matcher = createCriteriaMatcher({
+      engine: criteria.engine,
+      now,
+      port: queuePort,
+      inForce: async (who) => (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion),
+      showDrafts: (who) => showDraftsOf(settings.resolver, who),
+    });
     const queue = createQueue({
       port: queuePort,
       settings: (who) => readRankingSettings(settings.resolver, who),
@@ -161,7 +169,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
         now,
       },
       live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), ...focusKeysFor(event)] },
-      criteria: criteria.handlers,
+      criteria: { ...criteria.handlers, matcher },
       directory: {
         service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
         sources: async () => {
