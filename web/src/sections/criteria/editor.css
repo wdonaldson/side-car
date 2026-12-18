@@ -224,3 +224,30 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.crit-node-head {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.crit-params {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.crit-params :where(h4, p, ul) {
+  margin: 0;
+}
+
+.crit-addparam {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+}
