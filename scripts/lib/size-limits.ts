@@ -14,8 +14,6 @@ export const ERROR_LINES = 600;
  * removing two lines do not conflict.
  */
 export const SIZE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'packages/shared/src/api.ts': 'T084',
-
   'mocks/ado/src/server.ts': 'T096',
 
   'mocks/github/src/server.ts': 'T096',

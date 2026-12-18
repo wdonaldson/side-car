@@ -40,14 +40,14 @@ describe('the hotspot report', () => {
     const text = render(
       [
         { file: 'a.ts', changes: 5, lines: ERROR_LINES + 1 },
-        { file: 'packages/shared/src/api.ts', changes: 4, lines: 1259 },
+        { file: 'mocks/ado/src/server.ts', changes: 4, lines: 742 },
         { file: 'b.ts', changes: 3, lines: WARN_LINES + 1 },
         { file: 'c.ts', changes: 2, lines: 30 },
       ],
       7,
     );
     expect(text).toContain('OVER THE LIMIT');
-    expect(text).toContain('(exception, T084)');
+    expect(text).toContain('(exception, T096)');
     expect(text).toMatch(/b\.ts\s+401 lines {2}long/);
     expect(render([], 7)).toContain('No merged changes');
   });
