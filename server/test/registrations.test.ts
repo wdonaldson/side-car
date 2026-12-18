@@ -40,8 +40,8 @@ describe('registrations', () => {
 describe('createFactProviders', () => {
   it('lists the built-in fact providers, once each, and the criteria engine takes them all', () => {
     const providers = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => undefined, belowReserve: () => false });
-    expect(providers.map((p) => p.id)).toEqual(['facts.files', 'facts.content']);
+    expect(providers.map((p) => p.id)).toEqual(['facts.files', 'facts.content', 'facts.readiness']);
     const engine = createCriteriaEngine({ providers });
-    for (const id of ['files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged']) expect(engine.unavailable().has(id), id).toBe(false);
+    for (const id of ['files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged', 'readiness.ready', 'readiness.conflict', 'checks.required', 'approvals.required']) expect(engine.unavailable().has(id), id).toBe(false);
   });
 });

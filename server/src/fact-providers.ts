@@ -1,5 +1,5 @@
 import type { FactProvider } from '@prdash/contracts';
-import { createContentFactProvider, createFileFactProvider, createManifestBlobs, type ManifestBlobsDeps } from './sections/facts/index.js';
+import { createContentFactProvider, createFileFactProvider, createManifestBlobs, createReadinessFactProvider, type ManifestBlobsDeps } from './sections/facts/index.js';
 import type { PrCache } from './sections/sync/index.js';
 
 /**
@@ -17,5 +17,5 @@ export interface FactProviderDeps {
 
 export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
   const blobs = createManifestBlobs({ prs: deps.prs, reader: deps.blobReader, belowReserve: deps.belowReserve });
-  return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
+  return [createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs }), createReadinessFactProvider({ prs: deps.prs })];
 }

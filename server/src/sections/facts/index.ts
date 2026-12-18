@@ -16,3 +16,7 @@ export { MAX_PATH_LENGTH, MAX_PATTERN_LENGTH, matchOwnership } from './domain/ow
 export type { OwnedFile, OwnershipMe, OwnershipResult } from './domain/ownership.js';
 export { readinessOf, UNKNOWN_CAUSE_TEXT } from './domain/readiness.js';
 export type { LineId, LineState, Readiness, ReadinessCheck, ReadinessContext, ReadinessLine, ReadinessReviewer, UnknownCause } from './domain/readiness.js';
+export { READINESS_FACT_IDS, READINESS_PROVIDER_ID, createReadinessFactProvider } from './app/readiness-provider.js';
+export type { ReadinessFactsDeps } from './app/readiness-provider.js';
+export { readinessFacts, requiredChecksOf } from './domain/readiness-facts.js';
+export type { ReadinessFactValue, RequiredChecks } from './domain/readiness-facts.js';
