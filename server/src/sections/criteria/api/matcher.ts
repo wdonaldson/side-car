@@ -2,7 +2,7 @@
 // composition root hands the routes a matcher built in `ranking`, which judges a compiled criterion over the queue's current PRs
 // with the same facts the queue's views read. A fact the queue cannot give is `unknown` in every trace, never false.
 
-import type { CompiledCriterion, Principal, Tri, Trace } from '@prdash/contracts';
+import type { CompiledCriterion, Principal, ScopeRef, Tri, Trace } from '@prdash/contracts';
 
 export interface MatchedPr {
   prKey: string;
@@ -31,8 +31,8 @@ export interface MatchReport {
 }
 
 export interface CriteriaMatcher {
-  /** The draft, and the criterion it would replace, over the PRs of `who`. Writes nothing. */
-  preview(who: Principal, draft: CompiledCriterion, current: CompiledCriterion | undefined, limit: number): Promise<MatchReport>;
-  /** One PR under one criterion, or undefined when the PR is not one of `who`'s. */
-  explain(who: Principal, criterion: CompiledCriterion, prKey: string): Promise<{ result: Tri; trace: Trace } | undefined>;
+  /** The draft, and the criterion it would replace, over the PRs of `who` that `scope` covers (every PR at Global; the PRs of a repository, or of an org or source, below it). Derived facts follow the criteria in force at `scope`. Writes nothing. */
+  preview(who: Principal, draft: CompiledCriterion, current: CompiledCriterion | undefined, limit: number, scope?: ScopeRef): Promise<MatchReport>;
+  /** One PR under one criterion, its derived facts read from the criteria in force at `scope`; undefined when the PR is not one of `who`'s. */
+  explain(who: Principal, criterion: CompiledCriterion, prKey: string, scope?: ScopeRef): Promise<{ result: Tri; trace: Trace } | undefined>;
 }

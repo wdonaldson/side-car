@@ -1052,6 +1052,7 @@ export const CriteriaItem = Type.Object(
     locked: Type.Boolean(),
     /** The nearest scope that carries the item, or `default` when only the built-in pack does. */
     from: CriterionFrom,
+    /** Every scope below Global that carries its own copy of this criterion (an override of `enabled` and `params`, or a custom criterion of that scope), wherever it is in the tree. */
     overriddenAt: Type.Array(CriteriaScope),
     /** Why a stored criterion that no longer validates was returned off. */
     issues: Type.Array(CriteriaIssue),
@@ -1062,7 +1063,17 @@ export const CriteriaItem = Type.Object(
 );
 export type CriteriaItem = Static<typeof CriteriaItem>;
 
-export const CriteriaListResponse = Type.Object({ scope: CriteriaScope, criteria: Type.Array(CriteriaItem) }, { additionalProperties: false });
+export const CriteriaListResponse = Type.Object(
+  {
+    scope: CriteriaScope,
+    criteria: Type.Array(CriteriaItem),
+    /** How many criteria this scope stores itself below Global (always 0 at Global): the number F11's Settings tree shows beside the scope. */
+    overrideCount: Type.Integer({ minimum: 0 }),
+    /** Every scope below Global that stores at least one criterion, with the count, so the tree can show them all from one read. */
+    overrideScopes: Type.Array(Type.Object({ level: ScopeLevelSchema, key: Type.String({ minLength: 1, maxLength: 300 }), count: Type.Integer({ minimum: 1 }) }, { additionalProperties: false })),
+  },
+  { additionalProperties: false },
+);
 export type CriteriaListResponse = Static<typeof CriteriaListResponse>;
 
 /** One criterion at a scope, with each layer's value (the built-in and each scope that overrides it), nearest first. */
