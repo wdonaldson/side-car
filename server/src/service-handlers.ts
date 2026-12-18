@@ -7,11 +7,11 @@ import type { AppOptions } from './app.js';
 import { localDay } from './worker-handlers.js';
 import { composeCredentials, type CredentialsWiring } from './credentials-wiring.js';
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
-import { createCriteria, type Engine } from './sections/criteria/index.js';
+import { createCriteria, type Criteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
-import { createLinkingService } from './sections/directory/index.js';
+import { createLinkingService, createPersonOf } from './sections/directory/index.js';
 import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
@@ -86,8 +86,19 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       reads.set(sourceId, { credentialId: credential.id, reads: made });
       return made;
     };
-    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) });
+    const directoryStore = createSqliteDirectoryStore(db);
+    // `facts.provenance` reads the criteria service, which is built with the providers: it is looked up when a PR is read, not when composed.
+    const criteriaRef: { current?: Criteria } = {};
+    const providers = createFactProviders({
+      prs,
+      blobReader,
+      belowReserve: (budget) => belowReserve(budget, reservePercent),
+      criteria: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [],
+      // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
+      personOf: createPersonOf({ store: directoryStore, ownerId: principal.id }),
+    });
     const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
+    criteriaRef.current = criteria;
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
       unitOfWork: registry.forSection('sync'),
@@ -168,7 +179,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       live: { events: createSqliteEventLog({ db, now, ulid }), keysFor: (event) => [...(event.kind === 'directory.changed' ? [LIVE_KEY_DIRECTORY] : event.kind === 'criteria.changed' ? [LIVE_KEY_CRITERIA] : event.kind === 'credential.status.changed' ? credentialLiveKeys(event) : liveKeysFor(event)), ...focusKeysFor(event)] },
       criteria: criteria.handlers,
       directory: {
-        service: createLinkingService({ store: createSqliteDirectoryStore(db), ownerId: principal.id, ulid, now }),
+        service: createLinkingService({ store: directoryStore, ownerId: principal.id, ulid, now }),
         sources: async () => {
           const identities = await createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } }).read(principal.id);
           const groups = new Map(identities.map((i) => [i.source.id, i.identity.groupsReadable]));

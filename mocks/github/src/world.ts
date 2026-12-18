@@ -26,6 +26,9 @@ export interface WorldPr {
   closedAt: string | null;
   labels: string[];
   requestedReviewers: string[];
+  assignees: string[];
+  /** One message per commit, oldest first. */
+  commitMessages: string[];
   requestedTeams: string[];
   mergeable: boolean | null;
   autoMerge: boolean;
@@ -146,6 +149,8 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
         closedAt: p.closedAt ?? ((p.state ?? 'open') === 'closed' ? p.updatedAt : null),
         labels: p.labels ?? [],
         requestedReviewers: p.requestedReviewers ?? [],
+        assignees: p.assignees ?? [],
+        commitMessages: p.commitMessages ?? Array.from({ length: p.commits ?? Math.max(1, (p.files ?? []).length) }, (_, i) => `Change ${p.number}, part ${i + 1}`),
         requestedTeams: p.requestedTeams ?? [],
         mergeable: p.mergeable === undefined ? true : p.mergeable,
         autoMerge: p.autoMerge ?? false,

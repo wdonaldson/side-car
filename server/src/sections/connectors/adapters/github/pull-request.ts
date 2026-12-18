@@ -1,10 +1,11 @@
-import type { AccountRef, ChangedPath, Check, CheckState, Iteration, PolicyRequirement, PrKey, PullRequestDetail, Reviewer, Thread, Vote, VoteValue, WorkItemLink } from '@prdash/contracts';
+import type { AccountRef, ChangedPath, Check, CheckState, Iteration, MergeRules, MergeRulesCause, PolicyRequirement, PrKey, PullRequestDetail, Reviewer, Thread, Vote, VoteValue, WorkItemLink } from '@prdash/contracts';
 import type { Static, TArray, TSchema } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
+import { TRAILER_MEMORY_MAX, extractTrailers, type TrailerMemory } from '../../domain/trailers.js';
 import type { GithubClient } from './client.js';
 import { isName } from './names.js';
 import {
-  CheckRunsPage, FileList, GqlMergeState, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
+  CheckRunsPage, CommitList, FileList, GqlMergeState, GqlPrDetail, GqlThread, GqlThreadComments, IssueCommentList, ProtectionResponse, PullResponse, ReviewList, RuleList, StatusPage, parseResponse,
 } from './schema.js';
 
 /**
@@ -166,35 +167,138 @@ const statusState = (state: string): CheckState => (state === 'success' ? 'succe
 
 const VOTES: Record<string, VoteValue> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes-requested', COMMENTED: 'commented', DISMISSED: 'none' };
 
-export interface Requirements { checks: Set<string>; approvals: number; threadResolution: boolean; codeOwners: boolean }
+export interface Requirements {
+  checks: Set<string>;
+  approvals: number;
+  threadResolution: boolean;
+  codeOwners: boolean;
+  /** A push dismisses earlier approvals. True when any source that answered says so. */
+  staleDismissed: boolean;
+  /** The branch must be up to date before merging (strict required checks). */
+  upToDate: boolean;
+  /** Classic branch protection: read, `none` (GitHub says the branch is not protected) or `denied` (the token may not read it). */
+  protection: 'read' | 'none' | 'denied';
+  /** Rulesets: read, or `denied`. */
+  rules: 'read' | 'denied';
+  /** Why a source could not be read, in the connectors' own codes. */
+  denied?: MergeRulesCause;
+}
 
-/** Branch protection (a repo admin sees it) and rulesets (anyone who can read the repo): either, both, or neither. */
+/**
+ * Branch protection (a repo admin sees it) and rulesets (anyone who can read the repo): either, both, or neither. A source the token may not read
+ * is recorded as such, not read as "nothing required": the caller says `partial` or `unreadable`, never a PR with no rules.
+ */
 export async function readRequirements(client: GithubClient, owner: string, repo: string, base: string): Promise<Requirements> {
   const what = `the merge requirements of ${owner}/${repo}`;
   const branch = base.split('/').map(encodeURIComponent).join('/');
-  const req: Requirements = { checks: new Set(), approvals: 0, threadResolution: false, codeOwners: false };
-  const protection = await optional(async () => parseResponse(ProtectionResponse, what, await (await client.get(`/repos/${owner}/${repo}/branches/${branch}/protection`, { what })).json()), undefined);
+  const req: Requirements = { checks: new Set(), approvals: 0, threadResolution: false, codeOwners: false, staleDismissed: false, upToDate: false, protection: 'read', rules: 'read' };
+  const deny = (e: unknown): MergeRulesCause | undefined => (e instanceof ConnectorFailure && (e.code === 'no-access' || e.code === 'not-found') ? e.code : undefined);
+  let protection: Static<typeof ProtectionResponse> | undefined;
+  try {
+    protection = parseResponse(ProtectionResponse, what, await (await client.get(`/repos/${owner}/${repo}/branches/${branch}/protection`, { what })).json());
+  } catch (e) {
+    const cause = deny(e);
+    if (cause === undefined) throw e;
+    // 404 is GitHub's "branch not protected"; 403 is a token that may not read protection.
+    req.protection = cause === 'not-found' ? 'none' : 'denied';
+    if (cause === 'no-access') req.denied = cause;
+  }
   if (protection !== undefined) {
     for (const c of protection.required_status_checks?.contexts ?? []) req.checks.add(c);
     for (const c of protection.required_status_checks?.checks ?? []) req.checks.add(c.context);
     req.approvals = Math.max(req.approvals, protection.required_pull_request_reviews?.required_approving_review_count ?? 0);
     req.threadResolution ||= protection.required_conversation_resolution?.enabled === true;
     req.codeOwners ||= protection.required_pull_request_reviews?.require_code_owner_reviews === true;
+    req.staleDismissed ||= protection.required_pull_request_reviews?.dismiss_stale_reviews === true;
+    req.upToDate ||= protection.required_status_checks?.strict === true;
   }
-  const rules = await optional(async () => parseResponse(RuleList, what, await (await client.get(`/repos/${owner}/${repo}/rules/branches/${branch}`, { what })).json()), []);
+  let rules: Static<typeof RuleList> = [];
+  try {
+    rules = parseResponse(RuleList, what, await (await client.get(`/repos/${owner}/${repo}/rules/branches/${branch}`, { what })).json());
+  } catch (e) {
+    const cause = deny(e);
+    if (cause === undefined) throw e;
+    req.rules = 'denied';
+    req.denied ??= cause;
+  }
   for (const rule of rules) {
     const p = rule.parameters ?? {};
-    if (rule.type === 'required_status_checks' && Array.isArray(p['required_status_checks'])) {
-      for (const c of p['required_status_checks']) if (typeof c === 'object' && c !== null && typeof (c as { context?: unknown }).context === 'string') req.checks.add((c as { context: string }).context);
+    if (rule.type === 'required_status_checks') {
+      if (Array.isArray(p['required_status_checks'])) {
+        for (const c of p['required_status_checks']) if (typeof c === 'object' && c !== null && typeof (c as { context?: unknown }).context === 'string') req.checks.add((c as { context: string }).context);
+      }
+      req.upToDate ||= p['strict_required_status_checks_policy'] === true;
     }
     if (rule.type === 'pull_request') {
       if (typeof p['required_approving_review_count'] === 'number') req.approvals = Math.max(req.approvals, p['required_approving_review_count']);
       req.threadResolution ||= p['required_review_thread_resolution'] === true;
       req.codeOwners ||= p['require_code_owner_review'] === true;
+      req.staleDismissed ||= p['dismiss_stale_reviews_on_push'] === true;
     }
   }
   return req;
 }
+
+/** What GitHub's own merge state says about whether the rules the REST reads gave are all of them. */
+const ALL_MET = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS']);
+
+/**
+ * What was read of the rules for the PR's branch, for the readiness checklist. A source that could not be read is `partial` or `unreadable`, never
+ * "nothing required". Two corrections come from GitHub's merge state, the only account of the rules a non-admin token has:
+ *  - rules not fully read, but GitHub says every requirement is met (clean): nothing unseen is missing, so the rules are `read`;
+ *  - the branch "not protected" (a 404, which GitHub also answers a token that may not read protection) while GitHub says the PR is blocked:
+ *    the blocker may be a protection that was not seen, so the rules are `partial`.
+ * A setting no source gave (stale approvals, up to date, threads) is left out: absent means not known, never false.
+ */
+export function mergeRulesOf(req: Requirements, merge: MergeState | undefined, head: string): MergeRules {
+  const known = merge !== undefined && merge.headSha === head ? merge : undefined;
+  const clean = known !== undefined && ALL_MET.has(known.mergeStateStatus);
+  const protection = req.protection === 'none' && known?.mergeStateStatus === 'BLOCKED' ? 'denied' : req.protection;
+  const unread = (protection === 'denied' ? 1 : 0) + (req.rules === 'denied' ? 1 : 0);
+  // Every source answered: a setting none of them turned on is off. Otherwise only what a source turned on is known.
+  if (unread === 0) return { state: 'read', ...settings(req, true) };
+  if (clean) return { state: 'read', ...settings(req, false) };
+  return { state: unread === 2 ? 'unreadable' : 'partial', cause: req.denied ?? 'not-found', ...settings(req, false) };
+}
+
+/** The settings the sources that answered give; `all`: every source answered, so a setting none of them turned on is off. */
+function settings(req: Requirements, all: boolean): Pick<MergeRules, 'staleApprovalsDismissed' | 'upToDateRequired' | 'threadResolutionRequired'> {
+  const flag = (on: boolean): boolean | undefined => (on ? true : all ? false : undefined);
+  const stale = flag(req.staleDismissed);
+  const upToDate = flag(req.upToDate);
+  const threads = flag(req.threadResolution);
+  return { ...(stale === undefined ? {} : { staleApprovalsDismissed: stale }), ...(upToDate === undefined ? {} : { upToDateRequired: upToDate }), ...(threads === undefined ? {} : { threadResolutionRequired: threads }) };
+}
+
+/** The commits are not read below this share of the allowance: the PR read goes on without them. */
+const COMMITS_RESERVE = 0.1;
+
+/**
+ * The trailer lines of a PR's commits (F04): the first 100 commits, one request, read again only when the head moved (the memory is the
+ * connector's own, so a restart reads once more) and only while the rate allowance is above its reserve. `undefined` is not read:
+ * the reserve, a token that cannot see the commits, or more than 100 commits and none of the first 100 carries a trailer, since the rest
+ * might. A PR that does carry trailers in the first 100 reports them, since what was found is true whatever follows.
+ */
+async function readTrailers(client: GithubClient, base: string, number: number, head: string, what: string, memory: TrailerMemory | undefined): Promise<string[] | undefined> {
+  const key = `${base}#${number}`;
+  const known = memory?.get(key);
+  if (known !== undefined && known.sha === head) return known.lines;
+  const budget = client.budget();
+  if (budget.limit !== undefined && budget.limit > 0 && budget.remaining / budget.limit < COMMITS_RESERVE) return undefined;
+  const lines = await optional(async (): Promise<string[] | undefined> => {
+    const res = await client.get(`${base}/pulls/${number}/commits?per_page=${PER_PAGE}`, { what: `the commits of ${what}` });
+    const commits = parseResponse(CommitList, `the commits of ${what}`, await res.json());
+    const found = extractTrailers(commits.map((c) => c.commit.message));
+    const more = /rel="next"/.test(res.headers.get('link') ?? '');
+    return found.length === 0 && more ? undefined : found;
+  }, undefined);
+  if (memory !== undefined) {
+    if (memory.size >= TRAILER_MEMORY_MAX) memory.delete(memory.keys().next().value as string);
+    memory.set(key, { sha: head, lines });
+  }
+  return lines;
+}
+
 
 export interface MergeState {
   /** GitHub's decision on the reviews: absent when the branch does not require a review. */
@@ -261,7 +365,7 @@ export function withFlags(req: Requirements, merge: MergeState | undefined, head
   return { ...req, checks };
 }
 
-export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }): Promise<PullRequestDetail> {
+export async function readPullRequest(client: GithubClient, host: string, prKey: PrKey, log: { warn(msg: string, f?: Record<string, unknown>): void }, trailerMemory?: TrailerMemory): Promise<PullRequestDetail> {
   const ref = parsePrKey(host, prKey);
   if (ref === undefined) throw new ConnectorFailure('not-found', `${prKey} is not a pull request of this GitHub source.`);
   const { owner, repo, number } = ref;
@@ -270,7 +374,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
 
   const pull = parseResponse(PullResponse, what, await (await client.get(`${base}/pulls/${number}`, { what })).json());
   const head = pull.head.sha;
-  const [reviews, files, issueComments, runs, statuses, restRequirements, graph] = await Promise.all([
+  const [reviews, files, issueComments, runs, statuses, restRequirements, graph, commitTrailers] = await Promise.all([
     all(client, `${base}/pulls/${number}/reviews`, ReviewList, `the reviews of ${what}`),
     all(client, `${base}/pulls/${number}/files`, FileList, `the files of ${what}`),
     all(client, `${base}/issues/${number}/comments`, IssueCommentList, `the comments of ${what}`),
@@ -278,6 +382,7 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
     optional(() => commitStatuses(client, base, head, what), []),
     readRequirements(client, owner, repo, pull.base.ref),
     readGraph(client, owner, repo, number, what, log),
+    readTrailers(client, base, number, head, what, trailerMemory),
   ]);
   const requirements = withFlags(restRequirements, graph.merge, head);
 
@@ -319,17 +424,20 @@ export async function readPullRequest(client: GithubClient, host: string, prKey:
     ...(mergedAt === undefined ? {} : { mergedAt }),
     mergeable: pull.mergeable === true ? 'mergeable' : pull.mergeable === false ? 'conflicting' : 'unknown',
     labels: pull.labels.map((l) => l.name),
+    ...(pull.assignees === undefined ? {} : { assignees: pull.assignees.map(account) }),
     reviewers,
     threads,
     votes,
     checks,
     policies: mapPolicies(requirements, checks, votes, threads),
+    mergeRules: mergeRulesOf(requirements, graph.merge, head),
     revisions: mapRevisions(head, must(pull.created_at, what), graph.forcePushes),
     files: files.map((f): ChangedPath => ({
       path: f.filename, ...(f.previous_filename === undefined ? {} : { oldPath: f.previous_filename }), status: fileStatus(f.status),
       additions: f.additions, deletions: f.deletions, revisionId: head,
     })),
     workItems: graph.issues,
+    ...(commitTrailers === undefined ? {} : { commitTrailers }),
   };
 }
 
@@ -411,7 +519,10 @@ function mapPolicies(req: Requirements, checks: readonly Check[], votes: readonl
   if (req.approvals > 0) {
     const approved = votes.filter((v) => v.value === 'approved').length;
     const state = approved >= req.approvals ? 'satisfied' : votes.some((v) => v.value === 'changes-requested') ? 'failing' : 'pending';
-    out.push({ name: `${req.approvals} approving review${req.approvals === 1 ? '' : 's'}`, kind: 'min-reviewers', state, blocking: true });
+    out.push({
+      name: `${req.approvals} approving review${req.approvals === 1 ? '' : 's'}`, kind: 'min-reviewers', state, blocking: true,
+      approvalsRequired: req.approvals, ...(req.codeOwners ? { codeOwnerReview: true } : {}),
+    });
   }
   if (req.threadResolution) {
     const open = threads.some((t) => t.kind === 'review' && !t.resolved);

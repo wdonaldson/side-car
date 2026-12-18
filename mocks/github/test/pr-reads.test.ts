@@ -141,3 +141,48 @@ describe('GraphQL beyond the review threads', () => {
     expect(rest.node_id).toMatch(/^U_/);
   });
 });
+
+// F04 T004 (#49): the assignees on a PR, and the commits of a PR with their full messages, which is where the trailers are.
+describe('assignees and commits of a pull request', () => {
+  const withProvenance = (): any => {
+    const s = defaultScenarioJson() as any;
+    const pr = s.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101);
+    pr.assignees = ['priya-raman', 'autofix-agent[bot]'];
+    pr.commitMessages = ['Add the filter', 'Fix the reset\n\nCo-Authored-By: Autofix Agent <agent@example.test>'];
+    return s;
+  };
+
+  it('lists the assignees on the PR payload, and none by default', async () => {
+    const { get } = await start({ scenario: withProvenance() });
+    const pr = (await get('/repos/contoso/web-app/pulls/101')).json<any>();
+    expect(pr.assignees.map((u: any) => u.login)).toEqual(['priya-raman', 'autofix-agent[bot]']);
+    expect(pr.assignee.login).toBe('priya-raman');
+    const plain = (await (await start()).get('/repos/contoso/web-app/pulls/102')).json<any>();
+    expect(plain.assignees).toEqual([]);
+    expect(plain.assignee).toBeNull();
+  });
+
+  it('lists the commits oldest first with their whole messages, and pages them', async () => {
+    const { get } = await start({ scenario: withProvenance() });
+    const commits = (await get('/repos/contoso/web-app/pulls/101/commits')).json<any[]>();
+    expect(commits.map((c) => c.commit.message)).toEqual(['Add the filter', 'Fix the reset\n\nCo-Authored-By: Autofix Agent <agent@example.test>']);
+    expect(commits.every((c) => /^[0-9a-f]{40}$/.test(c.sha))).toBe(true);
+    const page = await get('/repos/contoso/web-app/pulls/101/commits?per_page=1');
+    expect(page.json<any[]>()).toHaveLength(1);
+    expect(String(page.headers['link'])).toContain('rel="next"');
+  });
+
+  it('gives a PR with no messages one plain commit for each of its commits, and refuses an unknown PR', async () => {
+    const { get } = await start();
+    const commits = (await get('/repos/contoso/web-app/pulls/101/commits')).json<any[]>();
+    expect(commits.length).toBeGreaterThanOrEqual(1);
+    expect(commits.every((c) => !/:\s/.test(String(c.commit.message).split('\n').slice(2).join('\n')))).toBe(true);
+    expect((await get('/repos/contoso/web-app/pulls/9999/commits')).status).toBe(404);
+  });
+
+  it('refuses a scenario that assigns an account it does not define', async () => {
+    const s = withProvenance();
+    s.repos.find((r: any) => r.name === 'web-app').prs.find((p: any) => p.number === 101).assignees = ['nobody-here'];
+    await expect(start({ scenario: s })).rejects.toThrow(/assignees/);
+  });
+});
