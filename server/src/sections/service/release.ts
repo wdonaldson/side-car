@@ -123,6 +123,7 @@ export async function buildRelease(opts: ReleaseOptions): Promise<ReleaseResult>
   copyFileSync(join(opts.repoRoot, 'sections.json'), join(stageDir, 'sections.json')); // for `prdash diag`
   mkdirSync(join(stageDir, 'packs'), { recursive: true });
   copyFileSync(join(opts.repoRoot, 'packs', 'builtin.json'), join(stageDir, 'packs', 'builtin.json')); // the default criteria (F17)
+  copyFileSync(join(opts.repoRoot, 'packs', 'sample-pack.json'), join(stageDir, 'packs', 'sample-pack.json')); // the sample data's made-up PRs (F18, ADR-0024)
   cpSync(opts.webDist, join(stageDir, 'web', 'dist'), { recursive: true });
   writeFileSync(
     join(stageDir, 'package.json'),

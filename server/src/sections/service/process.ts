@@ -370,7 +370,7 @@ export interface ServiceDeps {
    * once the database is open: `bin/service.ts` passes `serviceCompose`. With no database yet (a first run before the launcher has
    * migrated one, a test) the service mounts none of it.
    */
-  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => Pick<AppOptions, 'sync' | 'live' | 'directory' | 'sources' | 'credentials' | 'queue' | 'history' | 'criteria' | 'focus'>;
+  compose?: (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => Pick<AppOptions, 'sync' | 'live' | 'directory' | 'sources' | 'credentials' | 'queue' | 'history' | 'criteria' | 'focus' | 'sample'>;
 }
 
 export interface ServiceHandle {
@@ -417,6 +417,7 @@ export async function startService(deps: ServiceDeps): Promise<ServiceHandle> {
       ...(parts?.history === undefined ? {} : { history: parts.history }),
       ...(parts?.criteria === undefined ? {} : { criteria: parts.criteria }),
       ...(parts?.focus === undefined ? {} : { focus: parts.focus }),
+      ...(parts?.sample === undefined ? {} : { sample: parts.sample }),
     });
     await app.listen({ host: LOOPBACK_HOST, port: deps.port });
   } catch (e) {
