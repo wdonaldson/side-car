@@ -323,6 +323,6 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T087 [US8] Each fact provider registers itself from its own file; `server/src/fact-providers.ts` and `server/src/sections/facts/index.ts` list nothing by hand (#789)
 
-- [x] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged (#790)
+- [x] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged; the criteria, facts and focus tests and benches read it through `readBuiltinPack` (server/src/sections/criteria, server/src/sections/facts, server/src/sections/focus) (#790)
 
 - [ ] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
