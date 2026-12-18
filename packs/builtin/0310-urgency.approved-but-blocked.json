@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.approved-but-blocked",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Your approved PR is blocked",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "approvals.remaining",
+        "op": "eq",
+        "value": 0
+      },
+      {
+        "any": [
+          {
+            "fact": "readiness.conflict",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "checks.required",
+            "op": "eq",
+            "value": "failing"
+          }
+        ]
+      }
+    ]
+  },
+  "then": {
+    "urgency": "soon"
+  }
+}
