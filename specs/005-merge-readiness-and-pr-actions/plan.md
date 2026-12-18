@@ -124,6 +124,7 @@ A line is `met`, `not-met`, `waiting` or `unknown`. The section is `ready` when 
 | 20 | Agent PR with no accountable human | owner not met, `gates` false | unchanged |
 | 21 | Required check skipped or neutral | met | by lines |
 | 22 | A newer run of a check's name supersedes an older run | the newer counts | by lines |
+| 23 | GitHub, more checks on the head commit than the connector reads (it stops after five pages) | checks unknown (`checks-truncated`, "not all checks were read"), the unflagged checks' required status unknown; a failing or running required check it did see still stands | unknown, or not ready |
 
 The table is the test-first suite and also the e2e fixture list (T001).
 

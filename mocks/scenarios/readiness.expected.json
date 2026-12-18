@@ -153,8 +153,8 @@
       "case": "paging",
       "reviewDecision": null,
       "mergeStateStatus": "CLEAN",
-      "section": "ready",
-      "note": "520 checks: the connector reads five pages (500); ci/job-510 is required and on the sixth, unseen"
+      "section": "unknown",
+      "note": "520 checks: the connector reads five pages (500); ci/job-510 is required and on the sixth, unseen, so GitHub says clean but the app cannot say every required check was seen"
     }
   },
   "ado": {

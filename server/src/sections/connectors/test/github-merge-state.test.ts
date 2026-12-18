@@ -96,6 +96,7 @@ describe('a head commit with more checks than one page (T022)', () => {
     expect(queries[1]?.graphql?.query).toContain('PrMergeState');
     expect(queries[1]?.graphql?.variables).toMatchObject({ number: 1, checksAfter: expect.any(String) });
     expect(d.mergeRules?.state).toBe('read');
+    expect(d.mergeRules).not.toHaveProperty('checksComplete');
   });
 
   it('stops after five pages with a warning, and marks as required only what it saw', async () => {
@@ -107,6 +108,8 @@ describe('a head commit with more checks than one page (T022)', () => {
     expect(d.checks.filter((c) => c.required).map((c) => c.name)).toEqual(['ci/job-001']);
     expect(asked(mock)).toHaveLength(5);
     expect(logs.text()).toContain('github.checks.truncated');
+    // The answer says the read was cut, so readiness cannot call it ready; a read to the end says nothing.
+    expect(d.mergeRules).toMatchObject({ state: 'read', checksComplete: false });
   });
 
   it('a PR of a hundred checks or fewer needs no second query', async () => {
