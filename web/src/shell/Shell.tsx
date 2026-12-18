@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { OpenInHosts, SessionContext, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
+import { OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { PlaceNoteContext } from './app/PlaceNote.js';
 import { SampleBanner } from './app/SampleBanner.js';
@@ -114,7 +114,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
     <OpenInHosts hosts={openInHosts}>
     <AppFrame
       mainRef={main}
-      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
       {...(signedOut
         ? { notice: <SessionLost /> }
         : sample.on
