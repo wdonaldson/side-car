@@ -22,6 +22,7 @@ The [glossary](glossary.md) lists the one name each action and place has, so the
 | Turn on "Advanced" in the scope tree, then open billing-api | Settings | How Global, source, project and repo settings combine |
 | Read the coverage line and tiles | Team health | What the team numbers mean and where they come from |
 | Open History, filter by outcome and source, search a title, open a row | Full queue → History | Finding what you reviewed, said and what the AI found, on a closed PR you cannot change |
+| Open a PR's details and read **Ranking and provenance** on an agent PR, an agent PR with no owner and a PR that touches auth or CI | Focus or Full queue | Who wrote a PR, who is accountable for it, and which rule set its risk |
 | Click the (i) in the header | About | That the platforms stay the systems of record and this app is a helper |
 
 A new agent PR arrives about 20 seconds after load and is reviewed by the local agent. Click "Synced" to make it arrive now.

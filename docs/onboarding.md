@@ -32,6 +32,8 @@ Azure DevOps calls these votes and adds two more: **Approve with suggestions** (
 | **Stack** | A series of PRs built on each other. The first one blocks the rest |
 | **Auto-merge** (GitHub) / **auto-complete** (Azure DevOps) | The PR merges by itself once approvals and checks pass |
 | **Agent-authored** | A coding agent (for example Claude Code) wrote the PR for a person, shown as "for <name>". That person is accountable for it |
+| **Accountable person** | The person a PR's agent works for. The card says "for <name>". When nobody is known, the card shows "No owner" |
+| **Risk rule** | The rule that gave a PR its risk level. The card shows "High risk: <rule name>"; the details name the rule and the changed file it matched on |
 | **p75** | The time within which 75% of PRs got a first review. Used for team trends, never for individuals |
 
 ## 2. Focus: your list
@@ -83,6 +85,16 @@ Use the keyboard to move through the list: `j`/`k` to move, `enter` to open.
 - **Left**: your list, so `j`/`k` goes to the next PR.
 - **Middle**: the diff. "Since your review" shows only what changed since you last looked, even after a force-push. Press `v` to mark a file viewed, and `[`/`]` to move between files. Hover a line and press `+` to comment on it.
 - **Right**: your review (summary, Comment, Request changes, Approve), then every conversation on the PR in one list, then the AI review and merge readiness.
+
+### Ranking and provenance: who wrote it, who owns it, how risky it is
+
+In the details of a PR, the **Ranking and provenance** section answers three questions in plain words. None of them is guessed.
+
+- **Who wrote it.** Each PR is "human", "agent", "bot" or "not known". The app calls it an agent only when a detection rule says so: the author's account, a `Co-Authored-By: Claude` line at the end of a commit message, a branch prefix such as `claude/`, or an `agent` label. It calls it human only when every rule was checked and none matched. When the app could not read what it needed (for example a commit message the platform cut short), it says "author type not known", not "human".
+- **Who owns it.** For an agent PR, the person it was written for is accountable: the account that opened it if that is a person, otherwise the first person assigned to it. The card says "for <name>". With no such person it shows a "No owner" tag, and the details say "no owner". On Azure DevOps there are no assignees, so a PR opened by a service account shows "No owner" unless the account is a person. When the platform has not been read yet, the details say "owner not known yet", and nobody is named in the meantime.
+- **How risky it is.** The risk level is the highest of the risk rules that match the PR, so a low rule listed first never hides a high one. The card shows "High risk: <rule name>". The details show **Risk rule** (which rule set the level) and **Matched path** (the first changed file the rule matched on; "unknown" when the rule matched on something that is not a file, such as a CI or install-script change, and no path rule matched too). When a rule that could have set a higher level could not be checked, the level is "Risk unknown" and the details say which fact was missing. A PR no rule matches is "Risk unknown", never "low".
+
+The rules are items of the criteria collection and can be read and changed in Settings: see the [criteria guide](criteria-guide.md) and the [catalogue of facts](criteria-facts.md). No AI model takes part in any of these answers.
 
 ### Approve unlocks when you've read it
 
