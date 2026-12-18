@@ -56,6 +56,8 @@ describe('the shell in sample data', () => {
     expect(screen.getByText('probe sample=true')).toBeInTheDocument();
     expect(seen.every((n) => n === 'sample')).toBe(true);
     expect(document.title).toMatch(/^Sample data: /);
+    // The top bar carries the same tag, in place of the Synced chip (which is about real sources).
+    expect(screen.getAllByText('Sample data').length).toBeGreaterThanOrEqual(2);
   });
 
   it('shows no label and gives the real client when sample data is off', () => {
