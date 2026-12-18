@@ -103,7 +103,7 @@ test.describe('The rules', () => {
     await expect(queue.getByTestId('queue-count')).toHaveText('2 PRs');
 
     // A repository that has no PR in the queue overrides it first: nothing moves.
-    const mine = (await itemOf(page, FAST, elsewhere)).criterion as Json & { params: { cap: Json } };
+    const mine = (await itemOf(page, FAST, elsewhere)).criterion as unknown as Json & { params: { cap: Json } };
     const other = await call(page, 'POST', '/criteria/save', { criterion: { ...mine, params: { cap: { ...mine.params.cap, default: 1 } } }, scope: elsewhere, fromVersion: 0 });
     expect(other['ok'], JSON.stringify(other)).toBe(true);
     await expect(queue.getByTestId('queue-count')).toHaveText('2 PRs');
