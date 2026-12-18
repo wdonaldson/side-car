@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, LIVE_KEY_CRITERIA, type QueueItem, type QueueResponse, type QueueViewId, type QueueViewInfo, type ScreenProps } from '@prdash/shared';
 import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, useLayoutMode } from '../../ui/index.js';
 import { OpenInSource, QueueCard } from './QueueCard.js';
@@ -39,7 +39,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
  * order, the score and its signals are the service's; this screen only shows them. The shell draws the header, the
  * Back link and the address; `j` and `k` move through the cards, `n` goes to the top of Waiting on me.
  */
-export function QueueScreen({ api, place, go, replace, backTo, live }: ScreenProps & { live?: LiveSubscribe }) {
+export function QueueScreen({ api, place, go, replace, backTo, live, actions }: ScreenProps & { live?: LiveSubscribe; actions?: (item: QueueItem) => ReactNode }) {
   const mode = useLayoutMode();
   const f = readParams(place);
   const query = toQuery(f);
@@ -259,7 +259,7 @@ export function QueueScreen({ api, place, go, replace, backTo, live }: ScreenPro
     </div>
   );
 
-  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} onBackToList={backToList} onShowAll={f.view === 'all' ? undefined : () => chooseView('all')} />;
+  const right = <QueueDetail item={selected} missing={f.sel !== '' && selected === undefined && data !== undefined} mode={mode} onClose={closeDetail} onBackToList={backToList} onShowAll={f.view === 'all' ? undefined : () => chooseView('all')} actions={actions} />;
   return (
     <SplitView
       layoutId="queue"
