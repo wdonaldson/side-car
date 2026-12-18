@@ -48,6 +48,16 @@ describe('an override at a scope', () => {
     expect(api.saves[0]?.criterion.params?.['days']).toMatchObject({ default: 5 });
   });
 
+  it('@AC-F17-1.2 after the first save at a scope the note says it is overridden here and Reset is offered', async () => {
+    const user = userEvent.setup();
+    mount(OTHER);
+    await screen.findByText('Not overridden here');
+    await user.click(screen.getByRole('checkbox', { name: /On/ }));
+    await user.click(screen.getByRole('button', { name: 'Save override as next version' }));
+    expect(await screen.findByText('Overridden here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Reset to / })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('@AC-F17-1.2 turning it off here is a save of its own', async () => {
     const user = userEvent.setup();
     const api = mount(REPO);

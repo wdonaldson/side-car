@@ -164,6 +164,8 @@ export function Editor({ api, id, floors, live, onClose, previewWait, scope = GL
         const version = answer.version ?? latest + 1;
         setLatest(version);
         latestRef.current = version;
+        // What the scope now carries: its own copy, so the note and Reset follow the save.
+        setLoad((l) => (l.state === 'ready' ? { state: 'ready', loaded: { ...l.loaded, item: { ...l.loaded.item, from: { level: scope.level, key: scope.key } } } } : l));
         setNewer(undefined);
         setOutcome({ kind: 'saved', version });
       } else if ('issues' in answer) setOutcome({ kind: 'refused', issues: answer.issues });
