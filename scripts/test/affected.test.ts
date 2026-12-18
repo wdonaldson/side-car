@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFor, formatSummary, parseChangedFiles, planAffected } from '../affected.js';
+import { budgetFor, formatSummary, isWide, storiesCommand, parseChangedFiles, planAffected, runFails } from '../affected.js';
 import type { Manifest, Section } from '../check-sections.js';
 import type { RepoFs } from '../lib/projects.js';
 
@@ -124,6 +124,65 @@ describe('planAffected @AC-F00-8.2', () => {
 
   it('says why when everything runs', () => {
     expect(plan(['sections.json']).reason).toMatch(/sections\.json.*every project/);
+  });
+});
+
+describe('stories and the full run (D32)', () => {
+  it('runs the stories of the changed section and its dependents only', () => {
+    const p = plan(['web/src/sections/sync/SyncPanel.tsx']);
+    expect(p.allStories).toBe(false);
+    expect(p.stories).toEqual(expect.arrayContaining(['src/sections/sync', 'src/sections/focus', 'src/sections/service']));
+    expect(p.stories).not.toContain('src/sections/storage');
+    expect(p.stories.every((f) => f.startsWith('src/'))).toBe(true);
+  });
+
+  it('runs every story when shared web code changes, or when everything runs', () => {
+    expect(plan(['web/src/ui/Button.tsx']).allStories).toBe(true);
+    expect(plan(['packages/shared/src/api.ts']).allStories).toBe(true);
+  });
+
+  it('runs no story for a documentation or server-only section change', () => {
+    expect(plan(['docs/architecture.md']).stories).toEqual([]);
+    expect(plan(['docs/architecture.md']).allStories).toBe(false);
+  });
+
+  it('tells whether every e2e project runs', () => {
+    expect(plan(['server/src/app.ts']).allE2e).toBe(true);
+    expect(plan(['server/src/sections/sync/a.ts']).allE2e).toBe(false);
+    expect(plan(['sections.json']).allE2e).toBe(true);
+  });
+
+  it('enforces the budget only when asked, and never on a full run', () => {
+    const over = { tool: 'vitest' as const, ms: 95_000, passed: true };
+    expect(runFails({ ...over, enforce: false, all: false })).toBe(false);
+    expect(runFails({ ...over, enforce: true, all: false })).toBe(true);
+    expect(runFails({ ...over, enforce: true, all: true })).toBe(false);
+    expect(runFails({ ...over, ms: 5_000, enforce: true, all: false })).toBe(false);
+    expect(runFails({ tool: 'vitest', ms: 1, passed: false, enforce: false, all: true })).toBe(true);
+  });
+
+  it('treats a run that reaches half of the projects or more as wide, with no budget; a narrow run keeps it (D32)', () => {
+    expect(isWide(30, 35)).toBe(true);
+    expect(isWide(18, 36)).toBe(true);
+    expect(isWide(17, 36)).toBe(false);
+    expect(isWide(3, 36)).toBe(false);
+    expect(isWide(0, 0)).toBe(false);
+  });
+
+  it('counts the projects of the whole suite in the plan, so a run can tell how far it reached', () => {
+    const wide = plan(['server/src/sections/facts/a.ts']);
+    expect(wide.totals.vitest).toBeGreaterThanOrEqual(wide.vitest.length);
+    expect(wide.totals.vitest).toBeGreaterThan(5);
+    expect(plan(['sections.json']).totals).toEqual(plan(['docs/a.md']).totals);
+  });
+
+  it('does not fail a run of stories for a section that has none: a narrow run passes with no tests, a full run runs the config as it is', () => {
+    expect(storiesCommand({ allStories: false, stories: ['src/sections/service'] })).toEqual(['run', 'test:stories', '-w', '@prdash/web', '--', '--passWithNoTests', 'src/sections/service']);
+    expect(storiesCommand({ allStories: true, stories: [] })).toEqual(['run', 'test:stories', '-w', '@prdash/web']);
+  });
+
+  it('has a 3 minute budget for the stories', () => {
+    expect(budgetFor('stories')).toBe(180_000);
   });
 });
 

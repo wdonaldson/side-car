@@ -1,13 +1,14 @@
-import type { AccountRef, CompiledCriterion, Criterion, FactDefinition, FactProvider, FactSnapshot, LowerFacts, PrKey, Principal, ScopeRef, Tri } from '@prdash/contracts';
+import type { AccountRef, Criterion, FactDefinition, FactProvider, FactSnapshot, LowerFacts, PrKey, Principal, ScopeRef } from '@prdash/contracts';
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
-import { createCriteriaEngine, factDefinition } from '../../criteria/index.js';
+import { factDefinition } from '../../criteria/index.js';
 import type { PrCache } from '../../sync/index.js';
+import { createJudge } from './judge.js';
 import { resolveAccountableHuman, resolveAuthorType, type DetectorResult } from '../domain/provenance.js';
 
 // Who wrote a PR and who answers for it, as facts (F04 T008, AC-F04-1.1, AC-F04-2.1). A stratum-1 provider: it evaluates the enabled
 // `agent-detector` criteria in force at the PR's repo scope over the stratum-0 facts below it (`facts.pr`), and resolves them with the
 // pure rules of `domain/provenance.ts`. It decides nothing itself: a rule is a criterion a person can read and edit (ADR-0014). Its
-// own engine is only a compiler, so the provider needs no handle on the engine that registers it. Nothing here writes or reads a platform.
+// judge holds a compile-only engine, so the provider needs no handle on the engine that registers it. Nothing here writes or reads a platform.
 
 export const PROVENANCE_PROVIDER_ID = 'facts.provenance';
 
@@ -16,7 +17,7 @@ export interface ProvenanceDeps {
   /** The criteria in force at a scope for a person, disabled ones included or not (only enabled `agent-detector` ones are used). */
   criteria: (scope: ScopeRef, who: Principal) => Promise<readonly Criterion[]>;
   /** The directory person an account is linked to, when it is; the fact is then that person's id, else the platform account. */
-  personOf?: (sourceId: string, account: AccountRef) => string | undefined;
+  personOf?: (sourceId: string, account: AccountRef) => string | undefined | Promise<string | undefined>;
   now?: () => number;
 }
 
@@ -41,21 +42,8 @@ function detectorOf(c: Criterion): Pick<DetectorResult, 'agent' | 'confidence' |
 }
 
 export function createProvenanceFactProvider(deps: ProvenanceDeps): FactProvider {
-  const compiler = createCriteriaEngine();
+  const judge = createJudge();
   const now = deps.now ?? Date.now;
-  const compiled = new Map<string, CompiledCriterion | null>();
-  /** Compiling costs more than judging, so it is kept by what the criterion is (id, version, parameters, condition) and scope. */
-  const compile = (c: Criterion, scope: ScopeRef): CompiledCriterion | undefined => {
-    const key = `${scope.key}|${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
-    if (!compiled.has(key)) {
-      try {
-        compiled.set(key, compiler.compile(c, scope));
-      } catch {
-        compiled.set(key, null);
-      }
-    }
-    return compiled.get(key) ?? undefined;
-  };
 
   return {
     id: PROVENANCE_PROVIDER_ID,
@@ -76,16 +64,8 @@ export function createProvenanceFactProvider(deps: ProvenanceDeps): FactProvider
         if (c.kind !== 'agent-detector' || !c.enabled) continue;
         const then = detectorOf(c);
         if (then === undefined) continue;
-        const criterion = compile(c, scope);
         // A detector that cannot be compiled or judged is `unknown`, never "no": a PR it could have named is not called human.
-        let result: Tri = 'unknown';
-        if (criterion !== undefined) {
-          try {
-            result = criterion.eval(snapshot);
-          } catch {
-            result = 'unknown';
-          }
-        }
+        const result = judge.eval(c, scope, snapshot);
         detectors.push({ id: c.id, ...then, result });
       }
       const d = cached.detail;
@@ -97,7 +77,13 @@ export function createProvenanceFactProvider(deps: ProvenanceDeps): FactProvider
       if (author.agentRule !== undefined) into.set('author.agentRule', author.agentRule);
       // Only a PR an agent wrote has an accountable human; for any other the fact says nothing.
       if (author.type !== 'agent') return;
-      const refOf = (a: AccountRef): string => deps.personOf?.(cached.sourceId, a) ?? `acct:${cached.sourceId}:${a.platformUserId}`;
+      // The directory is asked before the pure rule runs, so the rule stays synchronous: for the accounts that could answer.
+      const linked = new Map<string, string>();
+      for (const a of [d.author, ...(d.assignees ?? [])]) {
+        const person = await deps.personOf?.(cached.sourceId, a);
+        if (person !== undefined) linked.set(a.platformUserId, person);
+      }
+      const refOf = (a: AccountRef): string => linked.get(a.platformUserId) ?? `acct:${cached.sourceId}:${a.platformUserId}`;
       const who = resolveAccountableHuman({ platform: cached.sourceId.startsWith('ado:') ? 'ado' : 'github', accountKind, author: d.author, assignees: d.assignees, refOf });
       if (who.state === 'known') into.set('author.accountableHuman', who.ref);
       else if (who.state === 'unowned') into.set('author.accountableHuman', '');

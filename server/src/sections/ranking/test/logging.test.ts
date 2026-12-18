@@ -20,7 +20,7 @@ async function read(url: string, deps: { logs?: ReturnType<typeof createLoggerFa
   const port = createFixtureQueuePort();
   const rows = (await port.list(me)).map((r, i) => (i === 0 ? { ...r, title: `Rotate ${TOKEN_LOOKING} in CI` } : r));
   const app = await buildApp({ token: 't', webRoot: '/nonexistent-web-root', queue: { queue: createQueue({ port: { list: async () => rows } }), principal: DEV_QUEUE_PRINCIPAL, ...deps } });
-  const res = await app.inject({ url, cookies: { prdash_token: 't' } });
+  const res = await app.inject({ url, cookies: { prdash_token_80: 't' } });
   await app.close();
   return res;
 }

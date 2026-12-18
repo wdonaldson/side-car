@@ -1,0 +1,253 @@
+/* The criteria editor. Tokens only; the condition rows reflow by the space they have (no media queries), so they fit 390, 768 and 1440 with no sideways scroll. */
+.crit-editor {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.crit-editor :where(h3, h4, p, ul, ol, fieldset) {
+  margin: 0;
+}
+
+.crit-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crit-editor__title {
+  font-size: var(--font-size-heading);
+  overflow-wrap: anywhere;
+}
+
+.crit-editor__title:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+.crit-editor__sub {
+  font-size: var(--font-size);
+}
+
+.crit-editor__fields {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.crit-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.crit-field[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.crit-field :where(input, select, textarea),
+.crit-field > label > :where(select) {
+  min-block-size: var(--target);
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+}
+
+.crit-field textarea {
+  padding-block: var(--space-2);
+  resize: vertical;
+}
+
+.crit-field > label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.crit-field :where(input, select, textarea):focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 1px;
+}
+
+.crit-field :where(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.crit-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target);
+}
+
+.crit-check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+}
+
+.crit-choices {
+  display: grid;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.crit-hint {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.crit-hint[data-tone='problem'] {
+  color: var(--danger);
+}
+
+.crit-meta {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.crit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.crit-fact-note {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.crit-tree {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.crit-group {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-inline-start: var(--focus-width) solid var(--line);
+  min-inline-size: 0;
+}
+
+.crit-group__title {
+  font-weight: 600;
+}
+
+.crit-leaf__body {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  min-inline-size: 0;
+}
+
+.crit-leaf[data-invalid] .crit-leaf__body {
+  border-color: var(--danger);
+}
+
+.crit-value {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.crit-leaf__body > :where(.crit-issues, .crit-field--fact) {
+  min-inline-size: 0;
+}
+
+.crit-field--fact {
+  grid-column: 1 / -1;
+}
+
+.crit-issues {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.crit-note {
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.crit-note[data-tone='problem'] {
+  color: var(--danger);
+}
+
+.crit-note[data-tone='quiet'] {
+  color: var(--muted);
+}
+
+.crit-note[data-tone='good'] {
+  color: var(--success);
+}
+
+.crit-refused {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--danger);
+  border-radius: var(--radius-1);
+  background: var(--danger-bg);
+}
+
+.crit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crit-node-head {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.crit-params {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.crit-params :where(h4, p, ul) {
+  margin: 0;
+}
+
+.crit-addparam {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+}

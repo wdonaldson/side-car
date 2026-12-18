@@ -1,29 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { ToastProvider, useLayoutMode } from '../ui/index.js';
+import { OpenInHosts, SessionContext, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { PlaceNoteContext } from './app/PlaceNote.js';
+import { SampleBanner } from './app/SampleBanner.js';
+import { SAMPLE_HOST, useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
 import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
-import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
+import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen, type SettingsPlace } from './app/Screens.js';
 import { ScreenHeader } from './app/ScreenHeader.js';
+import { SessionLost } from './app/SessionLost.js';
 import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
+import { useConfiguredHosts } from './app/useConfiguredHosts.js';
 import { usePlaceResolver } from './app/usePlaceResolver.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 
+export type { SettingsPlace };
+
 export interface ShellProps {
+  /** Whether this page is still signed in (AC-F18-8.14). Default: the page's own, which the live channel also follows. Tests pass their own. */
+  session?: Session;
   /** The typed client of the service's API. Tests pass one that talks to a fake. */
   api?: ApiClient;
   /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
-  settingsPanels?: (api: ApiClient) => ReactNode;
+  settingsPanels?: (api: ApiClient, place: SettingsPlace) => ReactNode;
   /** What sits in the top bar beside the tools (the Synced chip): composed in `main.tsx`, because the shell may not import sections. */
   barStatus?: (api: ApiClient) => ReactNode;
   /** A notice above every screen (the sync notice: what is wrong with a source and what to do): composed in `main.tsx`, because the shell may not import sections. `openSettings` is where a credential is reconnected. */
@@ -35,6 +43,8 @@ export interface ShellProps {
    * somewhere useful with a note. Defaults to the stand-in over the queue and History reads (F18 T007); tests pass a fake.
    */
   prStatus?: PrStatusSource;
+  /** Sample data (F18 story 8): where the tab's choice is kept and the client for sample reads. Defaults to the tab's session storage and `/sample`; tests pass fakes. */
+  sample?: SampleModeOptions;
 }
 
 /**
@@ -42,26 +52,35 @@ export interface ShellProps {
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
 export function Shell(props: ShellProps) {
+  const session = props.session ?? browserSession;
   return (
-    <ToastProvider>
-      <ShellFrame {...props} />
-    </ToastProvider>
+    <SessionContext.Provider value={session}>
+      <ToastProvider>
+        <ShellFrame {...props} session={session} />
+      </ToastProvider>
+    </SessionContext.Provider>
   );
 }
 
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus }: ShellProps) {
-  const client = useMemo(() => api ?? createApiClient(), [api]);
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions, session = browserSession }: ShellProps) {
+  // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
+  const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
+  const signedOut = useSessionLost();
+  // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
+  const sample = useSampleMode(client, { ...sampleOptions, onUnauthorized: session.lose });
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { place, backTo, moves, go, back } = useRoute(main);
-  const status = useMemo(() => prStatus ?? standInPrStatus(client), [prStatus, client]);
+  const status = useMemo(() => prStatus ?? standInPrStatus(sample.dataApi), [prStatus, sample.dataApi]);
   const placeNote = usePlaceResolver(place, go, status);
+  // Sample data has its own hosts, so the check against the configured sources is off while it is shown.
+  const openInHosts = useConfiguredHosts(client, !sample.on, place.tab);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
   // The keys of the registered screen join the table while it is shown.
@@ -120,8 +139,28 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus 
   );
 
   useEffect(() => {
-    document.title = titleOf(place);
-  }, [place]);
+    document.title = sample.on ? `Sample data: ${titleOf(place)}` : titleOf(place);
+  }, [place, sample.on]);
+
+  // Links to a platform in sample data go nowhere (their hosts are made up): they are left as they are on the page and do nothing.
+  useEffect(() => {
+    if (!sample.on) return undefined;
+    const block = (e: MouseEvent): void => {
+      const a = (e.target as Element | null)?.closest?.('a[href]');
+      if (a === null || a === undefined) return;
+      try {
+        if (SAMPLE_HOST.test(new URL((a as HTMLAnchorElement).href).hostname)) e.preventDefault();
+      } catch {
+        // not a URL: nothing to block
+      }
+    };
+    document.addEventListener('click', block, true);
+    document.addEventListener('auxclick', block, true);
+    return () => {
+      document.removeEventListener('click', block, true);
+      document.removeEventListener('auxclick', block, true);
+    };
+  }, [sample.on]);
 
   // A move to a new screen puts focus at its top, where a keyboard or screen-reader user starts reading.
   useEffect(() => {
@@ -170,16 +209,21 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus 
   const screen = { titleRef: title, place, go: goTo, back, backTo };
   return (
     <PlaceNoteContext.Provider value={placeNote}>
+    <OpenInHosts hosts={openInHosts}>
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
-      {...(notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
+      {...(signedOut
+        ? { notice: <SessionLost /> }
+        : sample.on
+          ? { notice: <SampleBanner onLeave={sample.leave} onConnect={() => { sample.leave(); goTo({ tab: 'settings', params: {} }); }} /> }
+          : notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
         <section className={registered.layout === 'panes' ? 'app-screen app-screen--panes' : 'app-screen'}>
           <ScreenHeader title={registered.label} titleRef={title} {...(HAS_BACK.includes(place.tab) ? { backTo, onBack: back } : {})} />
-          <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} back={back} backTo={backTo} />
+          <registered.component api={sample.dataApi} sample={{ on: sample.on, enter: sample.enter, leave: sample.leave }} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} back={back} backTo={backTo} />
         </section>
       ) : place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />
@@ -197,6 +241,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus 
         {said}
       </p>
     </AppFrame>
+    </OpenInHosts>
     </PlaceNoteContext.Provider>
   );
 }

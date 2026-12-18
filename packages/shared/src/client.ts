@@ -44,6 +44,11 @@ export interface ClientOptions {
   readonly baseUrl?: string;
   /** Defaults to the global `fetch`; tests pass one that talks to an in-process server. */
   readonly fetch?: typeof fetch;
+  /**
+   * Called once, the first time any call answers 401 (the browser's session is not the service's current one, AC-F18-8.14). The
+   * app shows one message and stops its live channel; nothing is retried. Not called for a network failure or any other status.
+   */
+  readonly onUnauthorized?: () => void;
 }
 
 export interface ApiClient {
@@ -77,6 +82,8 @@ export interface ApiClient {
   setExclusion(body: BodyOf<typeof routes.setExclusion>): Promise<ResponseOf<typeof routes.setExclusion>>;
   /** Where each source's sync stands: what the Synced chip shows. */
   syncStatus(): Promise<ResponseOf<typeof routes.syncStatus>>;
+  /** Why a screen may be empty: no source, the first sync, a source that is not delivering, or ready (F18 story 8). */
+  dataState(): Promise<ResponseOf<typeof routes.dataState>>;
   /** Polls a source now, past active hours (every source when none is named). Joins a poll that is already running. */
   syncNow(body?: BodyOf<typeof routes.syncNow>): Promise<ResponseOf<typeof routes.syncNow>>;
   /** Who I am on each source, who is one person, the links the app suggests, and what each credential cannot do (F01 US6). */
@@ -120,6 +127,7 @@ export interface ApiClient {
 export function createApiClient(options: ClientOptions = {}): ApiClient {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const base = options.baseUrl ?? '';
+  let told = false;
 
   async function call<R extends RouteDef>(def: R, body?: BodyOf<R>, query?: QueryOf<R>): Promise<ResponseOf<R>> {
     const init: RequestInit = { method: def.method, credentials: 'same-origin' };
@@ -131,6 +139,14 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       init.body = JSON.stringify(body);
     }
     const res = await doFetch(`${base}${url}`, init);
+    // The service refuses a request with no valid session in plain text, so this is read before the body: it is a lost session, not a bad reply.
+    if (res.status === 401) {
+      if (!told) {
+        told = true;
+        options.onUnauthorized?.();
+      }
+      throw new ApiError(401, 'unauthorized', `${def.method} ${def.path}: this page is no longer signed in`);
+    }
     const text = await res.text();
     let json: unknown;
     try {
@@ -167,6 +183,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     removeCredential: (body) => call(routes.removeCredential, body),
     setExclusion: (body) => call(routes.setExclusion, body),
     syncStatus: () => call(routes.syncStatus),
+    dataState: () => call(routes.dataState),
     syncNow: (body = {}) => call(routes.syncNow, body),
     directory: () => call(routes.directory),
     linkAccounts: (body) => call(routes.linkAccounts, body),

@@ -5,7 +5,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine, type Ulid } from '@p
 import { Secret, createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { LIVE_PATH, LOOPBACK_HOST, TOKEN_COOKIE, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
+import { LIVE_PATH, LOOPBACK_HOST, tokenCookieName, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
@@ -44,7 +44,7 @@ async function service(dir: string, clock: { now: number }): Promise<{ handle: S
   });
   closers.push(() => handle.stop());
   const base = new URL(handle.url).origin;
-  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${TOKEN}` } })) as typeof fetch });
+  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${tokenCookieName(Number(new URL(base).port))}=${TOKEN}` } })) as typeof fetch });
   return { handle, base, api };
 }
 
@@ -52,7 +52,7 @@ describe('the running service, with no database yet', () => {
   it('serves what it always did and mounts no sync route', async () => {
     const dir = tmp();
     const { base } = await service(dir, { now: SAT });
-    const cookie = { cookie: `${TOKEN_COOKIE}=${TOKEN}` };
+    const cookie = { cookie: `${tokenCookieName(Number(new URL(base).port))}=${TOKEN}` };
     expect((await fetch(`${base}/api/health`, { headers: cookie })).status).toBe(200);
     expect((await fetch(`${base}/api/v1/sync/status`, { headers: cookie })).status).toBe(404);
   });
@@ -100,6 +100,34 @@ describe('the running service, with a worker on the same data directory', () => 
     await r.settle();
     expect((await r.api.syncStatus()).sources[0]).toMatchObject({ sourceId: r.sourceId, state: 'synced', lastGoodSyncAt: r.clock.now });
     expect(r.mock.writeLog.list()).toEqual([]);
+  });
+
+  it('says no-source on a clean folder, first-sync before the first poll, then ready with the open count @AC-F18-8.2 @AC-F18-8.3 @AC-F18-8.6', async () => {
+    const empty = await service(tmp(), { now: SAT });
+    // A folder with no database yet mounts no sync route, so the data state is not there to read: the service starts and answers 404.
+    expect((await fetch(`${empty.base}/api/v1/data-state`, { headers: { cookie: `${tokenCookieName(Number(new URL(empty.base).port))}=${TOKEN}` } })).status).toBe(404);
+
+    const dir = tmp();
+    (await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '0.0.1', now: () => SAT })).db.close();
+    const none = await service(dir, { now: SAT });
+    expect(await none.api.dataState()).toEqual({ phase: 'no-source', sources: [], openPrs: null });
+
+    const r = await rig();
+    const before = await r.api.dataState();
+    expect(before).toMatchObject({ phase: 'first-sync', openPrs: null });
+    expect(before.sources).toEqual([expect.objectContaining({ sourceId: r.sourceId, state: 'never', credential: 'unknown' })]);
+    await r.api.syncNow({ sourceId: r.sourceId });
+    await r.settle();
+    const after = await r.api.dataState();
+    expect(after.phase).toBe('ready');
+    expect(after.sources[0]).toMatchObject({ sourceId: r.sourceId, state: 'synced', credential: 'ok' });
+    expect(after.openPrs).toBeGreaterThan(0);
+    expect(r.mock.writeLog.list()).toEqual([]);
+  });
+
+  it('refuses the data state without the launch token @AC-F18-8.6', async () => {
+    const r = await rig();
+    expect((await fetch(`${r.base}/api/v1/data-state`)).status).toBe(401);
   });
 
   it('tells an open browser to read again over the live channel, from the same database @AC-F01-2.1', async () => {

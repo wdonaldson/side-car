@@ -64,6 +64,8 @@ describe('loopback binding @AC-F00-4.1', () => {
     walk(root);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
+      // The sample-pack builder (dev tooling, never in the release) starts the mock platforms, whose own `listen` binds loopback only.
+      if (file.endsWith('/bin/build-sample-pack.ts')) continue;
       const text = readFileSync(file, 'utf8');
       expect(text, `${file} names a wildcard address`).not.toMatch(/['"`](0\.0\.0\.0|::|\[::\])['"`]/);
       for (const m of text.matchAll(/\.listen\(\s*\{([^}]*)\}/g)) {
@@ -168,8 +170,8 @@ describe('launch token @AC-F00-4.1', () => {
     expect((await app.inject({ url: '/api/health?token=nope' })).statusCode).toBe(401);
     expect((await app.inject({ url: `/api/health?token=${wrongSameLength}` })).statusCode).toBe(401);
     expect((await app.inject({ url: '/api/health?token=' })).statusCode).toBe(401);
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: wrongSameLength } })).statusCode).toBe(401);
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: 'short' } })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: wrongSameLength } })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: 'short' } })).statusCode).toBe(401);
   });
 
   it('refuses a token sent as an array or a header @TM-LOOP-TOKEN', async () => {
@@ -190,7 +192,7 @@ describe('launch token @AC-F00-4.1', () => {
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).toContain('Path=/');
-    expect((await app.inject({ url: '/api/health', cookies: { prdash_token: token } })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/api/health', cookies: { prdash_token_80: token } })).statusCode).toBe(200);
   });
 });
 

@@ -115,11 +115,19 @@ describe('@AC-F04-1.1 the provenance facts', () => {
     expect((await factsOf(GH, [broken]))['author.type']).toBe('unknown');
   });
 
-  it('uses the directory person when the account is linked to one', async () => {
+  it('uses the directory person when the account is linked to one, the author or an assignee, and the account when it is not', async () => {
+    const through = async (personOf: (sourceId: string, a: { platformUserId: string; login: string }) => Promise<string | undefined>) => {
+      const p = createProvenanceFactProvider({ prs: cache, criteria: () => Promise.resolve(DETECTORS), personOf });
+      const e = createCriteriaEngine({ providers: [createPrFactProvider({ prs: cache }), p] });
+      return (await e.buildSnapshot(GH, PRINCIPAL, GLOBAL, T0)).get('author.accountableHuman');
+    };
+    const linked = (sourceId: string, a: { platformUserId: string }) => Promise.resolve(sourceId === GH_SRC && a.platformUserId === 'U_me' ? 'p-1' : undefined);
     await ghPr({ commitTrailers: ['Co-Authored-By: Claude'], assignees: [] });
-    const p = createProvenanceFactProvider({ prs: cache, criteria: () => Promise.resolve(DETECTORS), personOf: (_s, a) => (a.login === 'me' ? 'p-1' : undefined) });
-    const e = createCriteriaEngine({ providers: [createPrFactProvider({ prs: cache }), p] });
-    expect((await e.buildSnapshot(GH, PRINCIPAL, GLOBAL, T0)).get('author.accountableHuman')).toBe('p-1');
+    expect(await through(linked)).toBe('p-1');
+    expect(await through(() => Promise.resolve(undefined))).toBe('acct:gh:github.com:U_me');
+    await ghPr({ author: BOT, assignees: [ANN], commitTrailers: [] });
+    expect(await through((_s, a) => Promise.resolve(a.platformUserId === 'U_ann' ? 'p-9' : undefined))).toBe('p-9');
+    expect(await through(linked)).toBe('acct:gh:github.com:U_ann');
   });
 
   it('gives nothing for a PR the cache does not hold, and declares a stratum-1 provider over exactly its four facts', async () => {

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushEscLayer, setEscSelection } from './app/esc-layers.js';
 import { registerShortcuts } from './app/shortcut-table.js';
 import type { ScreenProps } from '@prdash/shared';
+import { createSession } from '../ui/index.js';
 import { Shell } from './Shell.js';
 
 const info: VersionResponse = {
@@ -437,6 +438,26 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     expect(await screen.findByText('A section panel')).toBeInTheDocument();
   });
 
+  it('hands the Settings panels the address parameters and a way to change them (the criteria editor opens what crit= names)', async () => {
+    startAt('#tab=settings&scope=global&stab=criteria&crit=view.fast');
+    const user = userEvent.setup();
+    render(
+      <Shell
+        api={withSchema(schema())}
+        settingsPanels={(_api, place) => (
+          <button type="button" onClick={() => place.setParams({ scope: 'global', stab: 'criteria' })}>
+            Open {place.params['crit'] ?? 'nothing'}
+          </button>
+        )}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open view.fast' }));
+    expect(hash()).toBe('#tab=settings&scope=global&stab=criteria');
+    expect(await screen.findByRole('button', { name: 'Open nothing' })).toBeInTheDocument();
+    act(() => window.history.back());
+    expect(await screen.findByRole('button', { name: 'Open view.fast' })).toBeInTheDocument();
+  });
+
   it('shows the notice the app passes in above every screen, and hands it a way to Settings @AC-F18-3.3', async () => {
     startAt('#tab=queue');
     const user = userEvent.setup();
@@ -511,5 +532,42 @@ describe('sections register their screens (F02 decision 13)', () => {
   it('refuses a screen whose label differs from the navigation name', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Shell api={fakeApi()} screens={[{ tab: 'queue', label: 'Queue', component: Queue }]} />)).toThrow(/Full queue/);
+  });
+});
+
+describe('a lost session @AC-F18-8.14', () => {
+  const MESSAGE = /This page is no longer signed in to PR Review Dash\.\s*Open it again with prdash open\./;
+
+  it('says so once, at the top, with no Try again, and not once per panel', async () => {
+    const session = createSession();
+    startAt('#tab=about');
+    render(<Shell api={fakeApi(() => Promise.reject(new ApiError(401, 'unauthorized', 'GET /api/v1/version: this page is no longer signed in')))} session={session} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => session.lose());
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(MESSAGE);
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    // The panel that could not load stays quiet: the app has said what is wrong.
+    expect(screen.queryByText(/could not load/i)).toBeNull();
+  });
+
+  it('is told by the shell\'s own client on the first 401, and by nothing else', async () => {
+    const session = createSession();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Run `prdash open` to open PR Review Dash.', { status: 401 }));
+    startAt('#tab=about');
+    render(<Shell session={session} />);
+    await waitFor(() => expect(session.lost()).toBe(true));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGE);
+    fetchSpy.mockRestore();
+  });
+
+  it('does not say it for a service that is only down', async () => {
+    const session = createSession();
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    startAt('#tab=about');
+    render(<Shell session={session} />);
+    expect((await screen.findAllByText(/could not|did not answer|not reach/i)).length).toBeGreaterThan(0);
+    expect(session.lost()).toBe(false);
+    expect(screen.queryByText(/no longer signed in/)).toBeNull();
   });
 });

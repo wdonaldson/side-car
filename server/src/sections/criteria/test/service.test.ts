@@ -4,7 +4,7 @@ import { GLOBAL, createMemoryScopeTree, createSettings, createSettingsRegistry }
 import { createSqliteSettingsStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories } from '../../storage/index.js';
 import { loadBuiltinPack } from '../app/builtin.js';
 import { CRITERIA_KEY, registerCriteriaSettings } from '../app/settings.js';
-import { activityAndEvent, createCriteriaService } from '../app/service.js';
+import { QUIET_DAYS, activityAndEvent, createCriteriaService } from '../app/service.js';
 import { createCriteriaEngine } from './internal.js';
 import { criterion } from './helpers.js';
 
@@ -18,11 +18,11 @@ const repoB: ScopeRef = { level: 'repo', key: 'gh:github.com/acme/web' };
 const builtin = loadBuiltinPack();
 const base = (id: string): Criterion => builtin.criteria.find((c) => c.id === id) as Criterion;
 
-function setup(opts: { builtin?: typeof builtin } = {}) {
+function setup(opts: { builtin?: typeof builtin; now?: () => number; onChange?: () => void } = {}) {
   const db = openMemoryStorage();
   let n = 0;
   let t = 1_000;
-  const clock: Clock = { now: () => (t += 10), localDay: () => '2026-12-17' };
+  const clock: Clock = { now: opts.now ?? (() => (t += 10)), localDay: () => '2026-12-17' };
   const ids: Ids = { ulid: () => `U${String(++n).padStart(20, '0')}` as Ulid };
   const registry = createUnitOfWork(db);
   registerStorageRepositories(registry, { now: clock.now, ulid: ids.ulid, localDay: clock.localDay });
@@ -36,7 +36,7 @@ function setup(opts: { builtin?: typeof builtin } = {}) {
   registerCriteriaSettings(settingsRegistry, pack);
   const settings = createSettings({ registry: settingsRegistry, store: createSqliteSettingsStore(db), tree, clock, ids });
   const service = createCriteriaService({
-    unitOfWork: registry.unitOfWork(), resolver: settings.resolver, engine: createCriteriaEngine(), builtin: pack, clock, ids, record: activityAndEvent({ ids }),
+    unitOfWork: registry.unitOfWork(), resolver: settings.resolver, engine: createCriteriaEngine(), builtin: pack, clock, ids, record: activityAndEvent({ ids }), ...(opts.onChange === undefined ? {} : { onChange: opts.onChange }),
   });
   const activity = () => (db.prepare("SELECT * FROM activity_entry WHERE kind = 'criteria' ORDER BY at, id").all() as { subject: string; summary: string; data: string }[]);
   const events = () => (db.prepare("SELECT kind, event_key FROM change_event WHERE kind = 'criteria.changed' ORDER BY seq").all() as { kind: string; event_key: string }[]);
@@ -230,4 +230,74 @@ describe('the limit', () => {
     expect(over.ok === false && over.reason).toBe('limit');
     ok(await service.save({ criterion: { ...custom('c0'), label: 'still fine' }, scope: GLOBAL, fromVersion: 1 }, me));
   }, 30_000);
+});
+
+// F17 T019 (AC-F17-1.1): what an evaluation found is kept, so the panel can say a criterion has matched nothing for 30 days.
+describe('observe and quiet', () => {
+  const DAY = 86_400_000;
+  const clockAt = () => {
+    const c = { t: 1_000_000 };
+    return { c, now: () => c.t };
+  };
+
+  it('says a criterion matches nothing once 30 days have passed without a match, and not before', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: false }, { criterionId: 'view.github', version: 1, matched: true }] }, me);
+    expect([...(await service.quiet(GLOBAL, me)).keys()]).toEqual([]);
+    c.t += (QUIET_DAYS - 1) * DAY;
+    expect((await service.quiet(GLOBAL, me)).size).toBe(0);
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.github', version: 1, matched: true }] }, me);
+    c.t += DAY;
+    expect([...(await service.quiet(GLOBAL, me))]).toEqual([['view.past-p75-wait', 1_000_000]]);
+  });
+
+  it('counts from the last match, and a new match clears the note', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }] }, me);
+    c.t += 40 * DAY;
+    expect([...(await service.quiet(GLOBAL, me))]).toEqual([['view.past-p75-wait', 1_000_000]]);
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }] }, me);
+    expect((await service.quiet(GLOBAL, me)).size).toBe(0);
+  });
+
+  it('says nothing about a criterion that was never judged, or at another scope', async () => {
+    const { c, now } = clockAt();
+    const { service } = setup({ now });
+    await service.observe({ scope: GLOBAL, results: [{ criterionId: 'view.past-p75-wait', version: 1, matched: false }] }, me);
+    c.t += 60 * DAY;
+    expect((await service.quiet(repoA, me)).size).toBe(0);
+    expect([...(await service.quiet(GLOBAL, me)).keys()]).not.toContain('view.github');
+  });
+
+  it('writes the same finding at most once an hour', async () => {
+    const { c, now } = clockAt();
+    const { service, db } = setup({ now });
+    const miss = [{ criterionId: 'view.past-p75-wait', version: 1, matched: true }];
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    c.t += 60_000;
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    const last = () => (db.prepare('SELECT last_matched_at FROM criterion_seen').get() as { last_matched_at: number }).last_matched_at;
+    expect(last()).toBe(1_000_000);
+    c.t += 3_600_000;
+    await service.observe({ scope: GLOBAL, results: miss }, me);
+    expect(last()).toBe(1_000_000 + 60_000 + 3_600_000);
+  });
+});
+
+describe('telling whoever kept the criteria that one changed (F04 T024)', () => {
+  it('says so after each change that committed, and not after one that was refused', async () => {
+    let changes = 0;
+    const { service } = setup({ onChange: () => void (changes += 1) });
+    ok(await service.save({ criterion: custom('tiny'), scope: GLOBAL, fromVersion: 0 }, me));
+    expect(changes).toBe(1);
+    const stale = await service.save({ criterion: custom('tiny'), scope: GLOBAL, fromVersion: 0 }, me);
+    expect(stale.ok).toBe(false);
+    const refused = await service.save({ criterion: { ...custom('bad'), when: { fact: 'no.such.fact', op: 'eq', value: 1 } as Criterion['when'] }, scope: GLOBAL, fromVersion: 0 }, me);
+    expect(refused.ok).toBe(false);
+    expect(changes).toBe(1);
+    ok(await service.disable({ criterionId: 'view.custom.tiny', scope: GLOBAL, fromVersion: 1 }, me));
+    expect(changes).toBe(2);
+  });
 });

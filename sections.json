@@ -51,7 +51,7 @@
       "id": "criteria",
       "tier": 1,
       "paths": ["server/src/sections/criteria", "web/src/sections/criteria", "e2e/criteria"],
-      "dependsOn": ["settings", "storage"],
+      "dependsOn": ["settings", "storage", "ui"],
       "epics": ["F17"],
       "namespace": "prdash:criteria",
       "suites": {
@@ -141,7 +141,7 @@
       "id": "facts",
       "tier": 4,
       "paths": ["server/src/sections/facts", "web/src/sections/facts", "e2e/facts"],
-      "dependsOn": ["sync", "directory", "criteria", "settings", "storage"],
+      "dependsOn": ["sync", "directory", "criteria", "settings", "storage", "ui"],
       "epics": ["F02", "F03", "F04", "F05", "F08"],
       "namespace": "prdash:facts",
       "suites": {
@@ -246,7 +246,7 @@
       "id": "actions",
       "tier": 6,
       "paths": ["server/src/sections/actions", "web/src/sections/actions", "e2e/actions"],
-      "dependsOn": ["connectors", "review", "facts", "directory", "settings", "activity", "storage"],
+      "dependsOn": ["connectors", "review", "facts", "directory", "settings", "activity", "storage", "ui"],
       "epics": ["F03", "F04", "F05", "F07", "F08", "F15"],
       "namespace": "prdash:actions",
       "suites": {
@@ -273,10 +273,25 @@
       }
     },
     {
+      "id": "sample",
+      "tier": 7,
+      "paths": ["server/src/sections/sample", "web/src/sections/sample", "e2e/sample"],
+      "dependsOn": ["storage"],
+      "epics": ["F18"],
+      "namespace": "prdash:sample",
+      "suites": {
+        "unit": "sample",
+        "proof": {
+          "kind": "e2e",
+          "path": "e2e/sample"
+        }
+      }
+    },
+    {
       "id": "service",
       "tier": 7,
       "paths": ["server/src/sections/service", "server/src/bin", "web/src/sections/service", "e2e/service"],
-      "dependsOn": ["storage", "credentials", "settings", "criteria", "activity", "connectors", "workspace", "sync", "directory", "facts", "conversations", "metrics", "agent-runner", "review", "ranking", "focus", "actions", "notifications"],
+      "dependsOn": ["storage", "credentials", "settings", "criteria", "activity", "connectors", "workspace", "sync", "directory", "facts", "conversations", "metrics", "agent-runner", "review", "ranking", "focus", "actions", "notifications", "sample"],
       "epics": ["F00", "F13"],
       "namespace": "prdash:service",
       "suites": {

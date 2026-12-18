@@ -1,23 +1,15 @@
-import type { Criterion, FactProvider, Principal, ScopeRef } from '@prdash/contracts';
-import { createContentFactProvider, createFileFactProvider, createManifestBlobs, createPrFactProvider, createProvenanceFactProvider, type ManifestBlobsDeps } from './sections/facts/index.js';
-import type { PrCache } from './sections/sync/index.js';
+import type { FactProvider } from '@prdash/contracts';
+import { createFactProviderContext, type FactProviderDeps } from './fact-providers/context.js';
+import { PROVIDERS } from './fact-providers/index.js';
+
+export type { FactProviderContext, FactProviderDeps, FactProviderRegistration } from './fact-providers/context.js';
 
 /**
- * The fact providers of the built-in sections, one line each (ADR-0013, ADR-0014). The criteria engine registers what this returns;
- * a provider of a section not built yet is added here when it is. They need the PR cache and the connectors' reads, which exist only
- * once a service or a worker is composed, so the composition root calls this with them instead of it being a constant.
+ * The fact providers of the built-in sections (ADR-0013, ADR-0014, ADR-0025). Each is registered by its own file in `fact-providers/`
+ * (`<name>.provider.ts`) and listed by the generated `fact-providers/index.ts`, so a new provider is a new file, not an edit here.
+ * The criteria engine registers what this returns.
  */
-export interface FactProviderDeps {
-  prs: Pick<PrCache, 'get'>;
-  /** The reads of a source's connector, for the content check's blobs; nothing when the source has none now. */
-  blobReader: ManifestBlobsDeps['reader'];
-  /** Sync's rate-reserve rule with the `sync.rateReservePercent` setting read when asked. */
-  belowReserve: ManifestBlobsDeps['belowReserve'];
-  /** The criteria in force at a scope for a person: the detectors of `facts.provenance` are read from them when asked, so a rule change shows on the next read. */
-  criteria: (scope: ScopeRef, who: Principal) => Promise<readonly Criterion[]>;
-}
-
 export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
-  const blobs = createManifestBlobs({ prs: deps.prs, reader: deps.blobReader, belowReserve: deps.belowReserve });
-  return [createPrFactProvider({ prs: deps.prs }), createProvenanceFactProvider({ prs: deps.prs, criteria: deps.criteria }), createFileFactProvider({ prs: deps.prs }), createContentFactProvider({ prs: deps.prs, blobs })];
+  const ctx = createFactProviderContext(deps);
+  return PROVIDERS.map((register) => register(ctx));
 }

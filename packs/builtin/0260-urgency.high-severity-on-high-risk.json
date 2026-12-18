@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.high-severity-on-high-risk",
+  "kind": "urgency",
+  "version": 1,
+  "label": "High-severity AI finding on a high-risk PR",
+  "description": "AI output may raise attention here; it never lowers a risk tier.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "risk.tier",
+        "op": "eq",
+        "value": "high"
+      },
+      {
+        "fact": "ai.highestSeverity",
+        "op": "eq",
+        "value": "high"
+      }
+    ]
+  },
+  "then": {
+    "urgency": "now"
+  }
+}

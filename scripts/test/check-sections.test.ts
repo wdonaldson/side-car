@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  combineSectionFiles,
   checkAgainstArchitecture,
   checkGraph,
   checkSchema,
@@ -222,13 +223,13 @@ describe('checkAgainstArchitecture', () => {
   it('names a section missing from the manifest and one missing from the table', () => {
     const fewer = manifest(...matching.sections.filter((s) => s.id !== 'sync'), section('extra'));
     const text = checkAgainstArchitecture(fewer, rows).join('\n');
-    expect(text).toMatch(/section "sync" is in docs\/architecture\.md but not in sections\.json/);
+    expect(text).toMatch(/section "sync" is in docs\/architecture\/sections\/ but not in sections\.json/);
     expect(text).toMatch(/section "extra" is in sections\.json but not in the Sections table/);
   });
 
   it('names a tier mismatch with both values', () => {
     const wrong = manifest(...matching.sections.map((s) => (s.id === 'sync' ? { ...s, tier: 4 as const } : s)));
-    expect(checkAgainstArchitecture(wrong, rows).join('\n')).toMatch(/section "sync": tier is 4 in sections\.json but 3 in docs\/architecture\.md/);
+    expect(checkAgainstArchitecture(wrong, rows).join('\n')).toMatch(/section "sync": tier is 4 in sections\.json but 3 in docs\/architecture\/sections\//);
   });
 
   it('names extra and missing dependencies', () => {
@@ -254,17 +255,17 @@ describe('checkAgainstArchitecture', () => {
     const text = checkAgainstArchitecture(wrong, rows).join('\n');
     expect(text).toMatch(/section "storage": epics lack "F00"/);
     expect(text).toMatch(/section "storage": namespace is "prdash:store", expected "prdash:storage"/);
-    expect(text).toMatch(/section "storage": proof suite is "e2e\/other" in sections\.json but "e2e\/storage" in docs\/architecture\.md/);
+    expect(text).toMatch(/section "storage": proof suite is "e2e\/other" in sections\.json but "e2e\/storage" in docs\/architecture\/sections\//);
   });
 
   it('names a namespace that differs from the table, and a table cell that is empty', () => {
     const differs = parseArchitectureTable(`## Sections\n\n${TABLE.replace('prdash:sync`', 'prdash:sync-engine`')}`);
     expect(checkAgainstArchitecture(matching, differs).join('\n')).toMatch(
-      /section "sync": namespace is "prdash:sync" in sections\.json but "prdash:sync-engine" in docs\/architecture\.md/,
+      /section "sync": namespace is "prdash:sync" in sections\.json but "prdash:sync-engine" in docs\/architecture\/sections\//,
     );
     const empty = parseArchitectureTable(`## Sections\n\n${TABLE.replace('| Polling |', '|  |')}`);
     expect(checkAgainstArchitecture(matching, empty).join('\n')).toMatch(
-      /section "sync": the "Responsibility" cell is empty in docs\/architecture\.md\. Fix: fill it in/,
+      /section "sync": the "Responsibility" cell is empty in docs\/architecture\/sections\/\. Fix: fill it in/,
     );
   });
 
@@ -272,23 +273,31 @@ describe('checkAgainstArchitecture', () => {
     const wrong = manifest(
       ...matching.sections.map((s) => (s.id === 'sync' ? { ...s, suites: { unit: 'sync', proof: { kind: 'integration' as const, path: 'x' } } } : s)),
     );
-    expect(checkAgainstArchitecture(wrong, rows).join('\n')).toMatch(/section "sync": proof suite is integration in sections\.json but "e2e\/sync" in docs\/architecture\.md/);
+    expect(checkAgainstArchitecture(wrong, rows).join('\n')).toMatch(/section "sync": proof suite is integration in sections\.json but "e2e\/sync" in docs\/architecture\/sections\//);
   });
 });
 
 describe('the repository', () => {
-  it('has a sections.json that passes every check against docs/architecture.md', () => {
+  it('has a sections.json that passes every check against the per-section files in docs/architecture/sections', () => {
     const problems = checkSections({
       manifest: JSON.parse(read('sections.json')) as Manifest,
       schema: JSON.parse(read('scripts/schema/sections.schema.json')) as Parameters<typeof checkSchema>[1],
-      architecture: read('docs/architecture.md'),
+      architecture: combineSectionFiles(Object.fromEntries(readdirSync(new URL('../../docs/architecture/sections/', import.meta.url)).map((f) => [f, read(`docs/architecture/sections/${f}`)]))),
     });
     expect(problems).toEqual([]);
   });
 
   it('declares the sections of ADR-0007 and the web ui section of ADR-0023', () => {
     const m = JSON.parse(read('sections.json')) as Manifest;
-    expect(m.sections).toHaveLength(22);
+    expect(m.sections).toHaveLength(23);
     expect(m.sections.filter((s) => s.tier === 'web').map((s) => s.id)).toEqual(['ui', 'theming', 'shell']);
+  });
+});
+
+describe('combineSectionFiles', () => {
+  const head = '| Tier | Section |\n|---|---|';
+  it('makes one table from the per-section files, ignoring their prose', () => {
+    const table = combineSectionFiles({ 'b.md': `# b\n\nprose\n\n${head}\n| 2 | \`b\` |\n`, 'a.md': `# a\n\n${head}\n| 1 | \`a\` |\n` });
+    expect(table).toBe(`## Sections\n\n${head}\n| 1 | \`a\` |\n| 2 | \`b\` |\n`);
   });
 });

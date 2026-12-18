@@ -4,13 +4,14 @@ import { criterionProblems } from '@prdash/contracts/kits/extension-shapes';
 import type { Criterion } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { LIMITS, factsUsed, validateCriterion, validatePack } from './internal.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // @AC-F00-2.5: views, urgency criteria, auto-review rules, risk tiers, bulk pre-filters and agent detectors are data, held to
 // one schema and one validator, and the built-in defaults are a pack of them (packs/builtin.json). This section ships the
 // schema and the validator; the fact catalogue and the evaluator that runs the criteria are F17's, and extend this.
 
 const read = (rel: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../../${rel}`, import.meta.url)), 'utf8'));
-const builtin = read('packs/builtin.json') as { criteria: Criterion[] };
+const builtin = readBuiltinPack();
 
 const urgency = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   schemaVersion: '1.0.0', id: 'urgency.sample', kind: 'urgency', version: 1, label: 'Sample', enabled: true,

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.mentioned",
+  "kind": "view",
+  "version": 1,
+  "label": "You were mentioned",
+  "description": "Someone mentioned me and I have not answered.",
+  "enabled": true,
+  "when": {
+    "fact": "mentions.unansweredOfViewer",
+    "op": "gt",
+    "value": 0
+  },
+  "then": {
+    "section": "focus.mentioned",
+    "order": 4,
+    "sort": "score"
+  }
+}
