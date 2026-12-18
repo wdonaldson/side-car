@@ -1,0 +1,80 @@
+/* Settings → Views and criteria. Tokens only (web/src/theme/tokens.css); every size is fluid, so the panel fits 390, 768 and 1440. */
+.criteria-panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.criteria-panel h2,
+.criteria-panel h3,
+.criteria-panel p,
+.criteria-panel ul {
+  margin: 0;
+}
+
+.criteria-panel h2 {
+  font-size: var(--font-size-heading);
+}
+
+.criteria-panel h3 {
+  font-size: var(--font-size);
+}
+
+.criteria-group {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.criteria-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.criteria-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+  min-inline-size: 0;
+}
+
+.criteria-row__name {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.criteria-row__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.criteria-meta {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.criteria-note {
+  flex-basis: 100%;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.criteria-note[data-tone='problem'] {
+  color: var(--danger);
+}
+
+.criteria-note[data-tone='quiet'] {
+  color: var(--muted);
+}

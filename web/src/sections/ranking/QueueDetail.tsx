@@ -134,7 +134,7 @@ export function QueueDetail({ item, missing, mode, onClose, onBackToList, onShow
             {who.name} ({item.author.kind})
           </dd>
           <dt>Directed by</dt>
-          <dd>{item.author.kind === 'human' ? 'n/a' : (item.author.directedBy ?? 'nobody assigned')}</dd>
+          <dd>{item.author.kind === 'agent' ? (item.author.directedBy ?? 'nobody assigned') : item.author.kind === 'unknown' ? 'not known' : 'n/a'}</dd>
           <dt>Work item</dt>
           <dd>{item.workItem ?? 'none linked'}</dd>
           <dt>Risk tier from</dt>

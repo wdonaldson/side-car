@@ -934,6 +934,277 @@
           ]
         }
       ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-many",
+      "description": "Readiness fixture (F05): more checks than a page",
+      "private": true,
+      "files": {
+        "README.md": "# rd-many\\n\\nSynthetic fixture for the merge readiness checklist.\\n"
+      },
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/job-001",
+          "ci/job-110"
+        ]
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "More than 100 checks: a required one on the second page",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/job-{n}",
+              "repeat": 120,
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:05:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-many-more",
+      "description": "Readiness fixture (F05): more checks than five pages read",
+      "private": true,
+      "files": {
+        "README.md": "# rd-many-more\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/job-001",
+          "ci/job-510"
+        ]
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "More checks than five pages read: the rest are not seen",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/job-{n}",
+              "repeat": 520,
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:05:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-behind",
+      "description": "Readiness fixture (F05): the branch must be up to date",
+      "private": true,
+      "files": {
+        "README.md": "# rd-behind\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build"
+        ],
+        "requiredApprovals": 1,
+        "upToDate": true
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Behind its base, every other requirement met",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "behind": true
+        },
+        {
+          "number": 2,
+          "title": "Up to date, every requirement met",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "title": "Behind, and a required check failing",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-3",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "failure",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "behind": true
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-behind-hidden",
+      "description": "Readiness fixture (F05): the branch must be up to date, protection hidden",
+      "private": true,
+      "files": {
+        "README.md": "# rd-behind-hidden\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build"
+        ],
+        "requiredApprovals": 1,
+        "upToDate": true
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Behind its base, protection hidden from the token",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "behind": true
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-behind-lax",
+      "description": "Readiness fixture (F05): behind, but not required to be up to date",
+      "private": true,
+      "files": {
+        "README.md": "# rd-behind-lax\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/build"
+        ],
+        "requiredApprovals": 1
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "Behind its base, up to date not required",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/build",
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:00:00Z"
+            }
+          ],
+          "reviews": [
+            {
+              "user": "priya-raman",
+              "state": "APPROVED",
+              "submittedAt": "2026-03-01T12:00:00Z"
+            }
+          ],
+          "behind": true
+        }
+      ]
     }
   ],
   "ado": {
@@ -1093,7 +1364,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3002,
@@ -1120,7 +1392,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1153,7 +1426,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3012,
@@ -1176,7 +1450,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1214,7 +1489,8 @@
                     "policyId": 6,
                     "status": "approved"
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3022,
@@ -1247,7 +1523,8 @@
                     "policyId": 6,
                     "status": "running"
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1275,7 +1552,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3032,
@@ -1301,7 +1579,8 @@
                 ],
                 "workItems": [
                   4101
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1345,7 +1624,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3042,
@@ -1384,7 +1664,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1428,7 +1709,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           }

@@ -31,6 +31,8 @@ export interface WorldPr {
   commitMessages: string[];
   requestedTeams: string[];
   mergeable: boolean | null;
+  /** Behind its base branch (scenario `behind`). */
+  behind: boolean;
   autoMerge: boolean;
   /** Set when the PR is merged. */
   mergeCommitSha: string | null;
@@ -153,6 +155,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
         commitMessages: p.commitMessages ?? Array.from({ length: p.commits ?? Math.max(1, (p.files ?? []).length) }, (_, i) => `Change ${p.number}, part ${i + 1}`),
         requestedTeams: p.requestedTeams ?? [],
         mergeable: p.mergeable === undefined ? true : p.mergeable,
+        behind: p.behind ?? false,
         autoMerge: p.autoMerge ?? false,
         mergeCommitSha: p.merged ? sha1(`${fullName}:${p.number}:merge`) : null,
         mergedBy: null,
@@ -180,15 +183,17 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
           outdated: c.outdated ?? false,
         })),
         issueComments: (p.issueComments ?? []).map((c) => ({ id: c.id ?? nextId++, user: c.user, body: c.body, createdAt: c.createdAt })),
-        checks: (p.checks ?? []).map((c) => ({
-          id: nextId++,
-          name: c.name,
-          status: c.status,
-          conclusion: c.conclusion ?? null,
-          startedAt: c.startedAt ?? null,
-          completedAt: c.completedAt ?? null,
-          app: c.app ?? 'github-actions',
-        })),
+        checks: (p.checks ?? []).flatMap((c) =>
+          Array.from({ length: c.repeat ?? 1 }, (_, i) => ({
+            id: nextId++,
+            name: c.repeat === undefined ? c.name : c.name.replace('{n}', String(i + 1).padStart(3, '0')),
+            status: c.status,
+            conclusion: c.conclusion ?? null,
+            startedAt: c.startedAt ?? null,
+            completedAt: c.completedAt ?? null,
+            app: c.app ?? 'github-actions',
+          })),
+        ),
         statuses: (p.statuses ?? []).map((c) => ({ id: nextId++, context: c.context, state: c.state, targetUrl: c.targetUrl ?? null, createdAt: c.createdAt })),
         linkedIssues: (p.linkedIssues ?? []).map((i) => ({ number: i.number, title: i.title, state: i.state ?? 'open', labels: i.labels ?? [], repo: i.repo ?? fullName })),
         forcePushes: (p.forcePushes ?? []).map((f) => ({ sha: f.sha, at: f.at })),
