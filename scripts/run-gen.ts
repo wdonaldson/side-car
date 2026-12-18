@@ -1,5 +1,5 @@
 /**
- * npm run gen: runs the generators (F00 T100, ADR-0025): every `scripts/generators/<name>.ts` and every `gen:*` script of package.json.
+ * npm run gen: runs the generators (F00 T104, ADR-0025): every `scripts/generators/<name>.ts` and every `gen:*` script of package.json.
  *
  *   npm run gen                    run them all
  *   npm run gen -- compose registration   run the ones named
