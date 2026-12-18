@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { ApiError, type ScreenPlace } from '@prdash/shared';
+import { ApiError, LIVE_KEY_CRITERIA, type ScreenPlace } from '@prdash/shared';
+import type { LiveSubscribe } from '../sync/index.js';
 import { QueueScreen } from './QueueScreen.js';
-import { fakeQueueApi, ITEMS, NO_LINE_COUNTS_ITEM, UNKNOWN_ITEM } from './queue-fixtures.js';
+import { fakeQueueApi, ITEMS, NO_LINE_COUNTS_ITEM, UNKNOWN_ITEM, VIEWS } from './queue-fixtures.js';
 
 /** The screen with its address held in state, as the shell holds it. */
-function Held({ api, start }: { api: ReturnType<typeof fakeQueueApi>; start: ScreenPlace }) {
+function Held({ api, start, live }: { api: ReturnType<typeof fakeQueueApi>; start: ScreenPlace; live?: LiveSubscribe }) {
   const [place, setPlace] = useState(start);
-  return <QueueScreen api={api} place={place} go={setPlace} replace={setPlace} />;
+  return <QueueScreen api={api} place={place} go={setPlace} replace={setPlace} {...(live === undefined ? {} : { live })} />;
 }
 
 const meta = {
@@ -53,7 +54,7 @@ export const UnknownFacts: Story = {
     const c = within(canvasElement);
     const list = await c.findByRole('listbox', { name: 'Pull requests' });
     await expect(within(list).getByText('Risk unknown')).toBeInTheDocument();
-    await expect(within(list).getByText('No checks reported')).toBeInTheDocument();
+    await expect(within(list).getByText('No checks required')).toBeInTheDocument();
     await expect(within(list).getByText('0/unknown approvals')).toBeInTheDocument();
     const detail = await c.findByRole('article');
     await expect(detail).toHaveTextContent('Not scored, unknown');
@@ -121,5 +122,47 @@ export const SizeNotKnown: Story = {
     await expect(within(list).queryByText(/\+0/)).not.toBeInTheDocument();
     await expect(within(list).queryByText('Over size budget')).not.toBeInTheDocument();
     await expect(await c.findByRole('article')).toHaveTextContent('size not known, 3 files');
+  },
+};
+
+/** The header names the criterion that decides the view, its version in force, and links to it in Settings (F17 T018). */
+export const CriterionInTheHeader: Story = {
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole('link', { name: /Waiting on me, criterion version 2/ });
+    await expect(link).toHaveTextContent('Criterion version 2');
+    await expect(link).toHaveAttribute('href', '#tab=settings&scope=global&stab=criteria&crit=view.waiting-on-me');
+  },
+};
+
+/** A change to the criteria reads the queue again in place: the new version and count show, and the rows stay on screen. */
+export const FollowsTheCriteria: Story = {
+  render: () => {
+    const api = fakeQueueApi();
+    let say: ((keys: readonly string[]) => void) | undefined;
+    const live: LiveSubscribe = (listener) => {
+      say = listener;
+      return () => undefined;
+    };
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            api.setViews(VIEWS.map((v) => (v.id === 'mine' ? { ...v, version: 3, count: 3 } : v)));
+            say?.([LIVE_KEY_CRITERIA]);
+          }}
+        >
+          Change the criterion
+        </button>
+        <Held api={api} start={{ tab: 'queue', params: {} }} live={live} />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole('link', { name: /criterion version 2/ });
+    await userEvent.click(c.getByRole('button', { name: 'Change the criterion' }));
+    await expect(await c.findByRole('link', { name: /criterion version 3/ })).toBeInTheDocument();
+    await expect(c.getByRole('listbox', { name: 'Pull requests' })).toBeInTheDocument();
   },
 };

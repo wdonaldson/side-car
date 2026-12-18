@@ -37,6 +37,9 @@ export function toQuery(f: Params): QueueQuery {
 }
 
 /** The address for the params with `next` changed: empty values and the view the address would give anyway are left out. */
+/** The address of a criterion in Settings, which the view header links to (F17 T018). */
+export const criterionHref = (id: string): string => `#tab=settings&scope=global&stab=criteria&crit=${encodeURIComponent(id)}`;
+
 export function toPlace(f: Params, next: Partial<Params>): ScreenPlace {
   const merged = { ...f, ...next };
   const params = Object.fromEntries(Object.entries(merged).filter(([k, v]) => v !== '' && !(k === 'view' && v === defaultView(merged.q))));
@@ -123,7 +126,7 @@ export function detailModel(item: QueueItem): DetailModel {
     factors: item.factors.map((f) => ({ label: f.label, points: plusMinus(f.points) })),
     total: item.factors.reduce((sum, f) => sum + f.points, 0),
     readiness: [
-      { label: 'Required checks', ok: item.checks === 'pass', text: item.checks === 'pass' ? 'all passed' : item.checks === 'fail' ? 'one or more failed' : item.checks === 'none' ? 'none reported' : 'still running' },
+      { label: 'Required checks', ok: item.checks === 'pass' || item.checks === 'none', text: item.checks === 'pass' ? 'all passed' : item.checks === 'fail' ? 'one or more failed' : item.checks === 'none' ? 'none required' : item.checks === 'unknown' ? 'not known: the rules for this branch cannot be read' : 'still running' },
       { label: 'Approvals', ok: typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need, text: item.approvals.need === 'unknown' ? `${String(item.approvals.have)}, how many are needed is unknown` : `${String(item.approvals.have)} of ${String(item.approvals.need)}` },
       { label: 'Threads', ok: item.openThreads === 0, text: item.openThreads === 0 ? 'none open' : `${String(item.openThreads)} unresolved` },
       { label: 'Conflicts', ok: item.conflict === false, text: item.conflict === 'unknown' ? 'the platform has not said' : item.conflict ? 'conflicts with the target branch' : 'none' },

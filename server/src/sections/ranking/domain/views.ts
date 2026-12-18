@@ -54,8 +54,9 @@ export function waitingOnMe(f: ReviewFacts): boolean {
 
 /** One view of the left column, as the engine's `view` criteria and the words of the built-ins make it. */
 export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' | 'hint'> {
-  /** The criterion this view is. */
+  /** The criterion this view is, and the version of it in force. */
   criterionId: string;
+  version: number;
   /** What a PR the view could not judge is missing (F02 plan D5a): the count of them is said in the hint. Only views that read such a fact have one. */
   why?: string;
 }
@@ -87,7 +88,7 @@ export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string
   stale: { hint: "Waiting longer than the team's p75 pickup time." },
   unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
   big: { hint: 'More changed lines than the size budget. Ask for a split before review.', why: 'their size is not known: the platform gives no line counts' },
-  ready: { hint: 'Approvals and required checks complete; a draft is never ready to merge.', why: 'how many approvals they need, or whether they merge, is not known yet' },
+  ready: { hint: 'The platform would let it merge: every requirement it has is met. A draft is never ready to merge.', why: 'what the platform requires of them, or whether they can merge, is not known yet' },
   gh: { hint: 'All open PRs from your GitHub organisations.' },
   ado: { hint: 'All open PRs from your Azure DevOps projects.' },
   agent: { hint: 'PRs opened by coding agents.' },
