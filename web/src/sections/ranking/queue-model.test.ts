@@ -1,7 +1,7 @@
 import { QUEUE_VIEW_IDS, type QueueAi, type QueueItem } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from './queue-fixtures.js';
-import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, hiddenDraftsLine, hours, sizeText, changedLines, hoursAgo, plusMinus, readParams, toPlace, toQuery } from './queue-model.js';
+import { aiLine, aiSentence, authorLabel, countLabel, detailModel, hasFilters, riskParts, hiddenDraftsLine, hours, sizeText, changedLines, hoursAgo, plusMinus, readParams, toPlace, toQuery } from './queue-model.js';
 
 // The Full queue screen's logic without React (F02 T011 to T013): what the address says, what is asked of the service, and
 // the words a row and the details use. The words are the spec's: AI never "clean", a person reads the change.
@@ -66,12 +66,20 @@ describe('the words', () => {
     expect(aiSentence({ state: 'findings', high: 0, medium: 0, low: 1, raised: false })).toMatch(/1 low finding\b/);
   });
 
-  it('names who wrote it and who directs it, or says there is no owner', () => {
-    expect(authorLabel({ kind: 'human', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'human' });
-    expect(authorLabel({ kind: 'agent', agent: 'Codex', directedBy: 'Ana R.' })).toEqual({ name: 'Codex', note: 'agent, directed by Ana R.' });
-    expect(authorLabel({ kind: 'agent', agent: 'Codex' })).toEqual({ name: 'Codex', note: 'agent, no owner' });
-    expect(authorLabel({ kind: 'bot', name: 'dependabot[bot]' })).toEqual({ name: 'dependabot[bot]', note: 'bot' });
-    expect(authorLabel({ kind: 'unknown', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'author type not known' });
+  it('@AC-F04-1.2 @AC-F04-2.1 shows the agent and "for <name>", badges no owner, and says what is not known', () => {
+    expect(authorLabel({ kind: 'human', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'human', noOwner: false });
+    expect(authorLabel({ kind: 'agent', agent: 'Codex', directedBy: 'Ana R.' })).toEqual({ name: 'Codex', note: 'for Ana R.', noOwner: false });
+    expect(authorLabel({ kind: 'agent', agent: 'Codex' })).toEqual({ name: 'Codex', note: 'agent', noOwner: true });
+    // The owner not being known yet is not "no owner": no badge.
+    expect(authorLabel({ kind: 'agent', agent: 'Codex', ownerUnknown: true })).toEqual({ name: 'Codex', note: 'owner not known yet', noOwner: false });
+    expect(authorLabel({ kind: 'bot', name: 'dependabot[bot]' })).toEqual({ name: 'dependabot[bot]', note: 'bot', noOwner: false });
+    expect(authorLabel({ kind: 'unknown', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'author type not known', noOwner: false });
+  });
+
+  it('@AC-F04-3.1 splits the risk text into the rule and the matched path, and gives an unknown tier its reason', () => {
+    expect(riskParts({ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts' })).toEqual({ rule: 'Auth and payments', path: 'src/auth/login.ts' });
+    expect(riskParts({ risk: 'medium', riskFrom: 'Anything else' })).toEqual({ rule: 'Anything else' });
+    expect(riskParts({ risk: 'unknown', riskFrom: 'no risk rule gives it a tier, or one could not be judged' })).toEqual({ reason: 'no risk rule gives it a tier, or one could not be judged' });
   });
 
   it('formats waits, ages, counts and points', () => {

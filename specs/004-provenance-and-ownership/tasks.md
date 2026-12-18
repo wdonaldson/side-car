@@ -62,7 +62,7 @@ description: "Tasks for F04 Provenance and ownership (v0.1: #49 and #50)"
 
 - [ ] T015 [US1] Blocked until F17 T016. Pack version 3 in `packs/builtin.json`: `then.type: 'bot'` on `agent.dependabot` and `agent.renovate` (question 1, unless the PO chooses `agent`), any missing agent names, and the pack-version check; the only edit to the pack (AC-F04-1.1) (#753)
 
-- [ ] T016 [US1] [US2] [US3] Blocked until T014. The web: the Author column shows the agent and "for <name>" (a directory person's name when linked, otherwise the platform account), a PR whose type is unknown says "author type not known", the "no owner" badge, the risk tag with its rule's name and, in the Why popover, the matched path; the Unowned view's hint counts PRs left out as unknown; `web/src/sections/queue` only, shared primitives and tokens, no motion (AC-F04-1.2, AC-F04-2.1, AC-F04-3.1) (#754)
+- [x] T016 [US1] [US2] [US3] Blocked until T014. The web: the Author column shows the agent and "for <name>" (a directory person's name when linked, otherwise the platform account), a PR whose type is unknown says "author type not known", the "no owner" badge, the risk tag with its rule's name and, in the Why popover, the matched path; the Unowned view's hint counts PRs left out as unknown; `web/src/sections/ranking` (the queue screen) only, shared primitives and tokens, no motion (AC-F04-1.2, AC-F04-2.1, AC-F04-3.1) (#754)
 
 - [ ] T017 [US1] [US2] Blocked until T016. Playwright proofs `@AC-F04-1.2` and `@AC-F04-2.1` against the mock platforms at 390, 768 and 1440 with axe: the Author column, the badge, the Unowned and Agent-authored views, the not-known cases; screenshots saved for the visuals (AC-F04-1.2, AC-F04-2.1) (#755)
 
