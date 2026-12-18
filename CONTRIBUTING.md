@@ -42,6 +42,8 @@ A mocked platform's API is one file per area, `mocks/<platform>/src/routes/<area
 
 What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen -- web-compose` after adding one (`npm run checks` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
 
+What the app frame carries across every screen (the session and its "signed out" message, the toasts, the note on a place that is gone, the "Open in" hosts, the sample-data banner, the sync notice) is one file each, `web/src/shell/app/ext/<name>.ext.tsx`, exporting a `ShellExtension`: its `order` (numbers with gaps), and any of `provide` (outside the frame), `wrap` (inside it, may use hooks) and `notice` (the first by `order` that returns something is shown). `Shell.tsx` names none: run `npm run gen -- shell-ext` after adding one (`npm run checks` fails when the index is stale).
+
 A section's fixtures in the development server (`npm run dev`, which the browser tests run against) are one file, `server/src/bin/dev-parts/<name>.dev.ts`; run `npm run gen -- dev-parts` after adding one (`npm run checks` fails when the list is stale).
 
 A schema migration is one file, `server/src/sections/storage/migrations/<version>-<section>.ts`, and what `storage` exports is one file per feature in `server/src/sections/storage/exports/`; run `npm run gen -- storage-registry` after adding either (`npm run checks` fails when a list is stale). If two PRs take the same version number, the check names both files: the PR merged second renames its file and version to the next free number.
