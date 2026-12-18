@@ -18,6 +18,7 @@ export function Params({
   uses,
   nameOf,
   disabled,
+  valuesOnly = false,
   issues,
   floorText,
   onChange,
@@ -26,6 +27,8 @@ export function Params({
   uses: ReadonlyMap<string, readonly Path[]>;
   nameOf: (path: Path) => string;
   disabled: boolean;
+  /** At a scope below Global: the values can change, the parameters themselves (names, types, limits) cannot. */
+  valuesOnly?: boolean;
   issues: ReadonlyMap<string, readonly CriteriaIssue[]>;
   floorText: (id: string) => string | undefined;
   onChange: (next: Record<string, ParamDef>) => void;
@@ -46,6 +49,7 @@ export function Params({
     <section className="crit-params" aria-label="Parameters">
       <h4 className="crit-editor__sub">Parameters</h4>
       <p className="crit-hint">A parameter is a named value a condition can read, so a rule can be tuned (a number of days, a list of paths) without rewriting it. A repo may override a parameter&apos;s value.</p>
+      {valuesOnly ? <p className="crit-hint">At a scope you can change a parameter&apos;s value. Its name, type and limits are Global&apos;s.</p> : null}
       {names.length === 0 ? <p className="crit-hint">This criterion has no parameters.</p> : null}
       <ul className="crit-tree">
         {names.map((n) => {
@@ -61,7 +65,7 @@ export function Params({
                   <strong>
                     <code>{n}</code>, {PARAM_TYPE_WORDS[d.type] ?? d.type}
                   </strong>
-                  {disabled ? null : (
+                  {disabled || valuesOnly ? null : (
                     <ReasonButton
                       reason={lockWhy === undefined ? undefined : `${lockWhy} Take it out of the condition first.`}
                       label={`Remove parameter ${n}`}
@@ -91,8 +95,8 @@ export function Params({
                 )}
                 {numeric ? (
                   <>
-                    <NumberField label="Lowest allowed (optional)" value={d.min ?? ''} disabled={disabled} onChange={(v) => (typeof v === 'number' ? set(n, { min: v }) : clean(n, 'min'))} />
-                    <NumberField label="Highest allowed (optional)" value={d.max ?? ''} disabled={disabled} onChange={(v) => (typeof v === 'number' ? set(n, { max: v }) : clean(n, 'max'))} />
+                    <NumberField label="Lowest allowed (optional)" value={d.min ?? ''} disabled={disabled || valuesOnly} onChange={(v) => (typeof v === 'number' ? set(n, { min: v }) : clean(n, 'min'))} />
+                    <NumberField label="Highest allowed (optional)" value={d.max ?? ''} disabled={disabled || valuesOnly} onChange={(v) => (typeof v === 'number' ? set(n, { max: v }) : clean(n, 'max'))} />
                   </>
                 ) : null}
                 {lockWhy !== undefined && !disabled ? <p className="crit-hint">{lockWhy}</p> : null}
@@ -102,7 +106,7 @@ export function Params({
           );
         })}
       </ul>
-      {disabled ? null : (
+      {disabled || valuesOnly ? null : (
         <form
           className="crit-addparam"
           onSubmit={(e) => {

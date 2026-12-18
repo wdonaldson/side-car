@@ -43,12 +43,15 @@ const dto = (c: Criterion): CriterionDto => JSON.parse(JSON.stringify(c)) as Cri
 const fromDto = (c: CriterionDto): Criterion => c as unknown as Criterion;
 const scopeDto = (s: ScopeRef): CriteriaScope => ({ level: s.level, key: s.key });
 
-function item(r: ResolvedCriterion & { locked: boolean }, quiet: ReadonlyMap<string, number> = new Map()): CriteriaItem {
+/** The scopes below Global that store each criterion, by criterion id. */
+type Overrides = ReadonlyMap<string, CriteriaScope[]>;
+
+function item(r: ResolvedCriterion & { locked: boolean }, quiet: ReadonlyMap<string, number> = new Map(), overrides: Overrides = new Map()): CriteriaItem {
   const since = quiet.get(r.criterion.id);
   return {
     ...(since === undefined ? {} : { matchesNothingSince: since }),
     criterion: dto(r.criterion), locked: r.locked, from: r.from === 'default' ? 'default' : scopeDto(r.from),
-    overriddenAt: r.overriddenAt.map(scopeDto), issues: r.issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })),
+    overriddenAt: overrides.get(r.criterion.id) ?? [], issues: r.issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })),
   };
 }
 
@@ -63,12 +66,25 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
   const { service, principal } = deps;
   const sc = (s: CriteriaScope): ScopeRef => scopeOf(s.level, s.key);
   const list = (scope: ScopeRef) => service.list(scope, principal);
+  const overridesOf = async (): Promise<{ by: Overrides; all: { criterionId: string; scope: ScopeRef }[] }> => {
+    const all = await service.overrides(principal);
+    const by = new Map<string, CriteriaScope[]>();
+    for (const o of all) by.set(o.criterionId, [...(by.get(o.criterionId) ?? []), scopeDto(o.scope)]);
+    return { by, all };
+  };
 
   return [
     handler(routes.criteria, async ({ query }) => {
       const scope = scopeOf(query.level, query.key);
       const quiet = await service.quiet(scope, principal);
-      return { scope: scopeDto(scope), criteria: (await list(scope)).map((r) => item(r, quiet)) };
+      const { by, all } = await overridesOf();
+      const counts = new Map<string, { level: ScopeRef['level']; key: string; count: number }>();
+      for (const o of all) {
+        const id = `${o.scope.level}:${o.scope.key}`;
+        counts.set(id, { level: o.scope.level, key: o.scope.key, count: (counts.get(id)?.count ?? 0) + 1 });
+      }
+      const here = counts.get(`${scope.level}:${scope.key}`)?.count ?? 0;
+      return { scope: scopeDto(scope), criteria: (await list(scope)).map((r) => item(r, quiet, by)), overrideCount: here, overrideScopes: [...counts.values()] };
     }),
 
     handler(routes.criterion, async ({ query }) => {
@@ -82,7 +98,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
         return mine === undefined ? [] : [{ from: l.from === 'default' ? ('default' as const) : scopeDto(l.from), criterion: dto(mine) }];
       });
       const versions = await service.versions(query.id, scope, principal);
-      return { item: item(found), layers, latestVersion: versions[0]?.version ?? 0 };
+      return { item: item(found, new Map(), (await overridesOf()).by), layers, latestVersion: versions[0]?.version ?? 0 };
     }),
 
     handler(routes.criterionVersions, async ({ query }) => {
@@ -106,7 +122,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
       const issues = deps.engine.validate(draft);
       if (issues.length > 0) return { ok: false as const, reason: 'invalid' as const, issues: issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })) };
       const inForce = (await list(scope)).find((r) => r.criterion.id === draft.id && r.criterion.enabled && r.issues.length === 0);
-      const report = await matcher.preview(principal, deps.engine.compile(draft, scope), inForce === undefined ? undefined : deps.engine.compile(inForce.criterion, scope), CRITERIA_PREVIEW_LIST);
+      const report = await matcher.preview(principal, deps.engine.compile(draft, scope), inForce === undefined ? undefined : deps.engine.compile(inForce.criterion, scope), CRITERIA_PREVIEW_LIST, scope);
       const wire = (m: MatchedPr) => ({
         prKey: m.prKey, repo: m.repo, number: m.number, title: m.title.slice(0, 300), now: tri(m.now), before: m.before === 'none' ? ('none' as const) : tri(m.before), trace: traceLines(m.trace),
       });
@@ -120,7 +136,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
       const found = (await list(scope)).find((r) => r.criterion.id === query.id);
       if (found === undefined) throw new ApiFailure(404, 'not-found', `There is no criterion ${query.id} at this scope.`);
       if (found.issues.length > 0) throw new ApiFailure(409, 'conflict', `${query.id} does not validate, so it judges nothing: ${found.issues[0]?.message ?? ''}`);
-      const answer = await matcher.explain(principal, deps.engine.compile(found.criterion, scope), query.prKey);
+      const answer = await matcher.explain(principal, deps.engine.compile(found.criterion, scope), query.prKey, scope);
       if (answer === undefined) throw new ApiFailure(404, 'not-found', 'That PR is not in your queue.');
       return { criterionId: found.criterion.id, version: found.criterion.version, scope: scopeDto(scope), prKey: query.prKey, result: tri(answer.result), trace: traceLines(answer.trace) };
     }),

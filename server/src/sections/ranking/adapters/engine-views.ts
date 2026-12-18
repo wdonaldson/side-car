@@ -17,6 +17,12 @@ const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');
 const orderOf = (c: Criterion): number => (typeof c.then?.['order'] === 'number' ? c.then['order'] : Number.MAX_SAFE_INTEGER);
 
+/** The criteria in force at a repository that has an override of its own (or below which one is stored), by the repository's scope key. A repository not in it reads the criteria in force at Global. */
+export type CriteriaByRepo = ReadonlyMap<string, readonly Criterion[]>;
+
+/** The scope key of a PR's repository: its key without the number (`gh:github.com/acme/api#12` is `gh:github.com/acme/api`). Undefined for a key that is not a PR key. */
+export const repoKeyOf = (prKey: string): string | undefined => /^(.+)[#!]\d+$/.exec(prKey)?.[1];
+
 export interface ViewSetFactoryDeps {
   engine: Pick<Engine, 'compile'>;
   now: () => number;
@@ -32,35 +38,35 @@ export interface ViewSetFactoryDeps {
  * on the fast path only if a criterion says so. The views and the criteria editor's preview both read through this, so they cannot disagree.
  */
 export function createSnapshotFactory(deps: ViewSetFactoryDeps): {
-  compileOnce: (c: Criterion) => CompiledCriterion | undefined;
-  snapshots: (who: Principal, criteria: readonly Criterion[]) => (record: ViewRecord) => FactSnapshot;
+  compileOnce: (c: Criterion, at?: ScopeRef) => CompiledCriterion | undefined;
+  snapshots: (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo, at?: ScopeRef) => (record: ViewRecord) => FactSnapshot;
 } {
-  const scope = deps.scope ?? GLOBAL_SCOPE;
+  const globalScope = deps.scope ?? GLOBAL_SCOPE;
   const compiled = new Map<string, CompiledCriterion | null>();
   // The tier of a PR's file list, kept while the list is (the cache queue keeps it between reads) and the tier criteria are as they were.
   const tierKept = new WeakMap<readonly object[], Map<string, string>>();
-  const compileOnce = (c: Criterion): CompiledCriterion | undefined => {
-    const key = `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
+  const compileOnce = (c: Criterion, at: ScopeRef = globalScope): CompiledCriterion | undefined => {
+    const key = `${at.level}:${at.key}:${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
     if (!compiled.has(key)) {
       try {
-        compiled.set(key, deps.engine.compile(c, scope));
+        compiled.set(key, deps.engine.compile(c, at));
       } catch {
         compiled.set(key, null);
       }
     }
     return compiled.get(key) ?? undefined;
   };
-  const snapshots = (who: Principal, criteria: readonly Criterion[]): ((record: ViewRecord) => FactSnapshot) => {
+  const build = (who: Principal, criteria: readonly Criterion[], scope: ScopeRef): ((record: ViewRecord) => FactSnapshot) => {
     const fast = criteria
       .filter((c) => c.kind === 'fast-path' && c.enabled)
       .flatMap((c) => {
-        const criterion = compileOnce(c);
+        const criterion = compileOnce(c, scope);
         return criterion === undefined ? [] : [criterion];
       });
     const tiers = criteria
       .filter((c) => c.kind === 'risk-tier' && c.enabled && typeof c.then?.['tier'] === 'string')
       .flatMap((c) => {
-        const criterion = compileOnce(c);
+        const criterion = compileOnce(c, scope);
         return criterion === undefined ? [] : [{ id: c.id, tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
       });
     // Only a tier that reads nothing but the file list and what the paths give can be kept by the list.
@@ -85,6 +91,23 @@ export function createSnapshotFactory(deps: ViewSetFactoryDeps): {
       return base;
     };
   };
+  /** One snapshot per record. A PR from a repository with its own criteria is judged by them (its repo is the scope), so an override of the fast path's paths moves that repository's PRs only. */
+  const snapshots = (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo, at: ScopeRef = globalScope): ((record: ViewRecord) => FactSnapshot) => {
+    const global = build(who, criteria, at);
+    if (byRepo === undefined || byRepo.size === 0) return global;
+    const kept = new Map<string, (record: ViewRecord) => FactSnapshot>();
+    return (record) => {
+      const key = repoKeyOf(record.prKey);
+      const own = key === undefined ? undefined : byRepo.get(key);
+      if (key === undefined || own === undefined) return global(record);
+      let one = kept.get(key);
+      if (one === undefined) {
+        one = build(who, own, { level: 'repo', key } as ScopeRef);
+        kept.set(key, one);
+      }
+      return one(record);
+    };
+  };
   return { compileOnce, snapshots };
 }
 
@@ -93,10 +116,10 @@ export function createSnapshotFactory(deps: ViewSetFactoryDeps): {
  * version and overlay, so a read pays only for a criterion that changed. One that does not compile is left out, not fatal: the
  * criteria editor and its validator say why; the queue keeps showing the views that work.
  */
-export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal, criteria: readonly Criterion[]) => ViewSet {
+export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo) => ViewSet {
   const { compileOnce, snapshots } = createSnapshotFactory(deps);
 
-  return (who, criteria) => {
+  return (who, criteria, byRepo) => {
     const chosen = criteria
       // The `focus.*` sections are Focus's reasons (F03): view criteria that the Focus screen reads, not views of the Full queue.
       .filter((c) => c.kind === 'view' && c.enabled && !sectionOf(c).startsWith('focus.'))
@@ -109,7 +132,23 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
         const criterion = compileOnce(c);
         return criterion === undefined ? [] : [{ c, criterion }];
       });
-    const snapshotOf = snapshots(who, criteria);
+    const snapshotOf = snapshots(who, criteria, byRepo);
+    // A view the repository's own criteria change (turned off, or a parameter overridden) is judged as they say, for that repository's PRs.
+    const ownViews = new Map<string, Map<string, CompiledCriterion | 'off'>>();
+    const viewAt = (repo: string, c: Criterion, fallback: CompiledCriterion): CompiledCriterion | 'off' => {
+      let mine = ownViews.get(repo);
+      if (mine === undefined) {
+        mine = new Map();
+        ownViews.set(repo, mine);
+      }
+      let found = mine.get(c.id);
+      if (found === undefined) {
+        const own = byRepo?.get(repo)?.find((x) => x.id === c.id);
+        found = own === undefined || (own.version === c.version && own.enabled === c.enabled) ? fallback : !own.enabled ? 'off' : (compileOnce(own, { level: 'repo', key: repo } as ScopeRef) ?? fallback);
+        mine.set(c.id, found);
+      }
+      return found;
+    };
     const views: ViewSpec[] = chosen.map(({ c, criterion }) => {
       const id = viewIdOf(c.id);
       const words = BUILTIN_HINTS[id];
@@ -131,7 +170,13 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       ...(deps.observe === undefined ? {} : { observe: (results: readonly { criterionId: string; version: number; matched: boolean }[]) => deps.observe?.(who, results) }),
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
         const snapshot = snapshotOf(record);
-        return new Map(chosen.map(({ c, criterion }) => [viewIdOf(c.id), criterion.eval(snapshot)]));
+        const repo = byRepo === undefined ? undefined : repoKeyOf(record.prKey);
+        return new Map(
+          chosen.map(({ c, criterion }) => {
+            const at = repo === undefined || !byRepo?.has(repo) ? criterion : viewAt(repo, c, criterion);
+            return [viewIdOf(c.id), at === 'off' ? false : at.eval(snapshot)] as const;
+          }),
+        );
       },
     };
   };

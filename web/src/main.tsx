@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
 import { CredentialsPanel, createChanges } from './sections/credentials/index.js';
-import { CriteriaPanel } from './sections/criteria/index.js';
+import { CriteriaPanel, scopeFromAddress, scopeToAddress } from './sections/criteria/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { ActionColumn } from './sections/actions/index.js';
@@ -30,7 +30,9 @@ createRoot(root).render(
           api={api}
           live={browserLive}
           crit={place.params['crit']}
-          onCrit={(id) => place.setParams(id === undefined ? { scope: 'global', stab: 'criteria' } : { scope: 'global', stab: 'criteria', crit: id })}
+          scope={scopeFromAddress(place.params['scope'])}
+          onCrit={(id) => place.setParams(id === undefined ? { scope: place.params['scope'] ?? 'global', stab: 'criteria' } : { scope: place.params['scope'] ?? 'global', stab: 'criteria', crit: id })}
+          onScope={(next) => place.setParams({ scope: scopeToAddress(next), stab: 'criteria' })}
         />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />
