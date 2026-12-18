@@ -256,9 +256,11 @@ export function mergeRulesOf(req: Requirements, merge: MergeState | undefined, h
   const protection = req.protection === 'none' && known?.mergeStateStatus === 'BLOCKED' ? 'denied' : req.protection;
   const unread = (protection === 'denied' ? 1 : 0) + (req.rules === 'denied' ? 1 : 0);
   // Every source answered: a setting none of them turned on is off. Otherwise only what a source turned on is known.
-  if (unread === 0) return { state: 'read', ...settings(req, true) };
-  if (clean) return { state: 'read', ...settings(req, false) };
-  return { state: unread === 2 ? 'unreadable' : 'partial', cause: req.denied ?? 'not-found', ...settings(req, false) };
+  // The checks beyond the pages read are unseen: a required one may be among them, so the answer says the read was cut.
+  const cut = known !== undefined && !known.complete ? { checksComplete: false as const } : {};
+  if (unread === 0) return { state: 'read', ...settings(req, true), ...cut };
+  if (clean) return { state: 'read', ...settings(req, false), ...cut };
+  return { state: unread === 2 ? 'unreadable' : 'partial', cause: req.denied ?? 'not-found', ...settings(req, false), ...cut };
 }
 
 /** The settings the sources that answered give; `all`: every source answered, so a setting none of them turned on is off. */

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCriteriaEngine, loadBuiltinPack } from '../../criteria/index.js';
 import { createPrCache, type PrCache } from '../../sync/index.js';
 import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../../storage/index.js';
-import { createContentFactProvider, createFileFactProvider, createPrFactProvider, createRiskFactProvider, RISK_PROVIDER_ID } from '../index.js';
+import { createContentFactProvider, createCriteriaMemo, createFileFactProvider, createPrFactProvider, createProvenanceFactProvider, createRiskFactProvider, RISK_PROVIDER_ID } from '../index.js';
 
 // F04 T012 (AC-F04-3.1, D1): the risk tier, the rule and the path it matched on, through the engine over the built-in pack on both
 // platforms. The facts are derived on read: nothing is stored per PR.
@@ -142,6 +142,27 @@ describe('@AC-F04-3.1 the risk facts', () => {
     await ghFiles('src/payments/renamed.ts');
     expect((await riskOf(GH)).path).toBe('src/payments/renamed.ts');
     expect((await riskOf('gh:github.com/acme/api#99' as PrKey)).tier).toBe('unknown');
+  });
+
+  it('reads the criteria once per scope for a run of snapshot builds across both providers, and again after a change (T024)', async () => {
+    await ghFiles('src/payments/ledger.ts');
+    await adoFiles('docs/guide.md');
+    const asked: string[] = [];
+    const memo = createCriteriaMemo({ source: (scope) => (asked.push(scope.key), Promise.resolve(scope.key.startsWith('gh:') ? [...RULES, ...loadBuiltinPack().criteria.filter((c) => c.kind === 'agent-detector')] : RULES)) });
+    const engine = createCriteriaEngine({
+      providers: [
+        createPrFactProvider({ prs: cache }), createFileFactProvider({ prs: cache }), createContentFactProvider({ prs: cache, blobs: READABLE }),
+        createProvenanceFactProvider({ prs: cache, criteria: memo.list }), createRiskFactProvider({ prs: cache, criteria: memo.list }),
+      ],
+    });
+    for (let i = 0; i < 10; i++) {
+      await engine.buildSnapshot(GH, PRINCIPAL, GLOBAL, T0);
+      await engine.buildSnapshot(ADO, PRINCIPAL, GLOBAL, T0);
+    }
+    expect(asked.sort()).toEqual([`${ADO_SRC}/contoso/Payments/ledger`, `${GH_SRC}/acme/api`]);
+    memo.clear();
+    await engine.buildSnapshot(GH, PRINCIPAL, GLOBAL, T0);
+    expect(asked).toHaveLength(3);
   });
 
   it('declares a stratum-2 provider over exactly its three facts', () => {

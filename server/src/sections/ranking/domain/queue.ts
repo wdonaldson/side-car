@@ -79,12 +79,16 @@ export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { 
   const view = q.view ?? (set.views.some((v) => v.id === DEFAULT_VIEW) ? DEFAULT_VIEW : (set.views[0]?.id ?? DEFAULT_VIEW));
   if (!set.views.some((v) => v.id === view)) throw new UnknownViewError(view);
   const verdicts = new Map(records.map((r) => [r, set.verdicts(r)]));
+  const judged: { criterionId: string; version: number; matched: boolean }[] = [];
   const views: QueueViewInfo[] = set.views.map((v) => {
     const held = records.filter((r) => verdicts.get(r)?.get(v.id) === true).length;
-    const left = v.why === undefined ? 0 : records.filter((r) => verdicts.get(r)?.get(v.id) === 'unknown').length;
+    const unjudged = records.filter((r) => verdicts.get(r)?.get(v.id) === 'unknown').length;
+    const left = v.why === undefined ? 0 : unjudged;
     const hint = left === 0 ? v.hint : `${v.hint} ${left} open ${left === 1 ? 'PR is' : 'PRs are'} not judged: ${v.why}.`;
+    if (held > 0 || (unjudged === 0 && records.length > 0)) judged.push({ criterionId: v.criterionId, version: v.version, matched: held > 0 });
     return { id: v.id, label: v.label, group: v.group, hint, count: held, criterionId: v.criterionId, version: v.version };
   });
+  set.observe?.(judged);
   // A search covers every open PR, not only the current view (decision 7); the filters still apply.
   const searching = words(q.q).length > 0;
   const matches = records

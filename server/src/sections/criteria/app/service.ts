@@ -77,6 +77,8 @@ export interface CriteriaServiceDeps {
   ids: Ids;
   record: ChangeRecorder;
   names?: RepositoryNames;
+  /** Called after a change committed (not after one that was refused): whoever kept what the criteria were can let it go. */
+  onChange?: () => void;
 }
 
 export interface CriteriaService {
@@ -88,7 +90,16 @@ export interface CriteriaService {
   delete(args: { criterionId: string; scope: ScopeRef }, who: Principal): Promise<{ ok: true } | Refusal>;
   reset(args: { criterionId: string; scope: ScopeRef }, who: Principal): Promise<{ ok: true } | Refusal>;
   versions(criterionId: string, scope: ScopeRef, who: Principal): Promise<CriterionVersionRow[]>;
+  /** Records what an evaluation found: whether each criterion matched a PR. Only a criterion that was judged over PRs is named; one that could not be judged is left out. */
+  observe(args: { scope: ScopeRef; results: readonly { criterionId: string; version: number; matched: boolean }[] }, who: Principal): Promise<void>;
+  /** The criteria that have matched nothing for `QUIET_DAYS` days, each with the time it last matched (or was first judged). Unknown when never judged: not listed. */
+  quiet(scope: ScopeRef, who: Principal): Promise<ReadonlyMap<string, number>>;
 }
+
+/** How long a criterion may match nothing before the editor says so (spec edge case, F17). */
+export const QUIET_DAYS = 30;
+/** A criterion's state is written at most this often while it stays the same, so reading the queue does not write every time. */
+const SEEN_EVERY_MS = 3_600_000;
 
 const slug = (label: string): string => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'copy';
 const isLocked = (c: Criterion | undefined): boolean => c?.then?.['locked'] === true;
@@ -96,6 +107,7 @@ const isLocked = (c: Criterion | undefined): boolean => c?.then?.['locked'] === 
 export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaService {
   const names = deps.names ?? DEFAULT_REPOSITORIES;
   const defaults = new Map(deps.builtin.criteria.map((c) => [c.id, c]));
+  const lastMark = new Map<string, { at: number; matched: boolean; version: number }>();
   const resolveAt = (scope: ScopeRef, who: Principal): Promise<ResolvedCriterion[]> => resolveCriteria({ resolver: deps.resolver, validate: (c) => deps.engine.validate(c) }, scope, who);
 
   /** The criterion a scope would override: the Global (or built-in) item, the thing `overrideProblems` compares with. */
@@ -110,7 +122,7 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
   async function commit(args: { who: Principal; scope: ScopeRef; id: string; action: CriterionAction; fromVersion: number; put: Criterion | null; historyValue?: Criterion; restoredFrom?: number }): Promise<Saved> {
     const { who, scope, id, action, put, restoredFrom } = args;
     const at = deps.clock.now();
-    return deps.unitOfWork.runImmediate((tx): Saved => {
+    const saved = await deps.unitOfWork.runImmediate((tx): Saved => {
       const history = tx.repo<Sync<CriteriaHistoryStore>>(names.history);
       const settings = tx.repo<Sync<SettingsStore>>(names.settings);
       const latest = history.latest(who.id, id, scope.key)?.version ?? 0;
@@ -125,6 +137,8 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
       deps.record(tx, { who, scope, criterionId: id, action, fromVersion: latest, toVersion: next, at });
       return { ok: true, criterion: stored, version: next };
     });
+    if (saved.ok) deps.onChange?.();
+    return saved;
   }
 
   /** Everything that can refuse a criterion before it is written. */
@@ -159,6 +173,28 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
   };
 
   return {
+    async observe({ scope, results }, who) {
+      const now = deps.clock.now();
+      const fresh = results.filter((r) => {
+        const key = `${who.id}\u0000${scope.key}\u0000${r.criterionId}`;
+        const before = lastMark.get(key);
+        if (before !== undefined && before.matched === r.matched && before.version === r.version && now - before.at < SEEN_EVERY_MS) return false;
+        lastMark.set(key, { at: now, matched: r.matched, version: r.version });
+        return true;
+      });
+      if (fresh.length === 0) return;
+      await deps.unitOfWork.runImmediate((tx) => {
+        const history = tx.repo<Sync<CriteriaHistoryStore>>(names.history);
+        for (const r of fresh) history.markSeen({ ownerId: who.id, scopeKey: scope.key, criterionId: r.criterionId, at: now, matched: r.matched, version: r.version });
+      });
+    },
+
+    async quiet(scope, who) {
+      const rows = await deps.unitOfWork.run((tx) => tx.repo<Sync<CriteriaHistoryStore>>(names.history).seen(who.id, scope.key));
+      const cutoff = deps.clock.now() - QUIET_DAYS * 86_400_000;
+      return new Map(rows.flatMap((r) => ((r.lastMatchedAt ?? r.firstEvaluatedAt) <= cutoff ? [[r.criterionId, r.lastMatchedAt ?? r.firstEvaluatedAt] as const] : [])));
+    },
+
     async list(scope, who) {
       return (await resolveAt(scope, who)).map((r) => ({ ...r, locked: isLocked(defaults.get(r.criterion.id)) || isLocked(r.criterion) }));
     },

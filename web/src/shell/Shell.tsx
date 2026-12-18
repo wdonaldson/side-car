@@ -6,6 +6,8 @@ import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
 import { PlaceNoteContext } from './app/PlaceNote.js';
+import { SampleBanner } from './app/SampleBanner.js';
+import { SAMPLE_HOST, useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
 import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
@@ -35,6 +37,8 @@ export interface ShellProps {
    * somewhere useful with a note. Defaults to the stand-in over the queue and History reads (F18 T007); tests pass a fake.
    */
   prStatus?: PrStatusSource;
+  /** Sample data (F18 story 8): where the tab's choice is kept and the client for sample reads. Defaults to the tab's session storage and `/sample`; tests pass fakes. */
+  sample?: SampleModeOptions;
 }
 
 /**
@@ -52,15 +56,17 @@ export function Shell(props: ShellProps) {
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions }: ShellProps) {
   const client = useMemo(() => api ?? createApiClient(), [api]);
+  // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
+  const sample = useSampleMode(client, sampleOptions);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { place, backTo, moves, go, back } = useRoute(main);
-  const status = useMemo(() => prStatus ?? standInPrStatus(client), [prStatus, client]);
+  const status = useMemo(() => prStatus ?? standInPrStatus(sample.dataApi), [prStatus, sample.dataApi]);
   const placeNote = usePlaceResolver(place, go, status);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
@@ -120,8 +126,28 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus 
   );
 
   useEffect(() => {
-    document.title = titleOf(place);
-  }, [place]);
+    document.title = sample.on ? `Sample data: ${titleOf(place)}` : titleOf(place);
+  }, [place, sample.on]);
+
+  // Links to a platform in sample data go nowhere (their hosts are made up): they are left as they are on the page and do nothing.
+  useEffect(() => {
+    if (!sample.on) return undefined;
+    const block = (e: MouseEvent): void => {
+      const a = (e.target as Element | null)?.closest?.('a[href]');
+      if (a === null || a === undefined) return;
+      try {
+        if (SAMPLE_HOST.test(new URL((a as HTMLAnchorElement).href).hostname)) e.preventDefault();
+      } catch {
+        // not a URL: nothing to block
+      }
+    };
+    document.addEventListener('click', block, true);
+    document.addEventListener('auxclick', block, true);
+    return () => {
+      document.removeEventListener('click', block, true);
+      document.removeEventListener('auxclick', block, true);
+    };
+  }, [sample.on]);
 
   // A move to a new screen puts focus at its top, where a keyboard or screen-reader user starts reading.
   useEffect(() => {
@@ -173,13 +199,15 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus 
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
-      {...(notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
+      {...(sample.on
+        ? { notice: <SampleBanner onLeave={sample.leave} onConnect={() => { sample.leave(); goTo({ tab: 'settings', params: {} }); }} /> }
+        : notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
         <section className={registered.layout === 'panes' ? 'app-screen app-screen--panes' : 'app-screen'}>
           <ScreenHeader title={registered.label} titleRef={title} {...(HAS_BACK.includes(place.tab) ? { backTo, onBack: back } : {})} />
-          <registered.component api={client} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} back={back} backTo={backTo} />
+          <registered.component api={sample.dataApi} sample={{ on: sample.on, enter: sample.enter, leave: sample.leave }} place={place} go={(p: ScreenPlace) => go(toPlace(p))} replace={(p: ScreenPlace) => go(toPlace(p), { replace: true })} back={back} backTo={backTo} />
         </section>
       ) : place.tab === 'about' ? (
         <AboutScreen api={client} titleRef={title} backTo={backTo} onBack={back} />

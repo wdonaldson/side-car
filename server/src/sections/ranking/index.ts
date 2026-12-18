@@ -5,7 +5,7 @@ export { DEFAULT_PAGE, DEFAULT_VIEW, MAX_PAGE, byRank, createQueue, matchesText,
 export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
 export { BUILTIN_HINTS, FAST_PATH_MAX_LINES, GROUPS, UnknownViewError, viewIdOf, waitingOnMe } from './domain/views.js';
 export type { RecordFile, ReviewFacts, ViewRecord, ViewSet, ViewSpec } from './domain/views.js';
-export { BRIDGE_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
+export { BRIDGE_FACTS, READINESS_ROW_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
 export { builtinViewSet, createSnapshotFactory, createViewSetFactory, resolveTier } from './adapters/engine-views.js';
 export { createCriteriaMatcher } from './adapters/criteria-matcher.js';
 export type { CriteriaMatcherDeps } from './adapters/criteria-matcher.js';

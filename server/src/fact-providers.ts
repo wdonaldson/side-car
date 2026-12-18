@@ -1,5 +1,5 @@
 import type { AccountRef, Criterion, FactProvider, Principal, ScopeRef } from '@prdash/contracts';
-import { createContentFactProvider, createFileFactProvider, createManifestBlobs, createPrFactProvider, createProvenanceFactProvider, createRiskFactProvider, type ManifestBlobsDeps } from './sections/facts/index.js';
+import { createContentFactProvider, createFileFactProvider, createManifestBlobs, createPrFactProvider, createProvenanceFactProvider, createReadinessFactProvider, createRiskFactProvider, type ManifestBlobsDeps } from './sections/facts/index.js';
 import type { PrCache } from './sections/sync/index.js';
 
 /**
@@ -28,5 +28,6 @@ export function createFactProviders(deps: FactProviderDeps): FactProvider[] {
     createRiskFactProvider({ prs: deps.prs, criteria: deps.criteria }),
     createFileFactProvider({ prs: deps.prs }),
     createContentFactProvider({ prs: deps.prs, blobs }),
+    createReadinessFactProvider({ prs: deps.prs }),
   ];
 }
