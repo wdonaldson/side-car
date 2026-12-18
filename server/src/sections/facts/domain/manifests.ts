@@ -54,6 +54,20 @@ export function installHooks(text: string): Parsed<Map<string, string>> {
   return { ok: true, value: out };
 }
 
+/**
+ * The name in a TOML table header (`[dependencies.serde]`, `[[bin]]`), or undefined when the line is not one. Read by hand, not by a pattern
+ * like `^\[+\s*([^\]]+?)\s*\]+$`: that backtracks on a long line of `[`, and a manifest is hostile text (a PR's files are chosen by its author).
+ */
+function tableHeader(line: string): string | undefined {
+  if (!line.startsWith('[') || !line.endsWith(']')) return undefined;
+  let start = 0;
+  while (line[start] === '[') start += 1;
+  let end = line.length;
+  while (end > start && line[end - 1] === ']') end -= 1;
+  const name = line.slice(start, end).trim();
+  return name === '' || name.includes(']') ? undefined : name;
+}
+
 /** The dependency names a manifest of a parsed format lists. */
 export function dependencyNames(path: string, text: string): Parsed<Set<string>> {
   const name = base(path);
@@ -88,9 +102,9 @@ export function dependencyNames(path: string, text: string): Parsed<Set<string>>
     for (const raw of text.split('\n')) {
       const line = raw.replace(/#.*$/, '').trim();
       if (line === '') continue;
-      const header = /^\[+\s*([^\]]+?)\s*\]+$/.exec(line);
-      if (header?.[1] !== undefined) {
-        section = header[1];
+      const header = tableHeader(line);
+      if (header !== undefined) {
+        section = header;
         const table = /(?:^|\.)(?:dev-|build-)?dependencies\.([\w-]+)$/.exec(section);
         if (table?.[1] !== undefined) out.add(table[1]);
         continue;
