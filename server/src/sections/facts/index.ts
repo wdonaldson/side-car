@@ -20,3 +20,5 @@ export { resolveAccountableHuman, resolveAuthorType } from './domain/provenance.
 export type { AccountableHuman, AccountableHumanInput, AuthorType, AuthorTypeResult, DetectorResult } from './domain/provenance.js';
 export { PR_PROVIDER_ID, createPrFactProvider, prFacts } from './app/pr-provider.js';
 export type { PrFactsDeps } from './app/pr-provider.js';
+export { PROVENANCE_PROVIDER_ID, createProvenanceFactProvider } from './app/provenance-provider.js';
+export type { ProvenanceDeps } from './app/provenance-provider.js';
