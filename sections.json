@@ -141,7 +141,7 @@
       "id": "facts",
       "tier": 4,
       "paths": ["server/src/sections/facts", "web/src/sections/facts", "e2e/facts"],
-      "dependsOn": ["sync", "directory", "criteria", "settings", "storage"],
+      "dependsOn": ["sync", "directory", "criteria", "settings", "storage", "ui"],
       "epics": ["F02", "F03", "F04", "F05", "F08"],
       "namespace": "prdash:facts",
       "suites": {
