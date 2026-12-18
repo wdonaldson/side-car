@@ -47,6 +47,8 @@
     "check:open-in": "tsx scripts/check-open-in.ts",
     "check:deps": "tsx scripts/gen-depcruise.ts --check && depcruise server web packages mocks --config .dependency-cruiser.cjs",
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
+    "gen:web-compose": "tsx scripts/gen-web-compose.ts",
+    "check:web-compose": "tsx scripts/gen-web-compose.ts --check",
     "gen:dev-parts": "tsx scripts/gen-dev-parts.ts",
     "check:dev-parts": "tsx scripts/gen-dev-parts.ts --check",
     "gen:storage-registry": "tsx scripts/gen-storage-registry.ts",
