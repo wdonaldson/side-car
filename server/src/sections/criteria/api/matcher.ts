@@ -31,6 +31,8 @@ export interface MatchReport {
 }
 
 export interface CriteriaMatcher {
+  /** The facts the queue supplies itself, which the engine's providers do not fill: what the routes tell `compile` and `unavailable`, so "not available yet" is said only of a fact nothing supplies. */
+  readonly supplied?: ReadonlySet<string>;
   /** The draft, and the criterion it would replace, over the PRs of `who` that `scope` covers (every PR at Global; the PRs of a repository, or of an org or source, below it). Derived facts follow the criteria in force at `scope`. Writes nothing. */
   preview(who: Principal, draft: CompiledCriterion, current: CompiledCriterion | undefined, limit: number, scope?: ScopeRef): Promise<MatchReport>;
   /** One PR under one criterion, its derived facts read from the criteria in force at `scope`; undefined when the PR is not one of `who`'s. */

@@ -106,6 +106,24 @@ describe('the preview of a draft', () => {
     }
   });
 
+  it('@AC-F17-2.1 a fact the queue supplies but has no value for says it is not known for this PR, not that it is not available yet', async () => {
+    // The first PR has no size (a platform that does not give it): the queue still supplies the fact, it just has no value here.
+    const [first, ...rest] = await rows();
+    const blind = { ...(first as QueueRecord), size: { ...(first as QueueRecord).size, added: 'unknown', deleted: 'unknown' } } as QueueRecord;
+    const m = matcher(false, { list: async () => [blind, ...rest] });
+    const small = draftOf({ id: 'view.custom.small', when: { fact: 'size.linesChanged', op: 'lte', value: 50 } });
+    expect(m.supplied?.has('size.linesChanged')).toBe(true);
+    const told = await m.explain(who, engine.compile(small, SCOPE, { supplied: m.supplied as ReadonlySet<string> }), blind.prKey);
+    expect(told?.result).toBe('unknown');
+    expect(traceLines(told?.trace as never).map((l) => l.text).join(' ')).toMatch(/changed lines is not known for this PR/);
+    // Without the set the engine alone cannot tell the queue supplies it.
+    const alone = await m.explain(who, compile(small), blind.prKey);
+    expect(alone?.result).toBe('unknown');
+    expect(traceLines(alone?.trace as never).map((l) => l.text).join(' ')).toMatch(/changed lines is not available yet/);
+    // A fact nothing supplies is still "not available yet".
+    expect(m.supplied?.has('ai.highestSeverity')).toBe(false);
+  });
+
   it('cuts the lists at the limit and says how many there are, ranked best first', async () => {
     const draft = draftOf({ id: 'view.custom.big', when: { fact: 'size.linesChanged', op: 'lte', value: 100_000 } });
     const report = await matcher().preview(who, compile(draft), undefined, 3);

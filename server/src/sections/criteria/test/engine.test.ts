@@ -159,6 +159,32 @@ describe('compile, evaluate and explain', () => {
     await expect(e.explain('view.nope', s)).rejects.toThrow(/no criterion/);
   });
 
+  it('@AC-F17-2.1 an unknown fact the caller supplies is "not known for this PR", and one nothing supplies is "not available yet"', async () => {
+    // No provider fills `wait.vsTeamP75`: the engine alone says it is not available yet. A caller that supplies it says so, and the cause changes with it.
+    const e = createCriteriaEngine({ providers: [core()], criteria: () => [] });
+    const rule = criterion({ fact: 'wait.vsTeamP75', op: 'gt', value: 1 });
+    const s = await e.buildSnapshot(GH, PRINCIPAL, GLOBAL, 0);
+    const alone = e.compile(rule, GLOBAL);
+    expect(alone.explain(s).text).toMatch(/wait against team p75 is not available yet/);
+    const supplied = new Set(['wait.vsTeamP75']);
+    const told = e.compile(rule, GLOBAL, { supplied });
+    expect(told.explain(s).text).toMatch(/wait against team p75 is not known for this PR/);
+    // Only the words differ: the verdict is unknown in both, never false, and a later call without the set is as before.
+    expect([alone.eval(s), told.eval(s)]).toEqual(['unknown', 'unknown']);
+    expect(e.compile(rule, GLOBAL).explain(s).text).toMatch(/not available yet/);
+    // Another fact stays "not available yet" even when the caller supplies something else.
+    expect(e.compile(criterion({ fact: 'ai.state', op: 'eq', value: 'none' }), GLOBAL, { supplied }).explain(s).text).toMatch(/ai state is not available yet/);
+  });
+
+  it('@AC-F17-2.1 `unavailable` takes the facts the caller supplies out of the set, and without them is what it was', () => {
+    const e = createCriteriaEngine({ providers: [core()] });
+    const before = e.unavailable();
+    expect(before.has('wait.vsTeamP75')).toBe(true);
+    expect(e.unavailable(new Set(['wait.vsTeamP75'])).has('wait.vsTeamP75')).toBe(false);
+    expect(e.unavailable(new Set(['wait.vsTeamP75'])).size).toBe(before.size - 1);
+    expect(e.unavailable().size).toBe(before.size);
+  });
+
   it('applies the floor after the criterion and shows it in the explanation', async () => {
     const pack = builtin.criteria.filter((c) => c.id === 'bulkprefilter.default');
     const p = provider('f', ['platform', 'author.type', 'risk.tier'], { platform: 'github', 'author.type': 'agent', 'risk.tier': 'low' });
