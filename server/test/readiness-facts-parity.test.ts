@@ -2,6 +2,7 @@ import type { Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentit
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
+import { queueEngineFacts } from './fakes/queue-engine-facts.js';
 import { createCacheQueuePort } from '../src/sections/ranking/adapters/cache-queue.js';
 import { createQueue } from '../src/sections/ranking/test/views-support.js';
 import { queueFacts } from '../src/sections/ranking/adapters/queue-facts.js';
@@ -49,6 +50,7 @@ const budgets = new Map<string, number>();
 const port = () =>
   createCacheQueuePort({
     prs: createVisiblePrs({ cache, excluded: (scope) => Promise.resolve(excluded.has(scope.key)) }),
+    engineFacts: queueEngineFacts(cache),
     sources: createSqliteSourceStore({ db }),
     identities: createIdentityReader({ stores: { sources: createSqliteSourceStore({ db }), identities: createSqliteSourceIdentityStore({ db }) } }),
     sizeBudgetFor: (_who, scopeKey) => Promise.resolve(budgets.get(scopeKey) ?? 400),
