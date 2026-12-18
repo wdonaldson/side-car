@@ -31,6 +31,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "docs:sections": "tsx scripts/check-sections.ts --table",
     "check:sections": "tsx scripts/check-sections.ts",
     "check:adrs": "tsx scripts/check-adrs.ts",
     "check:ac": "tsx scripts/check-ac.ts",
