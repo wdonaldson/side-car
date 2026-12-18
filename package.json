@@ -67,7 +67,8 @@
     "check:styles": "stylelint \"web/src/**/*.css\"",
     "ac-owners:refresh": "tsx scripts/ac-owners.ts --refresh",
     "ci": "npm run ci:core && npm run test:stories",
-    "ci:core": "npm run lint && npm run typecheck && npm run check:sections && npm run check:adrs && npm run check:tasks-layout && npm run check:compose && npm run check:docs && npm run check:skills && npm run check:open-in && npm run check:deps && npm run check:styles && npm run check:secrets && npm run check:licences && npm run check:contracts && npm run check:budgets && npm run check:sample && npm run check:workflows && npm run check:ac && npm run eval:agent -- --check && npm run test:affected",
+    "ci:core": "npm run lint && npm run typecheck && npm run checks && npm run eval:agent -- --check && npm run test:affected",
+    "checks": "tsx scripts/run-checks.ts",
     "test:section": "tsx scripts/test-section.ts",
     "test:affected": "tsx scripts/affected.ts --run vitest",
     "perf": "npm run build:harness && npm run perf:queue-render && npm run perf:queue-screen && npm run perf:cold-start && npm run perf:memory && npm run bench:criteria && npm run bench:provenance",
@@ -77,6 +78,7 @@
     "perf:memory": "playwright test --config playwright.perf.config.ts service -g memory",
     "e2e": "playwright test",
     "e2e:affected": "tsx scripts/affected.ts --run playwright",
+    "test:stories:affected": "tsx scripts/affected.ts --run stories",
     "affected": "tsx scripts/affected.ts"
   },
   "devDependencies": {
