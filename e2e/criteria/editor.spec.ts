@@ -196,7 +196,8 @@ test.describe('The criteria editor', () => {
 
   test('@AC-F17-2.2 the preview follows an edit before it is saved: who would leave and why, beside the form at 1440 and below it narrower', async ({ page }, testInfo) => {
     await open(page, 'fastpath.default');
-    const cap = page.getByLabel('Number (lines)');
+    // A literal in the rule before pack 2.1.0, the `maxLines` parameter's default from it: either way, one field.
+    const cap = page.getByLabel('Number (lines)').or(page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default'));
     await expect(cap).toHaveValue('300');
     const preview = page.getByRole('region', { name: 'Preview' });
     await expect(preview.getByText('Change a condition to see who would join or leave.')).toBeVisible();
@@ -230,7 +231,8 @@ test.describe('The criteria editor', () => {
 
   test('@AC-F17-1.3 an old version opens beside the current one and Restore makes it the newest, and the queue follows', async ({ page }, testInfo) => {
     await open(page, 'fastpath.default');
-    const cap = page.getByLabel('Number (lines)');
+    // A literal in the rule before pack 2.1.0, the `maxLines` parameter's default from it: either way, one field.
+    const cap = page.getByLabel('Number (lines)').or(page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default'));
     const save = page.getByRole('button', { name: 'Save as next version' });
     await cap.fill('40');
     await save.click();

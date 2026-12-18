@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.blocks-other-prs",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Blocks other PRs",
+  "enabled": true,
+  "params": {
+    "blocked": {
+      "type": "integer",
+      "default": 1,
+      "min": 1
+    }
+  },
+  "when": {
+    "fact": "relations.blocksCount",
+    "op": "gte",
+    "value": {
+      "param": "blocked"
+    }
+  },
+  "then": {
+    "urgency": "today"
+  }
+}

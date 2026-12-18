@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.unowned-agent-prs",
+  "kind": "view",
+  "version": 1,
+  "label": "Unowned agent PRs",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.type",
+        "op": "eq",
+        "value": "agent"
+      },
+      {
+        "fact": "author.accountableHuman",
+        "op": "isEmpty",
+        "value": true
+      }
+    ]
+  },
+  "then": {
+    "section": "attention",
+    "order": 2,
+    "sort": "score"
+  }
+}
