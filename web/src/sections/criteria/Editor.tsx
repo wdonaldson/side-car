@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, LIVE_KEY_CRITERIA, type ApiClient, type CriteriaFactsResponse, type CriteriaIssue, type CriteriaItem, type CriterionDetailResponse, type CriterionDto } from '@prdash/shared';
 import { Button, ConfirmDialog, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
 import { Conditions, IssueList, type ConditionsContext } from './Conditions.js';
+import { History, type CriteriaHistoryApi } from './History.js';
 import { Params } from './Params.js';
 import { Preview, type CriteriaPreviewApi } from './Preview.js';
 import { ReasonButton } from './ReasonButton.js';
@@ -9,7 +10,7 @@ import { Field } from './ValueInput.js';
 import { allPaths, getAt, kindOf, ownerOf, paramUses, paramsOf, pathKey, setAt, sameCriterion, toWire, unfilled, type ParamDef, type Path } from './editor-model.js';
 
 /** What the editor needs of the API client. */
-export type CriteriaEditorApi = Pick<ApiClient, 'criterion' | 'criteriaFacts' | 'saveCriterion'> & CriteriaPreviewApi;
+export type CriteriaEditorApi = Pick<ApiClient, 'criterion' | 'criteriaFacts' | 'saveCriterion'> & CriteriaPreviewApi & CriteriaHistoryApi;
 /** Tells the listener which keys the service says to read again; returns the way to stop listening (the shell's live channel). */
 export type EditorLive = (listener: (keys: readonly string[]) => void) => () => void;
 
@@ -307,6 +308,8 @@ export function Editor({ api, id, floors, live, onClose, previewWait }: { api: C
       </div>
       {locked ? null : <Preview api={api} draft={empty !== undefined && empty.conditions.length + empty.params.length === 0 ? toWire(draft) : undefined} changed={dirty} {...(previewWait === undefined ? {} : { wait: previewWait })} />}
       </div>
+
+      {locked || base === undefined ? null : <History api={api} id={draft.id} facts={loaded.facts.facts} current={base} latest={latest} locked={locked} dirty={dirty} onRestored={takeNewer} />}
 
       <ConfirmDialog open={leaving} title="Discard your changes" confirmLabel="Discard changes" tone="danger" onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); onClose(); }}>
         <p>You changed {draft.label} and have not saved. Leaving now drops the changes.</p>
