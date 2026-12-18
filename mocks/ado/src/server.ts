@@ -10,7 +10,7 @@ import { repoSpecs } from './git-specs.js';
 import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
 import { POLICY_TYPES } from './policies.js';
 import {
-  applicablePolicies, artifactId, changeJson, commentJson, evaluationJson, identityJson, iterationJson,
+  applicablePolicies, artifactId, changeJson, commentJson, commitJson, evaluationJson, identityJson, iterationJson,
   policyConfigJson, prJson, projectJson, repoJson, reviewerJson, graphGroupJson, groupDescriptor, idOfDescriptor, identityRef, projectDescriptor, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
 } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
@@ -552,6 +552,13 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
     createdBy: identityJson(c.ctx, f.pr.createdBy), targetUrl: `https://mock.invalid/status/${i + 1}`,
   }))));
   pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${cur.world.org}/_apis/wit/workItems/${id}` }))));
+
+  route('/git/repositories/:repo/pullRequests/:prId/commits', (c) => {
+    const f = prOf(c);
+    if (!f) return undefined;
+    const rows = f.pr.commitMessages.map((message, i) => ({ message, i }));
+    return list(continuation(c.req, c.reply, rows, c.cap).map((x) => commitJson(c.ctx, f.repo, f.pr, x.message, x.i)));
+  });
 
   pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
   const iterationOf = (c: Call, f: { pr: WorldPr }) => f.pr.iterations.find((x) => x.id === Number(c.params['iterId']));

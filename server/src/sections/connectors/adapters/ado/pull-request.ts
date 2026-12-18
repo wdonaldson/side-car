@@ -5,6 +5,8 @@ import type {
   CheckState,
   Comment,
   Iteration,
+  MergeRules,
+  MergeRulesCause,
   PolicyRequirement,
   PrKey,
   PullRequestDetail,
@@ -16,9 +18,10 @@ import type {
 } from '@prdash/contracts';
 import type { Static } from '@sinclair/typebox';
 import { ConnectorFailure } from '../../domain/errors.js';
+import { TRAILER_MEMORY_MAX, extractTrailers, type TrailerMemory } from '../../domain/trailers.js';
 import type { AdoClient } from './client.js';
 import { isName } from './names.js';
-import { ChangeList, EvaluationList, IterationList, PrSummary, StatusList, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
+import { ChangeList, CommitList, EvaluationList, IterationList, PrSummary, StatusList, ThreadList, WorkItemBatch, WorkItemRefs, parseResponse } from './schema.js';
 
 /**
  * One Azure DevOps pull request, read and mapped to the platform-neutral detail (F01 T011). A PR is the PR itself, its
@@ -207,7 +210,7 @@ const POLICY_KIND: Record<string, PolicyRequirement['kind']> = {
 const POLICY_STATE: Record<string, PolicyRequirement['state']> = { approved: 'satisfied', rejected: 'failing', broken: 'failing', running: 'pending', queued: 'pending', notapplicable: 'not-applicable' };
 const CHECK_STATE: Record<string, CheckState> = { approved: 'success', rejected: 'failure', broken: 'failure', running: 'pending', queued: 'pending', notapplicable: 'skipped' };
 
-function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: string): { policies: PolicyRequirement[]; checks: Check[] } {
+function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: string, reviewers: readonly Reviewer[]): { policies: PolicyRequirement[]; checks: Check[] } {
   const policies: PolicyRequirement[] = [];
   const checks: Check[] = [];
   for (const e of rows) {
@@ -219,7 +222,15 @@ function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: s
     const blocking = e.configuration.isBlocking === true;
     const status = e.status.toLowerCase();
     const paths = kind === 'required-reviewers' && Array.isArray(settings['filenamePatterns']) ? settings['filenamePatterns'].filter((p): p is string => typeof p === 'string' && p !== '') : [];
-    policies.push({ name, kind, state: POLICY_STATE[status] ?? 'pending', blocking, ...(paths.length === 0 ? {} : { requiredPaths: paths }) });
+    const count = kind === 'min-reviewers' && typeof settings['minimumApproverCount'] === 'number' ? settings['minimumApproverCount'] : undefined;
+    const authorCounts = kind === 'min-reviewers' && typeof settings['creatorVoteCounts'] === 'boolean' ? settings['creatorVoteCounts'] : undefined;
+    // Who must approve: the identities the policy names, as the PR's own reviewer list knows them (the service adds a required reviewer to the PR).
+    const named = kind === 'required-reviewers' && Array.isArray(settings['requiredReviewerIds']) ? settings['requiredReviewerIds'].filter((id): id is string => typeof id === 'string' && id !== '') : [];
+    const who = named.map((id) => ({ reviewerRef: id, login: reviewers.find((r) => r.reviewerRef === id)?.login ?? id }));
+    policies.push({
+      name, kind, state: POLICY_STATE[status] ?? 'pending', blocking, ...(paths.length === 0 ? {} : { requiredPaths: paths }),
+      ...(count === undefined ? {} : { approvalsRequired: count }), ...(authorCounts === undefined ? {} : { authorCounts }), ...(who.length === 0 ? {} : { requiredReviewers: who }),
+    });
     if (kind === 'build') {
       const started = at(e.startedDate);
       const completed = at(e.completedDate);
@@ -227,6 +238,40 @@ function mapPolicies(rows: Static<typeof EvaluationList>['value'], revisionId: s
     }
   }
   return { policies, checks };
+}
+
+type Evaluations = { rows: Static<typeof EvaluationList>['value']; cause?: MergeRulesCause };
+
+/**
+ * The policy evaluations of the PR: what the branch requires and how far the PR is. A read that fails is not "no policies": the rules are then
+ * `unreadable` with the cause, and the checklist says not known (the whole PR is not failed for it). The rate limit, single sign-on and a bad
+ * credential still fail the read, as they do for every call.
+ */
+async function readEvaluations(client: AdoClient, pr: Pr, what: string): Promise<Evaluations> {
+  try {
+    const artifact = pr.artifactId ?? `vstfs:///CodeReview/CodeReviewId/${pr.repository.project.id}/${pr.pullRequestId}`;
+    const res = await client.get('/policy/evaluations', { project: pr.repository.project.id, what: `the policies of ${what}`, version: 'preview', query: { artifactId: artifact } });
+    return { rows: parseResponse(EvaluationList, `the policies of ${what}`, await res.json()).value };
+  } catch (e) {
+    const cause = e instanceof ConnectorFailure ? CAUSE[e.code] : undefined;
+    if (cause === undefined) throw e;
+    return { rows: [], cause };
+  }
+}
+
+const CAUSE: Partial<Record<ConnectorFailure['code'], MergeRulesCause>> = { 'no-access': 'no-access', 'not-found': 'not-found', unsupported: 'not-supported', unreachable: 'failed' };
+
+/** What was read of the branch's policies. A branch with none is `read` with nothing required; a failed read is `unreadable`, never that. */
+function mergeRulesOf(evaluations: Evaluations): MergeRules {
+  if (evaluations.cause !== undefined) return { state: 'unreadable', cause: evaluations.cause };
+  const enabled = evaluations.rows.filter((e) => e.configuration.isEnabled !== false);
+  const minimum = enabled.filter((e) => POLICY_KIND[e.configuration.type.id.toLowerCase()] === 'min-reviewers');
+  return {
+    state: 'read',
+    // Approvals are reset by a push when any minimum-reviewers policy says so.
+    staleApprovalsDismissed: minimum.some((e) => e.configuration.settings?.['resetOnSourcePush'] === true),
+    threadResolutionRequired: enabled.some((e) => POLICY_KIND[e.configuration.type.id.toLowerCase()] === 'comments-resolved'),
+  };
 }
 
 const STATUS_STATE: Record<string, CheckState> = { succeeded: 'success', pending: 'pending', failed: 'failure', error: 'failure', notapplicable: 'skipped', notset: 'neutral' };
@@ -338,7 +383,35 @@ async function readWorkItems(client: AdoClient, ref: PrRef, web: { base: string;
 
 export interface Log { warn(msg: string, f?: Record<string, unknown>): void }
 
-export async function readPullRequest(client: AdoClient, o: { prefix: string; webBase: string; prKey: PrKey; log: Log }): Promise<PullRequestDetail> {
+const COMMITS_PAGE = 100;
+
+/**
+ * The trailer lines of a PR's commits (F04): the first 100 commits, one request, read again only when the head moved (the memory is the
+ * connector's own, so a restart reads once more). `undefined` is not read: a token that cannot see the commits; a commit whose message
+ * the list cut, since trailers are at the end of a message; or more than 100 commits and none of the first 100 carries a trailer.
+ * Azure DevOps has no PR assignee, so `assignees` is never set here.
+ */
+async function readTrailers(client: AdoClient, ref: PrRef, head: string, what: string, memory: TrailerMemory | undefined): Promise<string[] | undefined> {
+  const key = `${ref.project}/${ref.repo}!${ref.id}`;
+  const known = memory?.get(key);
+  if (known !== undefined && known.sha === head) return known.lines;
+  const lines = await optional(async (): Promise<string[] | undefined> => {
+    const res = await client.get(`${base(ref.id, ref.repo)}/commits`, { project: ref.project, what: `the commits of ${what}`, query: { $top: String(COMMITS_PAGE) } });
+    const commits = parseResponse(CommitList, `the commits of ${what}`, await res.json()).value;
+    // A message the list cut has lost its trailers: the whole read is unknown unless the commits that were whole carry some.
+    const cut = commits.some((c) => c.commentTruncated === true);
+    const found = extractTrailers(commits.filter((c) => c.commentTruncated !== true).map((c) => c.comment ?? ''));
+    const more = (res.headers.get('x-ms-continuationtoken') ?? '') !== '';
+    return found.length === 0 && (cut || more) ? undefined : found;
+  }, undefined);
+  if (memory !== undefined) {
+    if (memory.size >= TRAILER_MEMORY_MAX) memory.delete(memory.keys().next().value as string);
+    memory.set(key, { sha: head, lines });
+  }
+  return lines;
+}
+
+export async function readPullRequest(client: AdoClient, o: { prefix: string; webBase: string; prKey: PrKey; log: Log; trailerMemory?: TrailerMemory }): Promise<PullRequestDetail> {
   const ref = parsePrKey(o.prefix, o.prKey);
   if (ref === undefined) throw new ConnectorFailure('not-found', `${o.prKey} is not a pull request of this Azure DevOps source.`);
   const what = `pull request ${ref.project}/${ref.repo}!${ref.id}`;
@@ -349,11 +422,7 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
   const [iterations, threadRows, evaluations, workItems] = await Promise.all([
     readIterations(client, at2, what),
     readThreads(client, at2, what),
-    optional(async () => {
-      const artifact = pr.artifactId ?? `vstfs:///CodeReview/CodeReviewId/${pr.repository.project.id}/${pr.pullRequestId}`;
-      const res = await client.get('/policy/evaluations', { project: pr.repository.project.id, what: `the policies of ${what}`, version: 'preview', query: { artifactId: artifact } });
-      return parseResponse(EvaluationList, `the policies of ${what}`, await res.json()).value;
-    }, []),
+    readEvaluations(client, pr, what),
     readWorkItems(client, at2, { base: o.webBase, project: pr.repository.project.name }, what),
   ]);
 
@@ -366,12 +435,14 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
     readStatuses(client, { ...at2, project: pr.repository.project.id }, revisionId, what),
     readOutdated(client, { ...at2, project: pr.repository.project.id }, threadRows, last?.id, what, o.log),
   ]);
-  const mapped = mapPolicies(evaluations, revisionId);
+  const reviewers = mapReviewers(pr);
+  const mapped = mapPolicies(evaluations.rows, revisionId, reviewers);
   const policies = mapped.policies;
   const checks = [...mapped.checks, ...statuses];
   const state = pr.status === 'completed' ? 'merged' : pr.status === 'abandoned' ? 'closed' : 'open';
   const headSha = pr.lastMergeSourceCommit?.commitId ?? last?.sourceRefCommit?.commitId;
   if (headSha === undefined) throw new ConnectorFailure('unsupported', `Azure DevOps did not say which commit ${what} is at.`);
+  const commitTrailers = await readTrailers(client, { ...at2, project: pr.repository.project.id }, headSha, what, o.trailerMemory);
   const revisions: Iteration[] = iterations.map((it) => ({
     revisionId: String(it.id),
     kind: 'iteration',
@@ -399,13 +470,15 @@ export async function readPullRequest(client: AdoClient, o: { prefix: string; we
     ...(state === 'merged' && closed !== undefined ? { mergedAt: closed } : {}),
     mergeable: pr.mergeStatus === 'succeeded' ? 'mergeable' : pr.mergeStatus === 'conflicts' ? 'conflicting' : 'unknown',
     labels: (pr.labels ?? []).filter((l) => l.active !== false).map((l) => l.name),
-    reviewers: mapReviewers(pr),
+    reviewers,
     threads: mapThreads(threadRows, what, outdated),
     votes: mapVotes(pr, threadRows, iterations, created),
     checks,
     policies,
+    mergeRules: mergeRulesOf(evaluations),
     revisions,
     files,
     workItems,
+    ...(commitTrailers === undefined ? {} : { commitTrailers }),
   };
 }

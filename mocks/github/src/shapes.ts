@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { World, WorldOrg, WorldPr, WorldRepo, WorldTeam, WorldUser } from './world.js';
 
 /** GitHub-shaped JSON for the world's objects. `Ctx` carries the URL bases of the request. */
@@ -119,6 +120,8 @@ export function prJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, detail: boolean):
     merged_at: mergedAt(pr),
     draft: pr.draft,
     requested_reviewers: pr.requestedReviewers.map((l) => userJson(ctx, l)),
+    assignees: pr.assignees.map((l) => userJson(ctx, l)),
+    assignee: pr.assignees[0] === undefined ? null : userJson(ctx, pr.assignees[0]),
     requested_teams: pr.requestedTeams.flatMap((slug) => {
       const t = org?.teams.find((x) => x.slug === slug);
       return org && t ? [teamJson(ctx, org, t)] : [];
@@ -163,6 +166,20 @@ export function fileJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, f: WorldPr['fil
     contents_url: `${ctx.api}/repos/${repo.fullName}/contents/${f.filename}?ref=${pr.headSha}`,
     ...(f.patch === undefined ? {} : { patch: f.patch }),
     ...(f.previousFilename === undefined ? {} : { previous_filename: f.previousFilename }),
+  };
+}
+
+export function commitJson(ctx: Ctx, repo: WorldRepo, pr: WorldPr, message: string, i: number): Json {
+  const sha = createHash('sha1').update(`${repo.fullName}:${pr.number}:commit:${i}`).digest('hex');
+  const date = pr.createdAt;
+  return {
+    sha,
+    node_id: `C_${sha.slice(0, 12)}`,
+    url: `${ctx.api}/repos/${repo.fullName}/commits/${sha}`,
+    html_url: `${ctx.web}/${repo.fullName}/commit/${sha}`,
+    commit: { message, author: { name: pr.author, email: `${pr.author}@users.noreply.example.test`, date }, committer: { name: pr.author, email: `${pr.author}@users.noreply.example.test`, date }, comment_count: 0 },
+    author: userJson(ctx, pr.author),
+    parents: [],
   };
 }
 

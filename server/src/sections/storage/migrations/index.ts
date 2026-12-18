@@ -649,6 +649,14 @@ CREATE TABLE away_route (
 export const SYNC_V15 = `ALTER TABLE pull_request ADD COLUMN assignees TEXT;
 ALTER TABLE pull_request ADD COLUMN commit_trailers TEXT;`;
 
+/**
+ * What the connector could read of the target branch's rules, and what each policy asks for (F05 T021): kept as JSON beside the PR and its
+ * policies, parsed on read, never queried. A row written before this has neither: the merge rules are then "not read yet", never "none".
+ */
+export const SYNC_V16 = `ALTER TABLE pull_request ADD COLUMN merge_rules TEXT;
+ALTER TABLE policy_requirement ADD COLUMN settings TEXT;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, section: 'storage', up: STORAGE_V1 },
   { version: 2, section: 'agent-runner', up: AGENT_RUNNER_V2 },
@@ -665,4 +673,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 13, section: 'criteria', up: CRITERIA_V13 },
   { version: 14, section: 'focus', up: FOCUS_V14 },
   { version: 15, section: 'sync', up: SYNC_V15 },
+  { version: 16, section: 'sync', up: SYNC_V16 },
 ];
