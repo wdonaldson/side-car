@@ -6,6 +6,7 @@
     { "id": "history-detail", "label": "History details", "file": "web/src/sections/activity/HistoryScreen.tsx", "via": "component" },
     { "id": "review-header", "label": "Review header", "file": "web/src/sections/review/ReviewHeader.tsx", "pending": "F06 review screen (specs/006, not pulled yet)" },
     { "id": "review-box", "label": "Review box", "file": "web/src/sections/review/ReviewBox.tsx", "pending": "F06 review screen (specs/006, not pulled yet)" },
-    { "id": "focus-card", "label": "Focus card", "file": "web/src/sections/focus/FocusCard.tsx", "pending": "F03 T015" }
+    { "id": "focus-card", "label": "Focus card", "file": "web/src/sections/focus/FocusCard.tsx", "pending": "F03 T015" },
+    { "id": "focus-critical-row", "label": "Focus critical row", "file": "web/src/sections/focus/CriticalRow.tsx", "pending": "F03 T012" }
   ]
 }

@@ -1924,6 +1924,8 @@ const $ = s => document.querySelector(s);
 const pl = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PR = id => PRS.find(p => p.id === id);
+let V01 = false;
+const V01_REASON = 'arrives with reviewing (v0.2)';
 const platName = p => p.plat === 'gh' ? 'GitHub' : 'Azure DevOps';
 const platChip = p => `<span class="plat ${p.plat}">${p.plat === 'gh' ? 'GH' : 'ADO'}</span>` + (isStale(p) ? `<span class="stalechip" title="${esc(writeBlock(p))}">cached</span>` : '');
 const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
@@ -2000,7 +2002,7 @@ function whoCell(p){
   return `<div class="who"><span class="agent">${p.author.agent}</span>${o}</div>`;
 }
 function readyCell(p){
-  const c = p.checks === 'pass' ? '<span class="pill ok">checks ✓</span>' : p.checks === 'fail' ? '<span class="pill bad">checks ✗</span>' : '<span class="pill run">checks …</span>';
+  const c = p.checks === 'pass' ? '<span class="pill ok">checks ✓</span>' : p.checks === 'fail' ? '<span class="pill bad">checks ✗</span>' : p.checks === 'unknown' ? '<span class="pill run">checks not known</span>' : '<span class="pill run">checks …</span>';
   const ap = `<span class="pill ${p.appr[0] >= p.appr[1] ? 'ok' : ''}">${p.appr[0]}/${p.appr[1]} approvals</span>`;
   const n = openHuman(p);
   return `<div class="ready">${c}${ap}${n ? `<span class="pill bad">${pl(n, 'thread')}</span>` : ''}${p.conflict ? '<span class="pill bad">conflict</span>' : ''}</div>`;
@@ -2512,16 +2514,21 @@ function threadHTML(t, where){
   return `<div class="thread ${t.status} k-${t.kind}" ${where === 'diff' ? `id="dt-${t.id}"` : ''}><div class="th">${locEl}${st}</div>${ctx}${cms}${acts}</div>`;
 }
 
+// Merge readiness is three-valued: a line the platform did not answer is "not known", with the cause, and is never shown as met (F05).
+function readyWord(p){
+  if (p.checks === 'unknown') return 'not known';
+  return p.checks === 'pass' && p.appr[0] >= p.appr[1] && !p.conflict ? 'ready' : 'not ready';
+}
 function readinessHTML(p){
   const rows = [
-    [p.checks === 'pass', 'Required checks', p.checks === 'pass' ? 'build, test, lint, security scan' : p.checks === 'fail' ? 'test (android) failing' : 'test running, 6m'],
+    [p.checks === 'unknown' ? null : p.checks === 'pass', 'Required checks', p.checks === 'unknown' ? 'not known: the token cannot read this repository\'s branch rules' : p.checks === 'pass' ? 'build, test, lint, security scan' : p.checks === 'fail' ? 'test (android) failing' : 'test running, 6m'],
     [p.appr[0] >= p.appr[1], 'Approvals', `${p.appr[0]}/${p.appr[1]} (${p.risk === 'high' ? 'high-risk tier: 2 incl. code owner' : '1 required'})`],
     [!openHuman(p), 'Threads', openHuman(p) ? `${openHuman(p)} unresolved` : 'none open'],
     [!p.conflict, 'Conflicts', p.conflict ? 'conflicts with main' : 'none'],
     [!!owner(p), 'Accountable human', owner(p) || 'none: assign or auto-close in 3 days'],
     [p.wi !== 'none linked', 'Linked work item', p.wi],
   ];
-  return rows.map(c => `<div class="check"><span class="ic ${c[0] ? 'ok-ic' : 'bad-ic'}">${c[0] ? '✓' : '✗'}</span><span style="width:118px;color:var(--muted);flex:none">${c[1]}</span><span>${esc(c[2])}</span></div>`).join('');
+  return rows.map(c => `<div class="check"><span class="ic ${c[0] === null ? '' : c[0] ? 'ok-ic' : 'bad-ic'}">${c[0] === null ? 'ⓘ' : c[0] ? '✓' : '✗'}</span><span style="width:118px;color:var(--muted);flex:none">${c[1]}</span><span>${esc(c[2])}</span></div>`).join('');
 }
 function provenanceHTML(p){
   return `<dl class="kv">
@@ -2677,8 +2684,12 @@ function renderQueueActions(){
     ${agentSecHTML(p)}
     ${view === 'convo' ? (waits.length ? `<div class="sec"><div class="note">${waits.length} waiting on you: reply in the list</div></div>` : '') : waits.length ? `<div class="sec"><h5>Waiting on you <span>${waits.length}</span></h5>${waits.map(t => threadHTML(t, 'panel')).join('')}</div>` : ''}
     <details class="sec" open><summary><span>AI summary</span></summary><div class="summary">${esc(p.summary)}</div></details>
-    <details class="sec"><summary><span>Merge readiness</span><span>${p.checks === 'pass' && p.appr[0] >= p.appr[1] && !p.conflict ? 'ready' : 'not ready'}</span></summary>${readinessHTML(p)}</details>
+    <details class="sec"><summary><span>Merge readiness</span><span>${readyWord(p)}</span></summary>${readinessHTML(p)}</details>
     <details class="sec"><summary><span>Ranking and provenance</span><span>score ${score(p)}</span></summary>${whyHTML(p)}<div style="margin-top:10px">${provenanceHTML(p)}</div></details>`;
+  if (V01){ // v0.1: the buttons are shown and none can be used; one reason says why (F05 FR-012)
+    el.querySelectorAll('.abtns button').forEach(b => { b.disabled = true; b.title = V01_REASON; });
+    el.querySelector('.abtns')?.insertAdjacentHTML('beforeend', `<div class="wide why-block" role="status">Review, Approve, Request changes, Merge when ready, Snooze and Reassign: ${V01_REASON}.</div>`);
+  }
 }
 
 // ---------- REVIEW MODE ----------
@@ -2792,7 +2803,7 @@ function renderReviewActions(){
       
     </div>
     ${agentSecHTML(p)}
-    <details class="sec"><summary><span>Merge readiness</span></summary>${readinessHTML(p)}
+    <details class="sec"><summary><span>Merge readiness</span><span>${readyWord(p)}</span></summary>${readinessHTML(p)}
       <div class="tacts" style="margin-top:8px"><button class="btn sm" data-do="automerge">Merge when ready</button><button class="btn sm" data-do="assign">Reassign</button></div></details>
     <details class="sec"><summary><span>AI summary</span></summary><div class="summary">${esc(p.summary)}</div></details>
     <details class="sec"><summary><span>Ranking and provenance</span><span>score ${score(p)}</span></summary>${whyHTML(p)}<div style="margin-top:10px">${provenanceHTML(p)}</div></details>`;
@@ -4070,6 +4081,8 @@ $('#spark').innerHTML = sp.map((v, i) => `<span class="${i === sp.length - 1 ? '
   if (h.get('q')) qFilter = h.get('q');
   if (h.get('detail')) detail = true;
   if (h.get('sel')) selId = +h.get('sel');
+  if (h.get('unknown')){ const u = PR(+h.get('unknown')); if (u) u.checks = 'unknown'; } // a PR whose branch rules the token cannot read (F05): its checks are "not known"
+  if (h.get('v01')) V01 = true; // v0.1: every action is disabled and says why (F05)
   if (h.get('hsel')) hSel = +h.get('hsel');
   hf = {out:h.get('hout') || 'all', src:h.get('hsrc') || 'all', repo:h.get('hrepo') || 'all', days:h.get('hdays') || 'all', q:h.get('hq') || ''};
   if (h.get('ff')) fFilter = h.get('ff');

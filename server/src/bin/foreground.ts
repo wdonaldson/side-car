@@ -5,7 +5,7 @@ import { connectorLogs, connectors, engines, settingKeys } from '../registration
 import { resolveDataDir } from '../sections/service/data-dir.js';
 import { AnotherInstanceError, EXIT_ANOTHER_INSTANCE } from '../sections/service/lock.js';
 import { createRotatingLogs } from '../sections/service/logging.js';
-import { createRealOpener, openApp } from '../sections/service/open.js';
+import { addressWithoutToken, createRealOpener, openApp } from '../sections/service/open.js';
 import { startService, startWorker } from '../sections/service/process.js';
 import { readStatus } from '../sections/service/status.js';
 import { MigrationFailedError, MIGRATIONS, NewerDatabaseError, openStorage } from '../sections/storage/index.js';
@@ -80,11 +80,15 @@ try {
 void worker.poll();
 log.info('foreground.ready', { version: APP_VERSION });
 
-say(`PR Review Dash is running in the foreground: ${service.url}`);
+// Never the handle's own url: it carries the launch token, which must not reach a terminal's scrollback or a captured log (ADR-0005).
+const address = addressWithoutToken(service.url);
+say(`PR Review Dash is running in the foreground: ${address}`);
 say('Background work, including automatic reviews, runs only while this terminal is open. For work that keeps going, use `prdash start` (it needs PM2). Press Ctrl-C to stop.');
 if (process.env['PRDASH_NO_OPEN'] === undefined && process.env['CI'] === undefined) {
   const opened = await openApp({ dataDir, now: Date.now, opener: createRealOpener(process.platform, process.env), print: false });
-  if (opened.kind === 'failed') say(`Open this address in a browser yourself: ${service.url}`);
+  if (opened.kind === 'failed') say(`${opened.error}.\nOpen this address in a browser yourself; it works once, for a minute, and does not contain your token: ${opened.url}`);
+} else {
+  say('Run `prdash open` to open it in your browser; the address above has no token in it.');
 }
 
 let stopping = false;
