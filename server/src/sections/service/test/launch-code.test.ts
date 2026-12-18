@@ -126,7 +126,7 @@ describe('the launch guard takes a launch code in place of the token @TM-LOOP-LA
     expect(res.statusCode).toBe(302);
     expect(res.headers['location']).toBe('/');
     const cookie = String(res.headers['set-cookie']);
-    expect(cookie).toContain('prdash_token=');
+    expect(cookie).toContain('prdash_token_80=');
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Strict/i);
     expect(res.headers['referrer-policy']).toBe('no-referrer');

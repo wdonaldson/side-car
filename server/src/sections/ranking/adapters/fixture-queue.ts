@@ -8,6 +8,7 @@ import type { Principal, Ulid } from '@prdash/contracts';
 import type { QueueAi, QueueAuthor, QueueFactor } from '@prdash/shared';
 import type { RecordFile, ReviewFacts } from '../domain/views.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
+import { fixtureReadiness } from './fixture-readiness.js';
 
 export const DEV_QUEUE_PRINCIPAL: Principal = { id: 'dev-local-user' as Ulid, kind: 'local' };
 
@@ -279,6 +280,7 @@ function build(spec: Spec, now: number): QueueRecord {
     approvals: { have: spec.appr[0], need: spec.appr[1] },
     openThreads: spec.threads ?? 0,
     conflict: spec.conflict === true,
+    readiness: fixtureReadiness(spec),
     newCommits: spec.newCommits ?? 0,
     repliesWaiting: spec.replies ?? 0,
     ...(spec.stack === undefined ? {} : { stack: { position: spec.stack[0], of: spec.stack[1], name: spec.stack[2] } }),
