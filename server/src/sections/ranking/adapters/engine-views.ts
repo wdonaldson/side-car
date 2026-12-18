@@ -96,6 +96,7 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       return {
         id,
         criterionId: c.id,
+        version: c.version,
         label: c.label,
         group: GROUPS[sectionOf(c)] ?? 'My queue',
         hint: words?.hint ?? c.description ?? c.label,
