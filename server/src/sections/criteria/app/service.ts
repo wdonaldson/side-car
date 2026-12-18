@@ -94,6 +94,8 @@ export interface CriteriaService {
   observe(args: { scope: ScopeRef; results: readonly { criterionId: string; version: number; matched: boolean }[] }, who: Principal): Promise<void>;
   /** The criteria that have matched nothing for `QUIET_DAYS` days, each with the time it last matched (or was first judged). Unknown when never judged: not listed. */
   quiet(scope: ScopeRef, who: Principal): Promise<ReadonlyMap<string, number>>;
+  /** Every criterion stored below Global, and the scope that stores it: what the panel shows as "overridden at", and the count the Settings tree shows beside a scope. */
+  overrides(who: Principal): Promise<{ criterionId: string; scope: ScopeRef }[]>;
 }
 
 /** How long a criterion may match nothing before the editor says so (spec edge case, F17). */
@@ -193,6 +195,11 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
       const rows = await deps.unitOfWork.run((tx) => tx.repo<Sync<CriteriaHistoryStore>>(names.history).seen(who.id, scope.key));
       const cutoff = deps.clock.now() - QUIET_DAYS * 86_400_000;
       return new Map(rows.flatMap((r) => ((r.lastMatchedAt ?? r.firstEvaluatedAt) <= cutoff ? [[r.criterionId, r.lastMatchedAt ?? r.firstEvaluatedAt] as const] : [])));
+    },
+
+    async overrides(who) {
+      const rows = await deps.unitOfWork.run((tx) => tx.repo<Sync<SettingsStore>>(names.settings).listAll(who.id));
+      return rows.filter((r) => r.key === CRITERIA_KEY && r.layer !== 'global').map((r) => ({ criterionId: r.itemId, scope: { level: r.layer, key: r.scopeKey } as ScopeRef }));
     },
 
     async list(scope, who) {

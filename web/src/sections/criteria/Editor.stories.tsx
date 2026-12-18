@@ -169,3 +169,23 @@ export const ParameterRefused: Story = {
     await expect(await within(await c.findByRole('group', { name: 'Parameter days' })).findByText('is above max 10')).toBeInTheDocument();
   },
 };
+
+export const OverrideAtARepository: Story = {
+  args: { api: fakeCriteriaApi({ latest: { 'urgency.stale-review': 2 } }), id: 'urgency.stale-review', scope: { level: 'repo', key: 'gh:github.com/acme/api' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText('Overridden here')).toBeInTheDocument();
+    await expect(c.getByLabelText('Name')).toBeDisabled();
+    await expect(within(c.getByRole('group', { name: 'Parameter days' })).getByLabelText('Default')).toBeEnabled();
+    await expect(c.getByRole('button', { name: 'Save override as next version' })).toBeInTheDocument();
+  },
+};
+
+export const OverrideNotYetMadeHere: Story = {
+  args: { api: fakeCriteriaApi({ latest: { 'urgency.stale-review': 2 } }), id: 'urgency.stale-review', scope: { level: 'repo', key: 'gh:github.com/acme/web' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText('Not overridden here')).toBeInTheDocument();
+    await expect(c.getByRole('button', { name: /^Reset to / })).toHaveAttribute('aria-disabled', 'true');
+  },
+};
