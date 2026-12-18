@@ -124,7 +124,7 @@ Each becomes tasks in a plan amendment when M1 is converged; listed so none is l
 
 ## Paused
 
-Nothing is paused. The plan awaits the PO's approval at the spec and plan gates; no code is built before it.
+Nothing is paused. M1 (readiness and Open in source) is built; the actions wait for M2 (see Later) and are planned in an amendment when M2 starts.
 
 ## Phase 7: Convergence
 
@@ -136,4 +136,4 @@ Nothing is paused. The plan awaits the PO's approval at the spec and plan gates;
 
 - [x] T026 A row with no readiness gives `readiness.ready` unknown in `queueFacts` (`server/src/sections/ranking`) and the old rule is dropped; the fixture queue's rows carry a readiness result so the views and the column agree, with a test that the Ready to merge count equals the rows whose readiness is ready, per FR-009, FR-011, FR-017, SC-002 (contradicts) (#860)
 
-- [ ] T027 Close the loop with `/speckit-github-sync`: the epic's Execution block, #52 and #53 closed, spec.md's Status line and tasks.md's Paused note updated to say M1 is built and the actions wait for M2, per Constitution III (partial) (#861)
+- [x] T027 Close the loop with `/speckit-github-sync`: the epic's Execution block, #52 and #53 closed, spec.md's Status line and tasks.md's Paused note updated to say M1 is built and the actions wait for M2, per Constitution III (partial) (#861)
