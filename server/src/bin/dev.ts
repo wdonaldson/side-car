@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createLoggerFactory } from '@prdash/core';
 import { DEFAULT_PORT, LOOPBACK_HOST, TOKEN_PARAM } from '@prdash/shared';
 import { buildApp } from '../app.js';
-import { connectors, engines } from '../registrations.js';
+import { connectors, engines, settingKeys } from '../registrations.js';
+import { sampleDeps } from '../service-handlers.js';
 import { createDevHistory } from '../sections/activity/index.js';
 import { createFocusService, createMemoryFocusStateStore, readFocusSettings } from '../sections/focus/index.js';
 import { DEV_QUEUE_PRINCIPAL, builtinViewSet, createFixtureQueuePort, createQueue } from '../sections/ranking/index.js';
@@ -49,7 +50,11 @@ const focus = createFocusService({
   settings: (who) => readFocusSettings(sources.settings, who),
   now: Date.now,
 });
-const app = await buildApp({ token, webRoot, focus: { service: focus, principal: DEV_QUEUE_PRINCIPAL }, queue: { queue: createQueue({ port: queuePort, showDrafts: drafts.get, views: () => Promise.resolve(builtinViewSet()) }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
+// Sample data (F18 story 8): the real service's composition, over the committed pack, so the e2e run can walk it. It asks the dev
+// sources whether one is connected, exactly as the real service asks the database.
+const logs = createLoggerFactory({ destination: { write: (line) => void process.stdout.write(line) } });
+const sample = sampleDeps({ settingKeys, now: Date.now }, { hasSources: async () => (await sources.service.list()).length > 0, logs });
+const app = await buildApp({ token, webRoot, sample, focus: { service: focus, principal: DEV_QUEUE_PRINCIPAL }, queue: { queue: createQueue({ port: queuePort, showDrafts: drafts.get, views: () => Promise.resolve(builtinViewSet()) }), principal: DEV_QUEUE_PRINCIPAL, drafts }, history: await createDevHistory(), sources: { sources: sources.service, exclusions: sources.exclusions }, sync: sources.sync, live: sources.live, directory: sources.directory, criteria: sources.criteria, credentials: sources.credentials, about: { dataDir: resolveDataDir(process.env), sources: connectors.list(), engines: engines.list(), database } });
 await app.listen({ host: LOOPBACK_HOST, port });
 
 const url = `http://${LOOPBACK_HOST}:${port}/?${TOKEN_PARAM}=${token}`;

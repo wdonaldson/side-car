@@ -17,6 +17,12 @@ const manifest = JSON.parse(readFileSync(`${root}sections.json`, 'utf8')) as Man
 
 const PORT = Number(process.env.PRDASH_E2E_PORT ?? 4318);
 const TOKEN = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
+// Two more development servers, each with a database of its own that no other spec touches (F18 story 8): the sample-data specs walk
+// `/sample`, which ends the moment any source exists, and the first-run spec starts from no source at all and adds one. The main server
+// is shared by every other spec, which add and remove sources as they please. Sample-data specs use `SAMPLE_PORT` as their base
+// address (see the project's `baseURL` below); the first-run spec points itself at `FIRST_RUN_PORT`.
+export const SAMPLE_PORT = PORT + 12;
+export const FIRST_RUN_PORT = PORT + 22;
 const channel = process.env.PRDASH_E2E_CHANNEL;
 const browsers = selectedBrowsers(process.env.PRDASH_E2E_BROWSERS);
 const registry = devices as Record<string, (typeof devices)[string]>;
@@ -38,6 +44,7 @@ export default defineConfig({
         testDir: p.testDir,
         use: {
           ...profile,
+          ...(p.name === 'sample' ? { baseURL: `http://127.0.0.1:${SAMPLE_PORT}` } : {}),
           ...(useChannel === undefined ? {} : { channel: useChannel }),
           viewport: { width: viewport.width, height: viewport.height },
           hasTouch: viewport.hasTouch,
@@ -46,11 +53,20 @@ export default defineConfig({
     }),
   ),
   // The built web shell served by the local service, on a fixed launch token, without opening a browser.
-  webServer: {
-    command: 'npm run build:harness && npx tsx server/src/bin/dev.ts',
-    url: `http://127.0.0.1:${PORT}/?token=${TOKEN}`,
-    env: { PRDASH_NO_OPEN: '1', PRDASH_TOKEN: TOKEN, PRDASH_PORT: String(PORT) },
-    reuseExistingServer: process.env.CI === undefined,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'npm run build:harness && npx tsx server/src/bin/dev.ts',
+      url: `http://127.0.0.1:${PORT}/?token=${TOKEN}`,
+      env: { PRDASH_NO_OPEN: '1', PRDASH_TOKEN: TOKEN, PRDASH_PORT: String(PORT) },
+      reuseExistingServer: process.env.CI === undefined,
+      timeout: 60_000,
+    },
+    ...[SAMPLE_PORT, FIRST_RUN_PORT].map((port) => ({
+      command: 'npx tsx server/src/bin/dev.ts',
+      url: `http://127.0.0.1:${port}/?token=${TOKEN}`,
+      env: { PRDASH_NO_OPEN: '1', PRDASH_TOKEN: TOKEN, PRDASH_PORT: String(port) },
+      reuseExistingServer: process.env.CI === undefined,
+      timeout: 60_000,
+    })),
+  ],
 });

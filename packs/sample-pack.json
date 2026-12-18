@@ -86,8 +86,10 @@
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/billing-api!2001","ef31da4a-7a6f-45d7-abe6-a2a709728783",0,"account","jun.takeda@contoso.example",1,null],
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/billing-api!2003","1080ce37-1fce-4027-abda-08676b9c76c3",0,"group","[Billing Platform]\\Billing Platform Team",1,null],
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/jobs!2010","29023794-68db-4f99-a67f-285fe1cdbd84",1,"account","sofia.alvarez@contoso.example",0,null],
+["ado:dev.azure.sample.invalid/contoso/Billing Platform/jobs!2010","a5141796-f5fa-49fc-ad35-f6d1476be1ae",2,"account","tomas.berg@contoso.example",1,null],
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/jobs!2010","c9cd70d7-b670-4d5b-af90-6ab96d2ac7e2",0,"group","[Billing Platform]\\Data Team",0,null],
-["gh:github.sample.invalid/contoso/billing-api#57","T_4001",0,"team","contoso/billing",0,null],
+["gh:github.sample.invalid/contoso/billing-api#57","T_4001",1,"team","contoso/billing",0,null],
+["gh:github.sample.invalid/contoso/billing-api#57","U_1000",0,"account","priya-raman",0,null],
 ["gh:github.sample.invalid/contoso/jobs#12","T_4002",0,"team","contoso/data",0,null],
 ["gh:github.sample.invalid/contoso/web-app#101","T_4000",1,"team","contoso/web",0,null],
 ["gh:github.sample.invalid/contoso/web-app#101","U_1000",0,"account","priya-raman",0,null],
@@ -139,6 +141,8 @@
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/billing-api!2001","a5141796-f5fa-49fc-ad35-f6d1476be1ae","team-review-requested",600000,300000],
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/billing-api!2002","a5141796-f5fa-49fc-ad35-f6d1476be1ae","author",600000,300000],
 ["ado:dev.azure.sample.invalid/contoso/Billing Platform/billing-api!2003","a5141796-f5fa-49fc-ad35-f6d1476be1ae","team-review-requested",600000,600000],
+["ado:dev.azure.sample.invalid/contoso/Billing Platform/jobs!2010","a5141796-f5fa-49fc-ad35-f6d1476be1ae","review-requested",600000,300000],
+["gh:github.sample.invalid/contoso/billing-api#57","U_1000","review-requested",600000,300000],
 ["gh:github.sample.invalid/contoso/web-app#101","U_1000","involved",600000,600000],
 ["gh:github.sample.invalid/contoso/web-app#101","U_1000","review-requested",600000,600000],
 ["gh:github.sample.invalid/contoso/web-app#101","U_1000","team-review-requested",600000,600000]]},
@@ -148,7 +152,8 @@
 "source_group":{"columns":["source_id","group_ref","name","kind","parent","members","observed_at"],"rows":[
 ]},
 "platform_account":{"columns":["source_id","platform_user_id","owner_id","login","display_name","email","email_verified","kind","is_me_for","first_seen_at","last_seen_at"],"rows":[
-]},
+["ado:dev.azure.sample.invalid/contoso","a5141796-f5fa-49fc-ad35-f6d1476be1ae","sample-owner","tomas.berg@contoso.example","Tomas Berg","tomas.berg@contoso.example",1,"person","sample-owner",600000,600000],
+["gh:github.sample.invalid","U_1000","sample-owner","priya-raman","Priya Raman",null,null,"person","sample-owner",600000,600000]]},
 "person":{"columns":["id","owner_id","display_name"],"rows":[
 ]},
 "person_account":{"columns":["person_id","source_id","platform_user_id","owner_id","link_kind","confirmed_at"],"rows":[

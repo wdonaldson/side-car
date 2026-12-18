@@ -38,6 +38,25 @@ export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'cri
 /** What the service mounts, and the criteria engine it composed: nothing in the app reads the engine yet (the queue's views do in T015), so a test reaches it here. */
 export type ServiceComposed = ServiceParts & { engine: Engine };
 
+/**
+ * Sample data (F18 story 8, ADR-0024): the same composition again over a second, in-memory database, with no connectors, so the real
+ * queue, Focus and History run over made-up PRs. The only thing it reads of the real data is whether a source exists. The data folder it
+ * is given does not exist and is never created: nothing here writes to disk. The development server composes it the same way.
+ */
+export function sampleDeps(wiring: ServiceWiring, ctx: { hasSources: () => Promise<boolean>; logs: LoggerFactory }): SampleDeps {
+  return {
+    hasSources: ctx.hasSources,
+    now: wiring.now,
+    logs: ctx.logs,
+    build: (world) => {
+      const c = serviceCompose({ ...wiring, connectors: { list: () => [] }, now: world.now })({
+        db: world.db, ulid: createUlids({ now: world.now }), principal: { id: readPrincipalId(world.db), kind: 'local' }, dataDir: join(tmpdir(), `prdash-sample-${process.pid}`), logs: ctx.logs,
+      }) as Required<Pick<ServiceParts, 'queue' | 'history' | 'focus'>>; // this composition always builds all three
+      return [...queueHandlers(c.queue), ...focusHandlers(c.focus), ...historyHandlers(c.history)];
+    },
+  };
+}
+
 export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () => Ulid; principal: Principal; dataDir: string; logs: LoggerFactory }) => ServiceComposed {
   const { now } = wiring;
   return ({ db, ulid, principal, dataDir, logs }) => {
@@ -140,20 +159,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       local: localInteractionsFrom(createSqliteInteractionStore(db)),
       clock,
     });
-    // Sample data (F18 story 8, ADR-0024): the same composition again over a second, in-memory database, with no connectors, so the
-    // real queue, Focus and History run over made-up PRs. The only thing it reads of the real data is whether a source exists. The
-    // data folder it is given does not exist and is never created: nothing here writes to disk.
-    const sample: SampleDeps = {
-      hasSources: async () => (await sources.list(principal.id)).length > 0,
-      now,
-      logs,
-      build: (world) => {
-        const c = serviceCompose({ ...wiring, connectors: { list: () => [] }, now: world.now })({
-          db: world.db, ulid: createUlids({ now: world.now }), principal: { id: readPrincipalId(world.db), kind: 'local' }, dataDir: join(tmpdir(), `prdash-sample-${process.pid}`), logs,
-        }) as Required<Pick<ServiceParts, 'queue' | 'history' | 'focus'>>; // this composition always builds all three
-        return [...queueHandlers(c.queue), ...focusHandlers(c.focus), ...historyHandlers(c.history)];
-      },
-    };
+    const sample = sampleDeps(wiring, { hasSources: async () => (await sources.list(principal.id)).length > 0, logs });
     return {
       sample,
       engine: criteria.engine,
