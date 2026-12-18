@@ -1,3 +1,4 @@
+import { queueEngineFacts } from './fakes/queue-engine-facts.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,7 +81,7 @@ beforeAll(async () => {
   for (let n = 1; n <= COUNT; n += 1) await cache.ingest({ detail: detail(n), sourceId: SRC, fetchedAt: T0 });
   makeQueue = () => createQueue({
     port: createCacheQueuePort({
-      prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }), sources, identities: createIdentityReader({ stores: { sources, identities } }),
+      prs: createVisiblePrs({ cache, excluded: () => Promise.resolve(false) }), engineFacts: queueEngineFacts(cache), sources, identities: createIdentityReader({ stores: { sources, identities } }),
       sizeBudgetFor: () => Promise.resolve(400), defaultP75Hours: () => Promise.resolve(24), workingWindow: () => Promise.resolve(ALWAYS), now: () => T0,
     }),
     settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: true }),

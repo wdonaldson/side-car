@@ -14,7 +14,7 @@ export interface ActionSpec {
 }
 
 /** Whether the PR has an accountable human: a person's own PR does (its author); an agent PR does when someone directs the agent. */
-export const hasAccountableHuman = (author: QueueAuthor): boolean => author.kind === 'human' || (author.ownerUnknown !== true && author.directedBy !== undefined);
+export const hasAccountableHuman = (author: QueueAuthor): boolean => author.kind === 'human' || (author.kind === 'agent' && author.ownerUnknown !== true && author.directedBy !== undefined);
 
 /** The column's actions, in order: Review, Approve, Request changes, Merge when ready, Snooze, and Reassign or Assign owner. */
 export function actionsFor(author: QueueAuthor): ActionSpec[] {
