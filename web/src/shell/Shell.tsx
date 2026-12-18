@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { OpenInHosts, ToastProvider, useLayoutMode } from '../ui/index.js';
+import { OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
@@ -12,6 +12,7 @@ import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen, type SettingsPlace } from './app/Screens.js';
 import { ScreenHeader } from './app/ScreenHeader.js';
+import { SessionLost } from './app/SessionLost.js';
 import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
@@ -25,6 +26,8 @@ import './app/app.css';
 export type { SettingsPlace };
 
 export interface ShellProps {
+  /** Whether this page is still signed in (AC-F18-8.14). Default: the page's own, which the live channel also follows. Tests pass their own. */
+  session?: Session;
   /** The typed client of the service's API. Tests pass one that talks to a fake. */
   api?: ApiClient;
   /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
@@ -49,20 +52,25 @@ export interface ShellProps {
  * behind the navigation. Screens that have no feature yet are empty states that say why and offer a way out.
  */
 export function Shell(props: ShellProps) {
+  const session = props.session ?? browserSession;
   return (
-    <ToastProvider>
-      <ShellFrame {...props} />
-    </ToastProvider>
+    <SessionContext.Provider value={session}>
+      <ToastProvider>
+        <ShellFrame {...props} session={session} />
+      </ToastProvider>
+    </SessionContext.Provider>
   );
 }
 
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions }: ShellProps) {
-  const client = useMemo(() => api ?? createApiClient(), [api]);
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions, session = browserSession }: ShellProps) {
+  // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
+  const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
+  const signedOut = useSessionLost();
   // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
-  const sample = useSampleMode(client, sampleOptions);
+  const sample = useSampleMode(client, { ...sampleOptions, onUnauthorized: session.lose });
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
@@ -204,10 +212,12 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
     <OpenInHosts hosts={openInHosts}>
     <AppFrame
       mainRef={main}
-      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
-      {...(sample.on
-        ? { notice: <SampleBanner onLeave={sample.leave} onConnect={() => { sample.leave(); goTo({ tab: 'settings', params: {} }); }} /> }
-        : notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
+      topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
+      {...(signedOut
+        ? { notice: <SessionLost /> }
+        : sample.on
+          ? { notice: <SampleBanner onLeave={sample.leave} onConnect={() => { sample.leave(); goTo({ tab: 'settings', params: {} }); }} /> }
+          : notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
