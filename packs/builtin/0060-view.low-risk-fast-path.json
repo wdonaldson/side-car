@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.low-risk-fast-path",
+  "kind": "view",
+  "version": 1,
+  "label": "Low-risk fast path",
+  "description": "Docs, tests and lockfile PRs with green checks.",
+  "enabled": true,
+  "when": {
+    "fact": "fastPath.eligible",
+    "op": "eq",
+    "value": true
+  },
+  "then": {
+    "section": "my-queue",
+    "order": 6,
+    "sort": "score"
+  }
+}

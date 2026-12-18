@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.label",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Agent label",
+  "enabled": true,
+  "params": {
+    "labels": {
+      "type": "string[]",
+      "default": [
+        "agent",
+        "ai-generated"
+      ]
+    }
+  },
+  "when": {
+    "fact": "labels",
+    "op": "containsAny",
+    "value": {
+      "param": "labels"
+    }
+  },
+  "then": {
+    "agent": "Agent",
+    "confidence": 0.5
+  }
+}

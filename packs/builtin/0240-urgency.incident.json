@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.incident",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Linked to an incident or a P1 work item",
+  "description": "Priority 1 or 2 by default; a work item tagged as an incident always counts.",
+  "enabled": true,
+  "params": {
+    "maxPriority": {
+      "type": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 4
+    }
+  },
+  "when": {
+    "any": [
+      {
+        "fact": "workItem.isIncident",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "workItem.priority",
+        "op": "lte",
+        "value": {
+          "param": "maxPriority"
+        }
+      }
+    ]
+  },
+  "then": {
+    "urgency": "now"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.yours-checks",
+  "kind": "view",
+  "version": 1,
+  "label": "Checks failing",
+  "description": "My PR has a required check failing.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "checks.required",
+        "op": "eq",
+        "value": "failing"
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.yours",
+    "order": 5,
+    "sort": "score"
+  }
+}
