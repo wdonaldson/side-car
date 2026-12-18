@@ -41,7 +41,9 @@ export function prFacts(sourceId: string, d: Pick<PullRequestDetail, 'repo' | 'b
   out.set('author.login', d.author.login);
   out.set('author.accountKind', d.author.kind);
   if (d.assignees !== undefined) out.set('assignees', d.assignees.map((a) => a.login));
-  if (d.commitTrailers !== undefined) out.set('commits.trailers', d.commitTrailers.join('\n'));
+  // Each trailer line is led by a newline, so a rule can match a trailer key at the start of a line, not as a substring: the literal `\nCo-Authored-By: Claude`
+  // finds the real line and not `Not-Co-Authored-By: Claude` (F04 T023, AC-F04-1.1). No trailers is the empty text, which is known.
+  if (d.commitTrailers !== undefined) out.set('commits.trailers', d.commitTrailers.map((t) => `\n${t}`).join(''));
   return out;
 }
 

@@ -76,7 +76,7 @@ describe('the PR facts', () => {
     expect(Object.fromEntries(f)).toEqual({
       platform: 'github', repo: 'acme/api', baseBranch: 'main', headBranch: 'copilot/fix-1', labels: ['do-not-merge'], isDraft: true, createdAt: T0 - 5000,
       'author.login': 'copilot-swe-agent', 'author.accountKind': 'bot', assignees: ['me', 'octocat'],
-      'commits.trailers': 'Co-Authored-By: Claude <noreply@example.com>\nSigned-off-by: A B <a@example.com>',
+      'commits.trailers': '\nCo-Authored-By: Claude <noreply@example.com>\nSigned-off-by: A B <a@example.com>',
     });
   });
 
