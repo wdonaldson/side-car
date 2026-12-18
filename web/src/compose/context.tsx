@@ -19,15 +19,19 @@ export interface WebContribution {
   settingsPanels?: readonly SettingsPanelPart[];
   barStatus?: (api: ApiClient) => ReactNode;
   notice?: (api: ApiClient, actions: { openSettings: () => void }) => ReactNode;
+  /** The live channel, for what the shell reads once for every screen (the data state): the sync section owns it. */
+  live?: ShellProps['live'];
 }
 
 /** The shell's props from every contribution: screens joined, Settings panels in `order`, the bar status and the notice rendered one after another. */
-export function composeShell(contributions: readonly WebContribution[]): Pick<ShellProps, 'screens' | 'settingsPanels' | 'barStatus' | 'notice'> {
+export function composeShell(contributions: readonly WebContribution[]): Pick<ShellProps, 'screens' | 'settingsPanels' | 'barStatus' | 'notice'> & Pick<ShellProps, 'live'> {
   const screens = contributions.flatMap((c) => c.screens ?? []);
   const panels = contributions.flatMap((c) => c.settingsPanels ?? []).sort((a, b) => a.order - b.order);
   const bars = contributions.flatMap((c) => (c.barStatus === undefined ? [] : [c.barStatus]));
   const notices = contributions.flatMap((c) => (c.notice === undefined ? [] : [c.notice]));
+  const live = contributions.find((c) => c.live !== undefined)?.live;
   return {
+    ...(live === undefined ? {} : { live }),
     screens,
     settingsPanels: (api, place) => (
       <>
