@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "risk.high",
+  "kind": "risk-tier",
+  "version": 1,
+  "label": "High: sensitive paths, CI config or install scripts",
+  "enabled": true,
+  "params": {
+    "paths": {
+      "type": "string[]",
+      "default": [
+        "**/auth/**",
+        "**/security/**",
+        "**/payments/**",
+        "**/migrations/**",
+        ".github/workflows/**"
+      ]
+    }
+  },
+  "when": {
+    "any": [
+      {
+        "fact": "content.ciConfigChanged",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "content.newInstallScripts",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "anyFile": {
+          "fact": "file.path",
+          "op": "glob",
+          "value": {
+            "param": "paths"
+          }
+        }
+      }
+    ]
+  },
+  "then": {
+    "tier": "high",
+    "rule": "High: sensitive paths, CI config or install scripts"
+  }
+}

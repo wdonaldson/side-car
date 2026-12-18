@@ -1,16 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Criterion } from '@prdash/contracts';
 import { FOCUS_REASON_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { FACT_CATALOGUE, factsUsed, validateCriterion } from '../../criteria/index.js';
 import { FOCUS_REASONS } from '../domain/reasons/index.js';
+import { readBuiltinPack } from '../../criteria/index.js';
 
 // T006, AC-F03-1.1 and 6.8: the starter `focus.*` criteria in the built-in pack, so Focus has content in real data and in sample data.
 // Membership is data (F17); these checks hold the data to the schema, the fact catalogue and the quarantine of `ai.*`.
 // `view.focus.yours-sla` is not here yet: it reads `reviews.byOthers`, which the catalogue does not have (DEP-1, F17 adds it).
 
-const pack = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
+const pack = readBuiltinPack();
 const focus = pack.criteria.filter((c) => c.id.startsWith('view.focus.'));
 const sectionOf = (c: Criterion): string => String((c.then as Record<string, unknown>)['section']);
 const catalogued = new Set(FACT_CATALOGUE.map((f) => f.id));

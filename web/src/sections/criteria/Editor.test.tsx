@@ -24,7 +24,9 @@ const save = () => screen.getByRole('button', { name: 'Save as next version' });
 describe('opening a criterion', () => {
   it('shows its name, version and every condition in the form', async () => {
     mount();
-    expect(await screen.findByRole('heading', { name: 'Edit Small docs PRs' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Edit Small docs PRs' });
+    // The editor moves focus to its heading from an effect that runs after it is on screen, so wait for it.
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByText('view.custom.small-docs, version 4')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Small docs PRs');
     const first = within(await cond(1));
