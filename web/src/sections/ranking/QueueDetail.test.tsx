@@ -26,7 +26,7 @@ describe('the details column', () => {
       return el;
     };
     const nodes = order.map(at);
-    nodes.slice(1).forEach((n, i) => expect(nodes[i]?.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING, order[i + 1]).toBeTruthy());
+    nodes.slice(1).forEach((n, i) => expect((nodes[i] as Node).compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING, order[i + 1]).toBeTruthy());
     expect(within(detail).getByRole('link', { name: /Open in/ })).toBeInTheDocument();
   });
 
@@ -36,8 +36,8 @@ describe('the details column', () => {
     expect(ready).not.toHaveAttribute('open');
     expect(within(ready as HTMLElement).getByText('ready')).toBeInTheDocument();
     unmount();
-    const { readiness: _dropped, ...none } = first;
-    mount(none as QueueItem);
+    expect(first.readiness).toBeUndefined();
+    mount(first);
     const unknown = screen.getByText('Merge readiness').closest('details') as HTMLElement;
     expect(within(unknown).getByText('not known')).toBeInTheDocument();
   });
