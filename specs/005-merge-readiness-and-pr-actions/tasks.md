@@ -78,7 +78,7 @@ description: "Tasks for F05 Merge readiness and PR actions (M1)"
 
 - [x] T023 [US1] A BEHIND state in the GitHub mock and its readiness case: a PR scenario field (`behind`) that makes `mergeStateStatus` `BEHIND` (and `BLOCKED` when strict required checks are on), a row in `mocks/scenarios/readiness.json` and `readiness.expected.json`, and the plan's case table (P3) gains the row "the branch must be up to date and is behind": the `upToDate` line is not met (not "not known" as in M1, where `upToDate` is `unknown`); `readinessOf` reads it from the merge state the connector passes (a neutral `behind` flag on the PR detail, additive and optional), with its tests. Built as: `behind` on a PR in the GitHub mock (`mocks/github/src/scenario.ts`, `graphql.ts`, `world.ts`) gives BEHIND only where a rule has `upToDate` (as GitHub does: a behind branch with no such rule is CLEAN, and an unmet requirement says BLOCKED first), and the neutral flag is `MergeRules.behind` in `packages/contracts/src/source-connector.ts` (with its schema in `server/src/sections/connectors/domain/model.ts`), not a separate PR column, so the cache needs no migration; the GitHub connector in `server/src/sections/connectors/adapters/github/pull-request.ts` sets it and reads `upToDateRequired` from BEHIND when protection is hidden; `readinessOf` in `server/src/sections/facts/domain/readiness.ts` reads it (plan P3 case 24); scenario repos `rd-behind`, `rd-behind-hidden`, `rd-behind-lax` in `mocks/scenarios/readiness.json` with `readiness.expected.json`; tests in `server/src/sections/facts/test/readiness.test.ts` and `server/test/readiness-behind.test.ts`. Added from the owner's review of T004. (AC-F05-1.1; FR-010) (#52)
 
-- [ ] T020 `/speckit-converge` at the end of the feature; gaps become tasks and `/speckit-github-sync` turns them into sub-issues; repeat until Converged. (all) (#689)
+- [x] T020 `/speckit-converge` at the end of the feature; gaps become tasks and `/speckit-github-sync` turns them into sub-issues; repeat until Converged. (all) (#689)
 
 ---
 
@@ -124,7 +124,7 @@ Each becomes tasks in a plan amendment when M1 is converged; listed so none is l
 
 ## Paused
 
-Nothing is paused. The plan awaits the PO's approval at the spec and plan gates; no code is built before it.
+Nothing is paused. M1 (readiness and Open in source) is built; the actions wait for M2 (see Later) and are planned in an amendment when M2 starts.
 
 ## Phase 7: Convergence
 
@@ -136,4 +136,4 @@ Nothing is paused. The plan awaits the PO's approval at the spec and plan gates;
 
 - [x] T026 A row with no readiness gives `readiness.ready` unknown in `queueFacts` (`server/src/sections/ranking`) and the old rule is dropped; the fixture queue's rows carry a readiness result so the views and the column agree, with a test that the Ready to merge count equals the rows whose readiness is ready, per FR-009, FR-011, FR-017, SC-002 (contradicts) (#860)
 
-- [ ] T027 Close the loop with `/speckit-github-sync`: the epic's Execution block, #52 and #53 closed, spec.md's Status line and tasks.md's Paused note updated to say M1 is built and the actions wait for M2, per Constitution III (partial) (#861)
+- [x] T027 Close the loop with `/speckit-github-sync`: the epic's Execution block, #52 and #53 closed, spec.md's Status line and tasks.md's Paused note updated to say M1 is built and the actions wait for M2, per Constitution III (partial) (#861)
