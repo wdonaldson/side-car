@@ -136,8 +136,9 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
 
   test('a menu and a popover stay inside the viewport and pass axe while open', async ({ page }, testInfo) => {
     await open(page, GALLERY);
+    // Exact: a name is matched as a substring, so "Clear filters" on the page would also match.
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
-    const panel = page.getByRole('dialog', { name: 'Filters' });
+    const panel = page.getByRole('dialog', { name: 'Filters', exact: true });
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
     const vp = page.viewportSize() as { width: number; height: number };
@@ -149,11 +150,11 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
 
   test('error states announce themselves and their action is at least 44 px', async ({ page }) => {
     await open(page, GALLERY);
-    // Two `ErrorState`s and the `NoData` state that says a read failed.
-    const alerts = page.getByRole('alert');
-    await expect(alerts).toHaveCount(3);
-    await expect(alerts.first()).toContainText('Could not load pull requests');
-    const retry = await page.getByRole('button', { name: 'Retry' }).boundingBox();
+    // The gallery's own error states, not every alert on the page (a banner elsewhere is an alert too).
+    const failed = page.getByRole('alert').filter({ hasText: 'Could not load pull requests' });
+    await expect(failed).toHaveCount(1);
+    await expect(page.getByRole('alert').filter({ hasText: 'You are offline' })).toHaveCount(1);
+    const retry = await failed.getByRole('button', { name: 'Retry', exact: true }).boundingBox();
     expect(retry?.height).toBeGreaterThanOrEqual(43.5);
   });
 

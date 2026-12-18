@@ -2,7 +2,7 @@ import type { QueueItem, QueueViewId } from '@prdash/shared';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
 import { FAST_PATH_MAX_LINES, builtinViewSet, waitingOnMe, type QueueRecord, type RecordFile, type ReviewFacts } from '../index.js';
-import { VIEWS, membership, selectQueue } from './views-support.js';
+import { VIEWS, membership, selectQueue, withReadiness } from './views-support.js';
 import { createFixtureQueuePort } from '../index.js';
 import { fileKind } from '../../facts/index.js';
 
@@ -14,12 +14,11 @@ const HOUR = 3_600_000;
 const facts = (over: Partial<ReviewFacts> = {}): ReviewFacts => ({ requestedMe: false, requestedTeam: false, lastPushAt: PUSH, mentionsMe: false, authoredByMe: false, ...over });
 
 function record(over: Partial<QueueRecord> & { prKey: string }): QueueRecord {
-  return {
+  return withReadiness({
     source: 'github', org: 'contoso', repo: 'contoso/docs-site', number: 1, title: 'A title', url: 'https://github.example/contoso/docs-site/pull/1',
     author: { kind: 'human', name: 'Riley Quinn' }, waitHours: 5, p75Hours: 24, p75From: 'team', size: { added: 10, deleted: 2, files: 1, budget: 1000 },
     risk: 'medium', riskFrom: 'src/**', ai: { state: 'not-run' }, checks: 'running', approvals: { have: 0, need: 1 }, openThreads: 0, conflict: false,
-    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs', status: 'modified' }], facts: facts(), ...over,
-  };
+    newCommits: 0, repliesWaiting: 0, score: 10, factors: [{ label: 'Waiting', points: 10 }], files: [{ path: 'docs/a.md', kind: 'docs', status: 'modified' }], facts: facts(), ...over,});
 }
 
 const file = (path: string): RecordFile => ({ path, kind: fileKind(path), status: 'modified' });
