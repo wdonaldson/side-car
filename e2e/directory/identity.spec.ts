@@ -163,12 +163,15 @@ test.describe('Settings → Identity', () => {
   });
 
   test('says it could not load, and loads when asked again @AC-F01-6.1', async ({ page }, testInfo) => {
-    let fail = true;
-    await page.route('**/api/v1/directory', (route) => (fail ? route.fulfill({ status: 500, json: { error: 'internal' } }) : route.continue()));
+    // The service is shared with the other specs, which add and link accounts, so it says "the directory changed" now and then. This test is about a
+    // failed load, not live updates: its live channel is silent, and only the first read fails, so nothing but its own click can make the second.
+    await page.routeWebSocket('**/api/v1/live', () => undefined);
+    let reads = 0;
+    await page.route('**/api/v1/directory', (route) => ((reads += 1) === 1 ? route.fulfill({ status: 500, json: { error: 'internal' } }) : route.continue()));
     await openIdentity(page);
     await expect(panel(page).getByRole('alert')).toContainText('Could not load your accounts');
     await shot(page, testInfo, 'AC-F01-6.1', 'identity-load-failed');
-    fail = false;
+    expect(reads).toBe(1);
     await panel(page).getByRole('button', { name: 'Try again' }).click();
     await expect(panel(page).getByRole('alert')).toHaveCount(0);
   });
@@ -183,9 +186,11 @@ test.describe('Settings → Identity', () => {
     };
     let current: unknown = empty;
     await page.route('**/api/v1/directory', (route) => route.fulfill({ json: current }));
-    let push: (message: string) => void = () => undefined;
+    // Every panel on the page that listens opens its own socket, so a message goes to all of them, whichever opened last.
+    const sockets: Array<{ send: (message: string) => void }> = [];
+    const push = (message: string): void => sockets.forEach((ws) => ws.send(message));
     await page.routeWebSocket('**/api/v1/live', (ws) => {
-      push = (message) => ws.send(message);
+      sockets.push(ws);
       ws.send(JSON.stringify({ type: 'hello', seq: 0 }));
     });
     await openIdentity(page);

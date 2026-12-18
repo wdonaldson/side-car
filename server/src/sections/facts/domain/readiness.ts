@@ -11,7 +11,7 @@ import { READINESS_CAUSE_TEXT } from '@prdash/shared';
 
 export type LineId = 'checks' | 'approvals' | 'threads' | 'conflicts' | 'owner' | 'workItem' | 'draft' | 'upToDate';
 export type LineState = 'met' | 'not-met' | 'waiting' | 'unknown';
-export type UnknownCause = 'rules-unreadable' | 'rules-not-read' | 'not-computed' | 'not-provided' | 'owner-not-known' | 'not-cached';
+export type UnknownCause = 'rules-unreadable' | 'rules-not-read' | 'not-computed' | 'not-provided' | 'owner-not-known' | 'not-cached' | 'checks-truncated';
 
 /** The words shown for each cause: one list in `@prdash/shared`, which the checklist reads too. */
 export const UNKNOWN_CAUSE_TEXT: Readonly<Record<UnknownCause, string>> = READINESS_CAUSE_TEXT;
@@ -52,12 +52,12 @@ const clip = (s: string): string => (s.length > NAME_MAX ? `${s.slice(0, NAME_MA
 const isAdo = (d: Pick<PullRequestDetail, 'prKey'>): boolean => d.prKey.startsWith('ado:');
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
-type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined };
+type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined; behind: boolean | undefined; checksComplete: boolean | undefined };
 
 function rulesOf(d: PullRequestDetail): Rules {
   const r = d.mergeRules;
-  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined };
-  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired };
+  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined, behind: undefined, checksComplete: undefined };
+  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired, behind: r.behind, checksComplete: r.checksComplete };
 }
 
 /** What a requirement that is otherwise met becomes when not every source of rules answered: it may be that a rule we cannot see asks for more. */
@@ -85,7 +85,7 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const blockingBuilds = d.policies.filter((p) => p.kind === 'build' && p.blocking && p.state !== 'not-applicable');
   const listed: ReadinessCheck[] = [
     ...flagged.map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: true })),
-    ...all.filter((c) => !c.required).map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: rules.state === 'read' ? false : 'unknown' })),
+    ...all.filter((c) => !c.required).map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: rules.state === 'read' && rules.checksComplete !== false ? false : 'unknown' })),
   ];
   const failed = flagged.some((c) => c.state === 'failure') || blockingBuilds.some((p) => p.state === 'failing');
   const running = flagged.some((c) => c.state === 'pending') || blockingBuilds.some((p) => p.state === 'pending');
@@ -93,6 +93,8 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const base = { id: 'checks' as const, gates: true, checks: listed };
   if (failed) return { ...base, state: 'not-met', text: `${plural(flagged.filter((c) => c.state === 'failure').length || 1, 'required check', 'required checks')} failing` };
   if (running) return { ...base, state: 'waiting', text: flagged.length > 0 ? `${String(passed)} of ${String(flagged.length)} required passed, the rest running` : 'required checks have not reported yet' };
+  // Not every check was read (more than the connector reads): a required one may be on a page it did not see, so nothing is met or "none required".
+  if (rules.checksComplete === false) return { ...base, state: 'unknown', cause: 'checks-truncated', text: 'not known whether every required check passed' };
   const open = unlessUnread(rules);
   if (open.state === 'unknown') return { ...base, state: 'unknown', cause: open.cause as UnknownCause, text: 'not known which checks are required' };
   return { ...base, state: 'met', text: flagged.length === 0 && blockingBuilds.length === 0 ? 'none required' : `${String(passed)} of ${String(flagged.length)} required passed` };
@@ -199,6 +201,13 @@ function workItemLine(d: PullRequestDetail): ReadinessLine {
   return linked > 0 ? { id: 'workItem', state: 'met', gates: false, text: `${String(linked)} linked` } : { id: 'workItem', state: 'not-met', gates: false, text: 'none linked' };
 }
 
+/** The branch must be up to date: whether it is comes from the platform's merge state (`behind`), and is not known when the platform did not say. */
+function upToDateLine(rules: Rules): ReadinessLine {
+  if (rules.behind === true) return { id: 'upToDate', state: 'not-met', gates: true, text: 'the branch must be up to date and is behind its base' };
+  if (rules.behind === false) return { id: 'upToDate', state: 'met', gates: true, text: 'the branch must be up to date and is' };
+  return { id: 'upToDate', state: 'unknown', gates: true, cause: 'not-provided', text: 'the branch must be up to date; whether it is is not known' };
+}
+
 export function readinessOf(detail: PullRequestDetail, context: ReadinessContext = {}): Readiness {
   const rules = rulesOf(detail);
   const lines: ReadinessLine[] = [
@@ -210,7 +219,7 @@ export function readinessOf(detail: PullRequestDetail, context: ReadinessContext
     workItemLine(detail),
   ];
   if (detail.draft) lines.push({ id: 'draft', state: 'not-met', gates: true, text: 'a draft cannot be merged' });
-  if (rules.upToDateRequired === true) lines.push({ id: 'upToDate', state: 'unknown', gates: true, cause: 'not-provided', text: 'the branch must be up to date; whether it is is not known' });
+  if (rules.upToDateRequired === true) lines.push(upToDateLine(rules));
 
   const gating = lines.filter((l) => l.gates);
   const blockers = gating.filter((l) => l.state === 'not-met' || l.state === 'waiting').map((l) => l.id);

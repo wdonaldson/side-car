@@ -1,6 +1,6 @@
 import type { Check, PolicyRequirement, PullRequestDetail, Reviewer, Vote } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
-import { readinessOf, type LineId, type Readiness, type ReadinessContext } from '../domain/readiness.js';
+import { UNKNOWN_CAUSE_TEXT, readinessOf, type LineId, type Readiness, type ReadinessContext } from '../domain/readiness.js';
 
 // F05 T006, AC-F05-1.1: readiness over the case table of the plan (P3), both platforms. Fictional names. The rules: a platform
 // requirement gates "ready"; what the platform did not say is unknown with its cause, never met; a known unmet line beats an unknown.
@@ -154,6 +154,33 @@ describe('GitHub (plan P3 rows 1 to 12)', () => {
     expect(line(rerun, 'checks')?.state).toBe('met');
     const older = run(pr({ checks: [check('build', 'failure', true, { revisionId: 'h1' }), check('build', 'success', true)] }));
     expect(line(older, 'checks')?.state).toBe('met');
+  });
+
+  it('23: when not every check was read, the checks line is unknown with its cause, never met and never "none required"', () => {
+    const cut = { state: 'read' as const, checksComplete: false as const };
+    const r = run(pr({ mergeRules: cut, checks: [check('build', 'success', true), check('lint', 'success', false)], policies: [minReviewers(1)], votes: [vote('R1', 'approved')] }));
+    expect(line(r, 'checks')).toMatchObject({ state: 'unknown', cause: 'checks-truncated', text: 'not known whether every required check passed' });
+    expect(line(r, 'checks')?.checks).toEqual([{ name: 'build', state: 'success', required: true }, { name: 'lint', state: 'success', required: 'unknown' }]);
+    expect(r.state).toBe('unknown');
+    expect(r.unknownBecause).toContainEqual({ line: 'checks', cause: 'checks-truncated' });
+    expect(UNKNOWN_CAUSE_TEXT['checks-truncated']).toBe('not all checks were read');
+    // Nothing required among the checks that were read is still not "none required".
+    expect(line(run(pr({ mergeRules: cut, checks: [] })), 'checks')?.state).toBe('unknown');
+    // What was seen and is unmet stands: a failing or running required check is known.
+    expect(line(run(pr({ mergeRules: cut, checks: [check('build', 'failure', true)] })), 'checks')?.state).toBe('not-met');
+    expect(line(run(pr({ mergeRules: cut, checks: [check('build', 'pending', true)] })), 'checks')?.state).toBe('waiting');
+    // A read to the end says nothing of the sort.
+    expect(line(run(pr({ checks: [check('build', 'success', true)] })), 'checks')?.state).toBe('met');
+  });
+
+  it('24: a branch that must be up to date: behind is not met, not behind is met, and when the platform did not say it is not known', () => {
+    const must = { state: 'read' as const, upToDateRequired: true };
+    expect(line(run(pr({ mergeRules: { ...must, behind: true } })), 'upToDate')).toMatchObject({ state: 'not-met', gates: true, text: 'the branch must be up to date and is behind its base' });
+    expect(run(pr({ mergeRules: { ...must, behind: true } })).blockers).toContain('upToDate');
+    expect(line(run(pr({ mergeRules: { ...must, behind: false } })), 'upToDate')).toMatchObject({ state: 'met', gates: true });
+    expect(line(run(pr({ mergeRules: must })), 'upToDate')).toMatchObject({ state: 'unknown', cause: 'not-provided' });
+    // Behind with nothing requiring an up to date branch is no line at all: GitHub merges it.
+    expect(line(run(pr({ mergeRules: { state: 'read', upToDateRequired: false, behind: true } })), 'upToDate')).toBeUndefined();
   });
 
   it('counts review threads only, never issue comments, and says whether resolving them is required', () => {

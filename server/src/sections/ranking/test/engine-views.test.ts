@@ -3,7 +3,8 @@ import type { Criterion, FactProvider, PrKey, Principal } from '@prdash/contract
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import { QUEUE_VIEW_ALIASES, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { createCriteriaEngine, FACT_CATALOGUE, loadBuiltinPack } from '../../criteria/index.js';
-import { UnknownViewError, builtinViewSet, resolveTier, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, queueFacts, READINESS_ROW_FACTS, viewIdOf, type QueueRecord } from '../index.js';
+import { UnknownViewError, builtinViewSet, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, queueFacts, READINESS_ROW_FACTS, viewIdOf, type QueueRecord } from '../index.js';
+import { resolveRisk } from '../../facts/index.js';
 import { selectQueue } from './views-support.js';
 
 // F17 T015, AC-F17-1.1: the queue's views are `view` criteria the engine decides. The rows of a view, and the count beside it, are
@@ -66,12 +67,14 @@ describe('the queue views are the engine\'s verdicts', () => {
 });
 
 describe('the risk tier the risk-tier criteria give (F17 T045)', () => {
-  const r = (tier: string, result: boolean | 'unknown') => ({ tier, result });
+  const r = (tier: string, result: boolean | 'unknown') => ({ id: `risk.${tier}`, tier, result });
+  const resolveTier = (rules: ReturnType<typeof r>[]): string => resolveRisk(rules).tier;
 
-  it('is the highest tier that holds, and unknown while a higher tier could not be judged or none holds', () => {
+  it('is the highest tier that holds, and unknown while a higher tier could not be judged or none holds (the rule `facts.risk` uses)', () => {
     expect(resolveTier([r('high', false), r('medium', false), r('low', true)])).toBe('low');
     expect(resolveTier([r('high', false), r('medium', true), r('low', true)])).toBe('medium');
     expect(resolveTier([r('high', true), r('medium', true), r('low', false)])).toBe('high');
+    expect(resolveTier([r('low', true), r('high', true)])).toBe('high');
     expect(resolveTier([r('high', 'unknown'), r('medium', false), r('low', true)])).toBe('unknown');
     expect(resolveTier([r('high', false), r('medium', 'unknown'), r('low', true)])).toBe('unknown');
     expect(resolveTier([r('high', false), r('medium', false), r('low', false)])).toBe('unknown');

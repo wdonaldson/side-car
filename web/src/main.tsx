@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
 import { CredentialsPanel, createChanges } from './sections/credentials/index.js';
+import { CriteriaPanel } from './sections/criteria/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { ActionColumn } from './sections/actions/index.js';
@@ -19,12 +20,18 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Shell screens={SCREENS} live={browserLive} settingsPanels={(api) => (
+    <Shell screens={SCREENS} live={browserLive} settingsPanels={(api, place) => (
       <>
         <CredentialsPanel api={api} changes={changes} live={browserLive} />
         <SourcesPanel api={api} changes={changes} />
         <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
+        <CriteriaPanel
+          api={api}
+          live={browserLive}
+          crit={place.params['crit']}
+          onCrit={(id) => place.setParams(id === undefined ? { scope: 'global', stab: 'criteria' } : { scope: 'global', stab: 'criteria', crit: id })}
+        />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />
   </StrictMode>,
