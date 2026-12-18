@@ -38,6 +38,8 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen:fact-registry` after adding either (`npm run check:fact-registry` fails when a list is stale).
+
 A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
 
 A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
