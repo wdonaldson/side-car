@@ -107,7 +107,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   // readiness (facts, level 2)
   'readiness.conflict': { type: 'bool', label: 'Merge conflict', description: 'The PR has a merge conflict.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.mergeable': { type: 'bool', label: 'Mergeable', description: 'The platform says the PR can be merged.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
-  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'Approvals and required checks complete, no open threads, no conflict.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
+  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
   'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
