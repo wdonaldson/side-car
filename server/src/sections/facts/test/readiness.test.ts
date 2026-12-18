@@ -171,6 +171,7 @@ describe('GitHub (plan P3 rows 1 to 12)', () => {
     expect(line(run(pr({ mergeRules: cut, checks: [check('build', 'pending', true)] })), 'checks')?.state).toBe('waiting');
     // A read to the end says nothing of the sort.
     expect(line(run(pr({ checks: [check('build', 'success', true)] })), 'checks')?.state).toBe('met');
+  });
 
   it('24: a branch that must be up to date: behind is not met, not behind is met, and when the platform did not say it is not known', () => {
     const must = { state: 'read' as const, upToDateRequired: true };
