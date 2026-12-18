@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { SessionContext, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
+import { OpenInHosts, SessionContext, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
@@ -18,6 +18,7 @@ import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { applyTheme, browserStore, readTheme, writeTheme, type ThemeChoice } from './app/theme.js';
 import { MainNav, TopBar } from './app/TopBar.js';
+import { useConfiguredHosts } from './app/useConfiguredHosts.js';
 import { usePlaceResolver } from './app/usePlaceResolver.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
@@ -78,6 +79,8 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const { place, backTo, moves, go, back } = useRoute(main);
   const status = useMemo(() => prStatus ?? standInPrStatus(sample.dataApi), [prStatus, sample.dataApi]);
   const placeNote = usePlaceResolver(place, go, status);
+  // Sample data has its own hosts, so the check against the configured sources is off while it is shown.
+  const openInHosts = useConfiguredHosts(client, !sample.on, place.tab);
   const [searchText, setSearchText] = useState(place.params['q'] ?? '');
   const [keysOpen, setKeysOpen] = useState(false);
   // The keys of the registered screen join the table while it is shown.
@@ -206,6 +209,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const screen = { titleRef: title, place, go: goTo, back, backTo };
   return (
     <PlaceNoteContext.Provider value={placeNote}>
+    <OpenInHosts hosts={openInHosts}>
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={barStatus?.(client)} />}
@@ -237,6 +241,7 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
         {said}
       </p>
     </AppFrame>
+    </OpenInHosts>
     </PlaceNoteContext.Provider>
   );
 }
