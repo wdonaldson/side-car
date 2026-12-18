@@ -327,7 +327,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged; the criteria, facts and focus tests and benches read it through `readBuiltinPack` (server/src/sections/criteria, server/src/sections/facts, server/src/sections/focus) (#790)
 
-- [ ] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
+- [x] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
 
 - [x] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
 
