@@ -1,6 +1,7 @@
 import { loadBuiltinPack } from '../src/sections/criteria/index.js';
 import { queueEngineFacts } from './fakes/queue-engine-facts.js';
 import type { Criterion, Principal, PrKey, PullRequestDetail, SourceGroupRow, SourceIdentityRow, SourceRow, ScopeNodeRow, Ulid } from '@prdash/contracts';
+import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { QueueItem } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -169,6 +170,41 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await row(44)).readiness?.state).toBe('unknown');
     const { views } = await createQueue({ port: port() }).select(who, {});
     expect(views.find((v) => v.id === 'ready')?.count).toBe(2);
+  });
+
+  it('@AC-F05-1.1 logs one prdash:facts:readiness line per read of the list: counts by state and by cause, with the request id, and never a title, a PR key or a check name (T024)', async () => {
+    const read = { mergeRules: { state: 'read' as const } };
+    const failing = { name: 'secret-check-name', state: 'failure' as const, required: true, revisionId: sha('a') };
+    await put(detail(90, read));
+    await put(detail(91, read));
+    await put(detail(92, { ...read, checks: [failing] }));
+    await put(detail(93, { mergeRules: { state: 'partial', cause: 'no-access' } }));
+    const destination = memoryDestination();
+    const logs = createLoggerFactory({ destination, level: 'debug' });
+    const queue = createCacheQueuePort({ ...portDeps(), readinessLog: logs.log('prdash:facts:readiness') });
+    const records = await logs.withCorrelation('req-readiness-1', () => queue.list(who));
+    const lines = destination.entries().filter((e) => e['ns'] === 'prdash:facts:readiness');
+    expect(lines).toHaveLength(1);
+    const data = lines[0]?.['data'] as { rows: number; ready: number; notReady: number; unknown: number; causes: Record<string, number> };
+    expect(lines[0]).toMatchObject({ evt: 'readiness.read', reqId: 'req-readiness-1' });
+    expect([data.rows, data.ready, data.notReady, data.unknown]).toEqual([4, 2, 1, 1]);
+    // The count by state is the count of the rows' own states, and each unknown line's cause is counted once.
+    for (const [state, key] of [['ready', 'ready'], ['not-ready', 'notReady'], ['unknown', 'unknown']] as const) {
+      expect(data[key], state).toBe(records.filter((r) => r.readiness?.state === state).length);
+    }
+    const causes = records.flatMap((r) => r.readiness?.unknownBecause.map((u) => u.cause) ?? []);
+    expect(causes.length).toBeGreaterThan(0);
+    expect(Object.values(data.causes).reduce((n, c) => n + c, 0)).toBe(causes.length);
+    for (const cause of new Set(causes)) expect(data.causes[cause]).toBe(causes.filter((c) => c === cause).length);
+    // Counts only.
+    const text = destination.text();
+    expect(text).not.toContain('secret-check-name');
+    expect(text).not.toContain(REPO);
+    expect(text).not.toContain('A title');
+    for (const r of records) expect(text).not.toContain(r.title);
+    // A second read logs a second line, even when every row is kept.
+    await queue.list(who);
+    expect(destination.entries().filter((e) => e['ns'] === 'prdash:facts:readiness')).toHaveLength(2);
   });
 
   it('counts approvals from each reviewer\'s latest standing vote, and mergeability as the platform said it', async () => {
