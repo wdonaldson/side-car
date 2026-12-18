@@ -163,12 +163,15 @@ test.describe('Settings → Identity', () => {
   });
 
   test('says it could not load, and loads when asked again @AC-F01-6.1', async ({ page }, testInfo) => {
-    let fail = true;
-    await page.route('**/api/v1/directory', (route) => (fail ? route.fulfill({ status: 500, json: { error: 'internal' } }) : route.continue()));
+    // The service is shared with the other specs, which add and link accounts, so it says "the directory changed" now and then. This test is about a
+    // failed load, not live updates: its live channel is silent, and only the first read fails, so nothing but its own click can make the second.
+    await page.routeWebSocket('**/api/v1/live', () => undefined);
+    let reads = 0;
+    await page.route('**/api/v1/directory', (route) => ((reads += 1) === 1 ? route.fulfill({ status: 500, json: { error: 'internal' } }) : route.continue()));
     await openIdentity(page);
     await expect(panel(page).getByRole('alert')).toContainText('Could not load your accounts');
     await shot(page, testInfo, 'AC-F01-6.1', 'identity-load-failed');
-    fail = false;
+    expect(reads).toBe(1);
     await panel(page).getByRole('button', { name: 'Try again' }).click();
     await expect(panel(page).getByRole('alert')).toHaveCount(0);
   });
