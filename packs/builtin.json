@@ -1,5 +1,5 @@
 {
-  "packVersion": "1.0.0",
+  "packVersion": "2.0.0",
   "schemaVersion": "1.0.0",
   "facts": ">=1.0 <2",
   "criteria": [
@@ -7,23 +7,14 @@
       "schemaVersion": "1.0.0",
       "id": "view.waiting-on-me",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Waiting on me",
       "description": "I, or a team I am in, am a requested reviewer (including a re-request after a push) and have not responded since the last push.",
       "enabled": true,
       "when": {
-        "all": [
-          {
-            "fact": "reviewers.viewerRequested",
-            "op": "eq",
-            "value": true
-          },
-          {
-            "fact": "approvals.viewerApprovalStale",
-            "op": "eq",
-            "value": false
-          }
-        ]
+        "fact": "reviewers.viewerRequested",
+        "op": "eq",
+        "value": true
       },
       "then": {
         "section": "my-queue",
@@ -81,15 +72,13 @@
       "schemaVersion": "1.0.0",
       "id": "view.my-teams",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "My teams",
       "enabled": true,
       "when": {
-        "fact": "author.team",
-        "op": "in",
-        "value": {
-          "setting": "directory.myTeams"
-        }
+        "fact": "reviewers.teamRequested",
+        "op": "eq",
+        "value": true
       },
       "then": {
         "section": "my-queue",
@@ -101,7 +90,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.my-prs-needing-action",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "My PRs needing action",
       "enabled": true,
       "when": {
@@ -114,6 +103,11 @@
           {
             "any": [
               {
+                "fact": "threads.unresolved",
+                "op": "gt",
+                "value": 0
+              },
+              {
                 "fact": "readiness.conflict",
                 "op": "eq",
                 "value": true
@@ -122,11 +116,6 @@
                 "fact": "checks.required",
                 "op": "eq",
                 "value": "failing"
-              },
-              {
-                "fact": "approvals.changesRequested",
-                "op": "eq",
-                "value": true
               }
             ]
           }
@@ -242,7 +231,7 @@
       "schemaVersion": "1.0.0",
       "id": "view.github",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "GitHub",
       "enabled": true,
       "when": {
@@ -253,14 +242,15 @@
       "then": {
         "section": "sources",
         "order": 1,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.azure-devops",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Azure DevOps",
       "enabled": true,
       "when": {
@@ -271,14 +261,15 @@
       "then": {
         "section": "sources",
         "order": 2,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.agent-authored",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "Agent-authored",
       "enabled": true,
       "when": {
@@ -289,14 +280,15 @@
       "then": {
         "section": "sources",
         "order": 3,
-        "sort": "score"
+        "sort": "score",
+        "locked": true
       }
     },
     {
       "schemaVersion": "1.0.0",
       "id": "view.all-open",
       "kind": "view",
-      "version": 1,
+      "version": 2,
       "label": "All open",
       "enabled": true,
       "when": {
@@ -310,6 +302,255 @@
       "then": {
         "section": "sources",
         "order": 4,
+        "sort": "score",
+        "locked": true
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.requested",
+      "kind": "view",
+      "version": 1,
+      "label": "Review requested of you",
+      "description": "A review was requested of me, directly or through a team or group, and I have not approved the latest push. Not my own PR.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "reviewers.viewerRequested",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "approvals.viewerApprovalStale",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.requested",
+        "order": 1,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.raised",
+      "kind": "view",
+      "version": 1,
+      "label": "Raised by the auto-review",
+      "description": "The AI review raised findings on a PR that is not mine.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "ai.raised",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.raised",
+        "order": 2,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.owner",
+      "kind": "view",
+      "version": 1,
+      "label": "You own files in it",
+      "description": "A PR that is not mine changes files I own by CODEOWNERS.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "ownership.viewerOwns",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.owner",
+        "order": 3,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.mentioned",
+      "kind": "view",
+      "version": 1,
+      "label": "You were mentioned",
+      "description": "Someone mentioned me and I have not answered.",
+      "enabled": true,
+      "when": {
+        "fact": "mentions.unansweredOfViewer",
+        "op": "gt",
+        "value": 0
+      },
+      "then": {
+        "section": "focus.mentioned",
+        "order": 4,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.yours-replies",
+      "kind": "view",
+      "version": 1,
+      "label": "Replies waiting",
+      "description": "My PR has comments waiting on me.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "threads.waitingOnViewer",
+            "op": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.yours",
+        "order": 5,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.yours-checks",
+      "kind": "view",
+      "version": 1,
+      "label": "Checks failing",
+      "description": "My PR has a required check failing.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "checks.required",
+            "op": "eq",
+            "value": "failing"
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.yours",
+        "order": 5,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.yours-conflict",
+      "kind": "view",
+      "version": 1,
+      "label": "Conflict",
+      "description": "My PR has a merge conflict.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "readiness.conflict",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.yours",
+        "order": 5,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.yours-changes",
+      "kind": "view",
+      "version": 1,
+      "label": "Changes requested",
+      "description": "A reviewer asked for changes on my PR.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "approvals.changesRequested",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.yours",
+        "order": 5,
+        "sort": "score"
+      }
+    },
+    {
+      "schemaVersion": "1.0.0",
+      "id": "view.focus.yours-ready",
+      "kind": "view",
+      "version": 1,
+      "label": "Ready to merge",
+      "description": "My PR is approved, green and ready to merge.",
+      "enabled": true,
+      "when": {
+        "all": [
+          {
+            "fact": "author.isViewer",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "readiness.ready",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "then": {
+        "section": "focus.yours",
+        "order": 5,
         "sort": "score"
       }
     },
@@ -880,12 +1121,17 @@
       "schemaVersion": "1.0.0",
       "id": "fastpath.default",
       "kind": "fast-path",
-      "version": 1,
+      "version": 2,
       "label": "Low-risk fast path",
-      "description": "No ai.* input: open AI findings only ever remove eligibility, in code.",
+      "description": "Docs, test and lockfile PRs under 300 changed lines with passing required checks and no merge conflict, never a draft. No ai.* input: open AI findings only ever remove eligibility, in code.",
       "enabled": true,
       "when": {
         "all": [
+          {
+            "fact": "isDraft",
+            "op": "eq",
+            "value": false
+          },
           {
             "fact": "risk.tier",
             "op": "eq",
@@ -895,6 +1141,16 @@
             "fact": "checks.required",
             "op": "eq",
             "value": "passing"
+          },
+          {
+            "fact": "readiness.conflict",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "fact": "size.linesChanged",
+            "op": "lt",
+            "value": 300
           },
           {
             "allFiles": {

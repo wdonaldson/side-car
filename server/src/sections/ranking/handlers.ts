@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { LoggerFactory } from '@prdash/core';
 import type { Principal } from '@prdash/contracts';
 import { routes } from '@prdash/shared';
-import { handler, type Handler } from '../../api.js';
+import { ApiFailure, handler, type Handler } from '../../api.js';
 import type { Queue } from './domain/queue.js';
+import { UnknownViewError } from './domain/views.js';
 
 export interface QueueHandlerDeps {
   queue: Queue;
@@ -40,7 +41,11 @@ export function queueHandlers(deps: QueueHandlerDeps): Handler[] {
     handler(routes.queue, async ({ query }) => {
       const read = async () => {
         const started = performance.now();
-        const result = await deps.queue.select(deps.principal, query);
+        const result = await deps.queue.select(deps.principal, query).catch((e: unknown) => {
+          // A view that is not an enabled `view` criterion (a custom view since deleted, a stale link) is not found, and the client says so.
+          if (e instanceof UnknownViewError) throw new ApiFailure(404, 'unknown-view', e.message);
+          throw e;
+        });
         log?.info('queue.read', {
           view: result.view,
           filters: [query.q, query.source, query.risk, query.author].filter((v) => v !== undefined).length,

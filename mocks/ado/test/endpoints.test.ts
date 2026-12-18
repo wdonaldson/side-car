@@ -427,3 +427,42 @@ describe('the Graph API', () => {
     expect((await server.get(`${ORG}/graph/groups`, { version: '7.0-preview.1' })).status).toBe(404);
   });
 });
+
+// F04 T005 (#49): the commits of a PR with their messages, cut at 255 characters as the real list cuts them.
+describe('commits of a pull request', () => {
+  const withMessages = (messages: string[]): any => {
+    const s = defaultScenarioJson() as any;
+    const pr = s.ado.projects.flatMap((p: any) => p.repos.flatMap((r: any) => r.prs ?? [])).find((p: any) => p.id === 2001);
+    pr.commitMessages = messages;
+    return s;
+  };
+
+  it('lists a plain commit for each iteration when the scenario gives no messages', async () => {
+    const { get } = await start();
+    const body = (await get(`${PRS}/2001/commits`)).json<any>();
+    expect(body.count).toBe(2);
+    expect(body.value.map((c: any) => c.comment)).toEqual(['Change 2001, part 1', 'Change 2001, part 2']);
+    expect(body.value.every((c: any) => /^[0-9a-f]{40}$/.test(c.commitId))).toBe(true);
+  });
+
+  it('lists the scripted messages in order, whole when short and cut with a flag when long', async () => {
+    const long = `${'x'.repeat(300)}\n\nSigned-off-by: Hidden`;
+    const { get } = await start({ scenario: withMessages(['Short\n\nSigned-off-by: Ada', long]) });
+    const [a, b] = (await get(`${PRS}/2001/commits`)).json<any>().value;
+    expect(a.comment).toBe('Short\n\nSigned-off-by: Ada');
+    expect(a).not.toHaveProperty('commentTruncated');
+    expect(b.comment).toHaveLength(255);
+    expect(b.commentTruncated).toBe(true);
+  });
+
+  it('pages with a continuation token, and refuses an unknown PR', async () => {
+    const { get } = await start({ scenario: withMessages(Array.from({ length: 5 }, (_, i) => `Part ${i}`)) });
+    const first = await get(`${PRS}/2001/commits?$top=2`);
+    expect(first.json<any>().value.map((c: any) => c.comment)).toEqual(['Part 0', 'Part 1']);
+    const token = String(first.headers['x-ms-continuationtoken']);
+    expect(token).not.toBe('undefined');
+    const second = await get(`${PRS}/2001/commits?$top=2&continuationToken=${token}`);
+    expect(second.json<any>().value.map((c: any) => c.comment)).toEqual(['Part 2', 'Part 3']);
+    expect((await get(`${PRS}/9999/commits`)).status).toBe(404);
+  });
+});

@@ -1,7 +1,7 @@
 // The Full queue screen's logic, without React (F02 T011 to T013): what the address says, what the service is asked for, and
 // the words a row and the details use. Pure, so each rule has a unit proof.
 
-import { count, PLATFORM_LABEL, QUEUE_VIEW_IDS, type QueueAi, type QueueItem, type QueueQuery, type QueueViewId, type ScreenPlace } from '@prdash/shared';
+import { count, PLATFORM_LABEL, QUEUE_VIEW_IDS, VIEW_ID_PATTERN, type QueueAi, type QueueItem, type QueueQuery, type QueueViewId, type ScreenPlace } from '@prdash/shared';
 
 /** The places of the queue: `#tab=queue&view=stale&q=billing&source=ado&risk=high&who=agent&sel=<pr key>`. */
 export interface Params {
@@ -13,7 +13,7 @@ export interface Params {
   sel: string;
 }
 
-const isView = (v: string): v is QueueViewId => (QUEUE_VIEW_IDS as readonly string[]).includes(v);
+const isView = (v: string): v is QueueViewId => (QUEUE_VIEW_IDS as readonly string[]).includes(v) || (v.startsWith('view.') && new RegExp(VIEW_ID_PATTERN).test(v));
 /** The view the address means when it names none: Waiting on me, or every open PR when the user is searching (a match elsewhere would be missed). */
 const defaultView = (q: string): QueueViewId => (q === '' ? 'mine' : 'all');
 
@@ -37,6 +37,9 @@ export function toQuery(f: Params): QueueQuery {
 }
 
 /** The address for the params with `next` changed: empty values and the view the address would give anyway are left out. */
+/** The address of a criterion in Settings, which the view header links to (F17 T018). */
+export const criterionHref = (id: string): string => `#tab=settings&scope=global&stab=criteria&crit=${encodeURIComponent(id)}`;
+
 export function toPlace(f: Params, next: Partial<Params>): ScreenPlace {
   const merged = { ...f, ...next };
   const params = Object.fromEntries(Object.entries(merged).filter(([k, v]) => v !== '' && !(k === 'view' && v === defaultView(merged.q))));

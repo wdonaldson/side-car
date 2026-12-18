@@ -1,5 +1,6 @@
 import type { ChangedPath, PrKey, PullRequestDetail } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
+import { runnerSlowness } from '@prdash/core/testing';
 import { createManifestBlobs } from '../adapters/manifest-blobs.js';
 import { checkContent } from '../domain/content-check.js';
 import { currentFiles } from '../domain/current-files.js';
@@ -8,7 +9,7 @@ import { scanAddedLines } from '../domain/secrets.js';
 
 // F17 T014: the text the content check reads is hostile (a PR's files are chosen by its author). Every pattern it applies to a line
 // finishes fast on the shapes that make a backtracking regular expression slow: one 16 KB line made of a repeated fragment. The limit
-// is generous for a slow runner, and a time is the best of up to three runs so that a busy machine does not fail it; the pattern this replaced took half a minute on the first of them.
+// is generous for a slow runner, and a time is the best of up to three runs, divided by how slow the machine is when that is over the limit; the pattern this replaced took half a minute on the first of them.
 
 const SIZE = 16 * 1024;
 const LIMIT_MS = 1500;
@@ -28,7 +29,9 @@ const timed = <T>(fn: () => T): { ms: number; value: T } => {
     best = Math.min(best, ms);
     if (best < LIMIT_MS || best > LIMIT_MS * 10) break;
   }
-  return { ms: best, value };
+  // A run over the limit is judged against how slow this machine is at this moment (#683): the time is divided by how much slower than a
+  // quiet laptop a fixed piece of other work runs now, at most three times. A pattern that backtracks takes far more than that.
+  return { ms: best >= LIMIT_MS ? best / runnerSlowness() : best, value };
 };
 
 const SHAPES = ['token.', 'token', 'api_key ', 'password"', 'secret: ', 'a-', 'x.y.z.token.', '"\'"\'', '  ', '=', 'Bearer ', 'Basic ', '-----BEGIN PRIVATE KEY-----', 'eyJ', 'ghp_', 'github_pat_', 'sk-ant-', '0', 'aaaa.bbbb.cccc ', ':='];
@@ -60,7 +63,8 @@ describe('the manifest readers on hostile text', () => {
       }
     }
     expect(timed(() => installHooks(rep('{"'))).ms).toBeLessThan(LIMIT_MS);
-  });
+    // The test's own limit is not the measure: it covers 98 files and fragments, each measured up to three times, which a loaded runner can take past vitest's 5 s.
+  }, 60_000);
 });
 
 describe('the CI configuration reader on hostile text', () => {

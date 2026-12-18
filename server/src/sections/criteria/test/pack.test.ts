@@ -29,7 +29,7 @@ describe('the built-in pack, packs/builtin.json', () => {
 
   it('holds the views, urgency criteria, auto-review rules, risk tiers, fast path, bulk pre-filter and agent detectors', () => {
     const by = (kind: string): string[] => builtin.criteria.filter((c) => c.kind === kind).map((c) => c.id);
-    expect(by('view')).toHaveLength(14);
+    expect(by('view').filter((id) => !id.startsWith('view.focus.'))).toHaveLength(14); // the queue's views; the nine `view.focus.*` are Focus's reasons (F03 T006)
     expect(by('urgency')).toHaveLength(9); // the tenth, credential expiry, is a system alert source: code, not a PR criterion
     expect(by('auto-review')).toEqual(['autoreview.review-requests-to-me', 'autoreview.agent-prs-in-my-teams', 'autoreview.low-risk-fast-path', 'autoreview.re-review-on-push', 'autoreview.everything-in-chosen-repos']);
     expect(by('risk-tier')).toEqual(['risk.high', 'risk.medium', 'risk.low']); // first match wins, so the order is the rule
@@ -52,10 +52,18 @@ describe('the built-in pack, packs/builtin.json', () => {
     expect(off).toEqual(['urgency.re-requested-or-nudged', 'urgency.last-required-approval', 'urgency.unowned-agent-pr-closing', 'autoreview.everything-in-chosen-repos']);
   });
 
-  it('has unique ids, each at version 1 of the schema it declares', () => {
+  it('is pack 2.0.0, and exactly the four platform views are locked', () => {
+    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('2.0.0');
+    const locked = builtin.criteria.filter((c) => c.then?.['locked'] === true).map((c) => c.id);
+    expect(locked).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
+  });
+
+  it('has unique ids, each at the schema it declares and the version pack 2 gave it', () => {
     const ids = builtin.criteria.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const c of builtin.criteria) expect([c.schemaVersion, c.version]).toEqual(['1.0.0', 1]);
+    // Pack 2.0.0 changed these (the fast path, the four locked platform views, and the three views corrected to say what the queue says); the rest are at 1.
+    const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action']);
+    for (const c of builtin.criteria) expect([c.schemaVersion, c.version], c.id).toEqual(['1.0.0', atTwo.has(c.id) ? 2 : 1]);
   });
 
   it('names no organisation, person or path of the people who wrote it', () => {

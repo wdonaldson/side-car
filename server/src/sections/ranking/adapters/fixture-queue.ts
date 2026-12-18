@@ -6,7 +6,7 @@
 
 import type { Principal, Ulid } from '@prdash/contracts';
 import type { QueueAi, QueueAuthor, QueueFactor } from '@prdash/shared';
-import type { ReviewFacts } from '../domain/views.js';
+import type { RecordFile, ReviewFacts } from '../domain/views.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
 
 export const DEV_QUEUE_PRINCIPAL: Principal = { id: 'dev-local-user' as Ulid, kind: 'local' };
@@ -14,7 +14,7 @@ export const DEV_QUEUE_PRINCIPAL: Principal = { id: 'dev-local-user' as Ulid, ki
 const HOUR = 3_600_000;
 const BUDGET = 1000;
 
-interface Spec {
+export interface Spec {
   source: 'github' | 'ado';
   org: string;
   repo: string;
@@ -225,6 +225,27 @@ function factsFor(s: Spec, now: number): ReviewFacts {
   };
 }
 
+/**
+ * The changed files a fixture PR is made of, with their kinds, from what its risk came from: a docs PR is docs, a tests PR is tests, a
+ * dependency bump is a manifest and its lockfile, and anything else is source under the path that made it risky. The fast path's
+ * file rule reads these (F17 T016).
+ */
+export function filesFor(spec: Pick<Spec, 'riskFrom' | 'files'>): RecordFile[] {
+  const from = spec.riskFrom;
+  if (from.startsWith('package.json')) return [{ path: 'package.json', kind: 'manifest', status: 'modified' }, { path: 'package-lock.json', kind: 'lockfile', status: 'modified' }];
+  const n = Math.max(1, spec.files);
+  const kindAt = (i: number): { dir: string; kind: string; ext: string } => {
+    if (from === 'docs/**, tests/**') return i % 2 === 0 ? { dir: 'docs', kind: 'docs', ext: 'md' } : { dir: 'tests', kind: 'test', ext: 'test.ts' };
+    if (from.startsWith('docs/') || from.startsWith('content/')) return { dir: from.replace('/**', ''), kind: 'docs', ext: 'md' };
+    if (from.startsWith('tests/')) return { dir: 'tests', kind: 'test', ext: 'test.ts' };
+    return { dir: from.replace('/**', ''), kind: 'source', ext: 'ts' };
+  };
+  return Array.from({ length: n }, (_, i) => {
+    const k = kindAt(i);
+    return { path: `${k.dir}/file-${String(i + 1)}.${k.ext}`, kind: k.kind, status: 'modified' };
+  });
+}
+
 function build(spec: Spec, now: number): QueueRecord {
   const ai: QueueRecord['ai'] =
     spec.ai.state === 'findings-at'
@@ -267,6 +288,7 @@ function build(spec: Spec, now: number): QueueRecord {
     score: factors.reduce((sum, f) => sum + f.points, 0),
     factors,
     facts: factsFor(spec, now),
+    files: filesFor(spec),
   };
 }
 

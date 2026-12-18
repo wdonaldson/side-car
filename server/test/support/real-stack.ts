@@ -135,7 +135,7 @@ export async function startRealStack(opts: RealStackOptions): Promise<RealStack>
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const stack = await startRealStack({ launchToken: process.env['PRDASH_TOKEN'] ?? 'e2e-real-queue-launch-token', limitedSource: process.env['PRDASH_REAL_STACK_LIMITED'] === '1', livePolling: process.env['PRDASH_REAL_STACK_LIMITED'] === '1' });
+  const stack = await startRealStack({ launchToken: process.env['PRDASH_TOKEN'] ?? 'e2e-real-queue-launch-token', ...(process.env['PRDASH_REAL_STACK_SCENARIO'] === undefined ? {} : { scenario: process.env['PRDASH_REAL_STACK_SCENARIO'] }), limitedSource: process.env['PRDASH_REAL_STACK_LIMITED'] === '1', livePolling: process.env['PRDASH_REAL_STACK_LIMITED'] === '1' });
   // A parent that asked for a limited source says when to start the limit by sending the line `limit` on stdin.
   if (stack.limited !== undefined) process.stdin.on('data', (d: Buffer) => { if (d.toString().includes('limit')) stack.limited?.startLimit(); });
   process.stdout.write(`${JSON.stringify({ url: stack.url, ...(stack.limited === undefined ? {} : { limitedSourceId: stack.limited.sourceId }) })}\n`);

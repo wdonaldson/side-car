@@ -59,10 +59,15 @@ export const PullResponse = Type.Object({
   mergeable: Type.Optional(Nullable(Type.Boolean())),
   labels: Type.Array(Type.Object({ name: Type.String() })),
   requested_reviewers: Type.Optional(Type.Array(Actor)),
+  /** Absent when the platform does not say; an empty list when it says there are none. */
+  assignees: Type.Optional(Type.Array(Actor)),
   requested_teams: Type.Optional(Type.Array(Type.Object({ slug: Str, node_id: Str }))),
   head: Type.Object({ ref: Str, sha: Str }),
   base: Type.Object({ ref: Str }),
 });
+
+/** The commits of a PR: only the message is read; everything else of a commit is left where it is. */
+export const CommitList = Type.Array(Type.Object({ sha: Type.String(), commit: Type.Object({ message: Type.String() }) }));
 
 export const ReviewList = Type.Array(
   Type.Object({ user: NullableActor, state: Type.String(), submitted_at: Type.Optional(Nullable(Type.String())), commit_id: Type.Optional(Nullable(Type.String())) }),
@@ -91,9 +96,9 @@ export const StatusPage = Type.Object({
 });
 export const ProtectionResponse = Type.Object({
   required_status_checks: Type.Optional(
-    Type.Object({ contexts: Type.Optional(Type.Array(Type.String())), checks: Type.Optional(Type.Array(Type.Object({ context: Str }))) }),
+    Type.Object({ strict: Type.Optional(Type.Boolean()), contexts: Type.Optional(Type.Array(Type.String())), checks: Type.Optional(Type.Array(Type.Object({ context: Str }))) }),
   ),
-  required_pull_request_reviews: Type.Optional(Type.Object({ required_approving_review_count: Type.Optional(Type.Integer()), require_code_owner_reviews: Type.Optional(Type.Boolean()) })),
+  required_pull_request_reviews: Type.Optional(Type.Object({ required_approving_review_count: Type.Optional(Type.Integer()), require_code_owner_reviews: Type.Optional(Type.Boolean()), dismiss_stale_reviews: Type.Optional(Type.Boolean()) })),
   required_conversation_resolution: Type.Optional(Type.Object({ enabled: Type.Boolean() })),
 });
 export const RuleList = Type.Array(Type.Object({ type: Type.String(), parameters: Type.Optional(Type.Record(Type.String(), Type.Unknown())) }));

@@ -12,7 +12,7 @@ import { paginate } from './paginate.js';
 import { parseScenario, type Scenario } from './scenario.js';
 import { searchPullRequests } from './search.js';
 import {
-  authedUserJson, checkRunJson, fileJson, issueCommentJson, orgJson, prJson, protectionJson, repoJson,
+  authedUserJson, checkRunJson, commitJson, fileJson, issueCommentJson, orgJson, prJson, protectionJson, repoJson,
   reviewCommentJson, reviewJson, ruleJsons, searchItemJson, statusJson, teamJson, userJson, type Ctx,
 } from './shapes.js';
 import { buildWorld, type World, type WorldRepo } from './world.js';
@@ -432,6 +432,14 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       if (!f) return notFound(reply);
       const ctx = ctxOf(req);
       return paginate(req, reply, f.pr.files, st(req).pageCap).map((x) => fileJson(ctx, f.repo, f.pr, x));
+    });
+
+    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/commits', (req, reply) => {
+      const f = prOf(req.params);
+      if (!f) return notFound(reply);
+      const ctx = ctxOf(req);
+      const commits = f.pr.commitMessages.map((message, i) => ({ message, i }));
+      return paginate(req, reply, commits, st(req).pageCap).map((x) => commitJson(ctx, f.repo, f.pr, x.message, x.i));
     });
 
     api.get<PrParams>('/repos/:owner/:repo/pulls/:number/reviews', (req, reply) => {

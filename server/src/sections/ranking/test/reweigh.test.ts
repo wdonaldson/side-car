@@ -2,7 +2,7 @@ import type { Clock, Ids, Principal, Ulid } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { createMemoryScopeTree, createMemorySettingsStore, createSettings, createSettingsRegistry, GLOBAL } from '../../settings/index.js';
 import { createFixtureQueuePort } from '../adapters/fixture-queue.js';
-import { createQueue } from '../domain/queue.js';
+import { createQueue } from './views-support.js';
 import { RANKING_KEYS, readRankingSettings, registerRankingSettings } from '../domain/weights.js';
 
 // AC-F02-2.2: a weight changed in Settings re-ranks the next read, and the breakdown of each PR says what it now is. The queue

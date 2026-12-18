@@ -33,7 +33,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   ],
   ...over,
 });
-const views = (): QueueViewInfo[] => QUEUE_VIEW_IDS.map((id) => ({ id, label: id, group: 'My queue' as const, hint: '', count: 0 }));
+const views = (): QueueViewInfo[] => QUEUE_VIEW_IDS.map((id) => ({ id, label: id, group: 'My queue' as const, hint: '', count: 0, criterionId: `view.${id}`, version: 1 }));
 const response = (over: Record<string, unknown> = {}) => ({ view: 'mine', items: [item()], total: 1, views: views(), all: 1, hiddenDrafts: 0, ...over });
 
 describe('QueueItem', () => {
@@ -97,7 +97,10 @@ describe('QueueQuery', () => {
   it('accepts no filters, every filter, and rejects an unknown view or filter value', () => {
     expect(Value.Check(QueueQuery, {})).toBe(true);
     expect(Value.Check(QueueQuery, { view: 'ready', q: 'ledger', source: 'ado', risk: 'high', author: 'agent', limit: '25', offset: '50' })).toBe(true);
-    expect(Value.Check(QueueQuery, { view: 'nowhere' })).toBe(false);
+    // A view is any criterion id of kind view (a custom view has an id the code does not know); only a name that cannot be one is refused here.
+    expect(Value.Check(QueueQuery, { view: 'view.custom.reviews-for-api' })).toBe(true);
+    expect(Value.Check(QueueQuery, { view: 'Not A View!' })).toBe(false);
+    expect(Value.Check(QueueQuery, { view: '' })).toBe(false);
     expect(Value.Check(QueueQuery, { risk: 'urgent' })).toBe(false);
     expect(Value.Check(QueueQuery, { author: 'robot' })).toBe(false);
     expect(Value.Check(QueueQuery, { limit: 'many' })).toBe(false);

@@ -33,6 +33,7 @@ function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDe
     prKey: key(n), platformId: `PR_${n}`, repo: 'acme/api', number: n, state: 'open', draft: true, title: `Change ${n}`, body: 'Body with `code` and "quotes".',
     author: ME, baseRef: 'main', headRef: `feature/${n}`, headSha: 'a'.repeat(40), createdAt: T0 - 5000, updatedAt: T0 - 1000, closedAt: T0 - 500, mergedAt: T0 - 400,
     mergeable: 'conflicting', labels: ['bug', 'p1'],
+    mergeRules: { state: 'partial', cause: 'no-access', staleApprovalsDismissed: true, upToDateRequired: false, threadResolutionRequired: true },
     reviewers: [
       { reviewerRef: 'U_bob', kind: 'account', login: 'bob', required: true, requestedAt: T0 - 900 },
       { reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false },
@@ -57,7 +58,8 @@ function detail(n: number, over: Partial<PullRequestDetail> = {}): PullRequestDe
       { name: 'lint', state: 'pending', required: false, revisionId: 'r2' },
     ],
     policies: [
-      { name: 'reviewers', kind: 'required-reviewers', state: 'pending', blocking: true, requiredPaths: ['/src/*', '/docs/*'] },
+      { name: 'reviewers', kind: 'required-reviewers', state: 'pending', blocking: true, requiredPaths: ['/src/*', '/docs/*'], requiredReviewers: [{ reviewerRef: 'U_bob', login: 'bob' }] },
+      { name: '2 approving reviews', kind: 'min-reviewers', state: 'pending', blocking: true, approvalsRequired: 2, authorCounts: false, codeOwnerReview: true },
       { name: 'comments', kind: 'comments-resolved', state: 'satisfied', blocking: false },
     ],
     revisions: [
@@ -172,6 +174,20 @@ describe('the pull request cache', () => {
     expect(got).toEqual({ detail: detail(1), sourceId: SRC, scopeKey: REPO, fetchedAt: T0, staleSince: null });
   });
 
+  it('keeps what the connector read of the branch rules, and a PR written without it comes back without it (not read yet, never none)', async () => {
+    await put(detail(20));
+    expect((await prs().get(key(20)))?.detail.mergeRules).toEqual({ state: 'partial', cause: 'no-access', staleApprovalsDismissed: true, upToDateRequired: false, threadResolutionRequired: true });
+    expect((await prs().get(key(20)))?.detail.policies.find((p) => p.kind === 'min-reviewers')).toEqual({ name: '2 approving reviews', kind: 'min-reviewers', state: 'pending', blocking: true, approvalsRequired: 2, authorCounts: false, codeOwnerReview: true });
+    const { mergeRules: _gone, ...older } = detail(21);
+    void _gone;
+    await put(older as PullRequestDetail);
+    expect((await prs().get(key(21)))?.detail).not.toHaveProperty('mergeRules');
+    // A later write replaces the rules, and a policy with nothing more to say stays bare.
+    await put({ ...detail(20), mergeRules: { state: 'read' } });
+    expect((await prs().get(key(20)))?.detail.mergeRules).toEqual({ state: 'read' });
+    expect((await prs().get(key(20)))?.detail.policies.find((p) => p.kind === 'comments-resolved')).toEqual({ name: 'comments', kind: 'comments-resolved', state: 'satisfied', blocking: false });
+  });
+
   it('round-trips a PR with only the required fields', async () => {
     const bare: PullRequestDetail = {
       prKey: key(2), platformId: 'PR_2', repo: 'acme/api', number: 2, state: 'merged', draft: false, title: 't', body: '', author: { platformUserId: 'U_x', login: 'x', kind: 'service' },
@@ -280,6 +296,72 @@ describe('the pull request cache', () => {
   it('refuses to write when foreign keys are off, because a rekey would orphan the children', async () => {
     db.pragma('foreign_keys = OFF');
     await expect(put(detail(1))).rejects.toThrow(/foreign keys/);
+  });
+});
+
+// F04 T003 (#49): who the platform lists as assigned, and the trailer lines of the commits. NULL is "not known"; an empty list is "none".
+describe('assignees and commit trailers (migration 15)', () => {
+  const BOT = { platformUserId: 'U_bot', login: 'acme-agent[bot]', kind: 'bot' as const };
+
+  it('is owned by sync and adds two nullable columns', () => {
+    expect(MIGRATIONS.find((m) => m.version === 15)).toMatchObject({ version: 15, section: 'sync' });
+    const cols = db.prepare("SELECT name, \"notnull\" AS nn FROM pragma_table_info('pull_request') WHERE name IN ('assignees', 'commit_trailers') ORDER BY name").all();
+    expect(cols).toEqual([{ name: 'assignees', nn: 0 }, { name: 'commit_trailers', nn: 0 }]);
+  });
+
+  it('round-trips both, in order, with the account kinds', async () => {
+    const d = detail(20, { assignees: [ME, BOT], commitTrailers: ['Co-Authored-By: Claude <noreply@example.test>', 'Signed-off-by: Ada'] });
+    await put(d);
+    const got = (await prs().get(key(20)))?.detail;
+    expect(got?.assignees).toEqual([ME, BOT]);
+    expect(got?.commitTrailers).toEqual(['Co-Authored-By: Claude <noreply@example.test>', 'Signed-off-by: Ada']);
+  });
+
+  it('reads an empty list back as empty, not as unknown', async () => {
+    await put(detail(21, { assignees: [], commitTrailers: [] }));
+    const got = (await prs().get(key(21)))?.detail;
+    expect(got?.assignees).toEqual([]);
+    expect(got?.commitTrailers).toEqual([]);
+    expect(db.prepare('SELECT assignees, commit_trailers FROM pull_request WHERE pr_key = ?').get(key(21))).toEqual({ assignees: '[]', commit_trailers: '[]' });
+  });
+
+  it('reads a PR the platform gave neither for as absent, never as an empty list, and a rewrite without them clears them', async () => {
+    await put(detail(22));
+    const first = (await prs().get(key(22)))?.detail;
+    expect(first).not.toHaveProperty('assignees');
+    expect(first).not.toHaveProperty('commitTrailers');
+    expect(db.prepare('SELECT assignees, commit_trailers FROM pull_request WHERE pr_key = ?').get(key(22))).toEqual({ assignees: null, commit_trailers: null });
+    await put(detail(22, { assignees: [ME], commitTrailers: ['a: b'] }));
+    await put(detail(22));
+    expect((await prs().get(key(22)))?.detail).not.toHaveProperty('commitTrailers');
+  });
+
+  it('reads a row cached before the migration as absent', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prdash-sync-'));
+    try {
+      const old = await openStorage({ dataDir: dir, migrations: MIGRATIONS.slice(0, 14), appVersion: '0.9.0', now: () => T0 });
+      await createSqliteSourceStore({ db: old.db }).put(source);
+      await createSqliteSourceStore({ db: old.db }).putNodes([org, repo]);
+      const before = detail(23);
+      // The row as the previous version wrote it: every column but the two new ones.
+      old.db.prepare(
+        `INSERT INTO pull_request (pr_key, source_id, scope_key, platform_id, repo, number, author_id, author_login, author_name, author_kind, state, draft, title, body,
+           base_ref, head_ref, head_sha, created_at, updated_at, closed_at, merged_at, mergeable, labels, fetched_at, stale_since)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, '[]', ?, NULL)`,
+      ).run(before.prKey, SRC, REPO, before.platformId, before.repo, 23, ME.platformUserId, ME.login, null, ME.kind, 'open', 't', 'b', 'main', 'h', 'c'.repeat(40), 1, 2, T0);
+      old.db.close();
+      const opened = await openStorage({ dataDir: dir, migrations: MIGRATIONS, appVersion: '1.0.0', now: () => T0 });
+      try {
+        const got = (await createSqlitePullRequestStore({ db: opened.db, now: () => T0 }).get(key(23)))?.detail;
+        expect(got).toBeDefined();
+        expect(got).not.toHaveProperty('assignees');
+        expect(got).not.toHaveProperty('commitTrailers');
+      } finally {
+        opened.db.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
