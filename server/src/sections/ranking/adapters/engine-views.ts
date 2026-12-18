@@ -6,12 +6,12 @@ import type { CompiledCriterion, Criterion, FactSnapshot, Principal, ScopeRef, T
 import { resolveRisk } from '../../facts/index.js';
 import { FACT_CATALOGUE, createCriteriaEngine, loadBuiltinPack, type Engine } from '../../criteria/index.js';
 import { BUILTIN_HINTS, GROUPS, viewIdOf, type ViewRecord, type ViewSet, type ViewSpec } from '../domain/views.js';
-import { BRIDGE_FACTS, queueFacts } from './queue-facts.js';
+import { BRIDGE_FACTS, READINESS_ROW_FACTS, queueFacts } from './queue-facts.js';
 
 const GLOBAL_SCOPE: ScopeRef = { level: 'global', key: 'global' } as ScopeRef;
 const SECTION_ORDER = ['my-queue', 'attention', 'sources'];
 /** What the queue can answer: the bridge's facts, and the one the fast-path criteria define. A view that reads anything else judges no PR. */
-const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, 'risk.tier', 'fastPath.eligible']);
+const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, ...READINESS_ROW_FACTS, 'risk.tier', 'fastPath.eligible']);
 const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');

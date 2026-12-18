@@ -3,7 +3,7 @@
  * the server (to validate) and the client (to type) read. Paths start with `/api/v1`; adding a field or a route is
  * compatible, anything else is `/api/v2`. This file holds data only.
  */
-import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { Type, type Static, type TLiteral, type TSchema } from '@sinclair/typebox';
 
 export const API_PREFIX = '/api/v1';
 
@@ -619,8 +619,17 @@ export const UNKNOWN = 'unknown' as const;
 const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
 
 const READINESS_LINES = ['checks', 'approvals', 'threads', 'conflicts', 'owner', 'workItem', 'draft', 'upToDate'] as const;
-const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached'] as const;
-const lit = <T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)));
+export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached'] as const;
+/** The words shown for why a line is not known, on the server's text and in the checklist (one list, so they cannot differ). */
+export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[number], string>> = {
+  'rules-unreadable': "the token cannot read this repository's branch rules",
+  'rules-not-read': 'merge rules not read yet',
+  'not-computed': 'the platform has not worked this out yet',
+  'not-provided': 'the platform does not say',
+  'owner-not-known': 'accountable human not known yet',
+  'not-cached': 'this PR has not been fully read yet',
+};
+const lit = <const T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)) as unknown as TLiteral<T[number]>[]);
 
 /** One line of a PR's merge readiness: what the platform's merge box would show, worked out once on the server (F05, plan P1). */
 export const QueueReadinessLine = Type.Object(

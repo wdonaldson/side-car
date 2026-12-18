@@ -33,6 +33,12 @@ export interface ScreenProps {
   readonly backTo?: string | null;
 }
 
+/**
+ * Why Approve, Request changes, Snooze and the rest of the action column do nothing in v0.1 (F05 FR-012, owner decision D3): one
+ * sentence, shown on each control, in its tooltip and accessible description, and beside its key in the footer and the `?` sheet.
+ */
+export const ACTIONS_ARRIVE_WITH = 'arrives with reviewing (v0.2)';
+
 /** One key a screen answers to: listed in the `?` sheet, and in the footer hints when `hint` is set. */
 export interface ScreenKey {
   readonly keys: string;
