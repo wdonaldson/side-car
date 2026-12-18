@@ -11,7 +11,8 @@ import { BRIDGE_FACTS, READINESS_ROW_FACTS, queueFacts } from './queue-facts.js'
 const GLOBAL_SCOPE: ScopeRef = { level: 'global', key: 'global' } as ScopeRef;
 const SECTION_ORDER = ['my-queue', 'attention', 'sources'];
 /** What the queue can answer: the bridge's facts, and the one the fast-path criteria define. A view that reads anything else judges no PR. */
-const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, ...READINESS_ROW_FACTS, 'risk.tier', 'fastPath.eligible']);
+export const QUEUE_FACTS: ReadonlySet<string> = new Set([...BRIDGE_FACTS, ...READINESS_ROW_FACTS, 'risk.tier', 'fastPath.eligible']);
+const AVAILABLE = QUEUE_FACTS;
 const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');
@@ -49,7 +50,7 @@ export function createSnapshotFactory(deps: ViewSetFactoryDeps): {
     const key = `${at.level}:${at.key}:${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
     if (!compiled.has(key)) {
       try {
-        compiled.set(key, deps.engine.compile(c, at));
+        compiled.set(key, deps.engine.compile(c, at, { supplied: QUEUE_FACTS }));
       } catch {
         compiled.set(key, null);
       }
