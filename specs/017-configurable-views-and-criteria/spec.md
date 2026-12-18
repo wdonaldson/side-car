@@ -133,6 +133,7 @@ Added by this spec (none changes an AC):
 - **A stored criterion no longer validates** (a fact was removed in a later catalogue, or a pack was written by hand): it is disabled and shown with its reasons; the other criteria keep working.
 - **Two editors save the same criterion** (two windows): the second save names the version it started from and is refused with the newer one shown, never silently overwritten.
 - **A built-in view is edited**: the edit is an override at that scope, and "Reset to built-in" removes it. Platform views (Waiting on me, Replies waiting on me, My teams, My PRs needing action) are listed but locked.
+- **A value is not given yet, or a refused save has several reasons** (the editor): a value starts blank, never 0 or false, and Save as next version is disabled, with the reason, until every value and parameter is filled; a refusal lists each reason under the condition, group or parameter it belongs to and names the floor when one refused it; the form stops at the depth and size limits and says why in the control, so a person is told before the service has to refuse.
 - **A fact is deprecated** (the catalogue never removes a fact silently): criteria that use it keep working and the editor marks it.
 - **A criterion reads a setting that does not resolve** (`{ setting: "directory.myTeams" }` with no teams yet): the condition is unknown, like a missing fact.
 - **The pack is larger or deeper than the limits**: refused as a whole with the limit named; nothing is added.
