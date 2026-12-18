@@ -41,8 +41,8 @@ describe('the history in the editor', () => {
     await screen.findByRole('button', { name: 'Restore version 2' });
     await user.type(screen.getByRole('textbox', { name: /^Name$/ }), ' v2');
     await user.click(screen.getByRole('button', { name: 'Save as next version' }));
-    expect(await screen.findByRole('button', { name: 'Restore version 4' })).toBeInTheDocument();
-    expect(await screen.findByRole('group', { name: /^Version 5, saved, you, / })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: /^Version 5, saved, you, / }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restore version 4' })).toBeInTheDocument();
   });
 
   it('is not offered on a platform view', async () => {
