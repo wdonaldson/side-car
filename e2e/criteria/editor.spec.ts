@@ -165,8 +165,8 @@ test.describe('The criteria editor', () => {
     // The service reports it against the whole condition, so it sits under the top group.
     const top = page.locator('li.crit-group').first();
     await expect(top.getByText(/a fast-path criterion may not use the ai fact "ai\.highestSeverity"/).first()).toBeVisible();
-    // The floor is named by its id: the service lists three floors by text, and this one is a check at save that it does not list.
-    await expect(top.getByText('Floor: ai-quarantine').first()).toBeVisible();
+    // The floor is named, in words once the service lists it (T046), by its id until then.
+    await expect(top.getByText(/Floor: (ai-quarantine|AI findings never)/).first()).toBeVisible();
     await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-floor-refused');
     expect((await itemOf(page, 'fastpath.default'))['version']).toBe(before);
     await noSidewaysScroll(page);
