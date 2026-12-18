@@ -5,7 +5,7 @@ import { createLoggerFactory, memoryDestination } from '@prdash/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS, openStorage } from '../../storage/index.js';
 import { serviceInfoPath, tokenPath } from '../data-dir.js';
-import { createFakeOpener, openApp, openerCommand } from '../open.js';
+import { addressWithoutToken, createFakeOpener, openApp, openerCommand } from '../open.js';
 import type { ProcessOps } from '../processes.js';
 import { startService } from '../process.js';
 import { readToken } from '../launch-code.js';
@@ -128,5 +128,13 @@ describe('starting a browser', () => {
     expect(openerCommand('win32', {}, 'http://x/')).toEqual({ file: 'rundll32', args: ['url.dll,FileProtocolHandler', 'http://x/'] });
     expect(openerCommand('linux', { BROWSER: 'firefox --private-window' }, 'http://x/')).toEqual({ file: 'firefox', args: ['--private-window', 'http://x/'] });
     expect(openerCommand('darwin', { BROWSER: '' }, 'http://x/')).toEqual({ file: 'open', args: ['http://x/'] });
+  });
+});
+
+describe('addressWithoutToken (#815)', () => {
+  it('drops the launch token, whatever the query or fragment', () => {
+    expect(addressWithoutToken('http://127.0.0.1:4317/?token=abc123_-')).toBe('http://127.0.0.1:4317/');
+    expect(addressWithoutToken('http://127.0.0.1:4317/?token=abc&x=1#frag')).toBe('http://127.0.0.1:4317/');
+    expect(addressWithoutToken('http://127.0.0.1:4317/')).toBe('http://127.0.0.1:4317/');
   });
 });

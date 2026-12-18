@@ -45,7 +45,7 @@ module.exports = {
     },
     {
       "name": "section-criteria-dependencies",
-      "comment": "criteria (tier 1) may import only itself and settings, storage (sections.json dependsOn). Fix: import through a lower section's index.ts, move the code, or add the edge to sections.json, docs/architecture.md and ADR-0007.",
+      "comment": "criteria (tier 1) may import only itself and settings, storage, ui (sections.json dependsOn). Fix: import through a lower section's index.ts, move the code, or add the edge to sections.json, docs/architecture.md and ADR-0007.",
       "severity": "error",
       "from": {
         "path": [
@@ -54,7 +54,7 @@ module.exports = {
         ]
       },
       "to": {
-        "path": "^server/src/sections/credentials/|^web/src/sections/credentials/|^server/src/sections/activity/|^web/src/sections/activity/|^server/src/sections/connectors/|^web/src/sections/connectors/|^server/src/sections/workspace/|^web/src/sections/workspace/|^server/src/sections/sync/|^web/src/sections/sync/|^server/src/sections/directory/|^web/src/sections/directory/|^server/src/sections/facts/|^web/src/sections/facts/|^server/src/sections/conversations/|^web/src/sections/conversations/|^server/src/sections/metrics/|^web/src/sections/metrics/|^server/src/sections/agent-runner/|^web/src/sections/agent-runner/|^server/src/sections/review/|^web/src/sections/review/|^server/src/sections/ranking/|^web/src/sections/ranking/|^server/src/sections/focus/|^web/src/sections/focus/|^server/src/sections/actions/|^web/src/sections/actions/|^server/src/sections/notifications/|^web/src/sections/notifications/|^server/src/sections/sample/|^web/src/sections/sample/|^server/src/sections/service/|^server/src/bin/|^web/src/sections/service/|^web/src/ui/|^web/src/theme/|^web/src/shell/"
+        "path": "^server/src/sections/credentials/|^web/src/sections/credentials/|^server/src/sections/activity/|^web/src/sections/activity/|^server/src/sections/connectors/|^web/src/sections/connectors/|^server/src/sections/workspace/|^web/src/sections/workspace/|^server/src/sections/sync/|^web/src/sections/sync/|^server/src/sections/directory/|^web/src/sections/directory/|^server/src/sections/facts/|^web/src/sections/facts/|^server/src/sections/conversations/|^web/src/sections/conversations/|^server/src/sections/metrics/|^web/src/sections/metrics/|^server/src/sections/agent-runner/|^web/src/sections/agent-runner/|^server/src/sections/review/|^web/src/sections/review/|^server/src/sections/ranking/|^web/src/sections/ranking/|^server/src/sections/focus/|^web/src/sections/focus/|^server/src/sections/actions/|^web/src/sections/actions/|^server/src/sections/notifications/|^web/src/sections/notifications/|^server/src/sections/sample/|^web/src/sections/sample/|^server/src/sections/service/|^server/src/bin/|^web/src/sections/service/|^web/src/theme/|^web/src/shell/"
       }
     },
     {
@@ -349,7 +349,7 @@ module.exports = {
     },
     {
       "name": "server-production-never-imports-mocks",
-      "comment": "The mocks are development dependencies and are never in the production path (ADR-0022, ADR-0024): sample data is a committed pack built from them by scripts/build-sample-pack.ts, not the mocks. Only tests, the dev entry points under server/src/bin the baseline report and registrations.ts (which imports the mock engine lazily, only when PRDASH_ENGINE=mock) may import them. Fix: read the committed pack, or move the code to a test or a script.",
+      "comment": "The mocks are development dependencies and are never in the production path (ADR-0022, ADR-0024): sample data is a committed pack built from them by scripts/build-sample-pack.ts, not the mocks. Only tests, the dev entry points under server/src/bin the baseline report, registrations.ts and registration/engine-mock.registration.ts (which imports the mock engine lazily, only when PRDASH_ENGINE=mock) may import them. Fix: read the committed pack, or move the code to a test or a script.",
       "severity": "error",
       "from": {
         "path": "^server/src/",
@@ -357,7 +357,8 @@ module.exports = {
           "(^|/)test/",
           "^server/src/bin/",
           "^server/src/baseline\\.ts$",
-          "^server/src/registrations\\.ts$"
+          "^server/src/registrations\\.ts$",
+          "^server/src/registration/engine-mock\\.registration\\.ts$"
         ]
       },
       "to": {
