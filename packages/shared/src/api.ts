@@ -1167,9 +1167,12 @@ export const CriteriaFact = Type.Object(
     id: Type.String(), type: Type.String(), label: Type.String(), description: Type.String(), example: Type.Any(), origin: Type.String(), stratum: Type.Integer(),
     enumValues: Type.Optional(Type.Array(Type.String())), unit: Type.Optional(Type.String()), perFile: Type.Optional(Type.Boolean()), deprecated: Type.Optional(Type.String()),
     platforms: Type.Array(Type.String()), viewerRelative: Type.Boolean(), available: Type.Boolean(),
+    /** The section that owns (fills) the fact, shown in the editor's picker. */
+    section: Type.String(),
   },
   { additionalProperties: false },
 );
+export type CriteriaFact = Static<typeof CriteriaFact>;
 export const CriteriaFactsResponse = Type.Object({ catalogVersion: Type.String(), operators: Type.Array(Type.Object({ op: Type.String(), appliesTo: Type.Array(Type.String()), template: Type.String() }, { additionalProperties: false })), facts: Type.Array(CriteriaFact) }, { additionalProperties: false });
 export type CriteriaFactsResponse = Static<typeof CriteriaFactsResponse>;
 
