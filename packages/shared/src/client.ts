@@ -106,6 +106,8 @@ export interface ApiClient {
   restoreCriterion(body: BodyOf<typeof routes.restoreCriterion>): Promise<ResponseOf<typeof routes.restoreCriterion>>;
   criteriaFacts(): Promise<ResponseOf<typeof routes.criteriaFacts>>;
   criteriaFloors(): Promise<ResponseOf<typeof routes.criteriaFloors>>;
+  criteriaPreview(body: BodyOf<typeof routes.criteriaPreview>): Promise<ResponseOf<typeof routes.criteriaPreview>>;
+  criteriaExplain(query: QueryOf<typeof routes.criteriaExplain>): Promise<ResponseOf<typeof routes.criteriaExplain>>;
   criteriaViews(query?: QueryOf<typeof routes.criteriaViews>): Promise<ResponseOf<typeof routes.criteriaViews>>;
   /** Focus: Critical, the five reasons and Other, with the count (F03 AC-F03-1.1). Read-only. */
   focus(query?: QueryOf<typeof routes.focus>): Promise<ResponseOf<typeof routes.focus>>;
@@ -199,6 +201,8 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     restoreCriterion: (body) => call(routes.restoreCriterion, body),
     criteriaFacts: () => call(routes.criteriaFacts),
     criteriaFloors: () => call(routes.criteriaFloors),
+    criteriaPreview: (body) => call(routes.criteriaPreview, body),
+    criteriaExplain: (query) => call(routes.criteriaExplain, undefined, query),
     criteriaViews: (query = {}) => call(routes.criteriaViews, undefined, query),
     focus: (query = {}) => call(routes.focus, undefined, query),
     focusCount: () => call(routes.focusCount),
