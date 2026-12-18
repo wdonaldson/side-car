@@ -57,7 +57,8 @@ test.describe('The rules', () => {
   test('@AC-F17-1.1 @AC-F17-1.3 an edit moves the view and its count in the open queue, and restoring an earlier version makes it the newest', async ({ page }, testInfo) => {
     await page.goto(`${stack.url}#tab=settings&scope=global&stab=criteria&crit=${FAST}`);
     const queue = await queueOpen(page);
-    const cap = page.getByLabel('Number (lines)');
+    // The cap is a literal in the rule before pack 2.1.0 and the `maxLines` parameter's default from it: either way, one field.
+    const cap = page.getByLabel('Number (lines)').or(page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default'));
     const save = page.getByRole('button', { name: 'Save as next version' });
     await expect(cap).toHaveValue('300');
 
@@ -97,14 +98,14 @@ test.describe('The rules', () => {
 
     // Global: the fast path's line cap becomes a parameter, so a scope can change its value (the built-in rule has none).
     const base = (await itemOf(page, FAST)).criterion;
-    const when = { ...base.when, all: base.when.all.map((c) => (c.fact === 'size.linesChanged' ? { ...c, value: { param: 'cap' } } : c)) };
-    const declared = await call(page, 'POST', '/criteria/save', { criterion: { ...base, when, params: { cap: { type: 'integer', default: 300, min: 1, max: 5000 } } }, scope: GLOBAL, fromVersion: 0 });
+    const when = { ...base.when, all: base.when.all.map((c) => (c.fact === 'size.linesChanged' ? { ...c, value: { param: 'maxLines' } } : c)) };
+    const declared = await call(page, 'POST', '/criteria/save', { criterion: { ...base, when, params: { ...(base.params ?? {}), maxLines: { type: 'integer', default: 300, min: 1, max: 5000 } } }, scope: GLOBAL, fromVersion: 0 });
     expect(declared['ok'], JSON.stringify(declared)).toBe(true);
     await expect(queue.getByTestId('queue-count')).toHaveText('2 PRs');
 
     // A repository that has no PR in the queue overrides it first: nothing moves.
-    const mine = (await itemOf(page, FAST, elsewhere)).criterion as unknown as Json & { params: { cap: Json } };
-    const other = await call(page, 'POST', '/criteria/save', { criterion: { ...mine, params: { cap: { ...mine.params.cap, default: 1 } } }, scope: elsewhere, fromVersion: 0 });
+    const mine = (await itemOf(page, FAST, elsewhere)).criterion as unknown as Json & { params: { maxLines: Json } };
+    const other = await call(page, 'POST', '/criteria/save', { criterion: { ...mine, params: { ...mine.params, maxLines: { ...mine.params.maxLines, default: 1 } } }, scope: elsewhere, fromVersion: 0 });
     expect(other['ok'], JSON.stringify(other)).toBe(true);
     await expect(queue.getByTestId('queue-count')).toHaveText('2 PRs');
 
@@ -118,7 +119,7 @@ test.describe('The rules', () => {
     await expect(page.getByRole('heading', { level: 3, name: /^Override Low-risk fast path/ })).toBeVisible();
     await expect(page.getByText('Not overridden here', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Name', { exact: true })).toBeDisabled();
-    const cap = page.getByRole('group', { name: 'Parameter cap' }).getByLabel('Default');
+    const cap = page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default');
     await expect(cap).toHaveValue('300');
     await cap.fill('33');
     await shot(page, testInfo, 'AC-F17-1.2', 'rules-override-edited');
