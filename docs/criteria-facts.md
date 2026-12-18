@@ -43,7 +43,7 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `author.type` | enum: human, bot, agent | derived | 1 | GitHub, Azure DevOps |  | Who wrote the PR: a person, a bot such as Dependabot, or a coding agent. Set by the agent-detector criteria. |
 | `autoClose.in` | duration | derived | 1 | GitHub, Azure DevOps |  | Time until an unowned agent PR auto-closes. |
 | `baseBranch` | string | platform | 0 | GitHub, Azure DevOps |  | The branch the PR merges into. Matched with glob. |
-| `commits.trailers` | string | platform | 0 | GitHub, Azure DevOps |  | The trailer lines of the PR commits (for example Co-Authored-By), one per line. Matched with containsAny on literal text. |
+| `commits.trailers` | string | platform | 0 | GitHub, Azure DevOps |  | The trailer lines of the PR commits (for example Co-Authored-By), each led by a newline, so a literal that starts with a newline matches at the start of a line only. Matched with containsAny on literal text. |
 | `content.ciConfigChanged` | bool | derived | 1 | GitHub, Azure DevOps |  | The PR changes a CI workflow or its permissions. |
 | `content.flags` | string[] | derived | 1 | GitHub, Azure DevOps |  | The codes of every content-check flag raised (install-script, lockfile-without-manifest, binary, generated, ci-config, secret-like). |
 | `content.newDependencies` | int | derived | 1 | GitHub, Azure DevOps |  | Dependencies the PR adds to a manifest. |
