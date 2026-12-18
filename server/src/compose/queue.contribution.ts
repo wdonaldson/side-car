@@ -1,7 +1,7 @@
 import { createCriteriaEngine } from '../sections/criteria/index.js';
 import { createFactProviders } from '../fact-providers.js';
 import { GLOBAL, createTimeModel } from '../sections/settings/index.js';
-import { createCacheQueuePort, createEngineFacts, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from '../sections/ranking/index.js';
+import { createCacheQueuePort, createCriteriaMatcher, createEngineFacts, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from '../sections/ranking/index.js';
 import { createIdentityReader } from '../sections/sync/index.js';
 import { createSqliteSourceIdentityStore } from '../sections/storage/index.js';
 import { criteriaOf } from './criteria.contribution.js';
@@ -57,7 +57,17 @@ export const queueContribution: ServiceContribution = (ctx) => {
     // The queue's views are the `view` criteria in force at Global, decided by the engine (F17 T015).
     views: async (who) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion)),
   });
+  // The criteria editor's preview and explain judge a criterion over the same PRs with the same facts as the queue's views (F17 T024). The
+  // matcher needs the queue's port, so this contribution adds it to the criteria routes the criteria contribution (merged before this one) mounted.
+  const matcher = createCriteriaMatcher({
+    engine: criteria.engine,
+    now,
+    port: queuePort,
+    inForce: async (who) => (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion),
+    showDrafts: (who) => showDraftsOf(settings.resolver, who),
+  });
   return {
+    criteria: { ...criteria.handlers, matcher },
     queue: {
       queue,
       principal,

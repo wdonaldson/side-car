@@ -53,6 +53,12 @@ describe('the criteria routes in the real service', () => {
     expect((await r.api.criteriaFloors()).floors.length).toBeGreaterThan(0);
   });
 
+  it('previews a draft and explains a PR in the real service: over an empty queue, a preview of nothing and a PR that is not there @AC-F17-2.2', async () => {
+    const r = await rig();
+    expect(await r.api.criteriaPreview({ criterion: mine('Tiny') as never })).toMatchObject({ ok: true, considered: 0, matching: 0, joins: [], leaves: [] });
+    await expect(r.api.criteriaExplain({ id: 'view.waiting-on-me', prKey: 'gh:github.com/acme/api#1' })).rejects.toMatchObject({ status: 404 });
+  });
+
   it('refuses a rule that lets AI findings into the fast path, naming the floor @AC-F17-4.1', async () => {
     const r = await rig();
     const bad = { ...mine('x'), id: 'fastpath.custom.x', kind: 'fast-path', then: undefined, when: { fact: 'ai.state', op: 'eq', value: 'none' } };
