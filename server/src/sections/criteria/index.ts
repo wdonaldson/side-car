@@ -21,3 +21,5 @@ export { criteriaHandlers } from './api/handlers.js';
 export type { CriteriaHandlerDeps } from './api/handlers.js';
 export { createCriteria } from './app/compose.js';
 export type { Criteria } from './app/compose.js';
+export { traceLines } from './domain/explain.js';
+export type { CriteriaMatcher, MatchReport, MatchedPr } from './api/matcher.js';
