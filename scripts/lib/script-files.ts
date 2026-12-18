@@ -1,5 +1,5 @@
 /**
- * Generators and checks that are files (F00 T100, ADR-0025). Adding one used to mean two edits to package.json (`gen:x`, `check:x`), the file
+ * Generators and checks that are files (F00 T104, ADR-0025). Adding one used to mean two edits to package.json (`gen:x`, `check:x`), the file
  * every PR edited. A generator is `scripts/generators/<name>.ts`: a script that writes what it generates and, with `--check`, fails when that
  * is not what is committed. A check is `scripts/checks/<name>.ts`: a script that exits non-zero when it fails. `npm run gen` and
  * `npm run checks` find both folders; the `check:*` and `gen:*` scripts of package.json keep working, and move over a file at a time.
