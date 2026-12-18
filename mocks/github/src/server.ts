@@ -1,21 +1,15 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
-import {
-  LoopbackListener, SCENARIO_DIR, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  ScenarioError, sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
-} from '@prdash/mock-shared';
+import { LoopbackListener, SCENARIO_DIR, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames, ScenarioError, sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
 import { FaultSet, faultFromJson, parseFaultHeader, type Fault } from './faults.js';
 import { repoSpecs } from './git-specs.js';
 import { handleGraphql, isMutation } from './graphql.js';
-import { paginate } from './paginate.js';
 import { parseScenario, type Scenario } from './scenario.js';
-import { searchPullRequests } from './search.js';
-import {
-  authedUserJson, checkRunJson, commitJson, fileJson, issueCommentJson, orgJson, prJson, protectionJson, repoJson,
-  reviewCommentJson, reviewJson, ruleJsons, searchItemJson, statusJson, teamJson, userJson, type Ctx,
-} from './shapes.js';
+import { type Ctx } from './shapes.js';
 import { buildWorld, type World, type WorldRepo } from './world.js';
+import { ROUTE_GROUPS } from './routes/index.js';
+import type { Rate, ReqState, RouteDeps } from './routes/context.js';
 import { registerWrites } from './writes.js';
 
 export interface MockGithubOptions {
@@ -75,8 +69,6 @@ const WINDOW_MS = 3_600_000;
 const GHES_PREFIX = '/api/v3';
 const DOCS = 'https://docs.github.com/rest';
 
-interface Rate { limit: number; remaining: number; used: number; reset: number }
-interface ReqState { login?: string; token?: string; rate?: Rate; pageCap?: number; ghes: boolean; fault?: string }
 
 interface Loaded { world: World; git: GitStore | undefined; faults: Fault[] }
 
@@ -304,16 +296,24 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
   });
 
   // ---- routes, served at the root (GitHub.com) and under /api/v3 (Enterprise Server) -------
-  const rest = (api: FastifyInstance, _opts: unknown, done: () => void): void => {
-    const repoOf = (p: { owner: string; repo: string }): WorldRepo | undefined => cur.world.repo(p.owner, p.repo);
-    type RepoParams = { Params: { owner: string; repo: string } };
-    type PrParams = { Params: { owner: string; repo: string; number: string } };
-    const prOf = (p: { owner: string; repo: string; number: string }) => {
+  // Each area's routes are a file in routes/ (ADR-0025), listed by a generated index; they read the current world through `cur`, which follows a scenario switch.
+  const repoOf = (p: { owner: string; repo: string }): WorldRepo | undefined => cur.world.repo(p.owner, p.repo);
+  const routeDeps: RouteDeps = {
+    cur: { get world() { return cur.world; } },
+    st,
+    ctxOf,
+    fail,
+    notFound,
+    unimplemented,
+    rateOf,
+    repoOf,
+    prOf: (p) => {
       const repo = repoOf(p);
       const pr = repo?.prs.find((x) => String(x.number) === p.number);
       return repo && pr ? { repo, pr } : undefined;
-    };
-
+    },
+  };
+  const rest = (api: FastifyInstance, _opts: unknown, done: () => void): void => {
     registerWrites(api, {
       world: () => cur.world,
       git: () => cur.git,
@@ -323,228 +323,7 @@ export async function createMockGithub(options: MockGithubOptions): Promise<Mock
       fail,
     });
 
-    api.get('/rate_limit', (req) => {
-      const r = rateOf(st(req).token ?? '', st(req).rate?.remaining === 0);
-      const bucket = { limit: r.limit, remaining: r.remaining, used: r.used, reset: r.reset };
-      return { resources: { core: bucket, graphql: bucket, search: { limit: 30, remaining: 30, used: 0, reset: r.reset } }, rate: bucket };
-    });
-
-    api.get('/user', (req) => authedUserJson(ctxOf(req), st(req).login ?? ''));
-
-    // The verified addresses: only with the `user:email` scope (GitHub answers 404 without it).
-    api.get('/user/emails', (req, reply) => {
-      const token = cur.world.tokens.get(st(req).token ?? '');
-      if (token === undefined || !token.scopes.includes('user:email')) return notFound(reply);
-      const user = cur.world.users.get(st(req).login ?? '');
-      return user?.email == null ? [] : [{ email: user.email, primary: true, verified: true, visibility: user.emailPublic ? 'public' : 'private' }];
-    });
-
-    api.get('/user/orgs', (req, reply) => {
-      const mine = [...cur.world.orgs.values()].filter((o) => o.teams.some((t) => t.members.includes(st(req).login ?? '')));
-      const ctx = ctxOf(req);
-      return paginate(req, reply, mine, st(req).pageCap).map((o) => orgJson(ctx, o));
-    });
-
-    // The teams the viewer is in, across organisations (`team-review-requested:` needs them).
-    api.get('/user/teams', (req, reply) => {
-      const me = st(req).login ?? '';
-      const ctx = ctxOf(req);
-      const mine = [...cur.world.orgs.values()].flatMap((o) => o.teams.filter((t) => t.members.includes(me)).map((t) => ({ o, t })));
-      return paginate(req, reply, mine, st(req).pageCap).map(({ o, t }) => ({ ...teamJson(ctx, o, t), organization: orgJson(ctx, o) }));
-    });
-
-    // Pull requests by qualifier. The search API has its own, smaller allowance on GitHub; the mock counts it with the rest.
-    api.get<{ Querystring: { q?: string; sort?: string; order?: string } }>('/search/issues', (req, reply) => {
-      const found = searchPullRequests(cur.world, req.query.q ?? '', st(req).login ?? '');
-      if ('error' in found) return fail(reply, 422, 'Validation Failed', { errors: [{ message: found.error, resource: 'Search', field: 'q', code: 'invalid' }] });
-      const dir = req.query.order === 'asc' ? 1 : -1;
-      const hits = [...found.hits].sort((a, b) => (Date.parse(a.pr.updatedAt) - Date.parse(b.pr.updatedAt) || a.pr.id - b.pr.id) * dir);
-      const ctx = ctxOf(req);
-      const items = paginate(req, reply, hits, st(req).pageCap).map((h) => searchItemJson(ctx, h.repo, h.pr));
-      return { total_count: hits.length, incomplete_results: false, items };
-    });
-
-    // The repos the viewer owns, collaborates on, or reaches through an organisation, by `affiliation` (default: all three).
-    api.get<{ Querystring: { affiliation?: string } }>('/user/repos', (req, reply) => {
-      const me = st(req).login ?? '';
-      const asked = (req.query.affiliation ?? 'owner,collaborator,organization_member').split(',').map((a) => a.trim());
-      const inOrg = (org: string): boolean => cur.world.orgs.get(org)?.teams.some((t) => t.members.includes(me)) === true;
-      const mine = cur.world.repos.filter(
-        (r) =>
-          (asked.includes('owner') && r.org === me) ||
-          (asked.includes('collaborator') && r.collaborators.includes(me)) ||
-          (asked.includes('organization_member') && inOrg(r.org)),
-      );
-      const ctx = ctxOf(req);
-      return paginate(req, reply, mine, st(req).pageCap).map((r) => repoJson(ctx, r));
-    });
-
-    api.get<{ Params: { org: string } }>('/orgs/:org/repos', (req, reply) => {
-      if (!cur.world.orgs.has(req.params.org)) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, cur.world.repos.filter((r) => r.org === req.params.org), st(req).pageCap).map((r) => repoJson(ctx, r));
-    });
-
-    api.get<{ Params: { org: string } }>('/orgs/:org/teams', (req, reply) => {
-      const org = cur.world.orgs.get(req.params.org);
-      if (!org) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, org.teams, st(req).pageCap).map((t) => teamJson(ctx, org, t));
-    });
-
-    api.get<{ Params: { org: string; slug: string } }>('/orgs/:org/teams/:slug', (req, reply) => {
-      const org = cur.world.orgs.get(req.params.org);
-      const team = org?.teams.find((t) => t.slug === req.params.slug);
-      return org && team ? teamJson(ctxOf(req), org, team) : notFound(reply);
-    });
-
-    api.get<{ Params: { org: string; slug: string } }>('/orgs/:org/teams/:slug/members', (req, reply) => {
-      const team = cur.world.orgs.get(req.params.org)?.teams.find((t) => t.slug === req.params.slug);
-      if (!team) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, team.members, st(req).pageCap).map((l) => userJson(ctx, l));
-    });
-
-    api.get<RepoParams>('/repos/:owner/:repo', (req, reply) => {
-      const repo = repoOf(req.params);
-      return repo ? repoJson(ctxOf(req), repo) : notFound(reply);
-    });
-
-    api.get<RepoParams & { Querystring: { state?: string; sort?: string; direction?: string; base?: string } }>('/repos/:owner/:repo/pulls', (req, reply) => {
-      const repo = repoOf(req.params);
-      if (!repo) return notFound(reply);
-      const { state = 'open', sort = 'created', direction = 'desc', base } = req.query;
-      const key = sort === 'updated' ? 'updatedAt' : 'createdAt';
-      const prs = repo.prs
-        .filter((p) => (state === 'all' ? true : p.state === state) && (base === undefined || p.baseRef === base))
-        .sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : a.number - b.number) * (direction === 'asc' ? 1 : -1));
-      const ctx = ctxOf(req);
-      return paginate(req, reply, prs, st(req).pageCap).map((p) => prJson(ctx, repo, p, false));
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number', (req, reply) => {
-      const f = prOf(req.params);
-      return f ? prJson(ctxOf(req), f.repo, f.pr, true) : notFound(reply);
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/files', (req, reply) => {
-      const f = prOf(req.params);
-      if (!f) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, f.pr.files, st(req).pageCap).map((x) => fileJson(ctx, f.repo, f.pr, x));
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/commits', (req, reply) => {
-      const f = prOf(req.params);
-      if (!f) return notFound(reply);
-      const ctx = ctxOf(req);
-      const commits = f.pr.commitMessages.map((message, i) => ({ message, i }));
-      return paginate(req, reply, commits, st(req).pageCap).map((x) => commitJson(ctx, f.repo, f.pr, x.message, x.i));
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/reviews', (req, reply) => {
-      const f = prOf(req.params);
-      if (!f) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, f.pr.reviews, st(req).pageCap).map((x) => reviewJson(ctx, f.repo, f.pr, x));
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/comments', (req, reply) => {
-      const f = prOf(req.params);
-      if (!f) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, f.pr.reviewComments, st(req).pageCap).map((x) => reviewCommentJson(ctx, f.repo, f.pr, x));
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/pulls/:number/requested_reviewers', (req, reply) => {
-      const f = prOf(req.params);
-      const org = f && cur.world.orgs.get(f.repo.org);
-      if (!f || !org) return notFound(reply);
-      const ctx = ctxOf(req);
-      return {
-        users: f.pr.requestedReviewers.map((l) => userJson(ctx, l)),
-        teams: f.pr.requestedTeams.flatMap((slug) => {
-          const t = org.teams.find((x) => x.slug === slug);
-          return t ? [teamJson(ctx, org, t)] : [];
-        }),
-      };
-    });
-
-    api.get<PrParams>('/repos/:owner/:repo/issues/:number/comments', (req, reply) => {
-      const f = prOf(req.params);
-      if (!f) return notFound(reply);
-      const ctx = ctxOf(req);
-      return paginate(req, reply, f.pr.issueComments, st(req).pageCap).map((x) => issueCommentJson(ctx, f.repo, f.pr, x));
-    });
-
-    // The ref may hold slashes (a branch name), so match the tail by hand.
-    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/commits/*', (req, reply) => {
-      const tail = req.params['*'];
-      const repo = repoOf(req.params);
-      if (tail.endsWith('/status')) {
-        if (!repo) return notFound(reply);
-        const pr = cur.world.prForRef(repo, tail.slice(0, -'/status'.length));
-        const ctx = ctxOf(req);
-        const all = pr?.statuses ?? [];
-        const rank: Record<string, number> = { failure: 3, error: 3, pending: 2, success: 1 };
-        const worst = all.reduce((w, x) => ((rank[x.state] ?? 0) > (rank[w] ?? 0) ? x.state : w), 'success');
-        const state = all.length === 0 ? 'pending' : worst === 'error' ? 'failure' : worst;
-        const page = paginate(req, reply, all, st(req).pageCap);
-        return { state, total_count: all.length, sha: pr?.headSha ?? tail.slice(0, -'/status'.length), statuses: pr ? page.map((x) => statusJson(ctx, repo, pr, x)) : [] };
-      }
-      if (!tail.endsWith('/check-runs')) return unimplemented(req, reply);
-      if (!repo) return notFound(reply);
-      const pr = cur.world.prForRef(repo, tail.slice(0, -'/check-runs'.length));
-      const ctx = ctxOf(req);
-      const all = pr?.checks ?? [];
-      const runs = paginate(req, reply, all, st(req).pageCap);
-      return { total_count: all.length, check_runs: pr ? runs.map((c) => checkRunJson(ctx, repo, pr, c)) : [] };
-    });
-
-    // Classic branch protection: only a repo admin sees it (403 otherwise), and a branch without any answers 404.
-    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/branches/*', (req, reply) => {
-      const tail = req.params['*'];
-      if (!tail.endsWith('/protection')) return unimplemented(req, reply);
-      const repo = repoOf(req.params);
-      if (!repo) return notFound(reply);
-      if (repo.protectionHidden) return fail(reply, 403, 'Resource not accessible by personal access token');
-      if (repo.protection === null || repo.protection.branch !== tail.slice(0, -'/protection'.length)) return fail(reply, 404, 'Branch not protected');
-      return protectionJson(ctxOf(req), repo);
-    });
-
-    // The rules rulesets put on a branch: readable by anyone who can read the repo.
-    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/rules/branches/*', (req, reply) => {
-      const repo = repoOf(req.params);
-      if (!repo) return notFound(reply);
-      return ruleJsons(repo, req.params['*']);
-    });
-
-    api.get<{ Params: { owner: string; repo: string; '*': string } }>('/repos/:owner/:repo/contents/*', (req, reply) => {
-      const repo = repoOf(req.params);
-      const path = req.params['*'];
-      // A request for a PR's head (its sha or its branch) reads that PR's own files first; any other ref reads the repo's.
-      const ref = (req.query as { ref?: string }).ref;
-      const atHead = ref === undefined ? undefined : repo?.prs.find((p) => p.headSha === ref || p.headRef === ref);
-      const text = atHead?.headFiles.get(path) ?? repo?.files.get(path);
-      if (!repo || text === undefined) return notFound(reply);
-      if (String(req.headers.accept ?? '').includes('application/vnd.github.raw')) {
-        return reply.type('text/plain; charset=utf-8').send(text);
-      }
-      const ctx = ctxOf(req);
-      const bytes = Buffer.from(text, 'utf8');
-      return {
-        type: 'file',
-        encoding: 'base64',
-        size: bytes.length,
-        name: path.split('/').pop(),
-        path,
-        content: (bytes.toString('base64').match(/.{1,60}/g) ?? []).join('\n') + '\n',
-        sha: bytes.length.toString(16).padStart(40, '0'),
-        url: `${ctx.api}/repos/${repo.fullName}/contents/${path}`,
-        html_url: `${ctx.web}/${repo.fullName}/blob/${repo.defaultBranch}/${path}`,
-        download_url: `${ctx.web}/${repo.fullName}/raw/${repo.defaultBranch}/${path}`,
-      };
-    });
+    for (const group of ROUTE_GROUPS) group(api, routeDeps);
 
     done();
   };

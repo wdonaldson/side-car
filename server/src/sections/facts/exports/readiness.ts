@@ -5,3 +5,5 @@ export { READINESS_FACT_IDS, READINESS_PROVIDER_ID, createReadinessFactProvider 
 export type { ReadinessFactsDeps } from '../app/readiness-provider.js';
 export { readinessFacts, requiredChecksOf } from '../domain/readiness-facts.js';
 export type { ReadinessFactValue, RequiredChecks } from '../domain/readiness-facts.js';
+export { countReadiness } from '../domain/readiness-log.js';
+export type { ReadinessCounts } from '../domain/readiness-log.js';

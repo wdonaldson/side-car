@@ -1,21 +1,15 @@
 import { createLoggerFactory, withCorrelation, type LogDestination, type LogLevel } from '@prdash/core';
-import {
-  LoopbackListener, SCENARIO_DIR, ScenarioError, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames,
-  sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit,
-} from '@prdash/mock-shared';
+import { LoopbackListener, SCENARIO_DIR, ScenarioError, RequestLog, WriteLog, authKindOf, graphqlOf, gitHttp, isGitFetch, isWrite, loadScenario, openGitStore, registerControl, scenarioNames, sshRoutes, startSshGit, type GitStore, type ListenOptions, type SshGit } from '@prdash/mock-shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { createFixedClock, type MockClock } from './clock.js';
 import { FaultSet, faultFromJson, parseFaultHeader, type Fault } from './faults.js';
 import { repoSpecs } from './git-specs.js';
-import { BadRequest, continuation, topSkip, topSkipWindow } from './paging.js';
-import { POLICY_TYPES } from './policies.js';
-import {
-  applicablePolicies, artifactId, changeJson, commentJson, commitJson, evaluationJson, identityJson, iterationJson,
-  policyConfigJson, prJson, projectJson, repoJson, reviewerJson, graphGroupJson, groupDescriptor, idOfDescriptor, identityRef, projectDescriptor, teamIdentityJson, teamJson, teamMemberJson, threadJson, workItemJson, type Ctx,
-} from './shapes.js';
+import { BadRequest } from './paging.js';
+import { type Ctx } from './shapes.js';
 import { parseAdoScenario } from './scenario.js';
-import { buildWorld, type World, type WorldPr, type WorldProject, type WorldRepo } from './world.js';
-import { writeHandlers, type WriteCall } from './writes.js';
+import { buildWorld, type World, type WorldProject, type WorldRepo } from './world.js';
+import { ROUTE_GROUPS } from './routes/index.js';
+import type { Call, Q, ReqState, RouteDeps, RouteOptions } from './routes/context.js';
 
 export type Flavor = 'services' | 'server';
 
@@ -74,13 +68,8 @@ export interface MockAdo {
 
 const SERVICES_VERSIONS = ['5.0', '5.1', '6.0', '6.1', '7.0', '7.1'];
 const SERVER_VERSIONS = ['5.0', '5.1', '6.0', '6.1', '7.0'];
-const PR_STATUSES = ['active', 'abandoned', 'completed', 'all'];
 const TYPE_BASE = 'Microsoft.VisualStudio.Services.WebApi';
 
-interface ReqState { login?: string; fault?: string; pageCap?: number }
-type Q = Record<string, string | undefined>;
-interface Call { req: FastifyRequest; reply: FastifyReply; project: WorldProject | undefined; params: Record<string, string>; q: Q; ctx: Ctx; cap: number | undefined }
-interface RouteOptions { preview?: boolean; noVersion?: boolean; orgOnly?: boolean }
 
 interface Loaded { world: World; git: GitStore | undefined; faults: Fault[] }
 
@@ -341,310 +330,28 @@ export async function createMockAdo(options: MockAdoOptions): Promise<MockAdo> {
   }
   const list = <T>(value: readonly T[]): { count: number; value: readonly T[] } => ({ count: value.length, value });
 
-  // --- who am I, identities
-  route('/connectionData', ({ ctx, req }) => {
-    const me = identityJson(ctx, st(req).login ?? '');
-    return {
-      authenticatedUser: me, authorizedUser: me,
-      instanceId: cur.world.orgId, deploymentId: cur.world.orgId, deploymentType: flavor === 'services' ? 'hosted' : 'onPremises',
-      locationServiceData: { serviceOwner: '00025394-6065-48ca-87d9-7f5672854ef7', defaultAccessMappingMoniker: 'PublicAccessMapping', lastChangeId: 1, lastChangeId64: 1 },
-    };
-  }, { noVersion: true, orgOnly: true });
-
-  route('/identities', ({ ctx, q, reply }) => {
-    // The real service answers `descriptors=` with identity descriptors (`Microsoft.IdentityModel.Claims.ClaimsIdentity;...`), and for a Graph
-    // subject descriptor (`aad.`, `msa.`, `vssgp.`, `svc.`) it answers 200 with a `null` in that place, not an error and not the identity.
-    // `subjectDescriptors=` is the one that takes those.
-    const nulls = q['descriptors']?.split(',').filter((x) => x !== '' && !x.includes(';'));
-    if (nulls !== undefined && nulls.length > 0 && q['identityIds'] === undefined && q['subjectDescriptors'] === undefined) return list(nulls.map(() => null));
-    const ids = (q['identityIds']?.split(',') ?? (q['subjectDescriptors'] === undefined ? undefined : q['subjectDescriptors'].split(',').map(idOfDescriptor)))?.filter((x) => x !== '');
-    const text = q['filterValue']?.toLowerCase();
-    if (ids === undefined && text === undefined) return fail(reply, 400, 'Specify identityIds, subjectDescriptors or searchFilter and filterValue.', 'ArgumentException');
-    const people = [...cur.world.identities.values()]
-      .filter((i) => (ids ? ids.includes(i.id) : `${i.displayName} ${i.uniqueName}`.toLowerCase().includes(text ?? '')))
-      .map((i) => identityJson(ctx, i.key));
-    const groups = ids === undefined ? [] : cur.world.projects.flatMap((p) => [...p.teams, ...p.groups].filter((t) => ids.includes(t.id)).map((t) => teamIdentityJson(ctx, p, t)));
-    return list([...people, ...groups]);
-  }, { preview: true, orgOnly: true });
-
-  // --- the Graph API (hosted service only; a PAT without the identity scope is refused)
-  const graphRefused = (req: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
-    if (flavor !== 'services') return notFound(reply, 'The Graph API');
-    const me = st(req).login;
-    return [...cur.world.tokens.values()].some((t) => t.identity === me && t.noGraph)
-      ? fail(reply, 403, 'VS403283: The personal access token does not have the Graph (Identity) read scope needed for this request.', 'UnauthorizedRequestException')
-      : undefined;
-  };
-  route('/graph/descriptors/:storageKey', ({ params, req, reply }) => {
-    const refused = graphRefused(req, reply);
-    if (refused) return refused;
-    const key = params['storageKey'] ?? '';
-    const known = cur.world.projects.some((p) => p.id === key || [...p.teams, ...p.groups].some((g) => g.id === key)) || [...cur.world.identities.values()].some((i) => i.id === key);
-    return known ? { value: projectDescriptor(key) } : notFound(reply, `The storage key "${key}"`);
-  }, { preview: true, orgOnly: true });
-  route('/graph/groups', ({ q, req, reply, ctx }) => {
-    const refused = graphRefused(req, reply);
-    if (refused) return refused;
-    const scope = q['scopeDescriptor'];
-    const inScope = cur.world.projects.filter((p) => scope === undefined || projectDescriptor(p.id) === scope);
-    return list(inScope.flatMap((p) => [...p.teams, ...p.groups].map((g) => graphGroupJson(ctx, p, g))));
-  }, { preview: true, orgOnly: true });
-  route('/graph/memberships/:descriptor', ({ params, q, req, reply }) => {
-    const refused = graphRefused(req, reply);
-    if (refused) return refused;
-    if (q['direction'] !== 'down') return fail(reply, 400, 'The mock answers direction=down only.', 'ArgumentException');
-    const id = idOfDescriptor(params['descriptor'] ?? '');
-    const g = cur.world.projects.flatMap((p) => [...p.teams, ...p.groups]).find((x) => x.id === id);
-    if (!g) return notFound(reply, `The group "${params['descriptor']}"`);
-    const people = g.members.map((m) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: identityRef(ctxOf(req), m)['descriptor'] }));
-    const nested = g.memberGroupIds.map((n) => ({ containerDescriptor: groupDescriptor(g.id), memberDescriptor: groupDescriptor(n) }));
-    return list([...people, ...nested]);
-  }, { preview: true, orgOnly: true });
-
-  // --- projects and teams
-  route('/projects', ({ req, reply, ctx, cap }) => {
-    const page = continuation(req, reply, cur.world.projects, cap);
-    return list(page.map((p) => projectJson(ctx, p)));
-  }, { orgOnly: true });
-  const projectOf = (key: string | undefined): WorldProject | undefined => (key === undefined ? undefined : cur.world.project(key));
-  route('/projects/:projectId', ({ params, reply, ctx }) => {
-    const p = projectOf(params['projectId']);
-    return p ? projectJson(ctx, p) : fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
-  }, { orgOnly: true });
-  route('/projects/:projectId/teams', ({ params, reply, req, ctx, cap, q }) => {
-    const p = projectOf(params['projectId']);
-    if (!p) return fail(reply, 404, `TF200016: The following project does not exist: ${params['projectId']}.`, 'ProjectDoesNotExistWithNameException');
-    // `$mine=true`: only the teams the caller belongs to.
-    const me = st(req).login;
-    const teams = q['$mine'] === 'true' ? p.teams.filter((t) => me !== undefined && t.members.includes(me)) : p.teams;
-    return list(topSkip(req, teams, cap).map((t) => teamJson(ctx, p, t)));
-  }, { orgOnly: true });
-  const teamOf = (params: Record<string, string>): { p: WorldProject; t: WorldProject['teams'][number] } | undefined => {
-    const p = projectOf(params['projectId']);
-    const t = p?.teams.find((x) => x.id === params['teamId'] || x.name.toLowerCase() === (params['teamId'] ?? '').toLowerCase());
-    return p && t ? { p, t } : undefined;
-  };
-  route('/projects/:projectId/teams/:teamId', ({ params, reply, ctx }) => {
-    const f = teamOf(params);
-    return f ? teamJson(ctx, f.p, f.t) : notFound(reply, `The team "${params['teamId']}"`);
-  }, { orgOnly: true });
-  route('/projects/:projectId/teams/:teamId/members', ({ params, reply, req, ctx, cap }) => {
-    const f = teamOf(params);
-    return f ? list(topSkip(req, f.t.members, cap).map((m) => teamMemberJson(ctx, m))) : notFound(reply, `The team "${params['teamId']}"`);
-  }, { orgOnly: true });
-
-  // --- repositories, items
   const repoIn = (project: WorldProject | undefined, key: string | undefined): WorldRepo | undefined => (key === undefined ? undefined : cur.world.repo(key, project));
-  route('/git/repositories', ({ project, ctx }) => {
-    const repos = (project ? [project] : cur.world.projects).flatMap((p) => p.repos);
-    return list(repos.map((r) => repoJson(ctx, r)));
-  });
-  route('/git/repositories/:repo', ({ project, params, reply, ctx }) => {
-    const r = repoIn(project, params['repo']);
-    return r ? repoJson(ctx, r) : noRepo(reply, params['repo'] ?? '');
-  });
-  route('/git/repositories/:repo/items', ({ project, params, reply, ctx, q, req }) => {
-    const r = repoIn(project, params['repo']);
-    if (!r) return noRepo(reply, params['repo'] ?? '');
-    const path = q['path'] ?? q['scopePath'] ?? '/';
-    const rel = path.replace(/^\//, '');
-    // A request for a PR's source (its branch or one of its commits) reads that PR's own files first; any other version reads the repo's.
-    const version = q['versionDescriptor.version'];
-    const atSource = version === undefined ? undefined : r.prs.find((p) => p.sourceRefName === `refs/heads/${version.replace(/^refs\/heads\//, '')}` || p.iterations.some((i) => i.sourceCommit === version));
-    const text = atSource?.headFiles.get(rel) ?? r.files.get(rel);
-    if (text === undefined) return fail(reply, 404, `TF401174: The item ${path} could not be found in the repository ${r.name}.`, 'GitItemNotFoundException');
-    if (q['download'] === 'true' || q['$format'] === 'octetStream') return reply.type('application/octet-stream').send(Buffer.from(text, 'utf8'));
-    if (q['$format'] === 'text' || String(req.headers.accept ?? '').includes('text/plain')) return reply.type('text/plain; charset=utf-8').send(text);
-    const commitId = r.prs[0]?.iterations[0]?.targetCommit ?? '0'.repeat(40);
-    return {
-      objectId: Buffer.from(path).toString('hex').padEnd(40, '0').slice(0, 40), gitObjectType: 'blob', commitId, path: `/${path.replace(/^\//, '')}`,
-      isFolder: false, ...(q['includeContent'] === 'true' ? { content: text } : {}),
-      url: `${ctx.base}/${cur.world.org}/${r.project.id}/_apis/git/repositories/${r.id}/items?path=${encodeURIComponent(path)}`,
-    };
-  });
-
-  // --- pull requests
-  /** `searchCriteria.minTime` and `maxTime` on the creation date, or on the closing date with `queryTimeRangeType=closed`. */
-  const inRange = (pr: WorldPr, q: Q): boolean => {
-    const min = q['searchCriteria.minTime'];
-    const max = q['searchCriteria.maxTime'];
-    if (min === undefined && max === undefined) return true;
-    const closed = q['searchCriteria.queryTimeRangeType'] === 'closed';
-    const at = Date.parse(closed ? (pr.closedDate ?? '') : pr.creationDate);
-    if (Number.isNaN(at)) return false;
-    return (min === undefined || at >= Date.parse(min)) && (max === undefined || at <= Date.parse(max));
-  };
-  const prList = (call: Call, repo?: WorldRepo): unknown => {
-    const { project, q, ctx, reply, req, cap } = call;
-    const status = q['searchCriteria.status'] ?? 'active';
-    if (!PR_STATUSES.includes(status)) return fail(reply, 400, `The value "${status}" is not valid for searchCriteria.status.`, 'ArgumentException');
-    const scope = repo ? repo.prs.map((pr) => ({ pr, repo })) : cur.world.allPrs(project);
-    const rows = scope
-      .filter(({ pr }) => status === 'all' || pr.status === status)
-      .filter(({ pr }) => q['searchCriteria.creatorId'] === undefined || cur.world.identities.get(pr.createdBy)?.id === q['searchCriteria.creatorId'])
-      .filter(({ pr }) => q['searchCriteria.reviewerId'] === undefined || pr.reviewers.some((r) => r.id === q['searchCriteria.reviewerId']))
-      .filter(({ pr }) => q['searchCriteria.sourceRefName'] === undefined || pr.sourceRefName === q['searchCriteria.sourceRefName'])
-      .filter(({ pr }) => q['searchCriteria.targetRefName'] === undefined || pr.targetRefName === q['searchCriteria.targetRefName'])
-      .filter(({ repo: r }) => q['searchCriteria.repositoryId'] === undefined || r.id === q['searchCriteria.repositoryId'])
-      .filter(({ pr }) => inRange(pr, q))
-      .sort((a, b) => (a.pr.creationDate < b.pr.creationDate ? 1 : a.pr.creationDate > b.pr.creationDate ? -1 : b.pr.id - a.pr.id));
-    return list(topSkip(req, rows, cap).map(({ pr, repo: r }) => prJson(ctx, r, pr)));
-  };
-  route('/git/pullRequests', (c) => prList(c));
-  route('/git/repositories/:repo/pullRequests', (c) => {
-    const r = repoIn(c.project, c.params['repo']);
-    return r ? prList(c, r) : noRepo(c.reply, c.params['repo'] ?? '');
-  });
-
-  /** Finds a PR by id, within a repo when the URL names one. Sends the 404 itself when it cannot. */
-  const prOf = (c: Call): { repo: WorldRepo; pr: WorldPr } | undefined => {
-    const id = Number(c.params['prId']);
-    if (c.params['repo'] !== undefined) {
-      const r = repoIn(c.project, c.params['repo']);
-      if (!r) return void noRepo(c.reply, c.params['repo']);
-      const pr = r.prs.find((x) => x.id === id);
-      return pr ? { repo: r, pr } : void noPr(c.reply);
-    }
-    const found = cur.world.allPrs(c.project).find((x) => x.pr.id === id);
-    return found ? { repo: found.repo, pr: found.pr } : void noPr(c.reply);
-  };
-  const pr = (suffix: string, handler: (c: Call, f: { repo: WorldRepo; pr: WorldPr }) => unknown): void => {
-    route(`/git/repositories/:repo/pullRequests/:prId${suffix}`, (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
-    if (suffix === '') route('/git/pullRequests/:prId', (c) => { const f = prOf(c); return f ? handler(c, f) : undefined; });
-  };
-
-  // --- writes: each changes the world, so the next read sees it
-  const wh = writeHandlers({
-    world: () => cur.world,
-    git: () => cur.git,
-    now: () => new Date(clock.now()).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    login: (req) => st(req).login ?? '',
-    fail,
-  });
-  const PR_BASE = '/git/repositories/:repo/pullRequests/:prId';
-  const write = (method: 'post' | 'put' | 'patch' | 'delete', suffix: string, handler: (c: WriteCall) => unknown): void => {
-    const run = (c: Call): unknown => {
-      const f = prOf(c);
-      return f ? handler({ req: c.req, reply: c.reply, ctx: c.ctx, repo: f.repo, pr: f.pr, params: c.params }) : undefined;
-    };
-    route(`${PR_BASE}${suffix}`, run, {}, method);
-    if (suffix === '') route('/git/pullRequests/:prId', run, {}, method);
-  };
-  write('post', '/threads', wh.createThread);
-  write('patch', '/threads/:threadId', wh.updateThread);
-  write('post', '/threads/:threadId/comments', wh.createComment);
-  write('patch', '/threads/:threadId/comments/:commentId', wh.updateComment);
-  write('post', '/reviewers', wh.addReviewers);
-  write('put', '/reviewers/:reviewerId', wh.putReviewer);
-  write('delete', '/reviewers/:reviewerId', wh.deleteReviewer);
-  write('patch', '', wh.updatePr);
-
-  pr('', (c, f) => prJson(c.ctx, f.repo, f.pr));
-  pr('/reviewers', (c, f) => list(f.pr.reviewers.map((r) => reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo))));
-  route('/git/repositories/:repo/pullRequests/:prId/reviewers/:reviewerId', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const r = f.pr.reviewers.find((x) => x.id === c.params['reviewerId']);
-    return r ? reviewerJson(c.ctx, f.repo.project, f.pr, r, f.repo) : notFound(c.reply, `The reviewer "${c.params['reviewerId']}"`);
-  });
-  pr('/statuses', (c, f) => list(f.pr.statuses.map((x, i) => ({
-    id: i + 1, state: x.state, description: x.name, context: { name: x.name, genre: x.genre }, creationDate: x.createdDate, updatedDate: x.createdDate,
-    createdBy: identityJson(c.ctx, f.pr.createdBy), targetUrl: `https://mock.invalid/status/${i + 1}`,
-  }))));
-  pr('/workitems', (c, f) => list(f.pr.workItems.map((id) => ({ id: String(id), url: `${c.ctx.base}/${cur.world.org}/_apis/wit/workItems/${id}` }))));
-
-  route('/git/repositories/:repo/pullRequests/:prId/commits', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const rows = f.pr.commitMessages.map((message, i) => ({ message, i }));
-    return list(continuation(c.req, c.reply, rows, c.cap).map((x) => commitJson(c.ctx, f.repo, f.pr, x.message, x.i)));
-  });
-
-  pr('/iterations', (c, f) => list(f.pr.iterations.map((it) => iterationJson(c.ctx, f.repo, f.pr, it))));
-  const iterationOf = (c: Call, f: { pr: WorldPr }) => f.pr.iterations.find((x) => x.id === Number(c.params['iterId']));
-  route('/git/repositories/:repo/pullRequests/:prId/iterations/:iterId', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const it = iterationOf(c, f);
-    return it ? iterationJson(c.ctx, f.repo, f.pr, it) : notFound(c.reply, `The iteration ${c.params['iterId']}`);
-  });
-  route('/git/repositories/:repo/pullRequests/:prId/iterations/:iterId/changes', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const it = iterationOf(c, f);
-    if (!it) return notFound(c.reply, `The iteration ${c.params['iterId']}`);
-    const { top, skip } = topSkipWindow(c.req, c.cap);
-    // `$compareTo=k` (k between 1 and this iteration): what iterations k+1 to this one changed, each path once. Without it, this iteration's own list.
-    const compareTo = Number((c.req.query as Record<string, string | undefined>)['$compareTo'] ?? 0);
-    const changes = compareTo > 0 && compareTo < it.id
-      ? [...new Map(f.pr.iterations.filter((x) => x.id > compareTo && x.id <= it.id).flatMap((x) => x.changes).map((ch) => [ch.path, ch])).values()]
-      : it.changes;
-    const more = skip + top < changes.length;
-    return { changeEntries: changes.slice(skip, skip + top).map(changeJson), nextSkip: more ? skip + top : 0, nextTop: more ? top : 0 };
-  });
-
-  pr('/threads', (c, f) => list(f.pr.threads.map((t) => threadJson(c.ctx, f.repo, f.pr, t))));
-  const threadOf = (c: Call, f: { pr: WorldPr }) => f.pr.threads.find((x) => x.id === Number(c.params['threadId']));
-  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const t = threadOf(c, f);
-    return t ? threadJson(c.ctx, f.repo, f.pr, t) : notFound(c.reply, `The thread ${c.params['threadId']}`);
-  });
-  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId/comments', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const t = threadOf(c, f);
-    return t ? list(t.comments.map((x) => commentJson(c.ctx, f.repo, f.pr, t, x))) : notFound(c.reply, `The thread ${c.params['threadId']}`);
-  });
-  route('/git/repositories/:repo/pullRequests/:prId/threads/:threadId/comments/:commentId', (c) => {
-    const f = prOf(c);
-    if (!f) return undefined;
-    const t = threadOf(c, f);
-    const cm = t?.comments.find((x) => x.id === Number(c.params['commentId']));
-    return t && cm ? commentJson(c.ctx, f.repo, f.pr, t, cm) : notFound(c.reply, `The comment ${c.params['commentId']}`);
-  });
-
-  // --- policies
   const projectsOf = (p: WorldProject | undefined): WorldProject[] => (p ? [p] : cur.world.projects);
-  route('/policy/configurations', ({ project, q, req, reply, ctx, cap }) => {
-    const rows = projectsOf(project).flatMap((p) => p.policies.map((pol) => ({ p, pol }))).filter(({ p, pol }) => {
-      const repoId = pol.repo === null ? null : p.repos.find((r) => r.name === pol.repo)?.id;
-      const repoOk = q['repositoryId'] === undefined || repoId === null || repoId === q['repositoryId'];
-      const refOk = q['refName'] === undefined || pol.refName === q['refName'];
-      const typeOk = q['policyType'] === undefined || q['policyType'] === POLICY_TYPES[pol.type].id;
-      return repoOk && refOk && typeOk;
-    }).sort((a, b) => a.pol.id - b.pol.id);
-    return list(continuation(req, reply, rows, cap).map(({ p, pol }) => policyConfigJson(ctx, p, pol)));
-  });
-  route('/policy/configurations/:id', ({ project, params, reply, ctx }) => {
-    for (const p of projectsOf(project)) {
-      const pol = p.policies.find((x) => x.id === Number(params['id']));
-      if (pol) return policyConfigJson(ctx, p, pol);
-    }
-    return notFound(reply, `The policy configuration ${params['id']}`);
-  });
-  route('/policy/evaluations', ({ project, q, reply, ctx }) => {
-    const wanted = q['artifactId'];
-    if (wanted === undefined || wanted === '') return fail(reply, 400, 'The artifactId query parameter is required.', 'ArgumentException');
-    for (const { pr: x, repo } of cur.world.allPrs(project)) {
-      if (artifactId(repo.project, x) !== wanted) continue;
-      return list(applicablePolicies(repo.project, repo, x).map((pol) => evaluationJson(ctx, repo, x, pol)));
-    }
-    return noPr(reply);
-  }, { preview: true });
-
-  // --- work items: a batch read by id
-  route('/wit/workitems', ({ q, reply, ctx, project }) => {
-    const ids = (q['ids'] ?? '').split(',').filter((x) => x !== '').map(Number);
-    if (ids.length === 0 || ids.some((n) => !Number.isInteger(n))) return fail(reply, 400, 'The ids query parameter must list work item ids.', 'ArgumentException');
-    if (ids.length > 200) return fail(reply, 400, 'VS403474: At most 200 work items can be read in one request.', 'ArgumentException');
-    const fields = q['fields']?.split(',');
-    const known = new Map(projectsOf(project).flatMap((p) => p.workItems).map((w) => [w.id, w]));
-    const missing = ids.filter((id) => !known.has(id));
-    if (missing.length > 0 && q['errorPolicy'] !== 'omit') return fail(reply, 404, `TF401232: Work item ${missing[0]} does not exist, or you do not have permissions to read it.`, 'WorkItemDoesNotExistException');
-    return list(ids.map((id) => (known.has(id) ? workItemJson(ctx, known.get(id) as never, fields) : null)));
-  });
+  // Each API area's routes are a file in routes/ (ADR-0025), listed by a generated index; they read the current world through `cur`, which follows a scenario switch.
+  const routeDeps: RouteDeps = {
+    route,
+    list,
+    cur: { get world() { return cur.world; }, get git() { return cur.git; } },
+    st,
+    ctxOf,
+    fail,
+    notFound,
+    noPr,
+    noRepo,
+    repoIn,
+    projectsOf,
+    unauthorized,
+    unimplemented,
+    clock,
+    flavor,
+    now: () => new Date(clock.now()).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  };
+  for (const group of ROUTE_GROUPS) group(routeDeps);
 
   // ---- git over smart HTTP: /{org}/{project}/_git/{repo}, for clone and fetch ---------------------
   const gitRoute = async (req: FastifyRequest, reply: FastifyReply, subpath: string): Promise<unknown> => {
