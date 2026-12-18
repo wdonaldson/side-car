@@ -13,10 +13,11 @@ import { GLOBAL, createSettings, createTimeModel } from './sections/settings/ind
 import { createCriteria, type Criteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
 import { createCriteriaMemo } from './sections/facts/index.js';
+import { createCriteriaEngine } from './sections/criteria/index.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, historyHandlers, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService, createPersonOf } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, createViewSetFactory, queueHandlers, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createEngineFacts, createQueue, createViewSetFactory, queueHandlers, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
 import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, createUnitOfWork, readPrincipalId, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
@@ -114,15 +115,23 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     const criteriaRef: { current?: Criteria } = {};
     // Kept briefly and let go when a criterion changes: Focus and the queue judge many PRs, each of which asks for the criteria in force.
     const criteriaMemo = createCriteriaMemo({ source: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [] });
-    const providers = createFactProviders({
-      prs,
-      blobReader,
-      belowReserve: (budget) => belowReserve(budget, reservePercent),
-      criteria: criteriaMemo.list,
-      // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
-      personOf: createPersonOf({ store: directoryStore, ownerId: principal.id }),
+    // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
+    const personOf = createPersonOf({ store: directoryStore, ownerId: principal.id });
+    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent), criteria: criteriaMemo.list, personOf });
+    // What the criteria in force were when the queue last read a PR's facts: a change lets the kept answers go (F04 T014).
+    let criteriaVersion = 0;
+    const criteria = createCriteria({
+      unitOfWork: registry.unitOfWork(),
+      resolver: settings.resolver,
+      ids: { ulid },
+      clock: { now },
+      principal,
+      providers,
+      onChange: () => {
+        criteriaMemo.clear();
+        criteriaVersion += 1;
+      },
     });
-    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers, onChange: criteriaMemo.clear });
     criteriaRef.current = criteria;
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
@@ -138,16 +147,34 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
     const identities = createIdentityReader({ stores: { sources, identities: createSqliteSourceIdentityStore({ db }) } });
+    // The queue's own engine: the same providers over the same cache, but a list of PRs must not read file contents from a platform,
+    // so the content check has no reader here and says unknown for a PR that changes a manifest or CI configuration (as it always did).
     const queuePort = createCacheQueuePort({
       prs,
       sources,
       identities,
+      engineFacts: createEngineFacts({
+        engine: (cache) => createCriteriaEngine({ providers: createFactProviders({ prs: cache, blobReader: () => undefined, belowReserve: () => false, criteria: criteriaMemo.list, personOf }) }),
+        prs,
+        now,
+        version: () => criteriaVersion,
+        ruleName: async (who, scopeKey, id) => {
+          const rule = (await criteriaMemo.list({ level: 'repo', key: scopeKey }, who)).find((c) => c.id === id)?.then?.['rule'];
+          return typeof rule === 'string' ? rule : undefined;
+        },
+        personName: async (id) => (await directoryStore.person(id))?.displayName,
+      }),
       sizeBudgetFor: (who, scopeKey) => sizeBudgetFor(settings.resolver, who, { level: 'repo', key: scopeKey }),
       defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
       workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
       now,
     });
-    const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
+    const viewsFor = createViewSetFactory({
+      engine: criteria.engine,
+      now,
+      // What the views found is kept so the criteria panel can say a criterion has matched nothing for 30 days (F17 T019); a failed write is not the read's failure.
+      observe: (who, results) => void criteria.service.observe({ scope: GLOBAL, results }, who).catch(() => undefined),
+    });
     const queue = createQueue({
       port: queuePort,
       settings: (who) => readRankingSettings(settings.resolver, who),

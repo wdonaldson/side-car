@@ -10,7 +10,7 @@ import { SampleBanner } from './app/SampleBanner.js';
 import { SAMPLE_HOST, useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
 import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
-import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen } from './app/Screens.js';
+import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen, type SettingsPlace } from './app/Screens.js';
 import { ScreenHeader } from './app/ScreenHeader.js';
 import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
@@ -21,11 +21,13 @@ import { usePlaceResolver } from './app/usePlaceResolver.js';
 import { useRoute } from './app/useRoute.js';
 import './app/app.css';
 
+export type { SettingsPlace };
+
 export interface ShellProps {
   /** The typed client of the service's API. Tests pass one that talks to a fake. */
   api?: ApiClient;
   /** What Settings shows beyond the shell's own cards: the app's entry point passes the sections' panels (the shell may not import sections). */
-  settingsPanels?: (api: ApiClient) => ReactNode;
+  settingsPanels?: (api: ApiClient, place: SettingsPlace) => ReactNode;
   /** What sits in the top bar beside the tools (the Synced chip): composed in `main.tsx`, because the shell may not import sections. */
   barStatus?: (api: ApiClient) => ReactNode;
   /** A notice above every screen (the sync notice: what is wrong with a source and what to do): composed in `main.tsx`, because the shell may not import sections. `openSettings` is where a credential is reconnected. */
