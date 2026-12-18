@@ -1,3 +1,4 @@
+import { tokenCookieName } from '@prdash/shared';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,7 +83,7 @@ describe.skipIf(process.platform === 'win32')('PM2 runs the service and the work
     expect(url).toContain(`:${port}/`);
     const first = await fetch(url, { redirect: 'manual' });
     expect(first.status).toBe(302);
-    expect(first.headers.get('set-cookie')).toContain('prdash_token=');
+    expect(first.headers.get('set-cookie')).toContain(`${tokenCookieName(Number(port))}=`); // named for the port the browser reached (AC-F18-8.15)
     expect((await fetch(url, { redirect: 'manual' })).status).toBe(401);
   }, scaled(60_000));
 
