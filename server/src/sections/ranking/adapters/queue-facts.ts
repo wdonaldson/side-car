@@ -33,12 +33,9 @@ function accountableHumanOf(a: QueueItem['author']): string {
 /** The facts the built-in views, and the fast-path criterion they read `fastPath.eligible` from, read for one record. */
 export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UNKNOWN> {
   const lines = linesOf(r);
-  const need = r.approvals.need;
-  // The platform's own answer, worked out once on the server (F05): ready, not ready, or not known. A row with no readiness (the sample queue) keeps the old rule.
-  const ready: boolean | typeof UNKNOWN =
-    r.readiness !== undefined
-      ? r.draft === true ? false : r.readiness.state === 'unknown' ? UNKNOWN : r.readiness.state === 'ready'
-      : tri(r.draft !== true && r.checks === 'pass' && need !== UNKNOWN && r.approvals.have >= need && r.openThreads === 0 && r.conflict === false, r.draft !== true && r.checks === 'pass' && (need === UNKNOWN || r.conflict === UNKNOWN));
+  // The platform's own answer, worked out once on the server (F05): ready, not ready, or not known. A draft is never ready. A row the server has no readiness
+  // for is not known, never worked out again here from the row's fields (FR-009, FR-017).
+  const ready: boolean | typeof UNKNOWN = r.draft === true ? false : r.readiness === undefined || r.readiness.state === 'unknown' ? UNKNOWN : r.readiness.state === 'ready';
   return new Map<string, Value | typeof UNKNOWN>([
     ['platform', r.source],
     // "Waiting on me" is requested of me or my team and not answered since the last push or request: the one fact carries all of it until sync gives the response times.

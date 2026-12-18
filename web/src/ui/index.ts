@@ -17,6 +17,7 @@ export * from './Tag.js';
 export * from './Toggle.js';
 export * from './Tooltip.js';
 export * from './states.js';
+export * from './session.js';
 export * from './layout-mode.js';
 export * from './focus.js';
 export * from './card-nav.js';

@@ -50,7 +50,7 @@ Azure DevOps has no CODEOWNERS file: ownership here is the "required reviewers" 
 
 ## Setup (Azure DevOps Services)
 
-1. Start the app with a temporary data folder as above. The launch token is in `<data folder>/run/token`; send it as the cookie `prdash_token`.
+1. Start the app with a temporary data folder as above. The launch token is in `<data folder>/run/token`; send it as the cookie `prdash_token_<port>` (the port the app listens on).
 2. Add the credential, by reference only: `POST /api/v1/credentials` with `{ "name": "live check", "scopeRef": "<source id>", "purpose": "api", "kind": "file", "locator": "<path of the token file>" }`. The source id for an organisation is `ado:dev.azure.com/<organisation>` (the reply of the add below says it). The path is typed into the request; its content never is. (Alternative: `kind: "cli-login"`, `locator: "az"`; the token then comes from `az account get-access-token` and is short-lived.)
 3. Add the source: `POST /api/v1/sources` with `{ "platform": "ado", "edition": "ado-services", "url": "https://dev.azure.com/<organisation>" }`. Expect `identity` in the reply (the account the PAT belongs to) and a node for the project and each repository.
 4. Exclude every node but the test project's, as in the rules, and read `GET /api/v1/sources` back.
