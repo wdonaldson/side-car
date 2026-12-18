@@ -47,7 +47,14 @@ export function HealthScreen({ titleRef, back, backTo }: ScreenProps) {
   );
 }
 
-export function SettingsScreen({ api, panels, titleRef, go, back, backTo }: ScreenProps & { api: ApiClient; panels?: ((api: ApiClient) => ReactNode) | undefined }) {
+/** Where Settings is, for the panels in it that follow the address (the criteria editor opens the criterion `crit=` names): its parameters, and a way to change them. */
+export interface SettingsPlace {
+  readonly params: Readonly<Record<string, string>>;
+  /** Change the address's parameters within Settings (a new history entry, so Back returns to what was open). */
+  setParams: (params: Readonly<Record<string, string>>) => void;
+}
+
+export function SettingsScreen({ api, panels, titleRef, go, back, backTo, place }: ScreenProps & { api: ApiClient; panels?: ((api: ApiClient, place: SettingsPlace) => ReactNode) | undefined }) {
   const [load, retry] = useVersion(api);
   return (
     <section className="app-screen">
@@ -55,7 +62,7 @@ export function SettingsScreen({ api, panels, titleRef, go, back, backTo }: Scre
       {panels === undefined ? null : (
         <div className="app-about">
           <section className="app-card app-card--wide" aria-label="Sources">
-            {panels(api)}
+            {panels(api, { params: place.params, setParams: (params) => go({ tab: 'settings', params }) })}
           </section>
         </div>
       )}

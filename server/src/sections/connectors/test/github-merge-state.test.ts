@@ -80,6 +80,46 @@ describe('required checks from GitHub itself', () => {
   });
 });
 
+describe('a head commit with more checks than one page (T022)', () => {
+  const asked = (mock: MockGithub) => mock.requestLog.list().filter((r) => r.graphql !== undefined);
+
+  it('reads the second page of GraphQL, so a required check on it is flagged required when protection is hidden', async () => {
+    const { reads, key, mock } = await start();
+    mock.requestLog.clear();
+    const d = await reads.getPrDetail(key('rd-many', 1));
+    expect(d.checks).toHaveLength(120);
+    const required = d.checks.filter((c) => c.required).map((c) => c.name).sort();
+    expect(required).toEqual(['ci/job-001', 'ci/job-110']);
+    // One detail query with the first hundred, one more for the rest.
+    const queries = asked(mock);
+    expect(queries).toHaveLength(2);
+    expect(queries[1]?.graphql?.query).toContain('PrMergeState');
+    expect(queries[1]?.graphql?.variables).toMatchObject({ number: 1, checksAfter: expect.any(String) });
+    expect(d.mergeRules?.state).toBe('read');
+    expect(d.mergeRules).not.toHaveProperty('checksComplete');
+  });
+
+  it('stops after five pages with a warning, and marks as required only what it saw', async () => {
+    const { reads, key, mock, logs } = await start();
+    mock.requestLog.clear();
+    const d = await reads.getPrDetail(key('rd-many-more', 1));
+    expect(d.checks).toHaveLength(520);
+    // ci/job-510 is required by the hidden protection, on a page that was not read: it is not marked required from a flag nobody gave.
+    expect(d.checks.filter((c) => c.required).map((c) => c.name)).toEqual(['ci/job-001']);
+    expect(asked(mock)).toHaveLength(5);
+    expect(logs.text()).toContain('github.checks.truncated');
+    // The answer says the read was cut, so readiness cannot call it ready; a read to the end says nothing.
+    expect(d.mergeRules).toMatchObject({ state: 'read', checksComplete: false });
+  });
+
+  it('a PR of a hundred checks or fewer needs no second query', async () => {
+    const { reads, key, mock } = await start();
+    mock.requestLog.clear();
+    await reads.getPrDetail(key('rd-classic', 4));
+    expect(asked(mock)).toHaveLength(1);
+  });
+});
+
 describe('withFlags', () => {
   const req = (...names: string[]): Requirements => ({ checks: new Set(names), approvals: 1, threadResolution: false, codeOwners: false, staleDismissed: false, upToDate: false, protection: 'read', rules: 'read' });
   const state = (required: [string, boolean][], headSha = 'h'): MergeState => ({ reviewDecision: null, mergeStateStatus: 'CLEAN', autoMerge: false, headSha, required: new Map(required), complete: true, noChecks: false });

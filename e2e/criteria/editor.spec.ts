@@ -1,0 +1,106 @@
+import { expect, test, type Page } from '@playwright/test';
+import { axeViolations, labelProblems } from '../support/a11y.js';
+import { startRealStack, type RealStack } from '../support/real-stack.js';
+import { shot } from '../support/shots.js';
+
+// @AC-F17-1.1 (F17 T020): the criteria editor against the real service and worker over the mock's `fast-path` scenario, at phone, tablet
+// and desktop (the section's projects). A criterion is opened from the list and from the link the queue's header carries, edited in the
+// form, saved as the next version, and the queue's view follows with no reload. Everything is fictional.
+test.use({ reducedMotion: 'reduce' });
+
+const LAUNCH = 'e2e-criteria-editor-launch-token';
+let stack: RealStack;
+
+test.beforeEach(async () => {
+  stack = await startRealStack('fast-path', LAUNCH);
+});
+test.afterEach(async () => {
+  await stack.stop();
+});
+
+const open = async (page: Page, crit: string): Promise<void> => {
+  await page.goto(`${stack.url}#tab=settings&scope=global&stab=criteria&crit=${crit}`);
+};
+const noSidewaysScroll = async (page: Page): Promise<void> => {
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    panel: Math.max(0, ...Array.from(document.querySelectorAll<HTMLElement>('.criteria-panel, .crit-editor, .crit-leaf__body')).map((el) => el.scrollWidth - el.clientWidth)),
+  }));
+  expect(overflow.page).toBeLessThanOrEqual(0);
+  expect(overflow.panel).toBeLessThanOrEqual(0);
+};
+
+test.describe('The criteria editor', () => {
+  test('@AC-F17-1.1 the link in the queue header opens that criterion in the editor, which fits the width and is accessible', async ({ page }, testInfo) => {
+    await page.goto(`${stack.url}#tab=queue&view=fast`);
+    const link = page.locator('.queue-view-name').getByRole('link');
+    await link.click();
+    const title = page.getByRole('heading', { level: 3, name: 'Edit Low-risk fast path' });
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page).toHaveURL(/#tab=settings&scope=global&stab=criteria&crit=view\.low-risk-fast-path$/);
+    await expect(page.getByRole('group', { name: 'Condition 1' }).getByLabel('Fact')).toHaveValue('fastPath.eligible');
+    await noSidewaysScroll(page);
+    await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-opened');
+    expect(await axeViolations(page, { within: '.criteria-panel' }), 'axe (WCAG 2.2 AA)').toEqual([]);
+    expect(await labelProblems(page, { within: '.criteria-panel' }), 'accessible names').toEqual([]);
+  });
+
+  test('@AC-F17-1.1 the whole edit, rename and save, can be done from the keyboard alone', async ({ page }) => {
+    await open(page, 'view.past-p75-wait');
+    const title = page.getByRole('heading', { level: 3, name: 'Edit Past p75 wait' });
+    await expect(title).toBeFocused();
+    // The first Tab from the heading reaches the name; the path to Save is Tab only, in reading order.
+    await page.keyboard.press('Tab');
+    const name = page.getByRole('textbox', { name: 'Name', exact: true });
+    await expect(name).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Waiting past p75');
+    const save = page.getByRole('button', { name: 'Save as next version' });
+    for (let i = 0; i < 30 && !(await save.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(save).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Saved as version \d+/)).toBeVisible();
+    // Back to the list by keyboard, and the list shows the new name.
+    await page.getByRole('button', { name: 'Back to the list' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listitem', { name: 'Waiting past p75', exact: true })).toBeVisible();
+  });
+
+  test('@AC-F17-1.1 changing the fast-path line cap in the form and saving moves the view and its count with no reload', async ({ page }, testInfo) => {
+    await page.goto(`${stack.url}#tab=queue&view=fast`);
+    await expect(page.getByTestId('queue-count')).toHaveText('2 PRs');
+    await page.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1));
+    // The editor opens from the list: the fast-path rule is its own criterion, behind the view.
+    await page.goto(`${stack.url}#tab=settings&scope=global&stab=criteria`);
+    await page.getByRole('button', { name: 'Edit Low-risk fast path', exact: true }).last().click();
+    await expect(page.getByRole('heading', { level: 3, name: /^Edit / })).toBeVisible();
+    const cap = page.getByLabel('Number (lines)');
+    await expect(cap).toHaveValue('300');
+    await cap.fill('33');
+    await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-edited');
+    await page.getByRole('button', { name: 'Save as next version' }).click();
+    await expect(page.getByText(/Saved as version \d+/)).toBeVisible();
+    await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-saved');
+    // The queue follows: the 35-line docs PR leaves the view.
+    await page.goto(`${stack.url}#tab=queue&view=fast`);
+    await expect(page.getByTestId('queue-count')).toHaveText('1 PR');
+  });
+
+  test('@AC-F17-1.1 a platform view opens read only, with Save disabled and the reason given', async ({ page }) => {
+    await open(page, 'view.github');
+    await expect(page.getByRole('heading', { level: 3, name: 'View GitHub' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeDisabled();
+    const saveButton = page.getByRole('button', { name: 'Save as next version' });
+    await expect(saveButton).toHaveAttribute('aria-disabled', 'true');
+    await expect(saveButton).toHaveAccessibleDescription(/platform view/);
+    await noSidewaysScroll(page);
+  });
+
+  test('@AC-F17-1.1 an id that is not a criterion says so and offers the way back', async ({ page }) => {
+    await open(page, 'view.nope');
+    await expect(page.getByRole('alert')).toContainText('There is no criterion view.nope');
+    await page.getByRole('button', { name: 'Back to the list' }).click();
+    await expect(page.getByRole('listitem', { name: 'GitHub', exact: true })).toBeVisible();
+  });
+});
