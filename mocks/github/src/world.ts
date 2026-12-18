@@ -31,6 +31,8 @@ export interface WorldPr {
   commitMessages: string[];
   requestedTeams: string[];
   mergeable: boolean | null;
+  /** Behind its base branch (scenario `behind`). */
+  behind: boolean;
   autoMerge: boolean;
   /** Set when the PR is merged. */
   mergeCommitSha: string | null;
@@ -153,6 +155,7 @@ export function buildWorld(input: Scenario | unknown, git?: BranchSource): World
         commitMessages: p.commitMessages ?? Array.from({ length: p.commits ?? Math.max(1, (p.files ?? []).length) }, (_, i) => `Change ${p.number}, part ${i + 1}`),
         requestedTeams: p.requestedTeams ?? [],
         mergeable: p.mergeable === undefined ? true : p.mergeable,
+        behind: p.behind ?? false,
         autoMerge: p.autoMerge ?? false,
         mergeCommitSha: p.merged ? sha1(`${fullName}:${p.number}:merge`) : null,
         mergedBy: null,
