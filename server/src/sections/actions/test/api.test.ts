@@ -45,7 +45,7 @@ const viaApp = (cookie: string | undefined): typeof fetch =>
     return new Response(res.body, { status: res.statusCode });
   }) as typeof fetch;
 
-const signedIn = createApiClient({ fetch: viaApp(`prdash_token=${token}`) });
+const signedIn = createApiClient({ fetch: viaApp(`prdash_token_80=${token}`) });
 const anonymous = createApiClient({ fetch: viaApp(undefined) });
 
 describe('typed API @AC-F00-4.2', () => {
@@ -89,7 +89,7 @@ describe('typed API @AC-F00-4.2', () => {
 
   it('validates request bodies against the schema: missing, extra and wrongly typed fields are 400', async () => {
     const post = (url: string, payload: unknown) =>
-      app.inject({ method: 'POST', url, cookies: { prdash_token: token }, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
+      app.inject({ method: 'POST', url, cookies: { prdash_token_80: token }, headers: { 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     expect((await post(routes.intent.path, { kind: 'comment', pr })).statusCode).toBe(400);
     expect((await post(routes.intent.path, { kind: 'comment', pr, surface: 's', extra: 1 })).statusCode).toBe(400);
     expect((await post(routes.intent.path, { kind: 'not-a-kind', pr, surface: 's' })).statusCode).toBe(400);
@@ -124,7 +124,7 @@ describe('version route: what About shows @AC-F18-6.2', () => {
     });
     const client = createApiClient({
       fetch: (async (url: string) => {
-        const res = await about.inject({ url, cookies: { prdash_token: token } });
+        const res = await about.inject({ url, cookies: { prdash_token_80: token } });
         return new Response(res.body, { status: res.statusCode });
       }) as typeof fetch,
     });
@@ -138,10 +138,10 @@ describe('version route: what About shows @AC-F18-6.2', () => {
 describe('a service composed without a write path @AC-F00-4.2', () => {
   it('has no intent or write route @TM-WRITE-PATH', async () => {
     const bare = await buildApp({ token, webRoot: '/nonexistent-web-root' });
-    const post = (url: string) => bare.inject({ method: 'POST', url, cookies: { prdash_token: token }, headers: { 'content-type': 'application/json' }, payload: '{}' });
+    const post = (url: string) => bare.inject({ method: 'POST', url, cookies: { prdash_token_80: token }, headers: { 'content-type': 'application/json' }, payload: '{}' });
     expect((await post(routes.intent.path)).statusCode).toBe(404);
     expect((await post(routes.sampleAction.path)).statusCode).toBe(404);
-    expect((await bare.inject({ url: routes.version.path, cookies: { prdash_token: token } })).statusCode).toBe(200);
+    expect((await bare.inject({ url: routes.version.path, cookies: { prdash_token_80: token } })).statusCode).toBe(200);
     await bare.close();
   });
 });
