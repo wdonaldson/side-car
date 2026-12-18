@@ -21,6 +21,10 @@ const pr = (n: number, over: Partial<FocusCandidate> = {}, facts: Partial<FocusC
   facts: { requestedMe: false, requestedTeam: false, lastPushAt: 0, mentionsMe: false, authoredByMe: false, ...facts }, ...over,
 });
 
+/** The PR entries of Focus (Critical and Other; a system alert has no PR). */
+const listed = (f: { critical: readonly unknown[]; other: readonly unknown[] }): { prKey: string; reasons: { reason: string }[] }[] =>
+  [...f.critical, ...f.other].filter((e): e is { prKey: string; reasons: { reason: string }[] } => typeof (e as { prKey?: unknown }).prKey === 'string');
+
 function rig(records: FocusCandidate[]) {
   const bridge = createFocusFactBridge();
   const engine = createCriteriaEngine({ providers: [bridge.provider] });
@@ -56,7 +60,7 @@ describe('the Focus fact bridge @AC-F03-1.1', () => {
   it('puts my PR with replies waiting under "yours", and a PR that mentions me under "mentioned"', async () => {
     const { service } = rig([pr(1, { repliesWaiting: 2 }, { authoredByMe: true }), pr(2, {}, { mentionsMe: true }), pr(3)]);
     const focus = await service.read(WHO, {} as never);
-    const byKey = new Map([...focus.critical, ...focus.other].map((e) => [e.prKey, e.reasons.map((r) => r.reason)]));
+    const byKey = new Map(listed(focus).map((e) => [e.prKey, e.reasons.map((r) => r.reason)] as const));
     expect(byKey.get('gh:contoso/payments#1')).toContain('yours');
     expect(byKey.get('gh:contoso/payments#2')).toContain('mentioned');
     expect(byKey.has('gh:contoso/payments#3')).toBe(false);
@@ -65,7 +69,7 @@ describe('the Focus fact bridge @AC-F03-1.1', () => {
   it('does not count a review request as "requested" while the approval being stale is unknown, and says what it could not know', async () => {
     const { service } = rig([pr(4, {}, { requestedMe: true, lastPushAt: 1 })]);
     const focus = await service.read(WHO, {} as never);
-    expect([...focus.critical, ...focus.other].map((e) => e.prKey)).not.toContain('gh:contoso/payments#4');
+    expect(listed(focus).map((e) => e.prKey)).not.toContain('gh:contoso/payments#4');
     expect(focus.leftOut.find((l) => l.reason === 'requested')?.because ?? '').toMatch(/not known yet/);
   });
 
