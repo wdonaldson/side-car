@@ -59,7 +59,7 @@ description: "Tasks for F04 Provenance and ownership (v0.1: #49 and #50)"
 - [ ] T019 [P] The live-check item for the coordinator's run: do Azure DevOps commit comments arrive whole in the commits list; does the real GitHub commits read stay inside the rate reserve at the pilot's PR volume; record the answers in `docs/` and in plan D4 (#757)
 - [ ] T020 [P] Docs: the learn page's "Ranking and provenance" section describes detection, the accountable human and the risk rule in the app's words; the criteria guide gains the new facts (`author.accountKind`, `assignees`, `author.agentRule`, `risk.matchedPath`) and the `then.type` field (#758)
 - [ ] T021 Retake `docs/visuals/F04-provenance-and-ownership/` from the running app (`scripts/shoot-visuals.sh`); close with an analysis pass: every AC in the spec has a task and a proof, no task edits a file it does not own, the PR set is green (#759)
-- [ ] T022 [US1] `facts.provenance` takes `personOf` (the optional dependency T008 left): the composition passes the directory's link service so `author.accountableHuman` is the directory person id when the platform account is linked to a person, else the account; test first with a linked and an unlinked assignee on both platforms (AC-F04-1.2) (#760)
+- [x] T022 [US1] `facts.provenance` takes `personOf` (the optional dependency T008 left): `server/src/sections/directory/app/person-of.ts` answers from the directory's links and the composition (`service-handlers.ts`, `fact-providers.ts`) passes it, so `author.accountableHuman` is the directory person id when the platform account is linked to a person, else the account; test first with a linked and an unlinked assignee on both platforms (AC-F04-1.2) (#760)
 
 ---
 
