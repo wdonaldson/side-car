@@ -19,7 +19,7 @@ const info: VersionResponse = {
   sources: [{ id: 'github' }, { id: 'ado' }],
   engines: [{ id: 'claude-cli' }],
 };
-const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version }) as ApiClient;
+const fakeApi = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version, dataState: () => Promise.resolve({ phase: 'ready', sources: [], openPrs: 0 }) }) as unknown as ApiClient;
 
 const startAt = (hash: string) => window.history.replaceState(null, '', `/${hash}`);
 const setWidth = (w: number) => {
@@ -65,12 +65,12 @@ describe('top navigation (US4)', () => {
 });
 
 describe('addresses, Back and Forward @AC-F18-4.1 @AC-F18-4.2', () => {
-  it('opens the place named by the address, with its parameters', () => {
+  it('opens the place named by the address, with its parameters', async () => {
     startAt('#tab=queue&q=billing');
     render(<Shell api={fakeApi()} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Full queue' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toHaveValue('billing');
-    expect(screen.getByText('No pull requests match "billing"')).toBeInTheDocument();
+    expect(await screen.findByText('No pull requests match "billing"')).toBeInTheDocument();
   });
 
   it('opens Focus for an address it does not know', () => {
@@ -168,9 +168,9 @@ describe('keyboard (US2)', () => {
   it('Enter on a focused button activates it and fires no global shortcut @AC-F18-2.1', async () => {
     const user = userEvent.setup();
     render(<Shell api={fakeApi()} />);
-    screen.getByRole('button', { name: 'Open Settings' }).focus();
+    screen.getByRole('button', { name: 'Open Full queue' }).focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Full queue' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -269,8 +269,8 @@ describe('keyboard (US2)', () => {
     render(<Shell api={fakeApi()} />);
     await user.type(screen.getByRole('searchbox'), 'billing api{Enter}');
     expect(hash()).toBe('#tab=queue&q=billing+api');
-    expect(screen.getByText('No pull requests match "billing api"')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(await screen.findByText('No pull requests match "billing api"')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(hash()).toBe('#tab=queue');
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
@@ -523,10 +523,10 @@ describe('sections register their screens (F02 decision 13)', () => {
     expect(within(screen.getByRole('contentinfo', { name: 'Keyboard hints' })).queryByText('Next PR to review')).toBeNull();
   });
 
-  it('leaves the other tabs on the shell own screens', () => {
+  it('leaves the other tabs on the shell own screens', async () => {
     startAt('#tab=health');
     render(<Shell api={fakeApi()} screens={screens} />);
-    expect(screen.getByText('No team data yet')).toBeInTheDocument();
+    expect(await screen.findByText('No team data yet')).toBeInTheDocument();
   });
 
   it('refuses a screen whose label differs from the navigation name', () => {
