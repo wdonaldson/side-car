@@ -2,11 +2,20 @@
   "version": 1,
   "proofs": {
     "AC-F05-1.1": [
-      { "kind": "unit", "ref": "server/src/sections/facts/test/readiness.test.ts" },
-      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+      {
+        "kind": "unit",
+        "ref": "server/src/sections/facts/test/readiness.test.ts"
+      },
+      {
+        "kind": "integration",
+        "ref": "server/test/readiness-parity.test.ts"
+      }
     ],
     "AC-F05-3.1": [
-      { "kind": "check", "ref": "check:open-in" }
+      {
+        "kind": "check",
+        "ref": "check:open-in"
+      }
     ]
   },
   "deferred": {
@@ -19,10 +28,22 @@
   },
   "measures": {
     "SC-001": [
-      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+      {
+        "kind": "integration",
+        "ref": "server/test/readiness-parity.test.ts"
+      }
     ],
     "SC-002": [
-      { "kind": "integration", "ref": "server/test/readiness-parity.test.ts" }
+      {
+        "kind": "integration",
+        "ref": "server/test/readiness-parity.test.ts"
+      }
+    ],
+    "SC-F05-1": [
+      {
+        "kind": "integration",
+        "ref": "server/test/readiness-no-write.test.ts"
+      }
     ]
   }
 }

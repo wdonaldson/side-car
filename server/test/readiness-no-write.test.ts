@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeRigs, readinessRig } from './support/readiness-rig.js';
 
-// F05 T014 (FR-014; SC-F05-1 in part): v0.1 has no write path. The real service syncs both mocks with the readiness scenario, and the queue is
+// F05 T014 (@AC-F05-1.1, FR-014; SC-F05-1 in part): v0.1 has no write path. The real service syncs both mocks with the readiness scenario, and the queue is
 // read the way the screen reads it (every view, the search, the settings, each PR of the list), and the mocks' own logs are looked at afterwards:
 // no write was received by either, every request was a read, and a GraphQL request was a query and never a mutation. Opening a PR on its own
 // platform is a link the browser follows, so it sends the mocks nothing at all (the column's own e2e proves that no request leaves the page).
