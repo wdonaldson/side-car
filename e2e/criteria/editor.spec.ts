@@ -245,8 +245,9 @@ test.describe('The criteria editor', () => {
     await expect(list.getByRole('group', { name: /^Version [12], saved, you, / })).toHaveCount(2);
     await page.getByRole('button', { name: 'Open version 1' }).click();
     const compare = page.getByRole('group', { name: 'Version 1 compared with the current version' });
-    await expect(compare.getByText(/Only in version 1: Changed lines is (below|at most) 40/)).toBeVisible();
-    await expect(compare.getByText(/Only in the current version: Changed lines is (below|at most) 33/)).toBeVisible();
+    // The cap shows as the rule's own line before pack 2.1.0 and as the parameter's default from it: the number is what differs either way.
+    await expect(compare.getByText(/Only in version 1: .*\b40\b/)).toBeVisible();
+    await expect(compare.getByText(/Only in the current version: .*\b33\b/)).toBeVisible();
     expect(await axeViolations(page, { within: '.crit-history' }), 'axe (WCAG 2.2 AA)').toEqual([]);
     await shot(page, testInfo, 'AC-F17-1.3', 'criteria-history-compare');
     await page.getByRole('button', { name: 'Restore version 1' }).click();
