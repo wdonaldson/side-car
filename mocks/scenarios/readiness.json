@@ -1171,7 +1171,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3002,
@@ -1198,7 +1199,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1231,7 +1233,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3012,
@@ -1254,7 +1257,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1292,7 +1296,8 @@
                     "policyId": 6,
                     "status": "approved"
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3022,
@@ -1325,7 +1330,8 @@
                     "policyId": 6,
                     "status": "running"
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1353,7 +1359,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3032,
@@ -1379,7 +1386,8 @@
                 ],
                 "workItems": [
                   4101
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1423,7 +1431,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               },
               {
                 "id": 3042,
@@ -1462,7 +1471,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           },
@@ -1506,7 +1516,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "mergeStatus": "succeeded"
               }
             ]
           }
