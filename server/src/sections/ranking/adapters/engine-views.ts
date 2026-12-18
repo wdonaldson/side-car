@@ -5,12 +5,12 @@
 import type { CompiledCriterion, Criterion, FactSnapshot, Principal, ScopeRef, Tri } from '@prdash/contracts';
 import { FACT_CATALOGUE, createCriteriaEngine, loadBuiltinPack, type Engine } from '../../criteria/index.js';
 import { BUILTIN_HINTS, GROUPS, viewIdOf, type ViewRecord, type ViewSet, type ViewSpec } from '../domain/views.js';
-import { BRIDGE_FACTS, queueFacts } from './queue-facts.js';
+import { BRIDGE_FACTS, READINESS_ROW_FACTS, queueFacts } from './queue-facts.js';
 
 const GLOBAL_SCOPE: ScopeRef = { level: 'global', key: 'global' } as ScopeRef;
 const SECTION_ORDER = ['my-queue', 'attention', 'sources'];
 /** What the queue can answer: the bridge's facts, and the one the fast-path criteria define. A view that reads anything else judges no PR. */
-const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, 'risk.tier', 'fastPath.eligible']);
+const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, ...READINESS_ROW_FACTS, 'risk.tier', 'fastPath.eligible']);
 const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 
 const TIER_RANK: Readonly<Record<string, number>> = { low: 1, medium: 2, high: 3 };
@@ -62,7 +62,8 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
 
   return (who, criteria) => {
     const chosen = criteria
-      .filter((c) => c.kind === 'view' && c.enabled)
+      // The `focus.*` sections are Focus's reasons (F03): view criteria that the Focus screen reads, not views of the Full queue.
+      .filter((c) => c.kind === 'view' && c.enabled && !sectionOf(c).startsWith('focus.'))
       .sort((a, b) => {
         const sa = SECTION_ORDER.indexOf(sectionOf(a));
         const sb = SECTION_ORDER.indexOf(sectionOf(b));

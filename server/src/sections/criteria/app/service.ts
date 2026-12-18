@@ -77,6 +77,8 @@ export interface CriteriaServiceDeps {
   ids: Ids;
   record: ChangeRecorder;
   names?: RepositoryNames;
+  /** Called after a change committed (not after one that was refused): whoever kept what the criteria were can let it go. */
+  onChange?: () => void;
 }
 
 export interface CriteriaService {
@@ -120,7 +122,7 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
   async function commit(args: { who: Principal; scope: ScopeRef; id: string; action: CriterionAction; fromVersion: number; put: Criterion | null; historyValue?: Criterion; restoredFrom?: number }): Promise<Saved> {
     const { who, scope, id, action, put, restoredFrom } = args;
     const at = deps.clock.now();
-    return deps.unitOfWork.runImmediate((tx): Saved => {
+    const saved = await deps.unitOfWork.runImmediate((tx): Saved => {
       const history = tx.repo<Sync<CriteriaHistoryStore>>(names.history);
       const settings = tx.repo<Sync<SettingsStore>>(names.settings);
       const latest = history.latest(who.id, id, scope.key)?.version ?? 0;
@@ -135,6 +137,8 @@ export function createCriteriaService(deps: CriteriaServiceDeps): CriteriaServic
       deps.record(tx, { who, scope, criterionId: id, action, fromVersion: latest, toVersion: next, at });
       return { ok: true, criterion: stored, version: next };
     });
+    if (saved.ok) deps.onChange?.();
+    return saved;
   }
 
   /** Everything that can refuse a criterion before it is written. */
