@@ -339,7 +339,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
 
-- [x] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `Shell.tsx` list none by hand (#800)
+- [x] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `web/src/shell/Shell.tsx` list none by hand; the shell moves its theme, search, sample-link and key handling to hooks (web/src/shell, e2e/shell) (#800)
 
 - [ ] T096 [US8] The mock servers register one route module per API area (`mocks/<platform>/src/routes/`) (#802)
 
