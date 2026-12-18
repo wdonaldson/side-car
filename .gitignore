@@ -7,6 +7,8 @@ coverage/
 .vite/
 playwright-report/
 test-results/
+# the assembled built-in pack: packs/builtin/ is the source (npm run build:builtin writes it)
+packs/builtin.json
 # local app data
 *.db
 *.db-wal

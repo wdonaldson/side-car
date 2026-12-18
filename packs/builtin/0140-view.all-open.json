@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.all-open",
+  "kind": "view",
+  "version": 2,
+  "label": "All open",
+  "enabled": true,
+  "when": {
+    "fact": "platform",
+    "op": "in",
+    "value": [
+      "github",
+      "ado"
+    ]
+  },
+  "then": {
+    "section": "sources",
+    "order": 4,
+    "sort": "score",
+    "locked": true
+  }
+}

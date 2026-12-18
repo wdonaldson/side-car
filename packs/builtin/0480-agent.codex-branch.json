@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.codex-branch",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Codex branch prefix",
+  "enabled": true,
+  "params": {
+    "prefixes": {
+      "type": "string[]",
+      "default": [
+        "codex/*"
+      ]
+    }
+  },
+  "when": {
+    "fact": "headBranch",
+    "op": "glob",
+    "value": {
+      "param": "prefixes"
+    }
+  },
+  "then": {
+    "agent": "Codex",
+    "confidence": 0.7
+  }
+}

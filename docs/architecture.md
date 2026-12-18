@@ -235,7 +235,7 @@ Each is a versioned contract with a registry, a reference implementation and a c
 | **Criteria operator** | code | `eq`, `in`, `lte`, `glob`, `allFiles`, … |
 | Urgency criterion | data (criteria kind) + code `SystemAlertSource` | the nine urgency criteria in the built-in pack, plus the credential-expiry system alert; worker down |
 | Auto-review rule | data (criteria kind) | the five seeded rules |
-| Views, groups, risk tiers, fast path, bulk pre-filters, agent detectors | data (criteria kinds) | `packs/builtin.json` |
+| Views, groups, risk tiers, fast path, bulk pre-filters, agent detectors | data (criteria kinds) | `packs/builtin/` (one file per criterion) |
 | Theme and brand pack | data (JSON Schema) | Light, Dark, a sample client pack |
 
 **Criteria** ([ADR-0014](adr/0014-criteria-engine.md), F17): conditions over a versioned fact catalogue, stored as settings and resolved through the scope cascade. Adding a **fact** is the code extension point; combining facts is configuration. Safety floors are code applied after criteria, AI facts can't feed risk, fast path or bulk eligibility, and no criterion can post.
