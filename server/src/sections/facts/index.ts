@@ -20,3 +20,13 @@ export { READINESS_FACT_IDS, READINESS_PROVIDER_ID, createReadinessFactProvider 
 export type { ReadinessFactsDeps } from './app/readiness-provider.js';
 export { readinessFacts, requiredChecksOf } from './domain/readiness-facts.js';
 export type { ReadinessFactValue, RequiredChecks } from './domain/readiness-facts.js';
+export { RISK_TIERS, firstPath, resolveRisk } from './domain/risk.js';
+export type { RiskResult, RiskRuleResult, RiskTier } from './domain/risk.js';
+export { resolveAccountableHuman, resolveAuthorType } from './domain/provenance.js';
+export type { AccountableHuman, AccountableHumanInput, AuthorType, AuthorTypeResult, DetectorResult } from './domain/provenance.js';
+export { PR_PROVIDER_ID, createPrFactProvider, prFacts } from './app/pr-provider.js';
+export type { PrFactsDeps } from './app/pr-provider.js';
+export { PROVENANCE_PROVIDER_ID, createProvenanceFactProvider } from './app/provenance-provider.js';
+export type { ProvenanceDeps } from './app/provenance-provider.js';
+export { RISK_PROVIDER_ID, createRiskFactProvider } from './app/risk-provider.js';
+export type { RiskDeps } from './app/risk-provider.js';

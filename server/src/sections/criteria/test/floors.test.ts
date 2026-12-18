@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUARDED_KINDS, applyFloor, bulkEligibility, checkFloor, floorTier, floors, withFloor } from './internal.js';
+import { GUARDED_KINDS, validateCriterion, applyFloor, bulkEligibility, checkFloor, floorTier, floors, withFloor } from './internal.js';
 import { snap } from './helpers.js';
 
 // F17 T005 (AC-F17-4.1, 4.2, 4.3): the floors are code applied after every criterion; a criterion can only narrow.
@@ -10,10 +10,23 @@ const CLEAN = {
 };
 
 describe('the floors listed for the editor', () => {
-  it('are the five guarded kinds plus the approve gate and the no-write rule, each with words', () => {
-    expect(floors().map((f) => f.id)).toEqual(['fast-path', 'bulk-prefilter', 'risk-tier', 'auto-review', 'urgency', 'approve-gate', 'no-write']);
+  it('are the five guarded kinds plus the AI quarantine, the approve gate and the no-write rule, each with words', () => {
+    expect(floors().map((f) => f.id)).toEqual(['fast-path', 'bulk-prefilter', 'risk-tier', 'auto-review', 'urgency', 'ai-quarantine', 'approve-gate', 'no-write']);
     for (const f of floors()) expect(f.text.length).toBeGreaterThan(20);
     expect([...GUARDED_KINDS].sort()).toEqual(['auto-review', 'bulk-prefilter', 'fast-path', 'risk-tier', 'urgency']);
+  });
+});
+
+describe('a refusal names a floor the editor lists', () => {
+  it('every floor id a save can be refused with is in the list, so the editor says it in words', () => {
+    const listed = new Set(floors().map((f) => f.id));
+    const base = { schemaVersion: '1.0.0', id: 'fastpath.custom.x', kind: 'fast-path', label: 'x', when: { fact: 'ai.state', op: 'eq', value: 'none' } };
+    const named = [
+      ...validateCriterion(base),
+      ...validateCriterion({ ...base, kind: 'urgency', when: { fact: 'size.linesChanged', op: 'lte', value: 1 }, then: { urgency: 'soon', post: true } }),
+    ].flatMap((i) => (i.floor === undefined ? [] : [i.floor]));
+    expect(named).toEqual(expect.arrayContaining(['ai-quarantine', 'no-write']));
+    for (const id of named) expect(listed.has(id), id).toBe(true);
   });
 });
 
