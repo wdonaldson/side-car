@@ -13,7 +13,7 @@ const info: VersionResponse = {
   sources: [{ id: 'github' }, { id: 'ado' }],
   engines: [{ id: 'claude-cli' }],
 };
-const api = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version }) as ApiClient;
+const api = (version: ApiClient['version'] = () => Promise.resolve(info)): ApiClient => ({ version, dataState: () => Promise.resolve({ phase: 'ready', sources: [], openPrs: 0 }) }) as unknown as ApiClient;
 
 /** Each story starts at an address, the way a bookmark or a link would. */
 const at = (hash: string) => () => {
@@ -36,7 +36,7 @@ export const Focus: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getByRole('link', { name: 'Focus' })).toHaveAttribute('aria-current', 'page');
-    await expect(c.getByText('Nothing to review yet')).toBeInTheDocument();
+    await expect(c.getByText('Focus arrives soon')).toBeInTheDocument();
   },
 };
 
@@ -52,7 +52,7 @@ export const FullQueueSearch: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getByRole('searchbox')).toHaveValue('billing');
-    await expect(c.getByText('No pull requests match "billing"')).toBeInTheDocument();
+    await expect(await c.findByText('No pull requests match "billing"')).toBeInTheDocument();
   },
 };
 

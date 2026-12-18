@@ -2,6 +2,7 @@
 // Do not edit by hand: add a file, run the generator.
 import type { ShellExtension } from './types.js';
 import { appNoticeExt } from './app-notice.ext.js';
+import { noDataExt } from './no-data.ext.js';
 import { openInHostsExt } from './open-in-hosts.ext.js';
 import { placeNoteExt } from './place-note.ext.js';
 import { sampleBannerExt } from './sample-banner.ext.js';
@@ -9,4 +10,4 @@ import { sessionExt } from './session.ext.js';
 import { toastExt } from './toast.ext.js';
 
 /** Every extension, in file order. They are independent: each carries its own `order`, and `Shell.tsx` sorts by it. */
-export const SHELL_EXTENSIONS: readonly ShellExtension[] = [appNoticeExt, openInHostsExt, placeNoteExt, sampleBannerExt, sessionExt, toastExt];
+export const SHELL_EXTENSIONS: readonly ShellExtension[] = [appNoticeExt, noDataExt, openInHostsExt, placeNoteExt, sampleBannerExt, sessionExt, toastExt];
