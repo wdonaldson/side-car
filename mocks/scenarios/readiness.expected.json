@@ -141,6 +141,41 @@
       "mergeStateStatus": "BLOCKED",
       "section": "unknown",
       "note": "REST shows no rules (protection hidden, rulesets empty: partial) and GitHub says blocked: the blocker is not known"
+    },
+    "contoso/rd-behind#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BEHIND",
+      "section": "not-ready",
+      "note": "must be up to date and is behind: the upToDate line is not met"
+    },
+    "contoso/rd-behind#2": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "must be up to date and is: the upToDate line is met"
+    },
+    "contoso/rd-behind#3": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready",
+      "note": "GitHub says blocked (a required check fails) and hides that it is also behind: the upToDate line is not known, the checks line stands"
+    },
+    "contoso/rd-behind-hidden#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BEHIND",
+      "section": "not-ready",
+      "note": "protection hidden, but GitHub says BEHIND, which it says only where the branch must be up to date"
+    },
+    "contoso/rd-behind-lax#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "behind, but nothing requires it to be up to date: GitHub merges it, and there is no upToDate line"
     }
   },
   "ado": {

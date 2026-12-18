@@ -156,6 +156,16 @@ describe('GitHub (plan P3 rows 1 to 12)', () => {
     expect(line(older, 'checks')?.state).toBe('met');
   });
 
+  it('24: a branch that must be up to date: behind is not met, not behind is met, and when the platform did not say it is not known', () => {
+    const must = { state: 'read' as const, upToDateRequired: true };
+    expect(line(run(pr({ mergeRules: { ...must, behind: true } })), 'upToDate')).toMatchObject({ state: 'not-met', gates: true, text: 'the branch must be up to date and is behind its base' });
+    expect(run(pr({ mergeRules: { ...must, behind: true } })).blockers).toContain('upToDate');
+    expect(line(run(pr({ mergeRules: { ...must, behind: false } })), 'upToDate')).toMatchObject({ state: 'met', gates: true });
+    expect(line(run(pr({ mergeRules: must })), 'upToDate')).toMatchObject({ state: 'unknown', cause: 'not-provided' });
+    // Behind with nothing requiring an up to date branch is no line at all: GitHub merges it.
+    expect(line(run(pr({ mergeRules: { state: 'read', upToDateRequired: false, behind: true } })), 'upToDate')).toBeUndefined();
+  });
+
   it('counts review threads only, never issue comments, and says whether resolving them is required', () => {
     const issue = { platformId: 'i', kind: 'issue' as const, resolved: false, outdated: false, comments: [] };
     const review = { platformId: 'r', kind: 'review' as const, resolved: false, outdated: false, comments: [] };

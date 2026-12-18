@@ -159,6 +159,8 @@ const Pr = Type.Object(
     requestedTeams: Type.Optional(Type.Array(Slug)),
     /** `false`: a conflict. `null`: GitHub has not worked it out yet (REST `mergeable: null`, GraphQL `UNKNOWN`). Default `true`. */
     mergeable: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
+    /** The head branch is behind its base. GitHub says BEHIND only where a rule requires the branch to be up to date (`upToDate`); otherwise it merges as if not. Default off. */
+    behind: Type.Optional(Type.Boolean()),
     /** Auto-merge is on for this PR (GraphQL `autoMergeRequest`). Default off. */
     autoMerge: Type.Optional(Type.Boolean()),
     commits: Type.Optional(Count),

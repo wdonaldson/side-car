@@ -56,12 +56,12 @@ const clip = (s: string): string => (s.length > NAME_MAX ? `${s.slice(0, NAME_MA
 const isAdo = (d: Pick<PullRequestDetail, 'prKey'>): boolean => d.prKey.startsWith('ado:');
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
-type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined };
+type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined; behind: boolean | undefined };
 
 function rulesOf(d: PullRequestDetail): Rules {
   const r = d.mergeRules;
-  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined };
-  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired };
+  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined, behind: undefined };
+  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired, behind: r.behind };
 }
 
 /** What a requirement that is otherwise met becomes when not every source of rules answered: it may be that a rule we cannot see asks for more. */
@@ -203,6 +203,13 @@ function workItemLine(d: PullRequestDetail): ReadinessLine {
   return linked > 0 ? { id: 'workItem', state: 'met', gates: false, text: `${String(linked)} linked` } : { id: 'workItem', state: 'not-met', gates: false, text: 'none linked' };
 }
 
+/** The branch must be up to date: whether it is comes from the platform's merge state (`behind`), and is not known when the platform did not say. */
+function upToDateLine(rules: Rules): ReadinessLine {
+  if (rules.behind === true) return { id: 'upToDate', state: 'not-met', gates: true, text: 'the branch must be up to date and is behind its base' };
+  if (rules.behind === false) return { id: 'upToDate', state: 'met', gates: true, text: 'the branch must be up to date and is' };
+  return { id: 'upToDate', state: 'unknown', gates: true, cause: 'not-provided', text: 'the branch must be up to date; whether it is is not known' };
+}
+
 export function readinessOf(detail: PullRequestDetail, context: ReadinessContext = {}): Readiness {
   const rules = rulesOf(detail);
   const lines: ReadinessLine[] = [
@@ -214,7 +221,7 @@ export function readinessOf(detail: PullRequestDetail, context: ReadinessContext
     workItemLine(detail),
   ];
   if (detail.draft) lines.push({ id: 'draft', state: 'not-met', gates: true, text: 'a draft cannot be merged' });
-  if (rules.upToDateRequired === true) lines.push({ id: 'upToDate', state: 'unknown', gates: true, cause: 'not-provided', text: 'the branch must be up to date; whether it is is not known' });
+  if (rules.upToDateRequired === true) lines.push(upToDateLine(rules));
 
   const gating = lines.filter((l) => l.gates);
   const blockers = gating.filter((l) => l.state === 'not-met' || l.state === 'waiting').map((l) => l.id);
