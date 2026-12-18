@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon.js';
+import { useSessionLost } from './session.js';
 import './ui.css';
 
 /** Placeholder rows for a list that is loading. The container carries `aria-busy`; this adds the spoken label. */
@@ -41,8 +42,10 @@ export interface ErrorStateProps {
   children?: ReactNode;
 }
 
-/** A panel or list that could not load. It is announced at once (`role="alert"`) and always offers a way forward. */
+/** A panel or list that could not load. It is announced at once (`role="alert"`) and always offers a way forward, except when the whole page is signed out. */
 export function ErrorState({ title, hint, tone = 'error', children }: ErrorStateProps) {
+  // Once the session is lost the app says so once, at the top (AC-F18-8.14); a panel's own error and its Try again would stack on it and cannot help.
+  if (useSessionLost()) return null;
   return (
     <div className="ui-error" role="alert" data-tone={tone}>
       <Icon name={tone === 'error' ? 'error' : 'alert'} />

@@ -5,7 +5,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine, type Ulid } from '@p
 import { Secret, createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { LIVE_KEY_DIRECTORY, LIVE_PATH, LOOPBACK_HOST, TOKEN_COOKIE, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
+import { LIVE_KEY_DIRECTORY, LIVE_PATH, LOOPBACK_HOST, tokenCookieName, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { createGithubConnector } from '../src/sections/connectors/index.js';
@@ -45,7 +45,7 @@ async function service(dir: string, clock: { now: number }): Promise<{ handle: S
   });
   closers.push(() => handle.stop());
   const base = new URL(handle.url).origin;
-  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${TOKEN}` } })) as typeof fetch });
+  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${tokenCookieName(Number(new URL(base).port))}=${TOKEN}` } })) as typeof fetch });
   return { handle, base, api };
 }
 
@@ -53,7 +53,7 @@ describe('the running service, with no database yet', () => {
   it('mounts no directory route', async () => {
     const dir = tmp();
     const { base } = await service(dir, { now: SAT });
-    const cookie = { cookie: `${TOKEN_COOKIE}=${TOKEN}` };
+    const cookie = { cookie: `${tokenCookieName(Number(new URL(base).port))}=${TOKEN}` };
     expect((await fetch(`${base}/api/health`, { headers: cookie })).status).toBe(200);
     expect((await fetch(`${base}/api/v1/directory`, { headers: cookie })).status).toBe(404);
   });

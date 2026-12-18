@@ -15,7 +15,7 @@ What this check adds: `team-review-requested:` (the account used then had no tea
 
 ## Setup (github.com)
 
-1. Start the app with a temporary data folder as above. The launch token is in `<data folder>/run/token`; send it as the cookie `prdash_token` on each request below.
+1. Start the app with a temporary data folder as above. The launch token is in `<data folder>/run/token`; send it as the cookie `prdash_token_<port>` (the port the app listens on) on each request below.
 2. Add the credential: `POST /api/v1/credentials` with `{ "name": "live check", "scopeRef": "<source id>", "purpose": "api", "kind": "cli-login", "locator": "gh" }`. The source id for github.com is `gh:github.com` (the response of the add below says it).
 3. Add the source: `POST /api/v1/sources` with `{ "platform": "github", "edition": "github.com", "url": "https://github.com" }`. Expect `identity.login` in the reply (the account the token belongs to).
 4. Exclude all but the one repository under test, as in the rules.

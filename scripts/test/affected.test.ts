@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFor, formatSummary, parseChangedFiles, planAffected } from '../affected.js';
+import { budgetFor, formatSummary, parseChangedFiles, planAffected, runFails } from '../affected.js';
 import type { Manifest, Section } from '../check-sections.js';
 import type { RepoFs } from '../lib/projects.js';
 
@@ -124,6 +124,45 @@ describe('planAffected @AC-F00-8.2', () => {
 
   it('says why when everything runs', () => {
     expect(plan(['sections.json']).reason).toMatch(/sections\.json.*every project/);
+  });
+});
+
+describe('stories and the full run (D32)', () => {
+  it('runs the stories of the changed section and its dependents only', () => {
+    const p = plan(['web/src/sections/sync/SyncPanel.tsx']);
+    expect(p.allStories).toBe(false);
+    expect(p.stories).toEqual(expect.arrayContaining(['src/sections/sync', 'src/sections/focus', 'src/sections/service']));
+    expect(p.stories).not.toContain('src/sections/storage');
+    expect(p.stories.every((f) => f.startsWith('src/'))).toBe(true);
+  });
+
+  it('runs every story when shared web code changes, or when everything runs', () => {
+    expect(plan(['web/src/ui/Button.tsx']).allStories).toBe(true);
+    expect(plan(['packages/shared/src/api.ts']).allStories).toBe(true);
+  });
+
+  it('runs no story for a documentation or server-only section change', () => {
+    expect(plan(['docs/architecture.md']).stories).toEqual([]);
+    expect(plan(['docs/architecture.md']).allStories).toBe(false);
+  });
+
+  it('tells whether every e2e project runs', () => {
+    expect(plan(['server/src/app.ts']).allE2e).toBe(true);
+    expect(plan(['server/src/sections/sync/a.ts']).allE2e).toBe(false);
+    expect(plan(['sections.json']).allE2e).toBe(true);
+  });
+
+  it('enforces the budget only when asked, and never on a full run', () => {
+    const over = { tool: 'vitest' as const, ms: 95_000, passed: true };
+    expect(runFails({ ...over, enforce: false, all: false })).toBe(false);
+    expect(runFails({ ...over, enforce: true, all: false })).toBe(true);
+    expect(runFails({ ...over, enforce: true, all: true })).toBe(false);
+    expect(runFails({ ...over, ms: 5_000, enforce: true, all: false })).toBe(false);
+    expect(runFails({ tool: 'vitest', ms: 1, passed: false, enforce: false, all: true })).toBe(true);
+  });
+
+  it('has a 3 minute budget for the stories', () => {
+    expect(budgetFor('stories')).toBe(180_000);
   });
 });
 
