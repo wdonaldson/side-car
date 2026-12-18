@@ -274,7 +274,7 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
             <strong>Not saved: {outcome.issues.length === 1 ? 'one reason' : `${outcome.issues.length} reasons`}.</strong> Nothing was changed.
           </p>
           <IssueList issues={nonCondition} floorText={floorText} />
-          {nonCondition.length < outcome.issues.length ? <p className="crit-hint">The others are shown under their conditions.</p> : null}
+          {nonCondition.length < outcome.issues.length ? <p className="crit-hint">{nonCondition.length === 0 ? (outcome.issues.length === 1 ? 'It is shown under its condition, parameter or group.' : 'They are shown under their conditions, parameters and groups.') : 'The others are shown under their conditions, parameters and groups.'}</p> : null}
         </div>
       ) : null}
       {outcome?.kind === 'message' ? (
