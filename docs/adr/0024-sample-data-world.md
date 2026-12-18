@@ -21,6 +21,7 @@ The owner decided (D16, #679) that with no source connected the empty state offe
 - Sample data costs a JSON file and a section; nothing in the real data folder changes, and leaving it is dropping a flag.
 - The read services must take a database handle (or a memory adapter); where one does not, a small port is added in that section (F18 T035 finds out first).
 - A schema change fails `check:sample` until the pack is rebuilt, which is the intent.
+- **The pack stays committed (F00 T089, ADR-0025).** It is generated, and building it takes under a second and gives the same bytes every time, but it is not left out of the repository: the running service must read it with no mocks (the mocks are development dependencies and never in the production path), a fresh clone, the sample section's tests, the browser tests, `npm run dev` and the release all read the file, and each would need a build step ahead of it that can fail or be forgotten. What conflicts is only a rebuild after two PRs changed the `default` scenario or the schema: take either side of the file and run `npm run build:sample`, which gives the merged result. `.gitattributes` marks the file as generated so reviews collapse it, and `check:sample` (in `npm run ci`) fails when it is stale.
 - The mock scenarios' made-up names appear in the product (Contoso, Acme style); they are labelled as sample on every screen.
 
 ## Alternatives considered

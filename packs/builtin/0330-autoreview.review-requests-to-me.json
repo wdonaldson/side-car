@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "autoreview.review-requests-to-me",
+  "kind": "auto-review",
+  "version": 1,
+  "label": "Review requests to me",
+  "enabled": true,
+  "on": [
+    "review.requested"
+  ],
+  "when": {
+    "all": [
+      {
+        "fact": "reviewers.viewerRequested",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "event.backfill",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "review": {
+      "model": "tier",
+      "preset": "standard"
+    },
+    "backfill": false
+  }
+}

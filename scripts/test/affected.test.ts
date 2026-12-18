@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFor, formatSummary, parseChangedFiles, planAffected, runFails } from '../affected.js';
+import { budgetFor, failAbove, formatSummary, isWide, storiesCommand, parseChangedFiles, planAffected, runFails } from '../affected.js';
 import type { Manifest, Section } from '../check-sections.js';
 import type { RepoFs } from '../lib/projects.js';
 
@@ -153,12 +153,48 @@ describe('stories and the full run (D32)', () => {
   });
 
   it('enforces the budget only when asked, and never on a full run', () => {
-    const over = { tool: 'vitest' as const, ms: 95_000, passed: true };
+    const over = { tool: 'vitest' as const, ms: 140_000, passed: true };
     expect(runFails({ ...over, enforce: false, all: false })).toBe(false);
     expect(runFails({ ...over, enforce: true, all: false })).toBe(true);
     expect(runFails({ ...over, enforce: true, all: true })).toBe(false);
     expect(runFails({ ...over, ms: 5_000, enforce: true, all: false })).toBe(false);
     expect(runFails({ tool: 'vitest', ms: 1, passed: false, enforce: false, all: true })).toBe(true);
+  });
+
+  it('treats a run that reaches half of the projects or more as wide, with no budget; a narrow run keeps it (D32)', () => {
+    expect(isWide(30, 35)).toBe(true);
+    expect(isWide(18, 36)).toBe(true);
+    expect(isWide(17, 36)).toBe(false);
+    expect(isWide(3, 36)).toBe(false);
+    expect(isWide(0, 0)).toBe(false);
+  });
+
+  it('counts the projects of the whole suite in the plan, so a run can tell how far it reached', () => {
+    const wide = plan(['server/src/sections/facts/a.ts']);
+    expect(wide.totals.vitest).toBeGreaterThanOrEqual(wide.vitest.length);
+    expect(wide.totals.vitest).toBeGreaterThan(5);
+    expect(plan(['sections.json']).totals).toEqual(plan(['docs/a.md']).totals);
+  });
+
+  it('does not fail a run of stories for a section that has none: a narrow run passes with no tests, a full run runs the config as it is', () => {
+    expect(storiesCommand({ allStories: false, stories: ['src/sections/service'] })).toEqual(['run', 'test:stories', '-w', '@prdash/web', '--', '--passWithNoTests', 'src/sections/service']);
+    expect(storiesCommand({ allStories: true, stories: [] })).toEqual(['run', 'test:stories', '-w', '@prdash/web']);
+  });
+
+  it('scales the budget of a run with the projects it covers, and fails only past 1.5 times it (the security fix: 12 e2e projects, 187 s)', () => {
+    expect(budgetFor('playwright', 3)).toBe(180_000);
+    expect(budgetFor('playwright', 12)).toBe(240_000);
+    expect(budgetFor('vitest', 12)).toBe(90_000);
+    expect(budgetFor('vitest', 30)).toBe(120_000);
+    const run = { tool: 'playwright' as const, projects: 12, passed: true, enforce: true, all: false };
+    expect(runFails({ ...run, ms: 187_000 })).toBe(false);
+    expect(formatSummary({ ...run, ms: 187_000 })).toMatch(/187 s of 240 s budget: within budget/);
+    // A flat narrow run over its budget warns, and fails only past 1.5 times it.
+    const narrow = { tool: 'playwright' as const, projects: 3, passed: true, enforce: true, all: false };
+    expect(runFails({ ...narrow, ms: 200_000 })).toBe(false);
+    expect(formatSummary({ ...narrow, ms: 200_000 })).toMatch(/over budget \(a warning; it fails above 270 s\)/);
+    expect(failAbove('playwright', 3)).toBe(270_000);
+    expect(runFails({ ...narrow, ms: 271_000 })).toBe(true);
   });
 
   it('has a 3 minute budget for the stories', () => {
@@ -183,7 +219,7 @@ describe('budgets and the summary', () => {
   });
 
   it('warns when over budget, and says when the run failed', () => {
-    expect(formatSummary({ tool: 'playwright', projects: 1, ms: 200_000, passed: true })).toMatch(/200 s of 180 s budget: OVER BUDGET.*fix the slowest tests, never skip/);
+    expect(formatSummary({ tool: 'playwright', projects: 1, ms: 280_000, passed: true })).toMatch(/280 s of 180 s budget: OVER BUDGET.*fix the slowest tests, never skip/);
     expect(formatSummary({ tool: 'vitest', projects: 1, ms: 1000, passed: false })).toMatch(/FAILED/);
   });
 });
