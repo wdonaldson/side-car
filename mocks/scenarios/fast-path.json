@@ -199,7 +199,12 @@
             }
           ]
         }
-      ]
+      ],
+      "branchProtection": {
+        "requiredChecks": [
+          "ci"
+        ]
+      }
     }
   ]
 }

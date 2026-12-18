@@ -47,7 +47,7 @@ describe('the Focus fact bridge @AC-F03-1.1', () => {
     const { bridge } = rig([]);
     expect(bridge.provider.facts.map((f) => f.id).sort()).toEqual([...FOCUS_BRIDGE_FACTS].sort());
     expect(FOCUS_BRIDGE_FACTS.filter((id) => !FACT_CATALOGUE.some((f) => f.id === id))).toEqual([]);
-    const others = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => Promise.resolve(undefined), belowReserve: () => false }).flatMap((p) => p.facts.map((f) => f.id));
+    const others = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => Promise.resolve(undefined), belowReserve: () => false, criteria: () => Promise.resolve([]) }).flatMap((p) => p.facts.map((f) => f.id));
     // `facts.readiness` (F05 T007) fills these; the bridge must never claim them, whether or not that provider is in this build yet.
     const readiness = ['readiness.ready', 'readiness.conflict', 'readiness.mergeable', 'checks.required', 'checks.failingNames', 'approvals.count', 'approvals.required', 'approvals.remaining', 'approvals.changesRequested', 'workItem.linked'];
     for (const id of FOCUS_BRIDGE_FACTS) {
