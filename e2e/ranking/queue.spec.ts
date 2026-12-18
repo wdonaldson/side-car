@@ -6,6 +6,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // GitHub organisations and two Azure DevOps projects). Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
+// The dev fixture holds PRs but no connected source, so the data state would say "no source": these tests are about the queue, so the
+// data state says a source is synced and delivering (a test that is about the data state routes its own, which wins over this one).
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/data-state', (route) =>
+    route.fulfill({ json: { phase: 'ready', sources: [{ sourceId: 'gh:fixture', displayName: 'Contoso', state: 'synced', credential: 'ok' }], openPrs: 50 } }),
+  );
+});
+
 const token = process.env.PRDASH_TOKEN ?? 'e2e-launch-token';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const EVIDENCE_DIR = process.env.PRDASH_EVIDENCE === undefined ? undefined : 'docs/evidence/321';
@@ -315,7 +323,7 @@ test.describe('Full queue: views, search and filters', () => {
     await page.getByRole('combobox', { name: 'Risk', exact: true }).selectOption('high');
     await page.getByRole('combobox', { name: 'Author', exact: true }).selectOption('agent');
     await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('ado');
-    if ((await cards(page).count()) === 0) await expect(page.getByText('No pull requests match these filters')).toBeVisible();
+    if ((await cards(page).count()) === 0) await expect(page.getByText(/^No pull requests match /)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Clear filters' }).first()).toBeVisible();
   });
 });
@@ -441,7 +449,7 @@ test.describe('Full queue: columns and states', () => {
     });
     await page.goto(`/?token=${token}#tab=queue`);
     await expect(page.locator('[aria-busy="true"]:visible').first()).toBeVisible();
-    await expect(page.getByText('The Full queue is empty')).toHaveCount(0);
+    await expect(page.getByText('No source yet')).toHaveCount(0);
     await expect(cards(page).first()).toBeVisible();
   });
 
@@ -456,19 +464,22 @@ test.describe('Full queue: columns and states', () => {
     await expect(cards(page).first()).toBeVisible();
   });
 
-  test('an empty queue says nothing is connected and where to go', async ({ page }, testInfo) => {
+  test('@AC-F18-8.1 an empty queue with no source says so and where to go', async ({ page }, testInfo) => {
     await page.route('**/api/v1/queue?*', (route) => route.fulfill({ json: { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 } }));
+    await page.route('**/api/v1/data-state', (route) => route.fulfill({ json: { phase: 'no-source', sources: [], openPrs: null } }));
     await open(page);
-    await expect(page.getByText('The Full queue is empty')).toBeVisible();
-    await page.getByRole('button', { name: 'Open Settings' }).click();
+    await expect(page.getByText('No source yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try with sample data' })).toBeVisible();
+    await page.getByRole('button', { name: 'Open Settings, Sources' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await shot(page, testInfo, 'queue-empty');
   });
 
   test('a service with no queue route is an empty queue, not a failure', async ({ page }) => {
     await page.route('**/api/v1/queue?*', (route) => route.fulfill({ status: 404, json: { error: 'not-found' } }));
+    await page.route('**/api/v1/data-state', (route) => route.fulfill({ json: { phase: 'no-source', sources: [], openPrs: null } }));
     await open(page);
-    await expect(page.getByText('The Full queue is empty')).toBeVisible();
+    await expect(page.getByText('No source yet')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
@@ -650,7 +661,7 @@ test.describe('Full queue: a source that is down', () => {
       expect(await cards(page).filter({ hasText: 'GitHub' }).count()).toBe(before.gh);
       // The queue says nothing is wrong with its own list: no error state, no empty state.
       await expect(page.getByText('Could not load the queue')).toBeHidden();
-      await expect(page.getByText('The Full queue is empty')).toBeHidden();
+      await expect(page.getByText('No source yet')).toBeHidden();
     });
   }
 });

@@ -28,15 +28,19 @@ export interface NoDataForProps {
   facts?: NoDataFacts;
   /** What "Clear filters" does: only the screen owns its filters. */
   onClearFilters?: () => void;
+  /** What "Show all open" does (the Full queue's own views). */
+  onShowAll?: () => void;
 }
 
+/** Outside a shell (a story, a test) nothing is known about the sources: the view's own words apply, and none of them claims a source state. */
+const NO_SHELL: DataStateRead = { state: 'ready', data: { phase: 'ready', sources: [], openPrs: null } };
+
 /**
- * The reason this view is empty, from the shell's data state. Outside a shell (a story, a test) there is no data state: it says nothing
- * is known rather than guessing "no source".
+ * The reason this view is empty, from the shell's data state. Outside a shell it uses only the view's own words, never "no source".
  */
-export function NoDataFor({ view, facts, onClearFilters }: NoDataForProps) {
+export function NoDataFor({ view, facts, onClearFilters, onShowAll }: NoDataForProps) {
   const support = useContext(NoDataContext);
-  const read: DataStateRead = support?.read ?? { state: 'failed', message: 'The state of your sources is not known here.' };
+  const read: DataStateRead = support?.read ?? NO_SHELL;
   return (
     <NoData
       read={read}
@@ -45,7 +49,7 @@ export function NoDataFor({ view, facts, onClearFilters }: NoDataForProps) {
       sample={support?.sample ?? false}
       canSample={support?.canSample ?? false}
       {...(support?.now === undefined ? {} : { now: support.now })}
-      onAction={(id) => (id === 'clear-filters' ? onClearFilters?.() : support?.act(id))}
+      onAction={(id) => (id === 'clear-filters' ? onClearFilters?.() : id === 'show-all' ? onShowAll?.() : support?.act(id))}
     />
   );
 }

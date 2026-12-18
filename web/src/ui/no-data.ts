@@ -24,9 +24,13 @@ export interface NoDataFacts {
   /** Team health: the history it has and the history it needs, in days. */
   historyDays?: number;
   neededDays?: number;
+  /** The Full queue: the view that is empty, what it is for, and whether (and how many) all open could be shown instead (`null`: yes, count unknown). */
+  viewLabel?: string;
+  viewHint?: string;
+  showAll?: number | null;
 }
 
-export type NoDataActionId = 'open-sources' | 'try-sample' | 'open-credentials' | 'sync-now' | 'clear-filters' | 'open-queue' | 'retry';
+export type NoDataActionId = 'show-all' | 'open-sources' | 'try-sample' | 'open-credentials' | 'sync-now' | 'clear-filters' | 'open-queue' | 'retry';
 
 export interface NoDataAction {
   id: NoDataActionId;
@@ -101,6 +105,14 @@ function emptyWords(view: NoDataView, facts: NoDataFacts, known: number | null):
         action: { id: 'open-queue', label: 'Show all open' },
       };
     case 'queue':
+      if (facts.viewLabel !== undefined) {
+        return {
+          kind: 'empty',
+          title: `No pull requests in ${facts.viewLabel}`,
+          ...(facts.viewHint === undefined || facts.viewHint === '' ? {} : { hint: facts.viewHint }),
+          ...(facts.showAll === undefined ? {} : { action: { id: 'show-all' as const, label: facts.showAll === null ? 'Show all open' : `Show all open (${String(facts.showAll)})` } }),
+        };
+      }
       if (open !== null && open > 0) return { kind: 'empty', title: 'Nothing in this view', hint: `${count(open, 'open pull request')} in your sources.` };
       if (open === 0) return { kind: 'empty', title: 'No open pull requests', hint: 'Your sources have none open right now.' };
       return { kind: 'empty', title: 'Nothing to list', hint: 'Pull requests appear here once a sync has read them.' };
