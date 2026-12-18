@@ -53,7 +53,8 @@ test.describe('Full queue on real data', () => {
     // The risk tier is `facts.risk`'s, with the rule it came from; where no rule gives one it is "unknown", never low. Replies and new commits are unknown until F07.
     const first = await page.evaluate(async () => ((await (await fetch('/api/v1/queue?limit=500')).json()) as { items: { risk: string; riskFrom: string }[] }).items[0]);
     expect(first?.riskFrom.length).toBeGreaterThan(0);
-    const riskName = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' }[first?.risk ?? 'unknown'];
+    const riskNames: Record<string, string> = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' };
+    const riskName = riskNames[first?.risk ?? 'unknown'] ?? 'Risk unknown';
     await expect(cards.first().getByText(riskName)).toBeVisible();
     // Beside other panes (a tablet) a card leaves its label row to the details, by design: the replies are checked there.
     const width = page.viewportSize()?.width ?? 0;
