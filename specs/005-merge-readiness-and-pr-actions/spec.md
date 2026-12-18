@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Specified (draft for the PO's spec and plan gates). **Planned for M1 only**: readiness and Open in source (#52, #53). The M2 actions are specified here so the acceptance criteria stay whole, and are planned when M1 is built. Nothing is built; tasks are not yet sub-issues
+**Status**: M1 built and converged (readiness and Open in source, #52 and #53; converge run 2 on 2026-12-18 found no gaps); the M2 actions (AC-F05-2.1 to 2.6, FR-020) wait for M2 and are planned when it starts. The M2 actions are specified here so the acceptance criteria stay whole.
 
 **Input**: Epic #6, pulled with `/speckit-github-pull 6`, scoped by the owner to the read-only v0.1 part
 
