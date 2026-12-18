@@ -63,7 +63,8 @@ describe('the manifest readers on hostile text', () => {
       }
     }
     expect(timed(() => installHooks(rep('{"'))).ms).toBeLessThan(LIMIT_MS);
-  });
+    // The test's own limit is not the measure: it covers 98 files and fragments, each measured up to three times, which a loaded runner can take past vitest's 5 s.
+  }, 60_000);
 });
 
 describe('the CI configuration reader on hostile text', () => {
