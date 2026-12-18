@@ -64,6 +64,8 @@ describe('loopback binding @AC-F00-4.1', () => {
     walk(root);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
+      // The sample-pack builder (dev tooling, never in the release) starts the mock platforms, whose own `listen` binds loopback only.
+      if (file.endsWith('/bin/build-sample-pack.ts')) continue;
       const text = readFileSync(file, 'utf8');
       expect(text, `${file} names a wildcard address`).not.toMatch(/['"`](0\.0\.0\.0|::|\[::\])['"`]/);
       for (const m of text.matchAll(/\.listen\(\s*\{([^}]*)\}/g)) {

@@ -101,39 +101,22 @@ export function aiSentence(ai: QueueAi): string {
 
 export const platformName = (source: QueueItem['source']): string => PLATFORM_LABEL[source === 'github' ? 'github' : 'ado'];
 
-export interface ReadinessLine {
-  label: string;
-  ok: boolean;
-  text: string;
-}
-
 export interface DetailModel {
   factors: { label: string; points: string }[];
   total: number;
-  readiness: ReadinessLine[];
   wait: string;
   late: boolean;
   sizeLine: string;
   overBudget: boolean;
 }
 
-/** What the details column shows, derived from the row: the factors with their points and the total, the readiness lines, the wait against p75 and the size. */
+/** What the details column shows, derived from the row: the factors with their points and the total, the wait against p75 and the size. */
 export function detailModel(item: QueueItem): DetailModel {
-  const owner = item.author.kind === 'human' ? item.author.name : item.author.directedBy;
   const late = item.waitHours > item.p75Hours;
   const lines = changedLines(item);
   return {
     factors: item.factors.map((f) => ({ label: f.label, points: plusMinus(f.points) })),
     total: item.factors.reduce((sum, f) => sum + f.points, 0),
-    readiness: [
-      { label: 'Required checks', ok: item.checks === 'pass' || item.checks === 'none', text: item.checks === 'pass' ? 'all passed' : item.checks === 'fail' ? 'one or more failed' : item.checks === 'none' ? 'none required' : item.checks === 'unknown' ? 'not known: the rules for this branch cannot be read' : 'still running' },
-      { label: 'Approvals', ok: typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need, text: item.approvals.need === 'unknown' ? `${String(item.approvals.have)}, how many are needed is unknown` : `${String(item.approvals.have)} of ${String(item.approvals.need)}` },
-      { label: 'Threads', ok: item.openThreads === 0, text: item.openThreads === 0 ? 'none open' : `${String(item.openThreads)} unresolved` },
-      { label: 'Conflicts', ok: item.conflict === false, text: item.conflict === 'unknown' ? 'the platform has not said' : item.conflict ? 'conflicts with the target branch' : 'none' },
-      item.author.kind === 'agent' && item.author.ownerUnknown === true && owner === undefined
-        ? { label: 'Accountable human', ok: false, text: 'not known yet' }
-        : { label: 'Accountable human', ok: owner !== undefined, text: owner ?? 'none: assign one, or the agent PR auto-closes' },
-    ],
     wait: `Waiting ${hours(item.waitHours)}; ${item.team ?? 'the team'}'s p75 pickup time is ${hours(item.p75Hours)}${item.p75From === 'default' ? ' (the Global default: this team has no p75 yet)' : ''}.${late ? ` Past p75 by ${hours(item.waitHours - item.p75Hours)}.` : ''}`,
     late,
     sizeLine: sizeText(item),
