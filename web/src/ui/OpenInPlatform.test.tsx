@@ -23,4 +23,29 @@ describe('OpenInPlatform', () => {
     const link = screen.getByRole('link', { name: 'Open in Azure DevOps' });
     expect(link.textContent).toBe('');
   });
+
+  it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', '//evil.example/x', 'github.com/contoso/billing/pull/42', '', 'https://'])(
+    'renders no link for %j',
+    (href) => {
+      const { container } = render(<OpenInPlatform platform="github" href={href} />);
+      expect(container).toBeEmptyDOMElement();
+      expect(screen.queryByRole('link')).toBeNull();
+    },
+  );
+
+  it('renders no link for an unsafe address in the compact form either', () => {
+    const { container } = render(<OpenInPlatform platform="ado" href="javascript:alert(1)" compact />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps an http address (a self-hosted platform or the mock) and refuses another host when one is configured', () => {
+    const { unmount } = render(<OpenInPlatform platform="github" href="http://127.0.0.1:4010/contoso/billing/pull/42" />);
+    expect(screen.getByRole('link', { name: 'Open in GitHub' })).toHaveAttribute('href', 'http://127.0.0.1:4010/contoso/billing/pull/42');
+    unmount();
+    const ok = render(<OpenInPlatform platform="github" href="https://GitHub.com/contoso/billing/pull/42" host="github.com" />);
+    expect(screen.getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
+    ok.unmount();
+    const other = render(<OpenInPlatform platform="github" href="https://evil.example/contoso/billing/pull/42" host="github.com" />);
+    expect(other.container).toBeEmptyDOMElement();
+  });
 });
