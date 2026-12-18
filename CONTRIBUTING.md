@@ -27,7 +27,7 @@ A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and 
 ### Tests
 
 ```bash
-npm run ci              # lint, typecheck, check:sections, check:adrs, check:docs, check:skills, check:ac, then only the affected Vitest projects
+npm run ci              # lint, typecheck, every check:* script (npm run checks), then only the affected Vitest projects
 npm test                # every Vitest project (what main runs after a merge)
 npm run affected        # print which sections and projects your change touches (git diff against origin/main)
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you (add firefox webkit for PRDASH_E2E_BROWSERS=all)
@@ -37,6 +37,8 @@ npm run test:stories:affected   # only the stories of the affected sections (wha
 npm run perf           # the timing budgets (cold start, memory, queue render); slow, not part of ci. See docs/architecture/quality-attributes.md
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
+
+A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
 
 A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
 
