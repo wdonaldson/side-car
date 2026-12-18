@@ -136,7 +136,7 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
 
   test('a menu and a popover stay inside the viewport and pass axe while open', async ({ page }, testInfo) => {
     await open(page, GALLERY);
-    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const panel = page.getByRole('dialog', { name: 'Filters' });
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -149,8 +149,9 @@ test.describe('buttons, tags, tooltips, icons, switches, menus and error states 
 
   test('error states announce themselves and their action is at least 44 px', async ({ page }) => {
     await open(page, GALLERY);
+    // Two `ErrorState`s and the `NoData` state that says a read failed.
     const alerts = page.getByRole('alert');
-    await expect(alerts).toHaveCount(2);
+    await expect(alerts).toHaveCount(3);
     await expect(alerts.first()).toContainText('Could not load pull requests');
     const retry = await page.getByRole('button', { name: 'Retry' }).boundingBox();
     expect(retry?.height).toBeGreaterThanOrEqual(43.5);
