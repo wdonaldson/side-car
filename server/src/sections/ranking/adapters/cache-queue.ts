@@ -7,7 +7,8 @@
 import type { CachedPullRequest, FactSnapshot, Principal, PrKey, PullRequestDetail, SourceStore } from '@prdash/contracts';
 import { QUEUE_RISKS, type QueueAuthor, type QueueItem } from '@prdash/shared';
 import { webUrlOf } from '../../connectors/index.js';
-import { currentFiles, fileKind, readinessOf } from '../../facts/index.js';
+import type { Logger } from '@prdash/core';
+import { countReadiness, currentFiles, fileKind, readinessOf } from '../../facts/index.js';
 import { activeMsBetween, type Window } from '../../settings/index.js';
 import { mentions, type IdentityReader, type SourceIdentityView, type VisiblePrs } from '../../sync/index.js';
 import type { QueueReadPort, QueueRecord } from '../domain/queue.js';
@@ -46,6 +47,8 @@ export interface CacheQueueDeps {
   /** The active-hours window a wait is counted in: waits and p75 are working hours (AC-F00-9.5). */
   workingWindow(who: Principal): Promise<Window>;
   now: () => number;
+  /** Where `prdash:facts:readiness` goes: one line per read of the list, counts only. Default: nowhere. */
+  readinessLog?: Logger;
 }
 
 type Me = SourceIdentityView;
@@ -223,6 +226,8 @@ export function createCacheQueuePort(deps: CacheQueueDeps): QueueReadPort {
         out.push({ ...derived.record, ...withHeldTo(undefined, defaultP75), waitHours: activeMsBetween(derived.waitSince, now, window) / HOUR });
       }
       for (const key of kept.keys()) if (!present.has(key)) kept.delete(key);
+      // How the rows came out, by state and by cause: counts only, never a PR key, a title or a check name (Constitution XI).
+      deps.readinessLog?.info('readiness.read', { ...countReadiness(out.map((r) => r.readiness)) });
       return out;
     },
   };
