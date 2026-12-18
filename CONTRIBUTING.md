@@ -27,23 +27,26 @@ A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and 
 ### Tests
 
 ```bash
-npm run ci              # lint, typecheck, check:sections, check:adrs, check:docs, check:skills, check:ac, then only the affected Vitest projects
+npm run ci              # lint, typecheck, every check:* script (npm run checks), then only the affected Vitest projects
 npm test                # every Vitest project (what main runs after a merge)
 npm run affected        # print which sections and projects your change touches (git diff against origin/main)
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you (add firefox webkit for PRDASH_E2E_BROWSERS=all)
 npm run e2e             # every Playwright project, against the built web shell served by the local service (Chromium; PRDASH_E2E_BROWSERS=all adds Firefox and WebKit)
-npm run e2e:affected    # only the affected Playwright projects
+npm run e2e:affected    # only the affected Playwright projects (3 minutes; what a pull request runs in CI)
+npm run test:stories:affected   # only the stories of the affected sections (what a pull request runs in CI)
 npm run perf           # the timing budgets (cold start, memory, queue render); slow, not part of ci. See docs/architecture/quality-attributes.md
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
 What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen:web-compose` after adding one (`npm run check:web-compose` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
 
+A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
+
 A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
 
 A job of the worker is one file, `server/src/worker-compose/<name>.contribution.ts` (its handlers, its recurring spec and its job kind), and the service's wiring is `server/src/compose/` the same way; run `npm run gen:worker-compose` after adding one (`npm run check:worker-compose` fails when the list is stale).
 
-Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it. The same file may list `deferred` ACs (with the milestone that builds them, so a missing proof is a plan, not a gap) and `measures` (a success measure with the unit, integration or check proof it stands on).
+Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it. The same file may list `deferred` ACs (with the milestone that builds them, so a missing proof is a plan, not a gap) and `measures` (a success measure with the unit, integration, check or e2e (a Playwright spec under `e2e/`) proof it stands on).
 
 Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
 
@@ -56,7 +59,7 @@ You can also try the [interactive walkthrough](docs/learn/README.md) in a browse
 3. **Update the spec in the same PR** if you change behaviour, including the spec's status table.
 4. **Run `npm run ci`** before every commit.
 5. **Show it.** For anything a user can see, attach screenshots or a short recording made with the fixture data. Never use real company code, names or credentials.
-6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks (`npm run perf`, visual snapshots); the static checks and unit tests (`npm run ci:core`) run on Linux, macOS and Windows, and the story tests and Playwright suites in Chromium, Firefox and WebKit, on every push. [Workflows](docs/practices/repo-and-ci-practices.md#7-this-repositorys-workflows). Merges are squash merges.
+6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks (`npm run perf`, visual snapshots); a pull request runs the static checks, and the unit, story and Playwright tests of the sections it touches and the sections that depend on them (every one when a shared root changes), on Linux in Chromium; a merge-train pull request (`train/*`) and main run everything, including `perf`, visual snapshots and all tests. Windows, macOS, Firefox and WebKit run by hand (`cross-browser.yml`). [Workflows](docs/practices/repo-and-ci-practices.md#7-this-repositorys-workflows). Merges are squash merges.
 
 Don't push only to catch up with `main`. If you need to push anyway and there's a conflict, rebase onto `main` and push your branch with `--force-with-lease`.
 
