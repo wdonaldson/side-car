@@ -327,9 +327,9 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged; the criteria, facts and focus tests and benches read it through `readBuiltinPack` (server/src/sections/criteria, server/src/sections/facts, server/src/sections/focus) (#790)
 
-- [ ] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
+- [x] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
 
-- [ ] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
+- [x] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
 
 - [ ] T091 [US8] The worker's wiring is one file per section (`server/src/worker-compose/`), like the service's (#796)
 
@@ -337,9 +337,9 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
 
-- [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
+- [x] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
 
-- [ ] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `Shell.tsx` list none by hand (#800)
+- [x] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `web/src/shell/Shell.tsx` list none by hand; the shell moves its theme, search, sample-link and key handling to hooks (web/src/shell, e2e/shell) (#800)
 
 - [ ] T096 [US8] The mock servers register one route module per API area (`mocks/<platform>/src/routes/`) (#802)
 
