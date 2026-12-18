@@ -1,6 +1,9 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
-import { createFocusService, credentialAlerts, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
+import { createFocusService, credentialAlerts, focusHandlers, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
 import { isPaused } from './sections/service/index.js';
+import type { SampleDeps } from './sections/sample/index.js';
 import type { ConnectorReads, PrKey, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
 import type { AppOptions } from './app.js';
@@ -9,12 +12,13 @@ import { composeCredentials, type CredentialsWiring } from './credentials-wiring
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createCriteria, type Criteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
+import { createCriteriaMemo } from './sections/facts/index.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
-import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
+import { createActivity, createHistory, historyHandlers, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService, createPersonOf } from './sections/directory/index.js';
-import { createCacheQueuePort, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
+import { createCacheQueuePort, createQueue, createViewSetFactory, queueHandlers, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from './sections/ranking/index.js';
 import { adoPlatform, belowReserve, scopeKeyOf, createExclusions, createPrCache, createSourcesService, createVisibleClosedPrs, createVisiblePrs, githubPlatform, SYNC_DEFAULTS, SYNC_KEYS, createIdentityReader, createScopeNodeTree, liveKeysFor } from './sections/sync/index.js';
-import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, registerStorageRepositories, type Db } from './sections/storage/index.js';
+import { createJobQueue, createSqliteActivityStore, createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteEventLog, createSqliteFocusStateStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqliteJobStore, createSqlitePullRequestStore, createSqliteSettingsStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUlids, createUnitOfWork, readPrincipalId, registerStorageRepositories, type Db } from './sections/storage/index.js';
 
 /**
  * The service's composition root for what it serves from the database (ADR-0008): the sync status, Sync now and the live
@@ -30,7 +34,7 @@ export interface ServiceWiring extends Omit<CredentialsWiring, 'now'> {
   connectors?: { list(): readonly SourceConnector[] };
 }
 
-export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history' | 'focus'>;
+export type ServiceParts = Pick<AppOptions, 'sync' | 'live' | 'directory' | 'criteria' | 'sources' | 'credentials' | 'queue' | 'history' | 'focus' | 'sample'>;
 
 /** What the service mounts, and the criteria engine it composed: nothing in the app reads the engine yet (the queue's views do in T015), so a test reaches it here. */
 export type ServiceComposed = ServiceParts & { engine: Engine };
@@ -89,15 +93,17 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     const directoryStore = createSqliteDirectoryStore(db);
     // `facts.provenance` reads the criteria service, which is built with the providers: it is looked up when a PR is read, not when composed.
     const criteriaRef: { current?: Criteria } = {};
+    // Kept briefly and let go when a criterion changes: Focus and the queue judge many PRs, each of which asks for the criteria in force.
+    const criteriaMemo = createCriteriaMemo({ source: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [] });
     const providers = createFactProviders({
       prs,
       blobReader,
       belowReserve: (budget) => belowReserve(budget, reservePercent),
-      criteria: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [],
+      criteria: criteriaMemo.list,
       // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
       personOf: createPersonOf({ store: directoryStore, ownerId: principal.id }),
     });
-    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
+    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers, onChange: criteriaMemo.clear });
     criteriaRef.current = criteria;
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
@@ -153,7 +159,22 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       local: localInteractionsFrom(createSqliteInteractionStore(db)),
       clock,
     });
+    // Sample data (F18 story 8, ADR-0024): the same composition again over a second, in-memory database, with no connectors, so the
+    // real queue, Focus and History run over made-up PRs. The only thing it reads of the real data is whether a source exists. The
+    // data folder it is given does not exist and is never created: nothing here writes to disk.
+    const sample: SampleDeps = {
+      hasSources: async () => (await sources.list(principal.id)).length > 0,
+      now,
+      logs,
+      build: (world) => {
+        const c = serviceCompose({ ...wiring, connectors: { list: () => [] }, now: world.now })({
+          db: world.db, ulid: createUlids({ now: world.now }), principal: { id: readPrincipalId(world.db), kind: 'local' }, dataDir: join(tmpdir(), `prdash-sample-${process.pid}`), logs,
+        }) as Required<Pick<ServiceParts, 'queue' | 'history' | 'focus'>>; // this composition always builds all three
+        return [...queueHandlers(c.queue), ...focusHandlers(c.focus), ...historyHandlers(c.history)];
+      },
+    };
     return {
+      sample,
       engine: criteria.engine,
       queue: {
         queue,

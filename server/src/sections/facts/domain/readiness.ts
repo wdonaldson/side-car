@@ -1,4 +1,5 @@
 import type { Check, CheckState, PolicyRequirement, PullRequestDetail, Vote } from '@prdash/contracts';
+import { READINESS_CAUSE_TEXT } from '@prdash/shared';
 
 // Merge readiness (F05 T006, AC-F05-1.1): what the platform's own merge box would say about a PR, worked out once, here, from the
 // cached PR detail. The queue row, the "Ready to merge" view, Focus and the action column all read this result (plan P1).
@@ -10,17 +11,10 @@ import type { Check, CheckState, PolicyRequirement, PullRequestDetail, Vote } fr
 
 export type LineId = 'checks' | 'approvals' | 'threads' | 'conflicts' | 'owner' | 'workItem' | 'draft' | 'upToDate';
 export type LineState = 'met' | 'not-met' | 'waiting' | 'unknown';
-export type UnknownCause = 'rules-unreadable' | 'rules-not-read' | 'not-computed' | 'not-provided' | 'owner-not-known' | 'not-cached';
+export type UnknownCause = 'rules-unreadable' | 'rules-not-read' | 'not-computed' | 'not-provided' | 'owner-not-known' | 'not-cached' | 'checks-truncated';
 
-/** The words shown for each cause. */
-export const UNKNOWN_CAUSE_TEXT: Readonly<Record<UnknownCause, string>> = {
-  'rules-unreadable': "the token cannot read this repository's branch rules",
-  'rules-not-read': 'merge rules not read yet',
-  'not-computed': 'the platform has not worked this out yet',
-  'not-provided': 'the platform does not say',
-  'owner-not-known': 'accountable human not known yet',
-  'not-cached': 'this PR has not been fully read yet',
-};
+/** The words shown for each cause: one list in `@prdash/shared`, which the checklist reads too. */
+export const UNKNOWN_CAUSE_TEXT: Readonly<Record<UnknownCause, string>> = READINESS_CAUSE_TEXT;
 
 export interface ReadinessCheck { name: string; state: CheckState; required: boolean | 'unknown' }
 export interface ReadinessReviewer { name: string; kind: 'account' | 'team' | 'group'; state: 'approved' | 'waiting' | 'changes-requested' }
@@ -58,12 +52,12 @@ const clip = (s: string): string => (s.length > NAME_MAX ? `${s.slice(0, NAME_MA
 const isAdo = (d: Pick<PullRequestDetail, 'prKey'>): boolean => d.prKey.startsWith('ado:');
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
-type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined };
+type Rules = { state: 'read' | 'partial' | 'unreadable'; cause: UnknownCause; threadResolutionRequired: boolean | undefined; staleApprovalsDismissed: boolean | undefined; upToDateRequired: boolean | undefined; checksComplete: boolean | undefined };
 
 function rulesOf(d: PullRequestDetail): Rules {
   const r = d.mergeRules;
-  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined };
-  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired };
+  if (r === undefined) return { state: 'unreadable', cause: 'rules-not-read', threadResolutionRequired: undefined, staleApprovalsDismissed: undefined, upToDateRequired: undefined, checksComplete: undefined };
+  return { state: r.state, cause: 'rules-unreadable', threadResolutionRequired: r.threadResolutionRequired, staleApprovalsDismissed: r.staleApprovalsDismissed, upToDateRequired: r.upToDateRequired, checksComplete: r.checksComplete };
 }
 
 /** What a requirement that is otherwise met becomes when not every source of rules answered: it may be that a rule we cannot see asks for more. */
@@ -91,7 +85,7 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const blockingBuilds = d.policies.filter((p) => p.kind === 'build' && p.blocking && p.state !== 'not-applicable');
   const listed: ReadinessCheck[] = [
     ...flagged.map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: true })),
-    ...all.filter((c) => !c.required).map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: rules.state === 'read' ? false : 'unknown' })),
+    ...all.filter((c) => !c.required).map((c): ReadinessCheck => ({ name: clip(c.name), state: c.state, required: rules.state === 'read' && rules.checksComplete !== false ? false : 'unknown' })),
   ];
   const failed = flagged.some((c) => c.state === 'failure') || blockingBuilds.some((p) => p.state === 'failing');
   const running = flagged.some((c) => c.state === 'pending') || blockingBuilds.some((p) => p.state === 'pending');
@@ -99,6 +93,8 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const base = { id: 'checks' as const, gates: true, checks: listed };
   if (failed) return { ...base, state: 'not-met', text: `${plural(flagged.filter((c) => c.state === 'failure').length || 1, 'required check', 'required checks')} failing` };
   if (running) return { ...base, state: 'waiting', text: flagged.length > 0 ? `${String(passed)} of ${String(flagged.length)} required passed, the rest running` : 'required checks have not reported yet' };
+  // Not every check was read (more than the connector reads): a required one may be on a page it did not see, so nothing is met or "none required".
+  if (rules.checksComplete === false) return { ...base, state: 'unknown', cause: 'checks-truncated', text: 'not known whether every required check passed' };
   const open = unlessUnread(rules);
   if (open.state === 'unknown') return { ...base, state: 'unknown', cause: open.cause as UnknownCause, text: 'not known which checks are required' };
   return { ...base, state: 'met', text: flagged.length === 0 && blockingBuilds.length === 0 ? 'none required' : `${String(passed)} of ${String(flagged.length)} required passed` };
@@ -106,7 +102,7 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
 
 // ---- approvals
 
-function latestVotes(votes: readonly Vote[]): Vote[] {
+export function latestVotes(votes: readonly Vote[]): Vote[] {
   const latest = new Map<string, Vote>();
   for (const v of votes) {
     const had = latest.get(v.reviewerRef);
