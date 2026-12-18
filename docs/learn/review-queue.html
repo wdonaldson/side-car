@@ -1924,6 +1924,8 @@ const $ = s => document.querySelector(s);
 const pl = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PR = id => PRS.find(p => p.id === id);
+let V01 = false;
+const V01_REASON = 'arrives with reviewing (v0.2)';
 const platName = p => p.plat === 'gh' ? 'GitHub' : 'Azure DevOps';
 const platChip = p => `<span class="plat ${p.plat}">${p.plat === 'gh' ? 'GH' : 'ADO'}</span>` + (isStale(p) ? `<span class="stalechip" title="${esc(writeBlock(p))}">cached</span>` : '');
 const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
@@ -2000,7 +2002,7 @@ function whoCell(p){
   return `<div class="who"><span class="agent">${p.author.agent}</span>${o}</div>`;
 }
 function readyCell(p){
-  const c = p.checks === 'pass' ? '<span class="pill ok">checks ✓</span>' : p.checks === 'fail' ? '<span class="pill bad">checks ✗</span>' : '<span class="pill run">checks …</span>';
+  const c = p.checks === 'pass' ? '<span class="pill ok">checks ✓</span>' : p.checks === 'fail' ? '<span class="pill bad">checks ✗</span>' : p.checks === 'unknown' ? '<span class="pill run">checks not known</span>' : '<span class="pill run">checks …</span>';
   const ap = `<span class="pill ${p.appr[0] >= p.appr[1] ? 'ok' : ''}">${p.appr[0]}/${p.appr[1]} approvals</span>`;
   const n = openHuman(p);
   return `<div class="ready">${c}${ap}${n ? `<span class="pill bad">${pl(n, 'thread')}</span>` : ''}${p.conflict ? '<span class="pill bad">conflict</span>' : ''}</div>`;
@@ -2684,6 +2686,10 @@ function renderQueueActions(){
     <details class="sec" open><summary><span>AI summary</span></summary><div class="summary">${esc(p.summary)}</div></details>
     <details class="sec"><summary><span>Merge readiness</span><span>${readyWord(p)}</span></summary>${readinessHTML(p)}</details>
     <details class="sec"><summary><span>Ranking and provenance</span><span>score ${score(p)}</span></summary>${whyHTML(p)}<div style="margin-top:10px">${provenanceHTML(p)}</div></details>`;
+  if (V01){ // v0.1: the buttons are shown and none can be used; one reason says why (F05 FR-012)
+    el.querySelectorAll('.abtns button').forEach(b => { b.disabled = true; b.title = V01_REASON; });
+    el.querySelector('.abtns')?.insertAdjacentHTML('beforeend', `<div class="wide why-block" role="status">Review, Approve, Request changes, Merge when ready, Snooze and Reassign: ${V01_REASON}.</div>`);
+  }
 }
 
 // ---------- REVIEW MODE ----------
@@ -4075,6 +4081,8 @@ $('#spark').innerHTML = sp.map((v, i) => `<span class="${i === sp.length - 1 ? '
   if (h.get('q')) qFilter = h.get('q');
   if (h.get('detail')) detail = true;
   if (h.get('sel')) selId = +h.get('sel');
+  if (h.get('unknown')){ const u = PR(+h.get('unknown')); if (u) u.checks = 'unknown'; } // a PR whose branch rules the token cannot read (F05): its checks are "not known"
+  if (h.get('v01')) V01 = true; // v0.1: every action is disabled and says why (F05)
   if (h.get('hsel')) hSel = +h.get('hsel');
   hf = {out:h.get('hout') || 'all', src:h.get('hsrc') || 'all', repo:h.get('hrepo') || 'all', days:h.get('hdays') || 'all', q:h.get('hq') || ''};
   if (h.get('ff')) fFilter = h.get('ff');
