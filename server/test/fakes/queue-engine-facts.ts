@@ -15,7 +15,7 @@ export function queueEngineFacts(
   opts: { criteria?: (scope: ScopeRef) => readonly Criterion[]; personName?: EngineFacts['personName']; personOf?: (sourceId: string, account: AccountRef) => Promise<string | undefined>; now?: () => number } = {},
 ): EngineFacts & { changed(): void } {
   const builtin = loadBuiltinPack().criteria;
-  const criteria = opts.criteria ?? ((_scope: ScopeRef): readonly Criterion[] => builtin);
+  const criteria = opts.criteria ?? ((): readonly Criterion[] => builtin);
   let version = 0;
   const facts = createEngineFacts({
     engine: (over) =>
