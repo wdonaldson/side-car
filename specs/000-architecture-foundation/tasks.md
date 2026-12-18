@@ -349,7 +349,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T099 [US8] PRs stop ticking their own task: `npm run tasks:sync` (`scripts/tasks-sync.ts`) ticks a task whose issue a merged PR that names it closed; idempotent; `--commit --issue N` opens a "chore: tick tasks" PR, never pushes main (#899)
 
-- [ ] T100 [US8] Generators and checks are files under `scripts/generators/` and `scripts/checks/`, found by `npm run gen` and `npm run checks`; the existing `check:*` scripts keep working and move over gradually (#900)
+- [ ] T104 [US8] Generators and checks are files under `scripts/generators/` and `scripts/checks/`, found by `npm run gen` and `npm run checks`; the existing `check:*` scripts keep working and move over gradually (#900)
 
 - [ ] T101 [US8] `CONTRIBUTING.md` is assembled from one file per topic under `docs/contributing/`, with a check that it is current (#901)
 

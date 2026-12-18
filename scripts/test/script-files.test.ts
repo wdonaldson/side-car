@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { genSteps, pick } from '../run-gen.js';
 import { checkSteps, scriptNames } from '../lib/script-files.js';
 
-// F00 T100 (ADR-0025): a generator or a check is a file in scripts/generators or scripts/checks; adding one edits no shared file.
+// F00 T104 (ADR-0025): a generator or a check is a file in scripts/generators or scripts/checks; adding one edits no shared file.
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 
