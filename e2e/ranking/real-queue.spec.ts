@@ -50,14 +50,16 @@ test.describe('Full queue on real data', () => {
     expect(scores.length).toBeGreaterThan(0);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     await expect(page.getByTestId('queue-count')).toHaveText(`${scores.length} ${scores.length === 1 ? 'PR' : 'PRs'}`);
-    // What the app does not know yet is "unknown": the risk tier, replies and new commits. None is shown as low, zero or green.
-    await expect(cards.first().getByText('Risk unknown')).toBeVisible();
+    // The risk tier is `facts.risk`'s, with the rule it came from; where no rule gives one it is "unknown", never low. Replies and new commits are unknown until F07.
+    const first = await page.evaluate(async () => ((await (await fetch('/api/v1/queue?limit=500')).json()) as { items: { risk: string; riskFrom: string }[] }).items[0]);
+    expect(first?.riskFrom.length).toBeGreaterThan(0);
+    const riskName = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' }[first?.risk ?? 'unknown'];
+    await expect(cards.first().getByText(riskName)).toBeVisible();
     // Beside other panes (a tablet) a card leaves its label row to the details, by design: the replies are checked there.
     const width = page.viewportSize()?.width ?? 0;
     if (width < 768 || width >= 1280) await expect(cards.first().getByText('Replies unknown')).toBeVisible();
     // What the platform requires comes from the rules the connector read for the branch, so the approvals are counted against a number, not "unknown".
     await expect(cards.first().getByText(/unknown approvals/)).toHaveCount(0);
-    await expect(cards.first().getByText(/Low risk/)).toHaveCount(0);
     await shot(page, testInfo, 'AC-F02-1.1', 'real-queue-waiting-on-me', { fullPage: true });
     // The rules for the branch were read, so "Ready to merge" judges every PR; a view still says why when a fact is missing.
     const views = await page.evaluate(async () => ((await (await fetch('/api/v1/queue?view=all')).json()) as { views: { id: string; hint: string }[] }).views);
