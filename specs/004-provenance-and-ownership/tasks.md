@@ -66,7 +66,7 @@ description: "Tasks for F04 Provenance and ownership (v0.1: #49 and #50)"
 
 - [ ] T017 [US1] [US2] Blocked until T016. Playwright proofs `@AC-F04-1.2` and `@AC-F04-2.1` against the mock platforms at 390, 768 and 1440 with axe: the Author column, the badge, the Unowned and Agent-authored views, the not-known cases; screenshots saved for the visuals (AC-F04-1.2, AC-F04-2.1) (#755)
 
-- [ ] T018 [US3] Blocked until T016. Playwright proof for the risk tag and its rule at three viewports, including the overridden rule and the unknown tier (AC-F04-3.1) (#756)
+- [x] T018 [US3] Blocked until T016. Playwright proof (`e2e/ranking/risk.spec.ts`) for the risk tag and its rule at three viewports, including the overridden rule and the unknown tier (AC-F04-3.1) (#756)
 
 ## Phase 5: Polish
 
