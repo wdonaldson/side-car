@@ -65,6 +65,8 @@ export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' |
 export interface ViewSet {
   views: readonly ViewSpec[];
   verdicts(record: ViewRecord): ReadonlyMap<string, Tri>;
+  /** Told, on each read, whether each view's criterion matched a PR: only the ones that were judged over every open PR, so "matches nothing" is never said of a criterion that could not be judged. */
+  observe?(results: readonly { criterionId: string; version: number; matched: boolean }[]): void;
 }
 
 /** The queue's id for a view: the short alias of a built-in (`mine`), else the criterion's own id (`view.custom.reviews-for-api`). */

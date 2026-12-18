@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme/tokens.css';
 import { CredentialsPanel, createChanges } from './sections/credentials/index.js';
+import { CriteriaPanel } from './sections/criteria/index.js';
 import { historyScreen } from './sections/activity/index.js';
 import { IdentityPanel } from './sections/directory/index.js';
 import { ActionColumn } from './sections/actions/index.js';
@@ -25,6 +26,7 @@ createRoot(root).render(
         <SourcesPanel api={api} changes={changes} />
         <QueuePanel api={api} />
         <IdentityPanel api={api} live={browserLive} />
+        <CriteriaPanel api={api} live={browserLive} />
       </>
     )} barStatus={(api) => <SyncChip api={api} />} notice={(api, { openSettings }) => <SyncBanner api={api} onReconnect={openSettings} />} />
   </StrictMode>,

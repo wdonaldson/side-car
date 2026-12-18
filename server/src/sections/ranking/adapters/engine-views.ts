@@ -34,6 +34,8 @@ export interface ViewSetFactoryDeps {
   engine: Pick<Engine, 'compile'>;
   now: () => number;
   scope?: ScopeRef;
+  /** Told what each view criterion found on a read, for the reader: the criteria section keeps when a criterion last matched. Failing never fails the read. */
+  observe?: (who: Principal, results: readonly { criterionId: string; version: number; matched: boolean }[]) => void;
 }
 
 /**
@@ -106,6 +108,7 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
     });
     return {
       views,
+      ...(deps.observe === undefined ? {} : { observe: (results: readonly { criterionId: string; version: number; matched: boolean }[]) => deps.observe?.(who, results) }),
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
         const facts = new Map(queueFacts(record));
         const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };

@@ -128,7 +128,12 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
       now,
     });
-    const viewsFor = createViewSetFactory({ engine: criteria.engine, now });
+    const viewsFor = createViewSetFactory({
+      engine: criteria.engine,
+      now,
+      // What the views found is kept so the criteria panel can say a criterion has matched nothing for 30 days (F17 T019); a failed write is not the read's failure.
+      observe: (who, results) => void criteria.service.observe({ scope: GLOBAL, results }, who).catch(() => undefined),
+    });
     const queue = createQueue({
       port: queuePort,
       settings: (who) => readRankingSettings(settings.resolver, who),
