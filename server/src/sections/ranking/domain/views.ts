@@ -25,6 +25,11 @@ export interface ReviewFacts {
   mentionsMe: boolean;
   /** I wrote the PR. */
   authoredByMe: boolean;
+  /**
+   * The risk tier `facts.risk` gave this PR at its repository's scope (F04 T025). Present where the port reads the engine's facts, and the views
+   * then use it as it is; absent where there is no engine (the sample queue), and the views work the tier out from the rules.
+   */
+  risk?: QueueItem['risk'];
 }
 
 /** One changed file as the file rules see it: its path and what kind of file it is (docs, test, lockfile, source, ...). */
@@ -90,7 +95,7 @@ export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string
   stale: { hint: "Waiting longer than the team's p75 pickup time." },
   unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
   big: { hint: 'More changed lines than the size budget. Ask for a split before review.', why: 'their size is not known: the platform gives no line counts' },
-  ready: { hint: 'Approvals and required checks complete; a draft is never ready to merge.', why: 'how many approvals they need, or whether they merge, is not known yet' },
+  ready: { hint: 'The platform would let it merge: every requirement it has is met. A draft is never ready to merge.', why: 'what the platform requires of them, or whether they can merge, is not known yet' },
   gh: { hint: 'All open PRs from your GitHub organisations.' },
   ado: { hint: 'All open PRs from your Azure DevOps projects.' },
   agent: { hint: 'PRs opened by coding agents.' },

@@ -85,6 +85,12 @@
   cursor: progress;
 }
 
+/* Disabled with a reason: it stays focusable and hoverable so the reason can be read, and does nothing. */
+.ui-btn[data-inert] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .ui-icon {
   flex: none;
   inline-size: var(--icon-size);
