@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readFolder, contributionsIn, renderIndex } from '../gen-web-compose.js';
+import { readFolder, contributionsIn, renderIndex } from '../generators/web-compose.js';
 
 // F00 T095 (ADR-0025): the app the shell shows is composed from files in web/src/compose, listed by a generated index.
 
