@@ -33,7 +33,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   ],
   ...over,
 });
-const views = (): QueueViewInfo[] => QUEUE_VIEW_IDS.map((id) => ({ id, label: id, group: 'My queue' as const, hint: '', count: 0 }));
+const views = (): QueueViewInfo[] => QUEUE_VIEW_IDS.map((id) => ({ id, label: id, group: 'My queue' as const, hint: '', count: 0, criterionId: `view.${id}`, version: 1 }));
 const response = (over: Record<string, unknown> = {}) => ({ view: 'mine', items: [item()], total: 1, views: views(), all: 1, hiddenDrafts: 0, ...over });
 
 describe('QueueItem', () => {

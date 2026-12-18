@@ -208,8 +208,8 @@ describe.each<Flavor>(['services', 'server'])('pull request detail, %s flavour',
     const { reads, key } = await start(flavor);
     const d = await reads.getPrDetail(key(BP, 'billing-api', 2001));
     expect(d.policies).toEqual([
-      { name: 'Minimum number of reviewers', kind: 'min-reviewers', state: 'failing', blocking: true },
-      { name: 'Required reviewers', kind: 'required-reviewers', state: 'failing', blocking: true, requiredPaths: ['/src/Billing/*'] },
+      { name: 'Minimum number of reviewers', kind: 'min-reviewers', state: 'failing', blocking: true, approvalsRequired: 2, authorCounts: false },
+      { name: 'Required reviewers', kind: 'required-reviewers', state: 'failing', blocking: true, requiredPaths: ['/src/Billing/*'], requiredReviewers: [{ reviewerRef: expect.any(String), login: 'jun.takeda@contoso.example' }] },
       { name: 'billing-api-ci', kind: 'build', state: 'failing', blocking: true },
       { name: 'Comment requirements', kind: 'comments-resolved', state: 'failing', blocking: true },
       { name: 'Work item linking', kind: 'work-item', state: 'satisfied', blocking: false },

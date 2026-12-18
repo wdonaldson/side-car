@@ -1,5 +1,5 @@
 import type {
-  AccountRef, CachedPullRequest, Check, ChangedPath, InvolvementReason, InvolvementRow, InvolvementStore, Iteration, PolicyRequirement, PrKey,
+  AccountRef, CachedPullRequest, Check, ChangedPath, InvolvementReason, InvolvementRow, InvolvementStore, Iteration, MergeRules, PolicyRequirement, PrKey,
   PrListItem, PullRequestDetail, PullRequestStore, Reviewer, Thread, Vote, WorkItemLink,
 } from '@prdash/contracts';
 import type Database from 'better-sqlite3';
@@ -19,6 +19,19 @@ const assigneeRow = (a: AccountRef): AccountRef => ({ platformUserId: a.platform
 const NO_REVISION = '';
 /** A changed file's line count the platform did not give. The columns are NOT NULL, and a real count is never negative, so -1 stands for unknown on the way in and out. */
 const UNKNOWN_LINES = -1;
+
+type PolicySettings = Pick<PolicyRequirement, 'approvalsRequired' | 'authorCounts' | 'codeOwnerReview' | 'requiredReviewers'>;
+
+/** What a policy asks for beyond its kind, as JSON; null when it asks for nothing more. */
+function policySettings(p: PolicyRequirement): string | null {
+  const s: PolicySettings = {
+    ...(p.approvalsRequired === undefined ? {} : { approvalsRequired: p.approvalsRequired }),
+    ...(p.authorCounts === undefined ? {} : { authorCounts: p.authorCounts }),
+    ...(p.codeOwnerReview === undefined ? {} : { codeOwnerReview: p.codeOwnerReview }),
+    ...(p.requiredReviewers === undefined ? {} : { requiredReviewers: p.requiredReviewers }),
+  };
+  return Object.keys(s).length === 0 ? null : JSON.stringify(s);
+}
 
 /**
  * The platform cache over `pull_request` and its children, plus `pr_alias` (owner: sync). A PR is written whole: the row is
@@ -45,15 +58,15 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
   const dropPr = q('DELETE FROM pull_request WHERE pr_key = ?');
   const insertPr = q(
     `INSERT INTO pull_request (pr_key, source_id, scope_key, platform_id, repo, number, author_id, author_login, author_name, author_kind, state, draft,
-       title, body, base_ref, head_ref, head_sha, created_at, updated_at, closed_at, merged_at, mergeable, labels, fetched_at, stale_since, assignees, commit_trailers)
+       title, body, base_ref, head_ref, head_sha, created_at, updated_at, closed_at, merged_at, mergeable, merge_rules, labels, fetched_at, stale_since, assignees, commit_trailers)
      VALUES (@prKey, @sourceId, @scopeKey, @platformId, @repo, @number, @authorId, @authorLogin, @authorName, @authorKind, @state, @draft,
-       @title, @body, @baseRef, @headRef, @headSha, @createdAt, @updatedAt, @closedAt, @mergedAt, @mergeable, @labels, @fetchedAt, NULL, @assignees, @commitTrailers)
+       @title, @body, @baseRef, @headRef, @headSha, @createdAt, @updatedAt, @closedAt, @mergedAt, @mergeable, @mergeRules, @labels, @fetchedAt, NULL, @assignees, @commitTrailers)
      ON CONFLICT (pr_key) DO UPDATE SET source_id = excluded.source_id, scope_key = excluded.scope_key, platform_id = excluded.platform_id,
        repo = excluded.repo, number = excluded.number, author_id = excluded.author_id, author_login = excluded.author_login,
        author_name = excluded.author_name, author_kind = excluded.author_kind, state = excluded.state, draft = excluded.draft,
        title = excluded.title, body = excluded.body, base_ref = excluded.base_ref, head_ref = excluded.head_ref, head_sha = excluded.head_sha,
        created_at = excluded.created_at, updated_at = excluded.updated_at, closed_at = excluded.closed_at, merged_at = excluded.merged_at,
-       mergeable = excluded.mergeable, labels = excluded.labels, fetched_at = excluded.fetched_at, stale_since = NULL,
+       mergeable = excluded.mergeable, merge_rules = excluded.merge_rules, labels = excluded.labels, fetched_at = excluded.fetched_at, stale_since = NULL,
        assignees = excluded.assignees, commit_trailers = excluded.commit_trailers`,
   );
   const CHILDREN = ['revision', 'changed_file', 'thread', 'reviewer_request', 'vote', 'check_run', 'policy_requirement', 'work_item_link'] as const;
@@ -73,7 +86,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
   const addReviewer = q('INSERT OR REPLACE INTO reviewer_request (pr_key, reviewer_ref, ord, kind, login, required, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const addVote = q('INSERT OR REPLACE INTO vote (pr_key, reviewer_ref, revision_id, ord, value, platform_value, voted_at, stale) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const addCheck = q('INSERT OR REPLACE INTO check_run (pr_key, revision_id, name, ord, state, required, url, started_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  const addPolicy = q('INSERT OR REPLACE INTO policy_requirement (pr_key, name, ord, kind, state, blocking, required_paths) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const addPolicy = q('INSERT OR REPLACE INTO policy_requirement (pr_key, name, ord, kind, state, blocking, required_paths, settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const addWorkItem = q('INSERT OR REPLACE INTO work_item_link (pr_key, ref, ord, title, state, type, priority, tags, url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
 
   const checkForeignKeys = (): void => {
@@ -113,7 +126,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
       prKey: d.prKey, sourceId: pr.sourceId, scopeKey: pr.scopeKey, platformId: d.platformId, repo: d.repo, number: d.number,
       authorId: d.author.platformUserId, authorLogin: d.author.login, authorName: d.author.displayName ?? null, authorKind: d.author.kind,
       state: d.state, draft: bit(d.draft), title: d.title, body: d.body, baseRef: d.baseRef, headRef: d.headRef, headSha: d.headSha,
-      createdAt: d.createdAt, updatedAt: d.updatedAt, closedAt: d.closedAt ?? null, mergedAt: d.mergedAt ?? null, mergeable: d.mergeable ?? null,
+      createdAt: d.createdAt, updatedAt: d.updatedAt, closedAt: d.closedAt ?? null, mergedAt: d.mergedAt ?? null, mergeable: d.mergeable ?? null, mergeRules: d.mergeRules === undefined ? null : JSON.stringify(d.mergeRules),
       labels: JSON.stringify(d.labels), fetchedAt: pr.fetchedAt,
       // Absent is NULL (not known); an empty list is stored as one (none).
       assignees: d.assignees === undefined ? null : JSON.stringify(d.assignees.map(assigneeRow)), commitTrailers: d.commitTrailers === undefined ? null : JSON.stringify(d.commitTrailers),
@@ -134,7 +147,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
     d.reviewers.forEach((r, i) => addReviewer.run(d.prKey, r.reviewerRef, i, r.kind, r.login, bit(r.required), r.requestedAt ?? null));
     d.votes.forEach((v, i) => addVote.run(d.prKey, v.reviewerRef, v.revisionId ?? NO_REVISION, i, v.value, v.platformValue, v.votedAt, bit(v.stale)));
     d.checks.forEach((c, i) => addCheck.run(d.prKey, c.revisionId, c.name, i, c.state, bit(c.required), c.url ?? null, c.startedAt ?? null, c.completedAt ?? null));
-    d.policies.forEach((p, i) => addPolicy.run(d.prKey, p.name, i, p.kind, p.state, bit(p.blocking), p.requiredPaths === undefined ? null : JSON.stringify(p.requiredPaths)));
+    d.policies.forEach((p, i) => addPolicy.run(d.prKey, p.name, i, p.kind, p.state, bit(p.blocking), p.requiredPaths === undefined ? null : JSON.stringify(p.requiredPaths), policySettings(p)));
     d.workItems.forEach((w, i) => addWorkItem.run(d.prKey, w.ref, i, w.title, w.state, w.type ?? null, w.priority ?? null, JSON.stringify(w.tags), w.url ?? null));
     return { created };
   });
@@ -172,6 +185,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
       ...(r.closed_at === null ? {} : { closedAt: num(r.closed_at) }), ...(r.merged_at === null ? {} : { mergedAt: num(r.merged_at) }),
       ...(r.mergeable === null ? {} : { mergeable: r.mergeable as NonNullable<PullRequestDetail['mergeable']> }),
       labels: JSON.parse(str(r.labels)) as string[],
+      ...(r.merge_rules === null || r.merge_rules === undefined ? {} : { mergeRules: JSON.parse(str(r.merge_rules)) as MergeRules }),
       ...(r.assignees === null || r.assignees === undefined ? {} : { assignees: (JSON.parse(str(r.assignees)) as AccountRef[]).map((a) => account(a.platformUserId, a.login, a.displayName ?? null, a.kind)) }),
       ...(r.commit_trailers === null || r.commit_trailers === undefined ? {} : { commitTrailers: JSON.parse(str(r.commit_trailers)) as string[] }),
       reviewers: rows('reviewer_request').map((x): Reviewer => ({
@@ -191,6 +205,7 @@ export function createSqlitePullRequestTx(deps: { db: Database.Database; now: ()
       policies: rows('policy_requirement').map((x): PolicyRequirement => ({
         name: str(x.name), kind: x.kind as PolicyRequirement['kind'], state: x.state as PolicyRequirement['state'], blocking: x.blocking === 1,
         ...(x.required_paths === null ? {} : { requiredPaths: JSON.parse(str(x.required_paths)) as string[] }),
+        ...(x.settings === null || x.settings === undefined ? {} : (JSON.parse(str(x.settings)) as PolicySettings)),
       })),
       revisions: rows('revision').map((x): Iteration => ({
         revisionId: str(x.revision_id), kind: x.kind as Iteration['kind'], sha: str(x.sha), pushedAt: num(x.pushed_at), forcePush: x.force_push === 1,

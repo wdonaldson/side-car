@@ -83,7 +83,7 @@ export function selectQueue(all: readonly QueueRecord[], q: QueueQuery, opts: { 
     const held = records.filter((r) => verdicts.get(r)?.get(v.id) === true).length;
     const left = v.why === undefined ? 0 : records.filter((r) => verdicts.get(r)?.get(v.id) === 'unknown').length;
     const hint = left === 0 ? v.hint : `${v.hint} ${left} open ${left === 1 ? 'PR is' : 'PRs are'} not judged: ${v.why}.`;
-    return { id: v.id, label: v.label, group: v.group, hint, count: held };
+    return { id: v.id, label: v.label, group: v.group, hint, count: held, criterionId: v.criterionId, version: v.version };
   });
   // A search covers every open PR, not only the current view (decision 7); the filters still apply.
   const searching = words(q.q).length > 0;

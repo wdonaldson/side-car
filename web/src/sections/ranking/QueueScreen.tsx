@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, type QueueItem, type QueueResponse, type QueueViewId, type QueueViewInfo, type ScreenProps } from '@prdash/shared';
+import { ApiError, LIVE_KEY_CRITERIA, type QueueItem, type QueueResponse, type QueueViewId, type QueueViewInfo, type ScreenProps } from '@prdash/shared';
 import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, useLayoutMode } from '../../ui/index.js';
 import { OpenInSource, QueueCard } from './QueueCard.js';
 import { QueueDetail } from './QueueDetail.js';
+import type { LiveSubscribe } from '../sync/index.js';
 import { keyFor } from './queue-keys.js';
-import { countLabel, hasFilters, hiddenDraftsLine, readParams, toPlace, toQuery, type Params } from './queue-model.js';
+import { countLabel, criterionHref, hasFilters, hiddenDraftsLine, readParams, toPlace, toQuery, type Params } from './queue-model.js';
 import { useLoad } from './useLoad.js';
 import './queue.css';
 
@@ -38,11 +39,20 @@ function Select({ label, value, onChange, options }: { label: string; value: str
  * order, the score and its signals are the service's; this screen only shows them. The shell draws the header, the
  * Back link and the address; `j` and `k` move through the cards, `n` goes to the top of Waiting on me.
  */
-export function QueueScreen({ api, place, go, replace, backTo }: ScreenProps) {
+export function QueueScreen({ api, place, go, replace, backTo, live }: ScreenProps & { live?: LiveSubscribe }) {
   const mode = useLayoutMode();
   const f = readParams(place);
   const query = toQuery(f);
-  const [load, retry] = useLoad<QueueResponse>(() => api.queue(query).catch(whenNotThere), [api, JSON.stringify(query)]);
+  const [load, retry, refresh] = useLoad<QueueResponse>(() => api.queue(query).catch(whenNotThere), [api, JSON.stringify(query)]);
+  // The criteria changed (a view was edited, turned off or added): the views, their counts and the rows are read again in place (F17 T018).
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => {
+    if (live === undefined) return undefined;
+    return live((keys) => {
+      if (keys.includes(LIVE_KEY_CRITERIA)) refreshRef.current();
+    });
+  }, [live]);
   const data = load.state === 'ready' ? load.data : undefined;
   const items = data?.items ?? [];
   const views = data?.views ?? [];
@@ -187,6 +197,14 @@ export function QueueScreen({ api, place, go, replace, backTo }: ScreenProps) {
         <span className="queue-count" data-testid="queue-count">
           {data === undefined ? '' : countLabel(data.total, current?.count ?? data.total)}
         </span>
+        {current === undefined ? null : (
+          <>
+            {' '}
+            <a className="queue-criterion" href={criterionHref(current.criterionId)} aria-label={`${current.label}, criterion version ${String(current.version)}: how this view is decided`}>
+              Criterion version {current.version}
+            </a>
+          </>
+        )}
       </p>
       {current === undefined ? null : <p className="queue-muted">{current.hint}</p>}
       {data !== undefined && data.hiddenDrafts > 0 ? (
