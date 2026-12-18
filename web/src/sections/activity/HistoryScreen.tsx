@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, safeHref, type ApiClient, type HistoryDetail, type HistoryEntry, type HistoryQuery, type HistoryResponse, type ScreenPlace, type ScreenProps } from '@prdash/shared';
-import { Button, CardList, EmptyState, ErrorState, LoadingRows, OpenInPlatform, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
+import { Button, CardList, EmptyState, ErrorState, LoadingRows, NoDataFor, OpenInPlatform, SplitView, Tag, useLayoutMode } from '../../ui/index.js';
 import { ago, formatDay, SOURCE_NAME, stateName } from './format.js';
 import { closedRange } from './history-range.js';
 import './history.css';
@@ -157,13 +157,15 @@ export function HistoryScreen({ api, place, go, replace, back, backTo }: ScreenP
             renderCard={(e) => <HistoryCard entry={e} now={now} />}
             globalKeys={mode !== 'narrow'}
             empty={
-              list.data.all === 0 ? (
-                <EmptyState title="History is empty so far" hint="History fills as you work on PRs. A closed PR you reviewed, commented on or acted on through this app appears here, with what you did." />
-              ) : (
-                <EmptyState title="No closed PRs match these filters" hint={describeFilters(filters)}>
-                  <Button onClick={clear}>Clear filters</Button>
-                </EmptyState>
-              )
+              <NoDataFor
+                view="history"
+                facts={
+                  list.data.all === 0
+                    ? { total: 0, noun: 'closed PR', viewHint: 'History fills as you work on PRs. A closed PR you reviewed, commented on or acted on through this app appears here, with what you did.' }
+                    : { total: list.data.all, filteredOut: list.data.all, noun: 'closed PR', filters: filterWords(filters) }
+                }
+                onClearFilters={clear}
+              />
             }
           />
         </>
@@ -186,15 +188,17 @@ export function HistoryScreen({ api, place, go, replace, back, backTo }: ScreenP
   );
 }
 
-function describeFilters(f: Filters): string {
-  const parts = [
-    f.q.trim() === '' ? '' : `title contains "${f.q.trim()}"`,
-    f.outcome === 'merged' ? 'merged or completed' : f.outcome === 'closed' ? 'closed or abandoned' : '',
-    f.source === '' ? '' : `on ${SOURCE_NAME[f.source] ?? f.source}`,
-    f.repo === '' ? '' : `in ${f.repo}`,
+/** The filters in words for the title of "No closed PRs match ...". */
+function filterWords(f: Filters): string {
+  return [
+    f.q.trim() === '' ? '' : `"${f.q.trim()}"`,
+    f.outcome === 'merged' ? 'Outcome: merged or completed' : f.outcome === 'closed' ? 'Outcome: closed or abandoned' : '',
+    f.source === '' ? '' : `Source: ${SOURCE_NAME[f.source] ?? f.source}`,
+    f.repo === '' ? '' : `Repository: ${f.repo}`,
     f.days === 'range' ? rangeWords(f) : f.days === '' ? '' : `closed in the last ${f.days} days`,
-  ].filter(Boolean);
-  return `Nothing in History is ${parts.join(', ')}. Clear a filter to see more.`;
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 function rangeWords(f: Filters): string {

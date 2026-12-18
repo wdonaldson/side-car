@@ -2,7 +2,9 @@
 import './test-setup.js';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { DataStateResponse } from '@prdash/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NoDataProvider, type NoDataSupport } from '../../ui/index.js';
 import { ENTRIES, fakeHistoryApi } from './history-fixtures.js';
 import { HistoryHarness as App } from './history-harness.js';
 
@@ -117,8 +119,7 @@ describe('History list', () => {
     startAt('#tab=history&days=range&from=2020-01-01&to=2020-01-05');
     const user = userEvent.setup();
     render(<App api={fakeHistoryApi()} />);
-    expect(await screen.findByText('No closed PRs match these filters')).toBeInTheDocument();
-    expect(screen.getByText(/closed from 2020-01-01 to 2020-01-05/)).toBeInTheDocument();
+    expect(await screen.findByText(/^No closed PRs match closed from 2020-01-01 to 2020-01-05/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0] as HTMLElement);
     await waitFor(() => expect(cards()).toHaveLength(4));
     expect(hash()).toBe('#tab=history');
@@ -151,16 +152,15 @@ describe('History list', () => {
     startAt('#tab=history&q=zzz');
     const user = userEvent.setup();
     render(<App api={fakeHistoryApi()} />);
-    expect(await screen.findByText('No closed PRs match these filters')).toBeInTheDocument();
-    expect(screen.getByText(/title contains "zzz"/)).toBeInTheDocument();
+    expect(await screen.findByText('No closed PRs match "zzz"')).toBeInTheDocument();
     expect(screen.queryByText(/History fills as you work on PRs/)).toBeNull();
-    await user.click(within(screen.getByText('No closed PRs match these filters').closest('div') as HTMLElement).getByRole('button', { name: 'Clear filters' }));
+    await user.click(within(screen.getByText('No closed PRs match "zzz"').closest('div') as HTMLElement).getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(cards()).toHaveLength(4));
   });
 
   it('says History fills as I work on PRs when there is nothing yet, with no filter to clear @AC-F02-7.1', async () => {
     render(<App api={fakeHistoryApi({ entries: [] })} />);
-    expect(await screen.findByText('History is empty so far')).toBeInTheDocument();
+    expect(await screen.findByText('No history yet')).toBeInTheDocument();
     expect(screen.getByText(/History fills as you work on PRs/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
@@ -252,5 +252,34 @@ describe('a closed PR, read-only', () => {
     const detail = await screen.findByRole('article');
     expect(within(detail).getByRole('heading', { level: 2, name: 'Add saved filters to the queue view' })).toBeInTheDocument();
     expect(cards()).toHaveLength(4);
+  });
+});
+
+// F18 T038 (AC-F18-8.1, 8.2, 8.7): an empty History says why through the one component, from the data state the shell reads.
+describe('an empty History says why @AC-F18-8.7', () => {
+  const support = (data: DataStateResponse): NoDataSupport => ({ read: { state: 'ready', data }, sample: false, canSample: true, act: vi.fn() });
+
+  it('with no source says so and offers sample data, not that History fills as I work @AC-F18-8.1', async () => {
+    const s = support({ phase: 'no-source', sources: [], openPrs: null });
+    render(
+      <NoDataProvider value={s}>
+        <App api={fakeHistoryApi({ entries: [] })} />
+      </NoDataProvider>,
+    );
+    expect(await screen.findByText('No source yet')).toBeInTheDocument();
+    expect(screen.queryByText(/History fills as you work/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Try with sample data' }));
+    expect(s.act).toHaveBeenCalledWith('try-sample');
+  });
+
+  it('with a source connected says History fills as I work, never that no source is connected @AC-F18-8.2', async () => {
+    render(
+      <NoDataProvider value={support({ phase: 'ready', sources: [{ sourceId: 'gh:a', displayName: 'Contoso', state: 'synced', credential: 'ok' }], openPrs: 3 })}>
+        <App api={fakeHistoryApi({ entries: [] })} />
+      </NoDataProvider>,
+    );
+    expect(await screen.findByText('No history yet')).toBeInTheDocument();
+    expect(screen.getByText(/History fills as you work on PRs/)).toBeInTheDocument();
+    expect(screen.queryByText(/No source/i)).toBeNull();
   });
 });
