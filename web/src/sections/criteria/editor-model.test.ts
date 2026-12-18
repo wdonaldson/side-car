@@ -17,6 +17,20 @@ import {
   withFact,
   withOperator,
   groupFacts,
+  canUngroup,
+  firstFact,
+  limitProblem,
+  paramNameProblem,
+  paramTypesFor,
+  paramUses,
+  paramValue,
+  parentPath,
+  ungrouped,
+  unfilled,
+  withAdded,
+  withGroupKind,
+  withoutNode,
+  wrapped,
 } from './editor-model.js';
 
 // F17 T020: the editor's model. Pure functions; fictional facts.
@@ -142,5 +156,101 @@ describe('the picker groups', () => {
     const groups = groupFacts(FACTS.facts);
     expect(groups.map((g) => g.group)).toEqual(['pr', 'size', 'checks', 'reviewers', 'wait', 'workItem', 'ai', 'file']);
     expect(groups[0]?.facts.map((f) => f.id)).toEqual(['platform', 'labels', 'repo']);
+  });
+});
+
+describe('changing the structure', () => {
+  const a = { fact: 'a', op: 'eq', value: 1 };
+  const b = { fact: 'b', op: 'eq', value: 2 };
+  const c = { fact: 'c', op: 'eq', value: 3 };
+
+  it('finds the node that holds another', () => {
+    expect(parentPath(['all', 1, 'any', 0])).toEqual(['all', 1]);
+    expect(parentPath(['all', 1, 'not'])).toEqual(['all', 1]);
+    expect(parentPath([])).toEqual([]);
+  });
+
+  it('adds a condition to a group, and wraps anything else in an all first', () => {
+    expect(withAdded({ all: [a] }, [], b)).toEqual({ all: [a, b] });
+    expect(withAdded(a, [], b)).toEqual({ all: [a, b] });
+    expect(withAdded({ all: [a, { any: [b] }] }, ['all', 1], c)).toEqual({ all: [a, { any: [b, c] }] });
+  });
+
+  it('removes a node, and a group that would be left empty goes with it', () => {
+    expect(withoutNode({ all: [a, b] }, ['all', 0])).toEqual({ all: [b] });
+    expect(withoutNode({ all: [a, { any: [b] }] }, ['all', 1, 'any', 0])).toEqual({ all: [a] });
+    expect(withoutNode({ all: [a, { not: b }] }, ['all', 1, 'not'])).toEqual({ all: [a] });
+  });
+
+  it('never leaves a criterion with no condition', () => {
+    expect(withoutNode({ all: [a] }, ['all', 0])).toBeUndefined();
+    expect(withoutNode(a, [])).toBeUndefined();
+    expect(withoutNode({ not: a }, ['not'])).toBeUndefined();
+  });
+
+  it('wraps in not, all or any, and takes a node out of a wrapper again', () => {
+    expect(wrapped({ all: [a, b] }, ['all', 0], 'not')).toEqual({ all: [{ not: a }, b] });
+    expect(wrapped(a, [], 'any')).toEqual({ any: [a] });
+    const t = { all: [{ not: a }, { any: [b] }, { all: [b, c] }] };
+    expect(canUngroup(t, ['all', 0])).toBe(true);
+    expect(canUngroup(t, ['all', 1])).toBe(true);
+    expect(canUngroup(t, ['all', 2])).toBe(false);
+    expect(ungrouped(t, ['all', 0])).toEqual({ all: [a, { any: [b] }, { all: [b, c] }] });
+  });
+
+  it('turns an all into an any with the same children', () => {
+    expect(withGroupKind({ all: [a, b] }, [], 'any')).toEqual({ any: [a, b] });
+    expect(withGroupKind({ all: [a, { all: [b, c] }] }, ['all', 1], 'any')).toEqual({ all: [a, { any: [b, c] }] });
+    expect(withGroupKind(a, [], 'any')).toEqual(a);
+  });
+
+  it('stops growing at the limits the service enforces', () => {
+    let deep: unknown = a;
+    for (let i = 0; i < 7; i++) deep = { not: deep };
+    expect(limitProblem(deep)).toBeUndefined(); // 8 deep
+    expect(limitProblem({ not: deep })).toMatch(/nest 8 deep/);
+    expect(limitProblem({ all: Array.from({ length: 63 }, () => a) })).toBeUndefined(); // 64 nodes
+    expect(limitProblem({ all: Array.from({ length: 64 }, () => a) })).toMatch(/64 conditions/);
+  });
+
+  it('starts a new condition on a fact a source fills, outside or inside a file condition', () => {
+    expect(firstFact(FACTS.facts, false)?.id).toBe('platform');
+    expect(firstFact(FACTS.facts, true)?.id).toBe('file.path');
+    expect(firstFact([], true)).toBeUndefined();
+  });
+});
+
+describe('parameters', () => {
+  it('finds each condition that reads a parameter, as a value or as the amount of a duration', () => {
+    const t = { all: [{ fact: 'size.linesChanged', op: 'lte', value: { param: 'cap' } }, { fact: 'wait.onViewer', op: 'gte', value: { duration: { param: 'days' }, unit: 'days' } }, { fact: 'repo', op: 'glob', value: { param: 'cap' } }] };
+    const uses = paramUses(t);
+    expect([...uses.keys()].sort()).toEqual(['cap', 'days']);
+    expect(uses.get('cap')).toEqual([['all', 0], ['all', 2]]);
+  });
+
+  it('says which parameter types a value can be taken from', () => {
+    expect(paramTypesFor('number')).toEqual(['integer', 'number']);
+    expect(paramTypesFor('duration')).toEqual(['integer', 'number']);
+    expect(paramTypesFor('texts')).toEqual(['string[]']);
+    expect(paramTypesFor('bool')).toEqual(['boolean']);
+    expect(paramTypesFor('range')).toEqual([]);
+  });
+
+  it('writes a parameter value, keeping a duration\'s unit', () => {
+    expect(paramValue('number', 'cap', 5)).toEqual({ param: 'cap' });
+    expect(paramValue('duration', 'days', { duration: 2, unit: 'businessDays' })).toEqual({ duration: { param: 'days' }, unit: 'businessDays' });
+    expect(paramValue('duration', 'days', undefined)).toEqual({ duration: { param: 'days' }, unit: 'days' });
+  });
+
+  it('checks a new name', () => {
+    expect(paramNameProblem('maxDays', [])).toBeUndefined();
+    expect(paramNameProblem('2days', [])).toMatch(/letters and digits/);
+    expect(paramNameProblem('max days', [])).toMatch(/letters and digits/);
+    expect(paramNameProblem('cap', ['cap'])).toMatch(/already/);
+  });
+
+  it('counts a blank default or limit as unfilled', () => {
+    expect(unfilled({ when: { fact: 'a', op: 'eq', value: 1 }, params: { cap: { type: 'integer', default: BLANK } } })).toEqual({ conditions: [], params: ['cap'] });
+    expect(unfilled({ when: { fact: 'a', op: 'eq', value: BLANK }, params: { cap: { type: 'integer', default: 3 } } })).toEqual({ conditions: [[]], params: [] });
   });
 });

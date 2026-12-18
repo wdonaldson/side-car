@@ -49,6 +49,7 @@ description: "Task list template for feature implementation"
 
 **Purpose**: Project initialization and basic structure
 
+<!-- Put a blank line between every two task lines: two PRs on neighbouring tasks then merge without a conflict (ADR-0025, `npm run check:tasks-layout`). -->
 - [ ] T001 Create project structure per implementation plan
 - [ ] T002 Initialize [language] project with [framework] dependencies
 - [ ] T003 [P] Configure linting and formatting tools
