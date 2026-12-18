@@ -179,6 +179,23 @@ describe('what the cache holds becomes a queue row', () => {
     expect((await row(10)).conflict).toBe('unknown');
   });
 
+  it('has the views read the row\'s own tier at its repository\'s scope: a repo override changes the row and the fast path together (F04 T025, AC-F04-3.1)', async () => {
+    const WEB = `${ORG}/web`;
+    const docs = { path: 'docs/guide.md', status: 'modified' as const, additions: 3, deletions: 1, revisionId: sha('a') };
+    const green = { mergeRules: { state: 'read' as const }, checks: [{ name: 'ci', state: 'success' as const, required: true, revisionId: sha('a') }], files: [docs] };
+    await put(detail(70, green));
+    await put(detail(71, { ...green, prKey: key(71, WEB), repo: 'acme/web' }));
+    const builtin = loadBuiltinPack().criteria;
+    // At acme/web the low-risk rule is turned off: a docs-only PR there has no rule that gives it a tier.
+    const overridden = (scope: { key: string }): readonly Criterion[] => (scope.key === WEB ? builtin.map((c) => (c.id === 'risk.low' ? { ...c, enabled: false } : c)) : builtin);
+    const queue = createQueue({ port: createCacheQueuePort({ ...portDeps(), engineFacts: queueEngineFacts(cache, { criteria: overridden }) }) });
+    const all = await queue.select(who, { view: 'all', limit: '500' });
+    expect(all.items.filter((i) => i.number >= 70).map((i) => [i.number, i.risk])).toEqual(expect.arrayContaining([[70, 'low'], [71, 'unknown']]));
+    const fast = await queue.select(who, { view: 'fast', limit: '500' });
+    expect(fast.items.map((i) => i.number)).toContain(70);
+    expect(fast.items.map((i) => i.number)).not.toContain(71);
+  });
+
   it('shows a bot account as a bot, which has no accountable human by design (F04 T014)', async () => {
     await put(detail(11, { author: BOT }));
     expect((await row(11)).author).toEqual({ kind: 'bot', name: 'build-bot[bot]' });
