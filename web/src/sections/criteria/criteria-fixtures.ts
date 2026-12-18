@@ -10,6 +10,7 @@ import {
   type CriteriaItem,
   type CriteriaListResponse,
   type CriteriaPreviewRequest,
+  type CriteriaRemoveRequest,
   type CriteriaPreviewResponse,
   type CriteriaRestoreRequest,
   type CriteriaSaveRequest,
@@ -63,9 +64,12 @@ export const CRITERIA: CriteriaItem[] = [
       when: { all: [{ fact: 'reviewers.viewerRequested', op: 'eq', value: true }, { fact: 'wait.onViewer', op: 'gte', value: { duration: { param: 'days' }, unit: 'businessDays' } }] },
       then: { urgency: 'soon' },
     },
-    { from: { level: 'repo', key: 'gh:github.com/acme/api' } },
+    { from: { level: 'repo', key: 'gh:github.com/acme/api' }, overriddenAt: [{ level: 'repo', key: 'gh:github.com/acme/api' }] },
   ),
 ];
+
+/** The scopes that hold an override in the fixture set: what the list route says beside the items. */
+export const OVERRIDE_SCOPES: CriteriaListResponse['overrideScopes'] = [{ level: 'repo', key: 'gh:github.com/acme/api', count: 1 }];
 
 /** The custom view the editor tests and stories open. */
 export const SMALL_DOCS: CriterionDto = CRITERIA.find((c) => c.criterion.id === 'view.custom.small-docs')?.criterion as CriterionDto;
@@ -128,6 +132,11 @@ export const FACTS: CriteriaFactsResponse = {
 
 export interface FakeCriteriaOptions {
   criteria?: CriteriaItem[];
+  /** What the list says beside the items: the scopes that hold an override, and how many the asked scope holds. */
+  overrideScopes?: CriteriaListResponse['overrideScopes'];
+  overrideCount?: number;
+  /** A reset the service refuses, with its words. */
+  refuseReset?: string;
   floors?: CriteriaFloorsResponse['floors'];
   /** The first read fails with this. */
   fail?: ApiError;
@@ -207,6 +216,9 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
   const rowsOf = (id: string): Version[] | undefined => logged[id];
   const api = {
     reads: 0,
+    /** The scope each list read asked for. */
+    asked: [] as ({ level?: string | undefined; key?: string | undefined } | undefined)[],
+    resets: [] as CriteriaRemoveRequest[],
     saves: [] as CriteriaSaveRequest[],
     set: (next: CriteriaItem[]) => {
       criteria = next;
@@ -216,15 +228,21 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       latest[id] = (latest[id] ?? 0) + 1;
       criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: { ...criterion, version: latest[id] ?? 1 } } : c));
     },
-    criteria: (): Promise<CriteriaListResponse> => {
+    criteria: (query?: { level?: string | undefined; key?: string | undefined }): Promise<CriteriaListResponse> => {
       api.reads += 1;
+      api.asked.push(query);
       if (opts.never === true) return new Promise<CriteriaListResponse>(() => undefined);
       if (fail !== undefined) {
         const e = fail;
         fail = undefined;
         return Promise.reject(e);
       }
-      return Promise.resolve({ scope: { level: 'global', key: 'global' }, criteria });
+      return Promise.resolve({
+        scope: query?.level === undefined ? { level: 'global', key: 'global' } : { level: query.level as 'repo', key: query.key ?? '' },
+        criteria,
+        overrideCount: opts.overrideCount ?? 0,
+        overrideScopes: opts.overrideScopes ?? [],
+      });
     },
     criteriaFloors: (): Promise<CriteriaFloorsResponse> => Promise.resolve({ floors: opts.floors ?? FLOORS }),
     criteriaFacts: (): Promise<CriteriaFactsResponse> => Promise.resolve(FACTS),
@@ -278,8 +296,14 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       const saved = { ...req.criterion, version };
       const before = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, version - 1));
       logged[id] = [{ version, action: 'save', restoredFrom: null, savedAt: NOW + version * 1000, criterion: saved }, ...before];
-      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: saved, from: { level: 'global' as const, key: 'global' } } : c));
+      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: saved, from: { level: req.scope.level, key: req.scope.key }, overriddenAt: req.scope.level === 'global' ? c.overriddenAt : [{ level: req.scope.level, key: req.scope.key }] } : c));
       return Promise.resolve({ ok: true, criterion: saved, version });
+    },
+    resetCriterion: (req: CriteriaRemoveRequest): Promise<CriteriaWriteResponse> => {
+      api.resets.push(req);
+      if (opts.refuseReset !== undefined) return Promise.resolve({ ok: false, reason: 'nothing-to-do', message: opts.refuseReset });
+      criteria = criteria.map((c) => (c.criterion.id === req.criterionId ? { ...c, from: 'default' as const, overriddenAt: [] } : c));
+      return Promise.resolve({ ok: true });
     },
   };
   return api;

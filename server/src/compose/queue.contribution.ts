@@ -1,7 +1,7 @@
 import { createCriteriaEngine } from '../sections/criteria/index.js';
 import { createFactProviders } from '../fact-providers.js';
 import { GLOBAL, createTimeModel } from '../sections/settings/index.js';
-import { createCacheQueuePort, createCriteriaMatcher, createEngineFacts, createQueue, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from '../sections/ranking/index.js';
+import { createCacheQueuePort, createCriteriaMatcher, createEngineFacts, createQueue, criteriaByRepo, createViewSetFactory, RANKING_KEYS, readRankingSettings, showDraftsOf, sizeBudgetFor } from '../sections/ranking/index.js';
 import { createIdentityReader } from '../sections/sync/index.js';
 import { createSqliteSourceIdentityStore } from '../sections/storage/index.js';
 import { criteriaOf } from './criteria.contribution.js';
@@ -56,7 +56,8 @@ export const queueContribution: ServiceContribution = (ctx) => {
     port: queuePort,
     settings: (who) => readRankingSettings(settings.resolver, who),
     // The queue's views are the `view` criteria in force at Global, decided by the engine (F17 T015).
-    views: async (who) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion)),
+    // A repository with an override of its own (F17 T022) is judged by the criteria in force there; every other PR by Global's.
+    views: async (who, records) => viewsFor(who, (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion), await criteriaByRepo(criteria.service, who, records.map((r) => r.prKey))),
   });
   // The criteria editor's preview and explain judge a criterion over the same PRs with the same facts as the queue's views (F17 T024). The
   // matcher needs the queue's port, so this contribution adds it to the criteria routes the criteria contribution (merged before this one) mounted.
@@ -64,7 +65,7 @@ export const queueContribution: ServiceContribution = (ctx) => {
     engine: criteria.engine,
     now,
     port: queuePort,
-    inForce: async (who) => (await criteria.service.list(GLOBAL, who)).map((r) => r.criterion),
+    inForce: async (who, scope) => (await criteria.service.list(scope, who)).map((r) => r.criterion),
     showDrafts: (who) => showDraftsOf(settings.resolver, who),
   });
   return {

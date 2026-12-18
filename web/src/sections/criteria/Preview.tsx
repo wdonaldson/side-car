@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ApiError, type ApiClient, type CriteriaPreviewPr, type CriteriaPreviewResponse, type CriterionDto } from '@prdash/shared';
+import { ApiError, type ApiClient, type CriteriaPreviewPr, type CriteriaPreviewResponse, type CriteriaScope, type CriterionDto } from '@prdash/shared';
 import { Button, Tag } from '../../ui/index.js';
 
 /** What the preview needs of the API client. */
@@ -63,14 +63,14 @@ function Group({ title, prs, total }: { title: string; prs: readonly CriteriaPre
  * loads) and says who would join, who would leave and how many the draft could not judge: an unknown fact leaves a PR out and says so,
  * it is never counted as a miss. Each PR opens its own trace. It writes nothing.
  */
-export function Preview({ api, draft, changed, wait = 350 }: { api: CriteriaPreviewApi; draft: CriterionDto | undefined; changed: boolean; wait?: number }) {
+export function Preview({ api, draft, changed, wait = 350, scope }: { api: CriteriaPreviewApi; draft: CriterionDto | undefined; changed: boolean; wait?: number; scope?: CriteriaScope | undefined }) {
   const [shown, setShown] = useState<Shown | undefined>(undefined);
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [message, setMessage] = useState('');
   const [again, setAgain] = useState(0);
   const seq = useRef(0);
   // What the answer depends on: the condition, the parameters and the kind. A rename or a new description does not change who matches.
-  const key = draft === undefined ? undefined : JSON.stringify([draft.kind, draft.when, draft.params ?? null, draft.then ?? null]);
+  const key = draft === undefined ? undefined : JSON.stringify([draft.kind, draft.when, draft.params ?? null, draft.then ?? null, draft.enabled, scope?.level ?? null, scope?.key ?? null]);
   const forKey = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ export function Preview({ api, draft, changed, wait = 350 }: { api: CriteriaPrev
     const mine = ++seq.current;
     setState('loading');
     const timer = setTimeout(() => {
-      api.criteriaPreview({ criterion: draft }).then(
+      api.criteriaPreview({ criterion: draft, ...(scope === undefined || scope.level === 'global' ? {} : { scope }) }).then(
         (answer) => {
           if (mine !== seq.current) return;
           forKey.current = key;
