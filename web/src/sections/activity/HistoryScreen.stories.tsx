@@ -1,11 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { fakeHistoryApi } from './history-fixtures.js';
+import { fakeHistoryApi, NOW } from './history-fixtures.js';
 import { HistoryHarness as App } from './history-harness.js';
 
-/** Each story starts at an address, the way a bookmark or a link would. */
+/**
+ * Each story starts at an address, the way a bookmark or a link would, on the day the fixtures are dated (`NOW`). The screen says "Closed 3 days
+ * ago" from the clock, so with the real one the snapshots changed every midnight and went red on main; the clock is pinned for the story and
+ * given back after it.
+ */
 const at = (hash: string) => () => {
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+  const real = Date.now;
+  Date.now = () => NOW;
+  return () => {
+    Date.now = real;
+  };
 };
 
 const meta = {
