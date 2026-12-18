@@ -934,6 +934,84 @@
           ]
         }
       ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-many",
+      "description": "Readiness fixture (F05): more checks than a page",
+      "private": true,
+      "files": {
+        "README.md": "# rd-many\\n\\nSynthetic fixture for the merge readiness checklist.\\n"
+      },
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/job-001",
+          "ci/job-110"
+        ]
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "More than 100 checks: a required one on the second page",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-1",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/job-{n}",
+              "repeat": 120,
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:05:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "org": "contoso",
+      "name": "rd-many-more",
+      "description": "Readiness fixture (F05): more checks than five pages read",
+      "private": true,
+      "files": {
+        "README.md": "# rd-many-more\n\nSynthetic fixture for the merge readiness checklist.\n"
+      },
+      "protectionHidden": true,
+      "branchProtection": {
+        "requiredChecks": [
+          "ci/job-001",
+          "ci/job-510"
+        ]
+      },
+      "prs": [
+        {
+          "number": 1,
+          "title": "More checks than five pages read: the rest are not seen",
+          "author": "sofia-alvarez",
+          "headRef": "topic/readiness-2",
+          "createdAt": "2026-02-27T09:00:00Z",
+          "updatedAt": "2026-03-01T12:00:00Z",
+          "requestedReviewers": [
+            "priya-raman"
+          ],
+          "checks": [
+            {
+              "name": "ci/job-{n}",
+              "repeat": 520,
+              "status": "completed",
+              "startedAt": "2026-03-01T10:00:00Z",
+              "conclusion": "success",
+              "completedAt": "2026-03-01T10:05:00Z"
+            }
+          ]
+        }
+      ]
     }
   ],
   "ado": {
