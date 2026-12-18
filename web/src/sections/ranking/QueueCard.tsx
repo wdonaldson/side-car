@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type { QueueItem } from '@prdash/shared';
 import { count, openInPlatform, safeHref } from '@prdash/shared';
 import { Icon, Tag } from '../../ui/index.js';
-import { aiLine, authorLabel, changedLines, hours, platformName, sizeText } from './queue-model.js';
+import { aiLine, authorLabel, changedLines, hours, platformName, riskParts, sizeText } from './queue-model.js';
 
 const RISK_NAME = { high: 'High risk', medium: 'Medium risk', low: 'Low risk', unknown: 'Risk unknown' } as const;
 const RISK_TONE = { high: 'danger', medium: 'warning', low: 'neutral', unknown: 'neutral' } as const;
@@ -29,6 +29,7 @@ function OpenInSourceView({ item, tabbable = true }: { item: QueueItem; tabbable
  */
 function QueueCardView({ item }: { item: QueueItem }) {
   const who = authorLabel(item.author);
+  const riskRule = riskParts(item).rule;
   const late = item.waitHours > item.p75Hours;
   const pct = Math.min(100, (item.waitHours / (item.p75Hours * 2)) * 100);
   const known = changedLines(item);
@@ -54,11 +55,13 @@ function QueueCardView({ item }: { item: QueueItem }) {
           )}
           <span className="queue-card__author">
             {who.name} <span className="queue-muted">({who.note})</span>
+            {who.noOwner ? <Tag tone="warning">No owner</Tag> : null}
           </span>
         </span>
         <span className="queue-card__status">
           <Tag tone={RISK_TONE[item.risk]} {...(item.risk === 'high' ? { icon: 'alert' as const } : {})}>
             {RISK_NAME[item.risk]}
+            {riskRule === undefined ? '' : `: ${riskRule}`}
           </Tag>
           <Tag tone={item.checks === 'pass' ? 'success' : item.checks === 'fail' ? 'danger' : 'neutral'} icon={item.checks === 'pass' ? 'check' : item.checks === 'fail' ? 'close' : item.checks === 'none' || item.checks === 'unknown' ? 'alert' : 'spinner'}>
             {item.checks === 'pass' ? 'Checks passed' : item.checks === 'fail' ? 'Checks failed' : item.checks === 'none' ? 'No checks required' : item.checks === 'unknown' ? 'Checks not known' : 'Checks running'}
