@@ -134,7 +134,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
           id: f.id, type: f.type, label: f.label, description: f.description, example: f.example ?? null, origin: f.origin, stratum: f.stratum,
           ...(f.enumValues === undefined ? {} : { enumValues: [...f.enumValues] }), ...(f.unit === undefined ? {} : { unit: f.unit }),
           ...(f.perFile === undefined ? {} : { perFile: f.perFile }), ...(f.deprecated === undefined ? {} : { deprecated: f.deprecated }),
-          platforms: [...f.platforms], viewerRelative: f.viewerRelative, available: !unavailable.has(f.id),
+          platforms: [...f.platforms], viewerRelative: f.viewerRelative, available: !unavailable.has(f.id), section: f.section,
         })),
       };
     }),

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ApiError, LIVE_KEY_CRITERIA, type ApiClient, type CriteriaItem } from '@prdash/shared';
 import { Button, EmptyState, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
+import { Editor, type CriteriaEditorApi } from './Editor.js';
+import { ReasonButton } from './ReasonButton.js';
 import './criteria.css';
+import './editor.css';
 
-/** What the panel needs of the API client: the list of criteria and the floors. */
-export type CriteriaPanelApi = Pick<ApiClient, 'criteria' | 'criteriaFloors'>;
+/** What the panel needs of the API client: the list of criteria, the floors, and what the editor reads and writes. */
+export type CriteriaPanelApi = Pick<ApiClient, 'criteria' | 'criteriaFloors'> & CriteriaEditorApi;
 
 /** Tells the listener which keys the service says to read again; returns the way to stop listening (the shell's live channel). */
 export type CriteriaLive = (listener: (keys: readonly string[]) => void) => () => void;
@@ -36,7 +39,10 @@ function grouped(criteria: readonly CriteriaItem[]): { group: string; items: Cri
   return out;
 }
 
-function Row({ item }: { item: CriteriaItem }) {
+const LOCKED_VIEW = 'A platform view cannot be changed: it can be read, to see why a PR is in it.';
+export const FLOOR_REASON = 'A floor is part of the product: no criterion or setting can change it.';
+
+function Row({ item, onOpen }: { item: CriteriaItem; onOpen: (id: string) => void }) {
   const { criterion: c } = item;
   const broken = item.issues.length > 0;
   return (
@@ -50,6 +56,22 @@ function Row({ item }: { item: CriteriaItem }) {
       <span className="criteria-row__tags">
         {item.locked ? <Tag tone="info">Locked, read only</Tag> : null}
         {broken ? <Tag tone="danger">Turned off, does not validate</Tag> : c.enabled ? <Tag tone="success">On</Tag> : <Tag>Off</Tag>}
+      </span>
+      <span className="criteria-row__tags">
+        {item.locked ? (
+          <>
+            <Button aria-label={`View ${c.label}`} onClick={() => onOpen(c.id)}>
+              View
+            </Button>
+            <ReasonButton reason={LOCKED_VIEW} label={`Edit ${c.label}`} onClick={() => undefined}>
+              Edit
+            </ReasonButton>
+          </>
+        ) : (
+          <Button aria-label={`Edit ${c.label}`} onClick={() => onOpen(c.id)}>
+            Edit
+          </Button>
+        )}
       </span>
       {broken
         ? item.issues.map((i) => (
@@ -73,11 +95,21 @@ function Row({ item }: { item: CriteriaItem }) {
  * after them; a criterion that has matched nothing for 30 days says so. The list reads again, in place, when the service says the
  * criteria changed, so a change made anywhere shows without a reload.
  */
-export function CriteriaPanel({ api, live }: { api: CriteriaPanelApi; live?: CriteriaLive }) {
+export function CriteriaPanel({ api, live, crit, onCrit }: { api: CriteriaPanelApi; live?: CriteriaLive; crit?: string | undefined; onCrit?: ((id: string | undefined) => void) | undefined }) {
   const headingId = useId();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const quiet = useRef(false);
+  // The criterion being edited: the address says which (`crit=`), and opening or leaving one tells the shell to change it.
+  const [open, setOpen] = useState<string | undefined>(crit);
+  useEffect(() => setOpen(crit), [crit]);
+  const choose = useCallback(
+    (id: string | undefined) => {
+      setOpen(id);
+      onCrit?.(id);
+    },
+    [onCrit],
+  );
 
   useEffect(() => {
     let current = true;
@@ -115,6 +147,8 @@ export function CriteriaPanel({ api, live }: { api: CriteriaPanelApi; live?: Cri
             Try again
           </Button>
         </ErrorState>
+      ) : open !== undefined ? (
+        <Editor api={api} id={open} floors={load.floors} {...(live === undefined ? {} : { live })} onClose={() => choose(undefined)} />
       ) : (
         <>
           {load.criteria.length === 0 ? (
@@ -125,7 +159,7 @@ export function CriteriaPanel({ api, live }: { api: CriteriaPanelApi; live?: Cri
                 <h3>{group}</h3>
                 <ul className="criteria-list" aria-label={group}>
                   {items.map((i) => (
-                    <Row item={i} key={i.criterion.id} />
+                    <Row item={i} key={i.criterion.id} onOpen={choose} />
                   ))}
                 </ul>
               </div>
@@ -140,6 +174,11 @@ export function CriteriaPanel({ api, live }: { api: CriteriaPanelApi; live?: Cri
                   <span className="criteria-row__name">{f.text}</span>
                   <span className="criteria-row__tags">
                     <Tag tone="info">Locked, read only</Tag>
+                  </span>
+                  <span className="criteria-row__tags">
+                    <ReasonButton reason={FLOOR_REASON} label={`Edit floor ${f.id}`} onClick={() => undefined}>
+                      Edit
+                    </ReasonButton>
                   </span>
                 </li>
               ))}
