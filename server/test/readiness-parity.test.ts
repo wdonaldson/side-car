@@ -115,7 +115,8 @@ describe('the readiness scenario, end to end (plan P3, SC-001)', () => {
       seen.add(`${platform}:${key}`);
       expect(item.readiness?.state, `${platform} ${key} ${JSON.stringify(item.readiness?.lines.map((l) => [l.id, l.state, l.cause]))}`).toBe(want.section);
       if (platform === 'github') {
-        const [owner, name, number] = [...key.split('#')[0]!.split('/'), key.split('#')[1]!];
+        const [repoPath = '', number = ''] = key.split('#');
+        const [owner, name] = repoPath.split('/');
         const res = await r.github.app.inject({ method: 'POST', url: '/graphql', headers: { authorization: `Bearer ${GH_TOKEN}` }, payload: { query: GRAPH, variables: { owner, name, number: Number(number) } } });
         const status = (res.json() as { data: { repository: { pullRequest: { mergeStateStatus: string } } } }).data.repository.pullRequest.mergeStateStatus;
         expect(status, key).toBe((want as { mergeStateStatus: string }).mergeStateStatus);
@@ -134,7 +135,8 @@ describe('the readiness scenario, end to end (plan P3, SC-001)', () => {
     const fromScenario = all.items.filter((i) => i.readiness !== undefined);
     expect(fromScenario.length).toBeGreaterThan(30);
     for (const item of fromScenario) {
-      const readiness = item.readiness!;
+      const readiness = item.readiness;
+      if (readiness === undefined) continue;
       const line = (id: string) => readiness.lines.find((l) => l.id === id);
       const at = `${item.source} ${item.prKey}`;
       const checks = line('checks');
