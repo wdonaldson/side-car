@@ -65,10 +65,10 @@ describe('traceability report @AC-F00-8.3', () => {
     });
 
     it('wants a reason for a deferral and a kind and a ref for a measure', () => {
-      const bad = JSON.stringify({ version: 1, proofs: {}, deferred: { [acId('F90-1.2')]: '' }, measures: { 'SC-001': [{ kind: 'e2e', ref: 'x' }, { kind: 'unit' }] } });
+      const bad = JSON.stringify({ version: 1, proofs: {}, deferred: { [acId('F90-1.2')]: '' }, measures: { 'SC-001': [{ kind: 'visual', ref: 'x' }, { kind: 'unit' }] } });
       const { problems } = parseProofDeclarations(bad, 'ac-proof.json');
       expect(problems.join('\n')).toMatch(/deferred .*F90-1\.2 needs a reason/);
-      expect(problems.join('\n')).toMatch(/measure SC-001: kind "e2e" is not unit, integration or check/);
+      expect(problems.join('\n')).toMatch(/measure SC-001: kind "visual" is not unit, integration, check or e2e/);
       expect(problems.join('\n')).toMatch(/measure SC-001: a unit proof has no ref/);
     });
   });
@@ -163,6 +163,16 @@ describe('traceability report @AC-F00-8.3', () => {
       expect(missing.problems.join('\n')).toMatch(/measure SC-002: check proof "check:none" is not a script/);
       const ok = checkAc({ ...base, measures: [{ id: 'SC-001', kind: 'integration', ref: 'a.test.ts', file: 'p.json' }], read: () => 'x' });
       expect(ok.problems).toEqual([]);
+    });
+
+    it('takes an e2e spec as the proof of a measure, when the file exists and is under e2e/ (F05 T025, SC-003)', () => {
+      const parsed = parseProofDeclarations(JSON.stringify({ version: 1, proofs: {}, measures: { 'SC-003': [{ kind: 'e2e', ref: 'e2e/facts/readiness.spec.ts' }] } }), 'p.json');
+      expect(parsed.problems).toEqual([]);
+      expect(parsed.measures).toEqual([{ id: 'SC-003', kind: 'e2e', ref: 'e2e/facts/readiness.spec.ts', file: 'p.json' }]);
+      const entry = { id: 'SC-003', kind: 'e2e' as const, ref: 'e2e/facts/readiness.spec.ts', file: 'p.json' };
+      expect(checkAc({ ...base, measures: [entry], read: () => undefined }).problems.join('\n')).toMatch(/measure SC-003: e2e proof "e2e\/facts\/readiness\.spec\.ts" does not exist/);
+      expect(checkAc({ ...base, measures: [{ ...entry, ref: 'server/test/a.test.ts' }], read: () => 'x' }).problems.join('\n')).toMatch(/not under e2e\//);
+      expect(checkAc({ ...base, measures: [entry], read: () => 'x' }).problems).toEqual([]);
     });
 
     it('counts a proof once however many sources name it', () => {
