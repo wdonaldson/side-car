@@ -1,0 +1,84 @@
+/* The merge readiness checklist (F05 T009). Tokens only; lines wrap at 390 and every target is at least --target. */
+.readiness {
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-1);
+}
+
+.readiness__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-block-size: var(--target);
+  padding-inline: var(--space-2);
+  cursor: pointer;
+}
+
+.readiness[open] > .readiness__summary > .ui-icon:first-child {
+  transform: rotate(90deg);
+}
+
+.readiness__title {
+  font-weight: 700;
+}
+
+.readiness__verdict {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: var(--font-size-small);
+}
+
+.readiness__first {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.readiness__lines,
+.readiness__sub {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+}
+
+.readiness__sub {
+  gap: var(--space-1);
+  padding: 0 0 0 var(--space-4);
+}
+
+.readiness__line {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.readiness__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.readiness__label {
+  font-weight: 700;
+}
+
+.readiness__state-word {
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.readiness__text,
+.readiness__name {
+  overflow-wrap: anywhere;
+}
+
+.readiness__muted,
+.readiness__group-title {
+  color: var(--muted);
+}
+
+.readiness__group-title {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
