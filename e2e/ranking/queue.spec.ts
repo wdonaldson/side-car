@@ -326,7 +326,11 @@ test.describe('Full queue: why it is ranked here and the AI state', () => {
     await cards(page).first().click();
     const detail = page.getByRole('article');
     await expect(detail).toBeVisible();
-    const why = detail.getByRole('heading', { name: 'Ranking and provenance' }).locator('xpath=..');
+    // Collapsed by default: the header says the score, and opening it lists the factors.
+    const why = detail.locator('details.queue-rank');
+    await expect(why).not.toHaveAttribute('open', '');
+    await why.locator('summary').click();
+    await expect(why).toHaveAttribute('open', '');
     const rows = await why.locator('.queue-why li:not(.queue-why__sum)').all();
     expect(rows.length).toBeGreaterThan(2);
     let sum = 0;
@@ -649,4 +653,25 @@ test.describe('Full queue: a source that is down', () => {
       await expect(page.getByText('The Full queue is empty')).toBeHidden();
     });
   }
+});
+
+test.describe('Full queue: merge readiness and the action column in the details', () => {
+  test('@AC-F05-1.1 the details show the actions, all disabled with their reason, then Merge readiness collapsed with its verdict word', async ({ page }, testInfo) => {
+    await open(page);
+    await cards(page).first().click();
+    const detail = page.getByRole('article');
+    await expect(detail).toBeVisible();
+    const actions = detail.getByRole('group', { name: 'Actions' });
+    await expect(actions.getByRole('button')).toHaveCount(6);
+    for (const b of await actions.getByRole('button').all()) await expect(b).toHaveAttribute('aria-disabled', 'true');
+    await expect(actions.getByRole('button', { name: 'Review' })).toHaveAccessibleDescription(/arrives with reviewing/);
+    const readiness = detail.locator('details.readiness');
+    await expect(readiness).not.toHaveAttribute('open', '');
+    await expect(readiness.locator('.readiness__verdict')).toHaveText(/ready|not ready|not known/);
+    await readiness.locator('summary').click();
+    // Which lines it holds for each fixture PR is proved over the readiness scenario (T019); here it opens to lines, or to "not known" for a PR not yet fully read.
+    await expect(readiness.locator('.readiness__lines, p.readiness__text').first()).toBeVisible();
+    await expect(detail).not.toContainText('arrive with the review screen');
+    await shot(page, testInfo, 'queue-detail-actions-readiness');
+  });
 });
