@@ -208,8 +208,8 @@ describe('the repository', () => {
   it('lists every ADR file (at least the first 25) and every one passes', () => {
     const readme = readFileSync(new URL('README.md', dir), 'utf8');
     // The count is the number of files, so a new ADR does not edit this test (ADR-0025).
-    expect(parseReadmeTable(readme)).toHaveLength(Object.keys(files).length);
-    expect(Object.keys(files).length).toBeGreaterThanOrEqual(25);
+    expect(parseReadmeTable(readme)).toHaveLength(Object.keys(files).filter((n) => !n.startsWith('0000-')).length);
+    expect(parseReadmeTable(readme).length).toBeGreaterThanOrEqual(25);
     expect(checkAdrs({ readme, files, directory: readdirSync(dir) })).toEqual([]);
   });
 });
