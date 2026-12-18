@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFor, formatSummary, parseChangedFiles, planAffected, runFails } from '../affected.js';
+import { budgetFor, formatSummary, isWide, storiesCommand, parseChangedFiles, planAffected, runFails } from '../affected.js';
 import type { Manifest, Section } from '../check-sections.js';
 import type { RepoFs } from '../lib/projects.js';
 
@@ -159,6 +159,26 @@ describe('stories and the full run (D32)', () => {
     expect(runFails({ ...over, enforce: true, all: true })).toBe(false);
     expect(runFails({ ...over, ms: 5_000, enforce: true, all: false })).toBe(false);
     expect(runFails({ tool: 'vitest', ms: 1, passed: false, enforce: false, all: true })).toBe(true);
+  });
+
+  it('treats a run that reaches half of the projects or more as wide, with no budget; a narrow run keeps it (D32)', () => {
+    expect(isWide(30, 35)).toBe(true);
+    expect(isWide(18, 36)).toBe(true);
+    expect(isWide(17, 36)).toBe(false);
+    expect(isWide(3, 36)).toBe(false);
+    expect(isWide(0, 0)).toBe(false);
+  });
+
+  it('counts the projects of the whole suite in the plan, so a run can tell how far it reached', () => {
+    const wide = plan(['server/src/sections/facts/a.ts']);
+    expect(wide.totals.vitest).toBeGreaterThanOrEqual(wide.vitest.length);
+    expect(wide.totals.vitest).toBeGreaterThan(5);
+    expect(plan(['sections.json']).totals).toEqual(plan(['docs/a.md']).totals);
+  });
+
+  it('does not fail a run of stories for a section that has none: a narrow run passes with no tests, a full run runs the config as it is', () => {
+    expect(storiesCommand({ allStories: false, stories: ['src/sections/service'] })).toEqual(['run', 'test:stories', '-w', '@prdash/web', '--', '--passWithNoTests', 'src/sections/service']);
+    expect(storiesCommand({ allStories: true, stories: [] })).toEqual(['run', 'test:stories', '-w', '@prdash/web']);
   });
 
   it('has a 3 minute budget for the stories', () => {
