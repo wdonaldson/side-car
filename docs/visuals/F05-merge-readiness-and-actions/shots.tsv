@@ -2,3 +2,7 @@
 action-column.png	1440x900	#tab=queue&sel=4	The action column: Open in source, merge readiness checklist and actions
 approve-blocked.png	1440x900	#review=2&at=text:Submit	Approve disabled with what is left ("view every changed file first")
 approve-confirm.png	1440x900	#review=2&viewall=1&modal=approve	Confirm before posting: what happens, who sees it, can it be undone
+action-column-ready.png	1440x900	#tab=queue&view=all&sel=10&v01=1&at=text:readinessready	v0.1 action column of a PR that is ready: Merge readiness opened (every line met), every action disabled with the one reason
+action-column-not-ready.png	1440x900	#tab=queue&view=all&sel=3&v01=1&at=text:readinessnot ready	The same for a PR that is not ready: the failing check and the conflict, the first blocker in the header
+action-column-not-known.png	1440x900	#tab=queue&view=all&sel=4&unknown=4&v01=1&at=text:readinessnot known	The same when the platform did not say: the checks line is "not known" with its cause, the header says "not known", never ready
+action-disabled-reason.png	1440x900	#tab=queue&view=all&sel=10&v01=1	The disabled controls with their one reason open (arrives with reviewing, v0.2)

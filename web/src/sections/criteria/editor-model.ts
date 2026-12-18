@@ -191,7 +191,7 @@ export function fits(shape: ValueShape | undefined, value: unknown): boolean {
     case 'numbers':
       return Array.isArray(value) && value.every(num);
     case 'duration':
-      return dur(value) || num(value);
+      return dur(value) || num(value) || (isRec(value) && isRec(value['duration']) && typeof value['duration']['param'] === 'string' && typeof value['unit'] === 'string');
     case 'range':
       return Array.isArray(value) && value.length === 2 && value.every((v) => num(v) || isBlank(v));
     case 'durationRange':
@@ -302,3 +302,145 @@ export const GROUP_WORDS: Readonly<Record<string, string>> = {
 export const groupWord = (g: string): string => GROUP_WORDS[g] ?? `${g[0]?.toUpperCase() ?? ''}${g.slice(1)}`;
 
 export const isNumberType = (t: string): boolean => NUMBER_TYPES.includes(t);
+
+// ---- Structure: groups, wrappers and the limits ----
+
+export type GroupKind = 'all' | 'any';
+export type WrapperKind = 'not' | 'anyFile' | 'allFiles' | 'noFile';
+
+/** The path of the node that holds the node at `path` (a list child is two steps down, a single child one). */
+export const parentPath = (path: Path): Path => (path.length === 0 ? path : typeof path[path.length - 1] === 'number' ? path.slice(0, -2) : path.slice(0, -1));
+
+/** Why a tree cannot grow to this shape, or undefined when it can: the service refuses more than 8 deep or 64 nodes. */
+export function limitProblem(tree: unknown): string | undefined {
+  const s = sizeOf(tree);
+  if (s.depth > LIMITS.depth) return `Conditions can nest ${LIMITS.depth} deep at most.`;
+  if (s.nodes > LIMITS.nodes) return `A criterion can have ${LIMITS.nodes} conditions and groups at most.`;
+  return undefined;
+}
+
+/** A group with a condition added at its end; a node that is not a group is wrapped in an `all` first. */
+export function withAdded(tree: unknown, at: Path, add: unknown): unknown {
+  const node = getAt(tree, at);
+  const kind = kindOf(node);
+  if (kind === 'all' || kind === 'any') return setAt(tree, at, { ...(node as Cond), [kind]: [...((node as Cond)[kind] as unknown[]), add] });
+  return setAt(tree, at, { all: [node, add] });
+}
+
+/** The tree without the node at `path`. A group or wrapper left with nothing goes too; undefined when that would leave no condition at all. */
+export function withoutNode(tree: unknown, at: Path): unknown | undefined {
+  if (at.length === 0) return undefined;
+  const parent = parentPath(at);
+  const holder = getAt(tree, parent);
+  const kind = kindOf(holder);
+  if ((kind === 'all' || kind === 'any') && (holder as Cond)[kind] instanceof Array && ((holder as Cond)[kind] as unknown[]).length > 1) {
+    const index = at[at.length - 1] as number;
+    return setAt(tree, parent, { ...(holder as Cond), [kind]: ((holder as Cond)[kind] as unknown[]).filter((_, i) => i !== index) });
+  }
+  return withoutNode(tree, parent);
+}
+
+/** The node at `path` inside a new `not`, `all` or `any`. */
+export function wrapped(tree: unknown, at: Path, kind: 'not' | GroupKind): unknown {
+  const node = getAt(tree, at);
+  return setAt(tree, at, kind === 'not' ? { not: node } : { [kind]: [node] });
+}
+
+/** Whether the node at `path` is a wrapper or a one-child group that can give way to its child. */
+export function canUngroup(tree: unknown, at: Path): boolean {
+  const node = getAt(tree, at);
+  const kind = kindOf(node);
+  return kind === 'not' || ((kind === 'all' || kind === 'any') && ((node as Cond)[kind] as unknown[]).length === 1);
+}
+
+/** The node at `path` replaced by its only child. */
+export function ungrouped(tree: unknown, at: Path): unknown {
+  const kids = childrenOf(getAt(tree, at));
+  return kids.length === 1 ? setAt(tree, at, kids[0]?.node) : tree;
+}
+
+/** An `all` becomes an `any` and the other way round, with the same children. */
+export function withGroupKind(tree: unknown, at: Path, kind: GroupKind): unknown {
+  const node = getAt(tree, at) as Cond;
+  const was = kindOf(node);
+  if ((was !== 'all' && was !== 'any') || was === kind) return tree;
+  return setAt(tree, at, { [kind]: node[was] });
+}
+
+/** The first fact worth starting a new condition on: one a source fills, outside a file condition; else the first there is. */
+export function firstFact(facts: readonly Fact[], perFile: boolean): Fact | undefined {
+  const own = facts.filter((f) => (f.perFile === true) === perFile);
+  return own.find((f) => f.available && f.deprecated === undefined) ?? own[0];
+}
+
+// ---- Parameters ----
+
+export interface ParamDef {
+  type: string;
+  default: unknown;
+  min?: number;
+  max?: number;
+  enum?: unknown[];
+}
+export const PARAM_TYPES = ['integer', 'number', 'string', 'boolean', 'string[]'] as const;
+export const PARAM_TYPE_WORDS: Readonly<Record<string, string>> = { integer: 'whole number', number: 'number', string: 'text', boolean: 'yes or no', 'string[]': 'list of text' };
+
+export const paramsOf = (c: { params?: Record<string, unknown> | undefined }): Record<string, ParamDef> => (c.params ?? {}) as Record<string, ParamDef>;
+
+/** Every condition that reads each parameter: `{param}` as a value or as the amount of a duration. */
+export function paramUses(tree: unknown): Map<string, Path[]> {
+  const out = new Map<string, Path[]>();
+  for (const p of allPaths(tree)) {
+    const n = getAt(tree, p);
+    if (kindOf(n) !== 'test') continue;
+    const v = (n as Cond)['value'];
+    const names = new Set<string>();
+    const look = (x: unknown): void => {
+      if (isParamValue(x)) names.add(x.param);
+      else if (isRec(x) && isRec(x['duration']) && typeof x['duration']['param'] === 'string') names.add(x['duration']['param']);
+    };
+    if (Array.isArray(v)) v.forEach(look);
+    else look(v);
+    for (const name of names) out.set(name, [...(out.get(name) ?? []), p]);
+  }
+  return out;
+}
+
+/** The parameter types a value of this shape can take from a parameter; none when the shape cannot be parameterised. */
+export function paramTypesFor(shape: ValueShape | undefined): readonly string[] {
+  switch (shape) {
+    case 'number':
+    case 'duration':
+      return ['integer', 'number'];
+    case 'bool':
+    case 'emptiness':
+      return ['boolean'];
+    case 'choice':
+    case 'text':
+      return ['string'];
+    case 'texts':
+    case 'choices':
+      return ['string[]'];
+    default:
+      return [];
+  }
+}
+
+/** The value a parameter stands in for. */
+export const paramValue = (shape: ValueShape | undefined, name: string, was: unknown): unknown =>
+  shape === 'duration' ? { duration: { param: name }, unit: isRec(was) && typeof was['unit'] === 'string' ? was['unit'] : 'days' } : { param: name };
+
+/** A parameter's starting default for its type: a blank for a number (the person gives it), the empty text or list, "no". */
+export const startDefault = (type: string): unknown => (type === 'integer' || type === 'number' ? BLANK : type === 'boolean' ? false : type === 'string[]' ? [] : '');
+
+/** Whether a name is fit to give a parameter: letters and digits, starting with a letter, and not taken. */
+export const paramNameProblem = (name: string, taken: readonly string[]): string | undefined =>
+  !/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? 'Use letters and digits, starting with a letter (up to 40).' : taken.includes(name) ? 'There is a parameter with that name already.' : undefined;
+
+/** The paths of tests, and the names of parameters, that still hold a blank: Save waits until there are none. */
+export function unfilled(c: { when: unknown; params?: Record<string, unknown> | undefined }): { conditions: Path[]; params: string[] } {
+  return {
+    conditions: blanks(c.when),
+    params: Object.entries(paramsOf(c)).filter(([, d]) => isBlank(d.default) || isBlank(d.min) || isBlank(d.max)).map(([n]) => n),
+  };
+}
