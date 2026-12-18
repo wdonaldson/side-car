@@ -27,7 +27,7 @@ export function Field({ label, children, wide, hint }: { label: string; children
 }
 
 /** A number typed as text: what is not a number is a blank (never 0), so the form cannot save a value the person did not give. */
-function NumberField({ label, value, onChange, disabled, unit }: { label: string; value: unknown; onChange: (v: unknown) => void; disabled: boolean; unit?: string | undefined }) {
+export function NumberField({ label, value, onChange, disabled, unit }: { label: string; value: unknown; onChange: (v: unknown) => void; disabled: boolean; unit?: string | undefined }) {
   const [text, setText] = useState(typeof value === 'number' ? String(value) : '');
   useEffect(() => {
     // An outside change (another condition's retarget) shows; what the person is typing is left alone while it parses to the same number.
@@ -54,7 +54,7 @@ function NumberField({ label, value, onChange, disabled, unit }: { label: string
 }
 
 /** A list typed one entry per line; empty lines are dropped. */
-function LinesField({ label, value, onChange, disabled, numbers }: { label: string; value: unknown; onChange: (v: unknown) => void; disabled: boolean; numbers: boolean }) {
+export function LinesField({ label, value, onChange, disabled, numbers }: { label: string; value: unknown; onChange: (v: unknown) => void; disabled: boolean; numbers: boolean }) {
   const items = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
   const [text, setText] = useState(items.map((x) => (isBlank(x) ? '' : String(x))).join('\n'));
   useEffect(() => {
@@ -81,7 +81,7 @@ function LinesField({ label, value, onChange, disabled, numbers }: { label: stri
   );
 }
 
-function UnitSelect({ value, onChange, disabled }: { value: string; onChange: (u: string) => void; disabled: boolean }) {
+export function UnitSelect({ value, onChange, disabled }: { value: string; onChange: (u: string) => void; disabled: boolean }) {
   return (
     <Field label="Unit">
       <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
