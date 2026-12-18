@@ -9,6 +9,7 @@ import { composeCredentials, type CredentialsWiring } from './credentials-wiring
 import { GLOBAL, createSettings, createTimeModel } from './sections/settings/index.js';
 import { createCriteria, type Criteria, type Engine } from './sections/criteria/index.js';
 import { createFactProviders } from './fact-providers.js';
+import { createCriteriaMemo } from './sections/facts/index.js';
 import { createSourceCredentials, credentialLiveKeys } from './sections/credentials/index.js';
 import { createActivity, createHistory, localInteractionsFrom } from './sections/activity/index.js';
 import { createLinkingService, createPersonOf } from './sections/directory/index.js';
@@ -89,15 +90,17 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     const directoryStore = createSqliteDirectoryStore(db);
     // `facts.provenance` reads the criteria service, which is built with the providers: it is looked up when a PR is read, not when composed.
     const criteriaRef: { current?: Criteria } = {};
+    // Kept briefly and let go when a criterion changes: Focus and the queue judge many PRs, each of which asks for the criteria in force.
+    const criteriaMemo = createCriteriaMemo({ source: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [] });
     const providers = createFactProviders({
       prs,
       blobReader,
       belowReserve: (budget) => belowReserve(budget, reservePercent),
-      criteria: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [],
+      criteria: criteriaMemo.list,
       // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
       personOf: createPersonOf({ store: directoryStore, ownerId: principal.id }),
     });
-    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
+    const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers, onChange: criteriaMemo.clear });
     criteriaRef.current = criteria;
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },

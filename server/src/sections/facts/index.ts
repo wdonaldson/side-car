@@ -26,3 +26,5 @@ export { PROVENANCE_PROVIDER_ID, createProvenanceFactProvider } from './app/prov
 export type { ProvenanceDeps } from './app/provenance-provider.js';
 export { RISK_PROVIDER_ID, createRiskFactProvider } from './app/risk-provider.js';
 export type { RiskDeps } from './app/risk-provider.js';
+export { CRITERIA_MEMO_TTL_MS, createCriteriaMemo } from './app/criteria-memo.js';
+export type { CriteriaMemo, CriteriaMemoDeps } from './app/criteria-memo.js';
