@@ -138,8 +138,7 @@ async function main(): Promise<void> {
   } catch {
     problems.push('packs/sample-pack.json is missing. Fix: run `npm run build:sample` and commit packs/sample-pack.json.');
   }
-  if (committed !== '' && committed !== text) problems.push('packs/sample-pack.json is not what the mocks and the schema now give. Fix: run `npm run build:sample` and commit the result. In a merge conflict on this file, take either side and run it; never merge the rows by hand.');
-  if (committed !== '' && committed !== text) problems.push('packs/sample-pack.json is not what the mocks and the schema now give. Fix: run `npm run build:sample` and commit packs/sample-pack.json (any change to a mock, a scenario or the database schema makes it differ, so merging main can need it too).');
+  if (committed !== '' && committed !== text) problems.push('packs/sample-pack.json is not what the mocks and the schema now give. Fix: run `npm run build:sample` and commit packs/sample-pack.json (any change to a mock, a scenario or the database schema makes it differ, so merging main can need it too). In a merge conflict on this file, take either side and run it; never merge the rows by hand.');
   if (text.length > MAX_PACK_BYTES) problems.push(`the sample pack is ${text.length} bytes, over its ${MAX_PACK_BYTES} cap (D20). Fix: build it from fewer PRs.`);
   if (problems.length > 0) {
     process.stderr.write(`check:sample failed with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map((p) => `  - ${p}`).join('\n')}\n`);
