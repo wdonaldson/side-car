@@ -2,7 +2,8 @@
 import './test-setup.js';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '@prdash/shared';
+import { ApiError, type DataStateResponse } from '@prdash/shared';
+import { NoDataProvider, type NoDataSupport } from '../../ui/index.js';
 import { describe, expect, it, vi } from 'vitest';
 import { IdentityPanel, type LiveSubscribe } from './IdentityPanel.js';
 import { APART, LIMITED, LINKED, NONE, SUGGESTED, fakeIdentityApi } from './identity-fixtures.js';
@@ -130,7 +131,23 @@ describe('linking two accounts yourself', () => {
 describe('the states', () => {
   it('says what to do when no source is connected', async () => {
     show({ directory: NONE });
-    expect(await screen.findByText('No source is connected yet')).toBeInTheDocument();
+    expect(await screen.findByText('No identity yet')).toBeInTheDocument();
+  });
+
+  // F18 T038 (AC-F18-8.2, 8.7): the empty panel says why through the one component, from the data state the shell reads.
+  const support = (data: DataStateResponse): NoDataSupport => ({ read: { state: 'ready', data }, sample: false, canSample: true, act: vi.fn() });
+  const showWith = (s: NoDataSupport) => render(<NoDataProvider value={s}><IdentityPanel api={fakeIdentityApi({ directory: NONE })} /></NoDataProvider>);
+
+  it('with no source says so, without a way out of Settings or sample data @AC-F18-8.7', async () => {
+    showWith(support({ phase: 'no-source', sources: [], openPrs: null }));
+    expect(await screen.findByText('No source yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sample data|Open Settings/ })).toBeNull();
+  });
+
+  it('with a source connected but no identity read yet, never says that no source is connected @AC-F18-8.2', async () => {
+    showWith(support({ phase: 'first-sync', sources: [{ sourceId: 'gh:a', displayName: 'Contoso', state: 'syncing', credential: 'unknown' }], openPrs: null }));
+    expect(await screen.findByText('Reading your pull requests from Contoso')).toBeInTheDocument();
+    expect(screen.queryByText(/No source/i)).toBeNull();
   });
 
   it('says it could not load, keeps nothing, and tries again', async () => {

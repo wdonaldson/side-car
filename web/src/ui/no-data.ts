@@ -131,7 +131,17 @@ function emptyWords(view: NoDataView, facts: NoDataFacts, known: number | null):
   }
 }
 
-export function noDataWords({ read, view, facts, now, sample = false, canSample = false }: NoDataInput): NoDataWords {
+/** Buttons that go to Settings or to sample data: a panel that is already in Settings does not offer them. */
+const LEAVES_SETTINGS: readonly NoDataActionId[] = ['open-sources', 'open-credentials', 'try-sample'];
+
+export function noDataWords(input: NoDataInput): NoDataWords {
+  const w = wordsFor(input);
+  if (input.view !== 'identity') return w;
+  const { action, secondary, ...rest } = w;
+  return { ...rest, ...(action === undefined || LEAVES_SETTINGS.includes(action.id) ? {} : { action }), ...(secondary === undefined || LEAVES_SETTINGS.includes(secondary.id) ? {} : { secondary }) };
+}
+
+function wordsFor({ read, view, facts, now, sample = false, canSample = false }: NoDataInput): NoDataWords {
   if (facts.planned === true) return { kind: 'planned', title: `${LABEL[view]} arrives soon`, hint: 'It is not built yet. The Full queue lists every pull request meanwhile.', action: OPEN_QUEUE };
 
   const data = !sample && read.state === 'ready' ? read.data : undefined;
@@ -142,7 +152,7 @@ export function noDataWords({ read, view, facts, now, sample = false, canSample 
       return {
         kind: 'no-source',
         title: 'No source yet',
-        hint: 'Connect GitHub or Azure DevOps in Settings, and your pull requests appear here.',
+        hint: view === 'identity' ? 'Connect GitHub or Azure DevOps under Sources, and your accounts appear here after the first sync.' : 'Connect GitHub or Azure DevOps in Settings, and your pull requests appear here.',
         action: { id: 'open-sources', label: 'Open Settings, Sources' },
         ...(canSample ? { secondary: { id: 'try-sample' as const, label: 'Try with sample data' } } : {}),
       };

@@ -72,7 +72,7 @@ export const LinkRefused: Story = {
 export const Empty: Story = {
   args: { api: fakeIdentityApi({ directory: NONE }) },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('No source is connected yet')).toBeInTheDocument();
+    await expect(await within(canvasElement).findByText('No identity yet')).toBeInTheDocument();
   },
 };
 

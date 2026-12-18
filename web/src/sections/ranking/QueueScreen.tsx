@@ -11,7 +11,7 @@ import './queue.css';
 
 const NOTHING: QueueResponse = { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 };
 
-/** A service with no queue route (nothing is connected yet) is an empty queue, not a failure. */
+/** A service with no queue route yet is an empty queue, not a failure. */
 function whenNotThere(e: unknown): QueueResponse {
   if (e instanceof ApiError && e.status === 404) return NOTHING;
   throw e;

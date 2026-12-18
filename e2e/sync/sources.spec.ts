@@ -164,9 +164,10 @@ test.describe('Settings → Sources', () => {
   test('the Identity panel lists the account of a source as soon as it is added, with no reload', async ({ page }) => {
     await openSources(page);
     const identity = page.getByRole('region', { name: 'Identity' });
-    await expect(identity.getByText('No source is connected yet')).toBeVisible();
+    // What it says depends on the data state (no source, or still reading), which other tests on this service change: that it says something is what this test is about.
+    await expect(identity.locator('[data-no-data]')).toBeVisible();
     await connect(page, 'GitHub', githubUrl);
-    await expect(identity.getByText('No source is connected yet')).toHaveCount(0);
+    await expect(identity.locator('[data-no-data]')).toHaveCount(0);
     await expect(identity.getByText(new URL(githubUrl).host).first()).toBeVisible();
   });
 

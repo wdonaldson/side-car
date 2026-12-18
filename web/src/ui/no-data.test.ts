@@ -85,6 +85,18 @@ describe('the state of an empty screen', () => {
     expect(words({ view: 'history', facts: { viewHint: 'History fills as you work on PRs.' } })).toMatchObject({ kind: 'empty', title: 'No history yet', hint: 'History fills as you work on PRs.' });
   });
 
+  it('the Identity panel sits in Settings, beside Sources and Credentials, so it offers no way to Settings or to sample data @AC-F18-8.7', () => {
+    const none = { read: { state: 'ready', data: data({ phase: 'no-source', sources: [], openPrs: null }) }, view: 'identity', canSample: true } as const;
+    const w = words(none);
+    expect(w).toMatchObject({ kind: 'no-source', title: 'No source yet' });
+    expect(w.action).toBeUndefined();
+    expect(w.secondary).toBeUndefined();
+    const refused = words({ ...none, read: { state: 'ready', data: data({ phase: 'problem', openPrs: null, sources: [src({ state: 'failed', credential: 'refused' })] }) } });
+    expect(refused.action).toBeUndefined();
+    const other = words({ ...none, read: { state: 'ready', data: data({ phase: 'problem', openPrs: null, sources: [src({ state: 'failed', reason: 'platform unreachable' })] }) } });
+    expect(other.action).toMatchObject({ id: 'sync-now' });
+  });
+
   it('in sample data never says no source, first sync or a problem, and still says what a filter did @AC-F18-8.10', () => {
     const real = data({ phase: 'no-source', sources: [], openPrs: null });
     expect(words({ read: { state: 'ready', data: real }, sample: true })).toMatchObject({ kind: 'empty', title: 'Nothing waiting on you' });

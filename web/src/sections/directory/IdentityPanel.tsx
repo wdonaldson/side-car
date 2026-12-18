@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { ApiError, LIVE_KEY_DIRECTORY, type ApiClient, type DirectoryAccount, type DirectoryResponse, type DirectorySource } from '@prdash/shared';
-import { Button, EmptyState, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
+import { Button, ErrorState, LoadingRows, NoDataFor, Tag } from '../../ui/index.js';
 import './identity.css';
 
 /** What the panel needs of the API client: the three directory routes. */
@@ -225,7 +225,7 @@ export function IdentityPanel({ api, live }: IdentityPanelProps) {
           </Button>
         </ErrorState>
       ) : load.data.sources.length === 0 ? (
-        <EmptyState title="No source is connected yet" hint="Connect GitHub or Azure DevOps under Sources, and your accounts appear here after the first sync." />
+        <NoDataFor view="identity" />
       ) : (
         <>
           {problem === undefined ? null : (
