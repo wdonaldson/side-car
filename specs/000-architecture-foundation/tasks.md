@@ -341,7 +341,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `web/src/shell/Shell.tsx` list none by hand; the shell moves its theme, search, sample-link and key handling to hooks (web/src/shell, e2e/shell) (#800)
 
-- [ ] T096 [US8] The mock servers register one route module per API area (`mocks/<platform>/src/routes/`) (#802)
+- [x] T096 [US8] The mock servers register one route module per API area (`mocks/<platform>/src/routes/`) (#802)
 
 - [ ] T097 [US8] A size guard: ESLint max-lines (warn 400, error 600, exceptions name a task) and `npm run report:hotspots` for the most-touched files (#803)
 
