@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeHref } from '../src/names.js';
+import { safeHref, webHostOf } from '../src/names.js';
 
 // F05 T016, FR-016: a link is made only from a web address with a host.
 describe('safeHref', () => {
@@ -14,5 +14,19 @@ describe('safeHref', () => {
       expect(safeHref(bad), bad).toBeUndefined();
     }
     expect(safeHref(undefined)).toBeUndefined();
+  });
+});
+
+describe('webHostOf', () => {
+  it('is the lower-case host of the source address, whatever the port or path', () => {
+    expect(webHostOf({ baseUrl: 'https://GitHub.com' })).toBe('github.com');
+    expect(webHostOf({ baseUrl: 'https://dev.azure.com/contoso' })).toBe('dev.azure.com');
+    expect(webHostOf({ baseUrl: 'http://127.0.0.1:4010/' })).toBe('127.0.0.1');
+    expect(webHostOf({ baseUrl: 'https://ghe.contoso.com/api/v3' })).toBe('ghe.contoso.com');
+  });
+
+  it('is undefined for an address that is not a web address', () => {
+    expect(webHostOf({ baseUrl: 'not a url' })).toBeUndefined();
+    expect(webHostOf({ baseUrl: '' })).toBeUndefined();
   });
 });
