@@ -11,7 +11,7 @@ test.describe('shell smoke @AC-F00-8.2', () => {
   test('opens the shell with the launch token and fits the viewport', async ({ page }) => {
     await page.goto(`/?token=${token}`);
     await expect(page).toHaveTitle('PR Review Dash');
-    await expect(page.getByText('Nothing to review yet')).toBeVisible();
+    await expect(page.getByText('Focus arrives soon')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

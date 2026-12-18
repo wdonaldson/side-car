@@ -14,7 +14,7 @@ const memoryStore = (initial?: string): SampleStore & { value: () => string | nu
   let v: string | null = initial ?? null;
   return { getItem: () => v, setItem: (_k, x) => void (v = x), removeItem: () => void (v = null), value: () => v };
 };
-const real = (sources: () => Promise<{ sources: unknown[] }>): ApiClient => ({ version: () => Promise.resolve({}), sources }) as unknown as ApiClient;
+const real = (sources: () => Promise<{ sources: unknown[] }>): ApiClient => ({ version: () => Promise.resolve({}), dataState: () => Promise.resolve({ phase: 'ready', sources: [], openPrs: 0 }), sources }) as unknown as ApiClient;
 const sampleApi = { name: 'sample' } as unknown as ApiClient;
 const realOf = { name: 'real' };
 
@@ -56,6 +56,8 @@ describe('the shell in sample data', () => {
     expect(screen.getByText('probe sample=true')).toBeInTheDocument();
     expect(seen.every((n) => n === 'sample')).toBe(true);
     expect(document.title).toMatch(/^Sample data: /);
+    // The top bar carries the same tag, in place of the Synced chip (which is about real sources).
+    expect(screen.getAllByText('Sample data').length).toBeGreaterThanOrEqual(2);
   });
 
   it('shows no label and gives the real client when sample data is off', () => {

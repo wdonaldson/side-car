@@ -1,2 +1,3 @@
 * text=auto eol=lf
 *.png binary
+packs/sample-pack.json linguist-generated=true
