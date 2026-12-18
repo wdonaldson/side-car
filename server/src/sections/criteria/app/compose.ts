@@ -16,9 +16,9 @@ export interface Criteria {
   handlers: CriteriaHandlerDeps;
 }
 
-export function createCriteria(deps: { unitOfWork: UnitOfWork; resolver: SettingsResolver; ids: Ids; clock: Pick<Clock, 'now'>; principal: Principal; builtin?: BuiltinPack; providers?: readonly FactProvider[] }): Criteria {
+export function createCriteria(deps: { unitOfWork: UnitOfWork; resolver: SettingsResolver; ids: Ids; clock: Pick<Clock, 'now'>; principal: Principal; builtin?: BuiltinPack; providers?: readonly FactProvider[]; onChange?: () => void }): Criteria {
   const builtin = deps.builtin ?? loadBuiltinPack();
   const engine = createCriteriaEngine(deps.providers === undefined ? {} : { providers: deps.providers });
-  const service = createCriteriaService({ unitOfWork: deps.unitOfWork, resolver: deps.resolver, engine, builtin, clock: deps.clock, ids: deps.ids, record: activityAndEvent({ ids: deps.ids }) });
+  const service = createCriteriaService({ unitOfWork: deps.unitOfWork, resolver: deps.resolver, engine, builtin, clock: deps.clock, ids: deps.ids, record: activityAndEvent({ ids: deps.ids }), ...(deps.onChange === undefined ? {} : { onChange: deps.onChange }) });
   return { engine, service, builtin, handlers: { service, engine, resolver: deps.resolver, principal: deps.principal } };
 }

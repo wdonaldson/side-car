@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Criterion, PrKey, Principal } from '@prdash/contracts';
+import type { Criterion, FactProvider, PrKey, Principal } from '@prdash/contracts';
+import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import { QUEUE_VIEW_ALIASES, QUEUE_VIEW_IDS } from '@prdash/shared';
 import { createCriteriaEngine, FACT_CATALOGUE, loadBuiltinPack } from '../../criteria/index.js';
-import { UnknownViewError, builtinViewSet, resolveTier, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, viewIdOf, type QueueRecord } from '../index.js';
+import { UnknownViewError, builtinViewSet, resolveTier, createFixtureQueuePort, createQueueFactProvider, createViewSetFactory, queueFacts, READINESS_ROW_FACTS, viewIdOf, type QueueRecord } from '../index.js';
 import { selectQueue } from './views-support.js';
 
 // F17 T015, AC-F17-1.1: the queue's views are `view` criteria the engine decides. The rows of a view, and the count beside it, are
@@ -20,7 +21,20 @@ describe('the queue views are the engine\'s verdicts', () => {
     const all = await rows();
     const byKey = new Map(all.map((r) => [r.prKey, r]));
     const engine = createCriteriaEngine({
-      providers: [createQueueFactProvider({ facts: FACT_CATALOGUE, lookup: (pr) => byKey.get(pr) })],
+      // `facts.readiness` fills the three ids the bridge no longer declares (F05 T007); here a stand-in gives the fixture rows' values, and
+      // `server/test/readiness-facts-parity.test.ts` proves the real provider gives the same ones.
+      providers: [
+        createQueueFactProvider({ facts: FACT_CATALOGUE, lookup: (pr) => byKey.get(pr) }),
+        {
+          id: 'test.readiness-standin', contract: 'fact-provider', contractVersion: EXTENSION_CONTRACT_VERSION,
+          facts: FACT_CATALOGUE.filter((f) => (READINESS_ROW_FACTS as readonly string[]).includes(f.id)),
+          provide: (pr, _who, into) => {
+            const r = byKey.get(pr);
+            if (r !== undefined) for (const [id, v] of queueFacts(r)) if ((READINESS_ROW_FACTS as readonly string[]).includes(id)) into.set(id, v);
+            return Promise.resolve();
+          },
+        } as FactProvider,
+      ],
       criteria: () => pack.criteria,
     });
     const page = selectQueue(all, { limit: '500' });
@@ -40,7 +54,8 @@ describe('the queue views are the engine\'s verdicts', () => {
   });
 
   it('every built-in view criterion has its short id, and every short id names one', () => {
-    const inPack = pack.criteria.filter((c) => c.kind === 'view').map((c) => c.id);
+    // (`view.focus.*` are Focus's reasons, not views of the queue.)
+    const inPack = pack.criteria.filter((c) => c.kind === 'view' && !c.id.startsWith('view.focus.')).map((c) => c.id);
     expect(inPack.sort()).toEqual(Object.values(QUEUE_VIEW_ALIASES).sort());
     for (const [alias, criterion] of Object.entries(QUEUE_VIEW_ALIASES)) expect(viewIdOf(criterion), criterion).toBe(alias);
   });

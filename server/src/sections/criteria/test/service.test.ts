@@ -18,7 +18,7 @@ const repoB: ScopeRef = { level: 'repo', key: 'gh:github.com/acme/web' };
 const builtin = loadBuiltinPack();
 const base = (id: string): Criterion => builtin.criteria.find((c) => c.id === id) as Criterion;
 
-function setup(opts: { builtin?: typeof builtin } = {}) {
+function setup(opts: { builtin?: typeof builtin; onChange?: () => void } = {}) {
   const db = openMemoryStorage();
   let n = 0;
   let t = 1_000;
@@ -36,7 +36,7 @@ function setup(opts: { builtin?: typeof builtin } = {}) {
   registerCriteriaSettings(settingsRegistry, pack);
   const settings = createSettings({ registry: settingsRegistry, store: createSqliteSettingsStore(db), tree, clock, ids });
   const service = createCriteriaService({
-    unitOfWork: registry.unitOfWork(), resolver: settings.resolver, engine: createCriteriaEngine(), builtin: pack, clock, ids, record: activityAndEvent({ ids }),
+    unitOfWork: registry.unitOfWork(), resolver: settings.resolver, engine: createCriteriaEngine(), builtin: pack, clock, ids, record: activityAndEvent({ ids }), ...(opts.onChange === undefined ? {} : { onChange: opts.onChange }),
   });
   const activity = () => (db.prepare("SELECT * FROM activity_entry WHERE kind = 'criteria' ORDER BY at, id").all() as { subject: string; summary: string; data: string }[]);
   const events = () => (db.prepare("SELECT kind, event_key FROM change_event WHERE kind = 'criteria.changed' ORDER BY seq").all() as { kind: string; event_key: string }[]);
@@ -230,4 +230,20 @@ describe('the limit', () => {
     expect(over.ok === false && over.reason).toBe('limit');
     ok(await service.save({ criterion: { ...custom('c0'), label: 'still fine' }, scope: GLOBAL, fromVersion: 1 }, me));
   }, 30_000);
+});
+
+describe('telling whoever kept the criteria that one changed (F04 T024)', () => {
+  it('says so after each change that committed, and not after one that was refused', async () => {
+    let changes = 0;
+    const { service } = setup({ onChange: () => void (changes += 1) });
+    ok(await service.save({ criterion: custom('tiny'), scope: GLOBAL, fromVersion: 0 }, me));
+    expect(changes).toBe(1);
+    const stale = await service.save({ criterion: custom('tiny'), scope: GLOBAL, fromVersion: 0 }, me);
+    expect(stale.ok).toBe(false);
+    const refused = await service.save({ criterion: { ...custom('bad'), when: { fact: 'no.such.fact', op: 'eq', value: 1 } as Criterion['when'] }, scope: GLOBAL, fromVersion: 0 }, me);
+    expect(refused.ok).toBe(false);
+    expect(changes).toBe(1);
+    ok(await service.disable({ criterionId: 'view.custom.tiny', scope: GLOBAL, fromVersion: 1 }, me));
+    expect(changes).toBe(2);
+  });
 });
