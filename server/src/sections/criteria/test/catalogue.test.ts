@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { factDefinitionProblems } from '@prdash/contracts/kits/extension-shapes';
-import type { Criterion } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { FACT_CATALOGUE, catalogueIds, factDefinition, factsUsed, validateCriterion } from './internal.js';
 import { renderCatalogueDoc } from '../domain/catalogue-doc.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T001: the fact catalogue. Every fact a criterion may read is defined once, and what the built-in pack reads is defined.
 
 const root = (rel: string): string => fileURLToPath(new URL(`../../../../../${rel}`, import.meta.url));
-const builtin = JSON.parse(readFileSync(root('packs/builtin.json'), 'utf8')) as { criteria: Criterion[] };
+const builtin = readBuiltinPack();
 
 describe('the fact catalogue', () => {
   it('has well-formed definitions, each id once', () => {

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.dependabot",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Dependabot author",
+  "enabled": true,
+  "when": {
+    "fact": "author.login",
+    "op": "in",
+    "value": [
+      "dependabot[bot]"
+    ]
+  },
+  "then": {
+    "agent": "Dependabot",
+    "confidence": 1.0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.replies-waiting-on-me",
+  "kind": "view",
+  "version": 1,
+  "label": "Replies waiting on me",
+  "enabled": true,
+  "when": {
+    "any": [
+      {
+        "fact": "threads.waitingOnViewer",
+        "op": "gt",
+        "value": 0
+      },
+      {
+        "fact": "mentions.unansweredOfViewer",
+        "op": "gt",
+        "value": 0
+      }
+    ]
+  },
+  "then": {
+    "section": "my-queue",
+    "order": 3,
+    "sort": "score"
+  }
+}

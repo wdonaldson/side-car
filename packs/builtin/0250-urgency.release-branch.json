@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.release-branch",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Targets a release or hotfix branch",
+  "enabled": true,
+  "params": {
+    "branches": {
+      "type": "string[]",
+      "default": [
+        "release/*",
+        "hotfix/*"
+      ]
+    }
+  },
+  "when": {
+    "fact": "baseBranch",
+    "op": "glob",
+    "value": {
+      "param": "branches"
+    }
+  },
+  "then": {
+    "urgency": "now"
+  }
+}
