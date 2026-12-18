@@ -274,7 +274,7 @@ describe('the routes (read-only, typed, filtered by query)', () => {
     const app = await buildApp({ token: 't', webRoot: '/nonexistent-web-root', history: { history, principal } });
     const api = createApiClient({
       fetch: (async (url: string, init?: RequestInit) => {
-        const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url, cookies: { prdash_token: 't' } });
+        const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url, cookies: { prdash_token_80: 't' } });
         return new Response(res.body, { status: res.statusCode });
       }) as typeof fetch,
     });
@@ -304,7 +304,7 @@ describe('the routes (read-only, typed, filtered by query)', () => {
   it('refuses an unknown or malformed filter with a 400', async () => {
     const { app } = await client();
     for (const url of ['/api/v1/history?outcome=open', '/api/v1/history?nonsense=1', '/api/v1/history?since=yesterday', '/api/v1/history/entry']) {
-      const res = await app.inject({ url, cookies: { prdash_token: 't' } });
+      const res = await app.inject({ url, cookies: { prdash_token_80: 't' } });
       expect(res.statusCode, url).toBe(400);
       expect(res.json()).toMatchObject({ error: 'bad-request' });
     }
@@ -325,11 +325,11 @@ describe('the routes (read-only, typed, filtered by query)', () => {
 
   it('has no History routes unless the caller composes them, and no write route at all', async () => {
     const bare = await buildApp({ token: 't', webRoot: '/nonexistent-web-root' });
-    expect((await bare.inject({ url: '/api/v1/history', cookies: { prdash_token: 't' } })).statusCode).toBe(404);
+    expect((await bare.inject({ url: '/api/v1/history', cookies: { prdash_token_80: 't' } })).statusCode).toBe(404);
     await bare.close();
     const { app } = await client();
     for (const method of ['POST', 'PUT', 'DELETE'] as const) {
-      expect((await app.inject({ method, url: '/api/v1/history', cookies: { prdash_token: 't' }, payload: {} })).statusCode).toBe(404);
+      expect((await app.inject({ method, url: '/api/v1/history', cookies: { prdash_token_80: 't' }, payload: {} })).statusCode).toBe(404);
     }
     await app.close();
   });
