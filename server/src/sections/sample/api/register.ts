@@ -30,6 +30,7 @@ export const NOT_SAMPLED: Readonly<Record<string, string>> = {
   criteriaFacts: 'Settings, criteria is always real',
   criteriaFloors: 'Settings, criteria is always real',
   criteriaViews: 'Settings, criteria is always real',
+  criteriaExplain: 'Settings, criteria is always real',
 };
 
 export interface SampleDeps {
