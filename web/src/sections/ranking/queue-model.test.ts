@@ -76,9 +76,11 @@ describe('the words', () => {
     expect(authorLabel({ kind: 'unknown', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'author type not known', noOwner: false });
   });
 
-  it('@AC-F04-3.1 splits the risk text into the rule and the matched path, and gives an unknown tier its reason', () => {
-    expect(riskParts({ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts' })).toEqual({ rule: 'Auth and payments', path: 'src/auth/login.ts' });
-    expect(riskParts({ risk: 'medium', riskFrom: 'Anything else' })).toEqual({ rule: 'Anything else' });
+  it('@AC-F04-3.1 reads the rule and the matched path from the row, and gives an unknown tier its reason', () => {
+    expect(riskParts({ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts', riskRule: 'Auth and payments', riskPath: 'src/auth/login.ts' })).toEqual({ rule: 'Auth and payments', path: 'src/auth/login.ts' });
+    expect(riskParts({ risk: 'medium', riskFrom: 'Anything else', riskRule: 'Anything else' })).toEqual({ rule: 'Anything else' });
+    // A rule with ", on " in its own name is not cut in two: the fields say which is which.
+    expect(riskParts({ risk: 'high', riskFrom: 'Keep, on guard, on src/a.ts', riskRule: 'Keep, on guard', riskPath: 'src/a.ts' })).toEqual({ rule: 'Keep, on guard', path: 'src/a.ts' });
     expect(riskParts({ risk: 'unknown', riskFrom: 'no risk rule gives it a tier, or one could not be judged' })).toEqual({ reason: 'no risk rule gives it a tier, or one could not be judged' });
   });
 

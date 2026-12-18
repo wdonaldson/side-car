@@ -17,7 +17,7 @@ const open = async (page: Page, hash: string) => {
   await expect(cards(page).first()).toBeVisible();
 };
 
-interface Row { author: Record<string, unknown>; risk: string; riskFrom: string; title: string }
+interface Row { author: Record<string, unknown>; risk: string; riskFrom: string; riskRule?: string; riskPath?: string; title: string }
 /** Changes the first rows of the queue read, so the screen shows a case the fixture does not hold. */
 const patchFirst = async (page: Page, rows: Partial<Row>[]): Promise<void> => {
   await page.route('**/api/v1/queue?*', async (route) => {
@@ -33,7 +33,7 @@ const patchFirst = async (page: Page, rows: Partial<Row>[]): Promise<void> => {
 
 test.describe('the risk tag and its rule', () => {
   test('@AC-F04-3.1 the row names the rule, and the details name the rule and the path that matched', async ({ page }, testInfo) => {
-    await patchFirst(page, [{ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts' }]);
+    await patchFirst(page, [{ risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts', riskRule: 'Auth and payments', riskPath: 'src/auth/login.ts' }]);
     await open(page, '#tab=queue&view=all');
     await expect(cards(page).first()).toContainText('High risk: Auth and payments');
     await cards(page).first().click();
@@ -46,7 +46,7 @@ test.describe('the risk tag and its rule', () => {
   });
 
   test('@AC-F04-3.1 a rule overridden at a repo shows the override\'s name, not the default rule\'s', async ({ page }) => {
-    await patchFirst(page, [{ risk: 'low', riskFrom: 'Docs repo override, on docs/**' }, { risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts' }]);
+    await patchFirst(page, [{ risk: 'low', riskFrom: 'Docs repo override', riskRule: 'Docs repo override' }, { risk: 'high', riskFrom: 'Auth and payments, on src/auth/login.ts', riskRule: 'Auth and payments', riskPath: 'src/auth/login.ts' }]);
     await open(page, '#tab=queue&view=all');
     await expect(cards(page).nth(0)).toContainText('Low risk: Docs repo override');
     await expect(cards(page).nth(1)).toContainText('High risk: Auth and payments');

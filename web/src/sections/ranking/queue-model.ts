@@ -86,13 +86,12 @@ export function authorLabel(a: QueueItem['author']): { name: string; note: strin
 }
 
 /**
- * The risk rule and the path that matched, from the one text the server gives (`riskFrom`: "<rule name>, on <path>", the rule alone when it matched on
- * content, or a plain reason when the tier is unknown). The card's tag names the rule; the Why details give the path (AC-F04-3.1).
+ * The rule that set the risk tier and the path that matched, from the row's own fields (`riskRule`, `riskPath`); an unknown tier has neither and gives the
+ * reason (`riskFrom`). The card's tag names the rule; the Why details give the path (AC-F04-3.1).
  */
-export function riskParts(item: Pick<QueueItem, 'risk' | 'riskFrom'>): { rule?: string; path?: string; reason?: string } {
+export function riskParts(item: Pick<QueueItem, 'risk' | 'riskFrom' | 'riskRule' | 'riskPath'>): { rule?: string; path?: string; reason?: string } {
   if (item.risk === 'unknown') return { reason: item.riskFrom };
-  const at = item.riskFrom.indexOf(', on ');
-  return at < 0 ? { rule: item.riskFrom } : { rule: item.riskFrom.slice(0, at), path: item.riskFrom.slice(at + ', on '.length) };
+  return { rule: item.riskRule ?? item.riskFrom, ...(item.riskPath === undefined ? {} : { path: item.riskPath }) };
 }
 
 /** The AI state in a few words for a row: findings, none, not run, or skipped. Never "clean". */
