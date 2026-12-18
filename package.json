@@ -67,6 +67,7 @@
     "check:secrets": "tsx scripts/check-secrets.ts",
     "check:licences": "tsx scripts/check-licences.ts",
     "check:contracts": "tsx scripts/check-contracts.ts",
+    "report:hotspots": "tsx scripts/report-hotspots.ts",
     "check:budgets": "tsx scripts/check-budgets.ts",
     "build:builtin": "tsx server/src/bin/build-builtin-pack.ts",
     "check:builtin": "tsx server/src/bin/build-builtin-pack.ts --check",
