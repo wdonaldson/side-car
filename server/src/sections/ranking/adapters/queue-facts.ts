@@ -23,11 +23,17 @@ const tri = (matches: boolean, unjudged: boolean): boolean | typeof UNKNOWN => (
 
 const CHECKS = { pass: 'passing', fail: 'failing', running: 'pending', none: 'none', unknown: UNKNOWN } as const;
 
+/** Who is accountable for the PR as the views read it: the person directing an agent, nobody (`''`) for an agent with none, unknown where the type or the owner is not known. */
+function accountableHumanOf(a: QueueItem['author']): string {
+  if (a.kind === 'unknown') return UNKNOWN;
+  if (a.kind !== 'agent') return '';
+  return a.ownerUnknown === true ? UNKNOWN : (a.directedBy ?? '');
+}
+
 /** The facts the built-in views, and the fast-path criterion they read `fastPath.eligible` from, read for one record. */
 export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UNKNOWN> {
   const lines = linesOf(r);
   const need = r.approvals.need;
-  const agent = r.author.kind === 'agent';
   // The platform's own answer, worked out once on the server (F05): ready, not ready, or not known. A row with no readiness (the sample queue) keeps the old rule.
   const ready: boolean | typeof UNKNOWN =
     r.readiness !== undefined
@@ -42,8 +48,8 @@ export function queueFacts(r: ViewRecord): ReadonlyMap<string, Value | typeof UN
     ['threads.waitingOnViewer', r.repliesWaiting],
     ['mentions.unansweredOfViewer', r.facts.mentionsMe ? 1 : 0],
     ['author.isViewer', r.facts.authoredByMe],
-    ['author.type', agent ? 'agent' : 'human'],
-    ['author.accountableHuman', r.author.kind === 'agent' ? (r.author.ownerUnknown === true ? UNKNOWN : (r.author.directedBy ?? '')) : ''],
+    ['author.type', r.author.kind === 'unknown' ? UNKNOWN : r.author.kind],
+    ['author.accountableHuman', accountableHumanOf(r.author)],
     ['threads.unresolved', r.openThreads],
     ['readiness.conflict', r.conflict],
     ['checks.required', CHECKS[r.checks]],
