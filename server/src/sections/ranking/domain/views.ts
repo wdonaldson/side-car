@@ -25,6 +25,11 @@ export interface ReviewFacts {
   mentionsMe: boolean;
   /** I wrote the PR. */
   authoredByMe: boolean;
+  /**
+   * The risk tier `facts.risk` gave this PR at its repository's scope (F04 T025). Present where the port reads the engine's facts, and the views
+   * then use it as it is; absent where there is no engine (the sample queue), and the views work the tier out from the rules.
+   */
+  risk?: QueueItem['risk'];
 }
 
 /** One changed file as the file rules see it: its path and what kind of file it is (docs, test, lockfile, source, ...). */
