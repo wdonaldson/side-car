@@ -87,7 +87,12 @@ describe('the risk tier the risk-tier criteria give (F17 T045)', () => {
     // Each edit is a new version, as the service makes it (the compile cache is keyed on the version).
     let edits = 0;
     const withParam = (name: string, value: unknown): Criterion[] =>
-      pack.criteria.map((c) => (c.id === 'fastpath.default' ? { ...c, version: c.version + ++edits, params: { ...c.params, [name]: { ...(c.params as Record<string, object>)[name], default: value } } as Criterion['params'] } : c));
+      pack.criteria.map((c): Criterion => {
+        if (c.id !== 'fastpath.default') return c;
+        const params = { ...c.params } as Record<string, { type: string; default: unknown }>;
+        params[name] = { ...(params[name] as { type: string; default: unknown }), default: value };
+        return { ...c, version: c.version + ++edits, params };
+      });
     const fast = (criteria: Criterion[], r: QueueRecord): boolean => make(who, criteria).verdicts(r).get('fast') === true;
     expect(fast(pack.criteria, pr(docs, 299))).toBe(true);
     expect(fast(pack.criteria, pr(docs, 300))).toBe(false);
