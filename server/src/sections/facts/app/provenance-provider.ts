@@ -17,7 +17,7 @@ export interface ProvenanceDeps {
   /** The criteria in force at a scope for a person, disabled ones included or not (only enabled `agent-detector` ones are used). */
   criteria: (scope: ScopeRef, who: Principal) => Promise<readonly Criterion[]>;
   /** The directory person an account is linked to, when it is; the fact is then that person's id, else the platform account. */
-  personOf?: (sourceId: string, account: AccountRef) => string | undefined;
+  personOf?: (sourceId: string, account: AccountRef) => string | undefined | Promise<string | undefined>;
   now?: () => number;
 }
 
@@ -77,7 +77,13 @@ export function createProvenanceFactProvider(deps: ProvenanceDeps): FactProvider
       if (author.agentRule !== undefined) into.set('author.agentRule', author.agentRule);
       // Only a PR an agent wrote has an accountable human; for any other the fact says nothing.
       if (author.type !== 'agent') return;
-      const refOf = (a: AccountRef): string => deps.personOf?.(cached.sourceId, a) ?? `acct:${cached.sourceId}:${a.platformUserId}`;
+      // The directory is asked before the pure rule runs, so the rule stays synchronous: for the accounts that could answer.
+      const linked = new Map<string, string>();
+      for (const a of [d.author, ...(d.assignees ?? [])]) {
+        const person = await deps.personOf?.(cached.sourceId, a);
+        if (person !== undefined) linked.set(a.platformUserId, person);
+      }
+      const refOf = (a: AccountRef): string => linked.get(a.platformUserId) ?? `acct:${cached.sourceId}:${a.platformUserId}`;
       const who = resolveAccountableHuman({ platform: cached.sourceId.startsWith('ado:') ? 'ado' : 'github', accountKind, author: d.author, assignees: d.assignees, refOf });
       if (who.state === 'known') into.set('author.accountableHuman', who.ref);
       else if (who.state === 'unowned') into.set('author.accountableHuman', '');
