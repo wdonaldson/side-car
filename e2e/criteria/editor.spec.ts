@@ -149,4 +149,48 @@ test.describe('The criteria editor', () => {
     expect(params.blocked.default).toBe(2);
     await noSidewaysScroll(page);
   });
+
+  test('@AC-F17-1.1 a save the floors refuse is listed with the floor named, and nothing is changed', async ({ page }, testInfo) => {
+    await open(page, 'fastpath.default');
+    await expect(page.getByRole('heading', { level: 3, name: /^Edit / })).toBeVisible();
+    const before = (await itemOf(page, 'fastpath.default'))['version'];
+    await page.locator('li.crit-group[data-kind="all"]').getByRole('button', { name: 'Add a condition' }).first().click();
+    const added = page.getByRole('group', { name: /^Condition 7$/ });
+    // The catalogue names the fact's owner and says it is advisory; the fast-path floor refuses it on save.
+    await added.getByLabel('Fact').selectOption('ai.highestSeverity');
+    await expect(added.getByText('AI, advisory')).toBeVisible();
+    await added.getByLabel('Value').selectOption('low');
+    await page.getByRole('button', { name: 'Save as next version' }).click();
+    await expect(page.getByRole('alert').first()).toContainText('Not saved');
+    // The service reports it against the whole condition, so it sits under the top group.
+    const top = page.locator('li.crit-group').first();
+    await expect(top.getByText(/a fast-path criterion may not use the ai fact "ai\.highestSeverity"/).first()).toBeVisible();
+    // The floor is named by its id: the service lists three floors by text, and this one is a check at save that it does not list.
+    await expect(top.getByText('Floor: ai-quarantine').first()).toBeVisible();
+    await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-floor-refused');
+    expect((await itemOf(page, 'fastpath.default'))['version']).toBe(before);
+    await noSidewaysScroll(page);
+  });
+
+  test('@AC-F17-1.1 a second window that saves first is not overwritten: the first is refused with the newer version shown', async ({ page }, testInfo) => {
+    await open(page, 'view.past-p75-wait');
+    await expect(page.getByRole('heading', { level: 3, name: 'Edit Past p75 wait' })).toBeVisible();
+    const mine = page.getByRole('textbox', { name: 'Name', exact: true });
+    await mine.fill('Mine');
+    // The other window: the same criterion saved through the API with a different name, from the version this editor started from.
+    const other = await page.evaluate(async () => {
+      const item = ((await (await fetch('/api/v1/criteria/item?id=view.past-p75-wait&level=global&key=global')).json()) as { item: { criterion: Record<string, unknown> }; latestVersion: number });
+      const res = await fetch('/api/v1/criteria/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ criterion: { ...item.item.criterion, label: 'Theirs' }, scope: { level: 'global', key: 'global' }, fromVersion: item.latestVersion }) });
+      return (await res.json()) as { ok: boolean; version?: number };
+    });
+    expect(other.ok).toBe(true);
+    await page.getByRole('button', { name: 'Save as next version' }).click();
+    await expect(page.getByText(/Version \d+ was saved in another window\./)).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Nothing was overwritten.' })).toBeVisible();
+    expect((await itemOf(page, 'view.past-p75-wait'))['label']).toBe('Theirs');
+    await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-two-windows');
+    await noSidewaysScroll(page);
+    await page.getByRole('button', { name: /^Load version \d+ and drop my edits$/ }).click();
+    await expect(mine).toHaveValue('Theirs');
+  });
 });
