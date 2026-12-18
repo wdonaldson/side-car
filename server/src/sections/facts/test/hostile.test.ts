@@ -67,6 +67,19 @@ describe('the manifest readers on hostile text', () => {
   }, 60_000);
 });
 
+describe('the Cargo.toml table header', () => {
+  // A line of `[` once took time with the square of its length (#876): 16 KB cost 360 ms on a quiet laptop, which a loaded runner turned into a failure.
+  // A line sixteen times as long would take over a minute that way; read in a straight pass it takes a few milliseconds on any machine.
+  it('is read in a straight pass: 256 KB of "[" and of "]" finish well within the limit', () => {
+    for (const fragment of ['[', ']', '[ ', '[]']) expect(timed(() => dependencyNames('Cargo.toml', fragment.repeat(262_144 / fragment.length))).ms, fragment).toBeLessThan(LIMIT_MS);
+  });
+
+  it('still reads the tables it did', () => {
+    const toml = ['[package]', 'name = "x"', '[dependencies]', 'serde = "1"', '[dev-dependencies.tokio]', 'version = "1"', '[[bin]]', '[ build-dependencies ]', 'cc = "1"', '[ not closed'].join('\n');
+    expect([...(dependencyNames('Cargo.toml', toml).value ?? [])].sort()).toEqual(['cc', 'serde', 'tokio']);
+  });
+});
+
 describe('the CI configuration reader on hostile text', () => {
   const PR = 'gh:github.com/acme/api#1' as PrKey;
   const FRAGMENTS = ['curl ', 'wget ', 'curl x | ', '| sh', 'write', 'write-all', 'pull_request_target', 'group: ', '- group:', '  ', ': write '];
