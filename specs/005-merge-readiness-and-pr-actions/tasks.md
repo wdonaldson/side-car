@@ -130,7 +130,7 @@ Nothing is paused. The plan awaits the PO's approval at the spec and plan gates;
 
 **Purpose**: the first `/speckit-converge` run (T020, on `main` after T011 to T023 merged) found these still unbuilt or partial. Everything else in the M1 scope (FR-001 to FR-019, AC-F05-1.1, AC-F05-3.1, SC-001, SC-002, SC-F05-1's M1 half) is built and proved; the M2 actions (AC-F05-2.1 to 2.6, FR-020) are deferred by plan.
 
-- [ ] T024 The readiness provider logs under `prdash:facts:readiness`: one line per read of the list with the counts by state and by cause and the correlation id, never a title, a PR key or a check name, with a test over a list holding ready, not-ready and unknown rows, per data-model: Events and logs and Constitution XI (missing) (#858)
+- [x] T024 The readiness provider logs under `prdash:facts:readiness`: one line per read of the list with the counts by state and by cause and the correlation id, never a title, a PR key or a check name, with a test over a list holding ready, not-ready and unknown rows, per data-model: Events and logs and Constitution XI (missing) (#858)
 
 - [x] T025 Declare SC-003 as a measure in `ac-proof.json` (kind `e2e`, `e2e/facts/readiness.spec.ts`, the test that checks the header word and the first blocker) so `check:ac` keeps its proof, per SC-003 and plan: the proofs table (partial) (#859)
 
