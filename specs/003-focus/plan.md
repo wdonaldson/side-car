@@ -157,7 +157,7 @@ Written as dependencies, not done here: the brief keeps `criteria`, `ranking`, `
 | DEP-5 | `actions` kinds `reviewers`, `reply`, `merge`, `auto-merge`, `rerun-checks`, `nudge`, `comment` with their confirmations | F05 (merge, reviewers, re-run), F07 (reply), F15 (nudge) | the control is disabled with its reason (question 7); T026, T029, T035 and T037's Route are blocked |
 | DEP-6 | `mentions.unansweredOfViewer`, `threads.waitingOnViewer` and the mention's text, author, location from a conversations read port; the composer | F07 (`conversations`) | the fixture provider; the reply composer is F07's |
 | DEP-7 | A read port for reviews in progress (viewed marks, unsent drafts) and the `#review=` route | F06 (`review`) | a fixture supplies the count; Review opens the review route the shell already resolves |
-| DEP-8 | A read port for the latest run's top finding, model and raise state per PR and scope threshold | F09, F10 (`agent-runner`) | the fixture provider (M3) |
+| DEP-8 | A read port for the latest run's top finding, model and raise state per PR and scope threshold | F09, F10 (`agent-runner`) | the fixture provider (Phase 2) |
 | DEP-9 | `ranking`'s `rescore` factors for the top three signals, already exported; the F17 bridge provider and `view` criteria for the queue's fixture facts | F02, F17 T015 | Focus's fixture provider fills what the bridge does not |
 | DEP-10 | Directory load per person and per team, and the people list for the backup | F01 US6, F02 US6 (`directory`) | the in-memory directory store with a fixture load |
 | DEP-11 | The interaction recorder's `snoozed` kind (exists) and a `focus` Activity kind (an additive contract change this feature makes, T002) | F13, F02 (`activity`) | none: T002 adds it |
@@ -184,16 +184,16 @@ Written as dependencies, not done here: the brief keeps `criteria`, `ranking`, `
 prereqs (built): F00 foundation and ui primitives, F01 event log and cache, F02 read port and scorer, F17 engine and the nine urgency criteria, F18 shell, route, shortcut table, toast, confirm
 Phase 1  Setup           T001                  the section scaffolds
 Phase 2  Foundational    T002-T010             contracts, tables, settings, API types, the ten criteria, the read model, reasons, service and routes, the empty screen   (M1)
-Phase 3  US1 layout      T011-T020             tiles, Critical, urgency and hide, "requested", cards, Why, keyboard, the count, the Settings panel, proof                (M1)
-Phase 4  US2 owners      T021-T024             the matcher, the provider, the card, proof                                                                                 (M1)
-Phase 5  US3 mentions    T025-T027             the card, reply, proof                                                                                                    (M1; reply waits for F05 and F07)
+Phase 3  US1 layout      T011-T020             tiles, Critical, urgency and hide, "requested", cards, Why, keyboard, the count, the Settings panel, proof                (M1; T012, T013, T019 and the Critical and settings specs are M2)
+Phase 4  US2 owners      T021-T024             the matcher, the provider, the card, proof                                                                                 (M2)
+Phase 5  US3 mentions    T025-T027             the card, reply, proof                                                                                                    (M2; reply waits for F05 and F07)
 Phase 6  US4 your PRs    T028-T030             pills, actions, proof                                                                                                      (M1; actions wait for F05)
-Phase 7  US5 raised      T031-T032             the card, proof                                                                                                            (M3)
+Phase 7  US5 raised      T031-T032             the card, proof                                                                                                            (Phase 2)
 Phase 8  US6 workload    T033-T039             snooze, Not me, slots, away, follow-ups, proof                                                                            (M2, M4)
 Phase 9  Polish          T040-T045             F18 hand-offs, ac-proof.json, visuals, perf, docs, converge
 ```
 
-Smallest useful release inside F03 (the M1 spine): T001 to T020, T021 to T024, T025, T028 and T040. That is #42, #47, #87, #88, #89, #43, the read side of #44 and #45, and #134's menus and selection: the screen users land on, with Critical, five reasons, the explanation, the keyboard and the count, and every posting control honestly disabled. Snooze and Not me (M2) and raised (M3) build on it; slots, follow-ups and away are M4.
+Smallest useful release inside F03 (the M1 spine, as the PO moved the milestones on 2026-12-17): T001 to T011, T014 to T018, T028 and T040, with the tiles, filters, Why, keyboard and count specs of T020. That is #42, #87, #88, #89, #45's read side and #134's menus and selection: the screen users land on, with the five reasons, the explanation, the keyboard and the count, and every posting control honestly disabled. M2 adds the Immediate action bar (#47), code owners (#43), mentions with reply (#44), snooze and Not me; raised by auto-review (#48) is Phase 2, which replaces M3 and M5; slots, follow-ups and away are M4.
 
 ## Proof for every AC
 

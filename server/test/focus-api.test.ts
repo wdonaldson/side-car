@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLoggerFactory } from '@prdash/core';
-import { FocusCountResponse, FocusResponse, TOKEN_COOKIE } from '@prdash/shared';
+import { FocusCountResponse, FocusResponse, tokenCookieName } from '@prdash/shared';
 import { Value } from '@sinclair/typebox/value';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
@@ -36,7 +36,7 @@ async function rig() {
   });
   closers.push(() => service.stop());
   const base = new URL(service.url).origin;
-  const get = async (path: string, cookie = `${TOKEN_COOKIE}=${LAUNCH}`) => {
+  const get = async (path: string, cookie = `${tokenCookieName(Number(new URL(base).port))}=${LAUNCH}`) => {
     const res = await fetch(`${base}/api/v1${path}`, { headers: { cookie } });
     const text = await res.text();
     return { status: res.status, body: (res.headers.get('content-type') ?? '').includes('json') ? (JSON.parse(text) as unknown) : text };

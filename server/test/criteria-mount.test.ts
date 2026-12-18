@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLoggerFactory } from '@prdash/core';
-import { LIVE_KEY_CRITERIA, LIVE_PATH, LOOPBACK_HOST, TOKEN_COOKIE, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
+import { LIVE_KEY_CRITERIA, LIVE_PATH, LOOPBACK_HOST, tokenCookieName, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRegistrations } from '../src/registrations.js';
 import { startService, type ServiceHandle } from '../src/sections/service/process.js';
@@ -32,7 +32,7 @@ async function rig() {
   const handle = await startService({ dataDir: dir, token: LAUNCH, port: 0, webRoot: '/nonexistent-web-root', now: () => NOW, appVersion: '0.0.1', logs, compose: serviceCompose({ settingKeys, env: { PATH: process.env['PATH'] ?? '' }, home: dir, now: () => NOW }) });
   handles.push(handle);
   const base = new URL(handle.url).origin;
-  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${LAUNCH}` } })) as typeof fetch });
+  const api = createApiClient({ fetch: ((path: string, init?: RequestInit) => fetch(`${base}${path}`, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${tokenCookieName(Number(new URL(base).port))}=${LAUNCH}` } })) as typeof fetch });
   return { base, api, written };
 }
 

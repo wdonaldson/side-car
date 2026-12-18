@@ -5,7 +5,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type Principal, type ReviewEngine, type
 import { Secret, createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { LIVE_PATH, LOOPBACK_HOST, TOKEN_COOKIE, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
+import { LIVE_PATH, LOOPBACK_HOST, tokenCookieName, TOKEN_PARAM, createApiClient, type LiveMessage } from '@prdash/shared';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -79,7 +79,7 @@ async function rig(start = SAT_10_ET) {
   closers.push(() => app.close());
   const api = createApiClient({
     fetch: (async (path: string, init?: RequestInit) => {
-      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: path, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${TOKEN_COOKIE}=${TOKEN}` }, ...(typeof init?.body === 'string' ? { payload: init.body } : {}) });
+      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: path, headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `${tokenCookieName(80)}=${TOKEN}` }, ...(typeof init?.body === 'string' ? { payload: init.body } : {}) });
       return new Response(res.body, { status: res.statusCode });
     }) as typeof fetch,
   });
@@ -218,6 +218,6 @@ describe('the live channel', () => {
     const r = await rig();
     const upgrade = { connection: 'upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' };
     expect((await r.app.inject({ method: 'GET', url: LIVE_PATH, headers: upgrade })).statusCode).toBe(401);
-    expect((await r.app.inject({ method: 'GET', url: LIVE_PATH, headers: { ...upgrade, cookie: `${TOKEN_COOKIE}=${TOKEN}`, origin: 'http://evil.example.test' } })).statusCode).toBe(403);
+    expect((await r.app.inject({ method: 'GET', url: LIVE_PATH, headers: { ...upgrade, cookie: `${tokenCookieName(80)}=${TOKEN}`, origin: 'http://evil.example.test' } })).statusCode).toBe(403);
   });
 });
