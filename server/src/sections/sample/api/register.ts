@@ -20,6 +20,7 @@ export const SAMPLE_ROUTES: readonly RouteDef[] = [routes.queue, routes.queueSet
 export const NOT_SAMPLED: Readonly<Record<string, string>> = {
   version: 'About and the install are always the real ones',
   sources: 'Settings, Sources is always real: a source added there ends sample data',
+  dataState: 'the shell hands NoData the phase "sample" itself, so no data state is read for sample data',
   syncStatus: 'the Synced chip is always real',
   credentials: 'Settings, Credentials is always real',
   credentialStatus: 'Settings, Credentials is always real',
