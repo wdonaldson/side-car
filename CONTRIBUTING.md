@@ -40,6 +40,16 @@ npm run test:stories     # every Storybook story as a test in a browser (renders
 
 Source files are held to a size: ESLint warns past 400 lines and fails past 600 (tests, stories and end-to-end specs are not counted). A long file is where merge conflicts come from, so split it by concern. A file that cannot be split yet is listed in `scripts/lib/size-limits.ts` with the task that splits it; add a line there only with a task from tasks.md, and remove it in the PR that does the split. `npm run report:hotspots` prints the files touched by the most merged changes in the last seven days (a report, it never fails), so a new hotspot shows before it hurts.
 
+A mocked platform's API is one file per area, `mocks/<platform>/src/routes/<area>.routes.ts` (pull requests, checks, organisations, ...); a file exports a `RouteGroup` and the generated `routes/index.ts` lists them. Add an endpoint to the area's file, or a new area as a new file, then run `npm run gen:mock-routes` (`npm run check:mock-routes` fails when an index is stale). `server.ts` keeps what every request goes through: faults, authentication, rate limits, the control routes.
+
+What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen:web-compose` after adding one (`npm run check:web-compose` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
+
+A section's fixtures in the development server (`npm run dev`, which the browser tests run against) are one file, `server/src/bin/dev-parts/<name>.dev.ts`; run `npm run gen:dev-parts` after adding one (`npm run check:dev-parts` fails when the list is stale).
+
+A schema migration is one file, `server/src/sections/storage/migrations/<version>-<section>.ts`, and what `storage` exports is one file per feature in `server/src/sections/storage/exports/`; run `npm run gen:storage-registry` after adding either (`npm run check:storage-registry` fails when a list is stale). If two PRs take the same version number, the check names both files: the PR merged second renames its file and version to the next free number.
+
+`packs/sample-pack.json` is generated from the mocks and the storage schema (`npm run build:sample`) and stays committed (ADR-0024): a PR that changes `mocks/`, a scenario or the schema rebuilds it. If it conflicts when you merge main, take either side of the file and run `npm run build:sample`; do not merge its rows by hand.
+
 The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.
 
 A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen:fact-registry` after adding either (`npm run check:fact-registry` fails when a list is stale).
