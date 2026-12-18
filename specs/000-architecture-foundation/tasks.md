@@ -315,16 +315,34 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T082 [US8] `npm run check:tasks-layout` (`scripts/check-tasks-layout.ts`, in `ci`): task lines in every `specs/*/tasks.md` never touch, with a test that merges two branches editing neighbouring tasks (#784)
 
-- [ ] T083 [US8] Each section contributes its own handlers from its own file; `server/src/service-handlers.ts` and the worker's and the bins' wiring lists are discovered, not hand-edited (#785)
+- [x] T083 [US8] Each section contributes its own handlers from its own file; `server/src/service-handlers.ts` and the worker's and the bins' wiring lists are discovered, not hand-edited (#785)
 
-- [ ] T084 [US8] Split `packages/shared/src/api.ts` into per-section modules under `packages/shared/src/api/`, re-exported from `api.ts`, no API change (#786)
+- [x] T084 [US8] Split `packages/shared/src/api.ts` into per-section modules under `packages/shared/src/api/`, re-exported from `api.ts`, no API change (#786)
 
-- [ ] T085 [US8] Generate the per-section part of `docs/architecture.md` from `sections.json` and each section's own doc file, with a check that it is current (#787)
+- [x] T085 [US8] Generate the per-section part of `docs/architecture.md` from `sections.json` and each section's own doc file, with a check that it is current (#787)
 
-- [ ] T086 [US8] One runner discovers the per-feature `check:` scripts so `package.json` is not edited to add one (#788)
+- [x] T086 [US8] One runner discovers the per-feature `check:` scripts so `package.json` is not edited to add one (#788)
 
 - [ ] T087 [US8] Each fact provider registers itself from its own file; `server/src/fact-providers.ts` and `server/src/sections/facts/index.ts` list nothing by hand (#789)
 
 - [ ] T088 [US8] Split `packs/builtin.json` into one file per criterion under `packs/builtin/`, assembled at build time with the published pack format unchanged (#790)
 
 - [ ] T089 [US8] Generate `packs/sample-pack.json` at build and in CI instead of committing it, or record in ADR-0025 why it must be committed (#791)
+
+- [ ] T090 [US8] Each section's storage adapters and migrations register from their own files (`storage/migrations/<version>-<section>.ts`, `storage/exports/*.ts`), listed by a generated index (#795)
+
+- [ ] T091 [US8] The worker's wiring is one file per section (`server/src/worker-compose/`), like the service's (#796)
+
+- [ ] T092 [US8] Built-in extensions register from their own files (`server/src/registration/`); `registrations.ts` lists none by hand (#797)
+
+- [ ] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
+
+- [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
+
+- [ ] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `Shell.tsx` list none by hand (#800)
+
+- [ ] T096 [US8] The mock servers register one route module per API area (`mocks/<platform>/src/routes/`) (#802)
+
+- [ ] T097 [US8] A size guard: ESLint max-lines (warn 400, error 600, exceptions name a task) and `npm run report:hotspots` for the most-touched files (#803)
+
+- [ ] T098 [US8] Split the GitHub pull-request adapter (631 lines) by concern, then remove its size-guard exception (#840)
