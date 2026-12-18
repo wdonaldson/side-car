@@ -131,14 +131,14 @@ describe('operators and values', () => {
     expect(api.saves[0]?.criterion.when).toMatchObject({ all: [expect.anything(), expect.anything(), { allFiles: { fact: 'file.path', op: 'glob', value: ['docs/**', 'README.md'] } }] });
   });
 
-  it('shows a value taken from a parameter or a setting as it is, and lets it be replaced by a fixed one', async () => {
+  it('shows a value taken from a setting as it is, and lets it be replaced by a fixed one', async () => {
     const user = userEvent.setup();
-    const withParam = CRITERIA.map((c) => (c.criterion.id === SMALL ? { ...c, criterion: { ...c.criterion, when: { fact: 'size.linesChanged', op: 'lte', value: { param: 'cap' } } } } : c));
-    mount({ criteria: withParam });
+    const withSetting = CRITERIA.map((c) => (c.criterion.id === SMALL ? { ...c, criterion: { ...c.criterion, when: { fact: 'platform', op: 'in', value: { setting: 'directory.myTeams' } } } } : c));
+    mount({ criteria: withSetting });
     const first = within(await cond(1));
-    expect(first.getByText('cap')).toBeInTheDocument();
+    expect(first.getByText('directory.myTeams')).toBeInTheDocument();
     await user.click(first.getByRole('button', { name: 'Use a fixed value' }));
-    expect(first.getByLabelText('Number (lines)')).toHaveValue('');
+    expect(first.getByRole('group', { name: 'Any of' })).toBeInTheDocument();
   });
 });
 
