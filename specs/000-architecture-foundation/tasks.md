@@ -337,7 +337,7 @@ description: "Tasks for F00 Architecture foundation"
 
 - [x] T093 [US8] `server/src/sections/service/process.ts` is split so a PR edits only its own part (#798)
 
-- [ ] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
+- [x] T094 [US8] `server/src/bin/dev.ts` composes from per-area parts (`server/src/bin/dev-parts/`) listed by a generated index (#799)
 
 - [ ] T095 [US8] Each web section contributes its screens, Settings panels, bar status and notice from its own file (`web/src/compose/`); `main.tsx` and `Shell.tsx` list none by hand (#800)
 
