@@ -40,6 +40,8 @@ npm run test:stories     # every Storybook story as a test in a browser (renders
 
 `packs/sample-pack.json` is generated from the mocks and the storage schema (`npm run build:sample`) and stays committed (ADR-0024): a PR that changes `mocks/`, a scenario or the schema rebuilds it. If it conflicts when you merge main, take either side of the file and run `npm run build:sample`; do not merge its rows by hand.
 
+The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.
+
 A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen:fact-registry` after adding either (`npm run check:fact-registry` fails when a list is stale).
 
 A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.

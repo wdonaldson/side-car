@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Criterion, FactProvider, PrKey, Principal, ScopeRef, Ulid } from '@prdash/contracts';
 import { EXTENSION_CONTRACT_VERSION } from '@prdash/contracts';
 import { factProviderContract } from '@prdash/contracts/kits/criteria';
 import { describe, expect, it } from 'vitest';
 import { FACT_CATALOGUE, createCriteriaEngine } from '../index.js';
 import { criterion } from './helpers.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T006 (AC-F17-2.1): the facade over catalogue, operators, providers, compiler, floors and explainer.
 
@@ -13,7 +12,7 @@ const GLOBAL: ScopeRef = { level: 'global', key: 'global' };
 const PRINCIPAL: Principal = { id: '01KITKITKITKITKITKITKITKIT' as Ulid, kind: 'local' };
 const GH = 'gh:github.com/acme/api#1' as PrKey;
 const ADO = 'ado:contoso/web/repo#2' as PrKey;
-const builtin = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { packVersion: string; schemaVersion: string; facts: string; criteria: Criterion[] };
+const builtin = readBuiltinPack();
 
 const one = <T>(xs: readonly T[], i = 0): T => {
   const x = xs[i];
