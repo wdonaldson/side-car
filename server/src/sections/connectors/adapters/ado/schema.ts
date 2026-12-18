@@ -78,6 +78,10 @@ export const PrList = list(PrSummary);
 export const IterationList = list(
   Type.Object({ id: Type.Integer({ minimum: 1 }), createdDate: Str, updatedDate: Opt(Type.String()), reason: Opt(Type.String()), sourceRefCommit: Opt(Commit) }),
 );
+/** The commits of a PR: the message (cut by the list when long, which it says) and nothing else. */
+export const CommitList = Type.Object({
+  value: Type.Array(Type.Object({ commitId: Str, comment: Opt(Type.String()), commentTruncated: Opt(Type.Boolean()) })),
+});
 export const ChangeList = Type.Object({
   changeEntries: Type.Array(Type.Object({ item: Opt(Type.Object({ path: Opt(Type.String()) })), changeType: Type.Union([Type.String(), Type.Integer()]), originalPath: Opt(Type.String()) })),
   nextSkip: Opt(Type.Integer()),

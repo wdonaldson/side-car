@@ -119,8 +119,8 @@
       "case": 6,
       "reviewDecision": "APPROVED",
       "mergeStateStatus": "CLEAN",
-      "section": "unknown",
-      "note": "REST shows no rules at all (unreadable): the answer is not known, though GitHub itself says clean"
+      "section": "ready",
+      "note": "REST shows no rules at all, but GitHub itself says clean: every requirement is met, so the connector reads the rules as read"
     },
     "contoso/rd-norules#1": {
       "case": 7,
@@ -134,6 +134,13 @@
       "mergeStateStatus": "UNSTABLE",
       "section": "ready",
       "note": "nothing required: a failing check is optional"
+    },
+    "contoso/rd-hidden-bare#2": {
+      "case": 6,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "unknown",
+      "note": "REST shows no rules (protection hidden, rulesets empty: partial) and GitHub says blocked: the blocker is not known"
     }
   },
   "ado": {

@@ -605,8 +605,11 @@ export const QueueViewInfo = Type.Object(
 export type QueueViewInfo = Static<typeof QueueViewInfo>;
 
 export const QUEUE_RISKS = ['high', 'medium', 'low'] as const;
-/** `none`: the platform reports no checks for the PR, which is not the same as passing. */
-export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none'] as const;
+/**
+ * `none`: nothing is required of the PR's checks, which is not the same as passing. `unknown`: the rules for the branch could not be read, so what
+ * is required is not known (F05): never shown as passing, never scored.
+ */
+export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none', 'unknown'] as const;
 
 /**
  * A fact the app does not have yet, said so (F02 plan D5a): never guessed, never zero, never a good state, and never scored.
@@ -614,6 +617,43 @@ export const QUEUE_CHECKS = ['pass', 'fail', 'running', 'none'] as const;
  */
 export const UNKNOWN = 'unknown' as const;
 const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
+
+const READINESS_LINES = ['checks', 'approvals', 'threads', 'conflicts', 'owner', 'workItem', 'draft', 'upToDate'] as const;
+const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached'] as const;
+const lit = <T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)));
+
+/** One line of a PR's merge readiness: what the platform's merge box would show, worked out once on the server (F05, plan P1). */
+export const QueueReadinessLine = Type.Object(
+  {
+    id: lit(READINESS_LINES),
+    state: lit(['met', 'not-met', 'waiting', 'unknown'] as const),
+    /** A platform requirement makes this line count toward ready. */
+    gates: Type.Boolean(),
+    /** Short words built from counts and fixed phrases; never PR text. */
+    text: Type.String(),
+    cause: Type.Optional(lit(READINESS_CAUSES)),
+    /** Each check by name (text, at most 120 characters); required is true, false or unknown. */
+    checks: Type.Optional(Type.Array(Type.Object({ name: Type.String(), state: lit(['pending', 'success', 'failure', 'neutral', 'skipped'] as const), required: OrUnknown(Type.Boolean()) }, { additionalProperties: false }))),
+    reviewers: Type.Optional(Type.Array(Type.Object({ name: Type.String(), kind: lit(['account', 'team', 'group'] as const), state: lit(['approved', 'waiting', 'changes-requested'] as const) }, { additionalProperties: false }))),
+    counts: Type.Optional(Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false })),
+    /** On the threads line: how many are unresolved. */
+    open: Type.Optional(Type.Integer({ minimum: 0 })),
+  },
+  { additionalProperties: false },
+);
+export type QueueReadinessLine = Static<typeof QueueReadinessLine>;
+
+export const QueueReadiness = Type.Object(
+  {
+    state: lit(['ready', 'not-ready', 'unknown'] as const),
+    lines: Type.Array(QueueReadinessLine),
+    /** The gating lines that are not met or still waiting, in order. */
+    blockers: Type.Array(lit(READINESS_LINES)),
+    unknownBecause: Type.Array(Type.Object({ line: lit(READINESS_LINES), cause: lit(READINESS_CAUSES) }, { additionalProperties: false })),
+  },
+  { additionalProperties: false },
+);
+export type QueueReadiness = Static<typeof QueueReadiness>;
 
 /** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
 export const QueueAuthor = Type.Union([
@@ -692,6 +732,8 @@ export const QueueItem = Type.Object(
     approvals: Type.Object({ have: Type.Integer({ minimum: 0 }), need: OrUnknown(Type.Integer({ minimum: 0 })) }, { additionalProperties: false }),
     openThreads: Type.Integer({ minimum: 0 }),
     conflict: OrUnknown(Type.Boolean()),
+    /** The merge readiness these four fields are read from. Absent on a row the server has not worked it out for: shown as not known, never as ready. */
+    readiness: Type.Optional(QueueReadiness),
     /** Commits pushed since this reviewer last reviewed. */
     newCommits: OrUnknown(Type.Integer({ minimum: 0 })),
     /** Replies in threads waiting on this reviewer. */
