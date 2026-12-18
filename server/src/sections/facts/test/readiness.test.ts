@@ -2,7 +2,7 @@ import type { Check, PolicyRequirement, PullRequestDetail, Reviewer, Vote } from
 import { describe, expect, it } from 'vitest';
 import { UNKNOWN_CAUSE_TEXT, readinessOf, type LineId, type Readiness, type ReadinessContext } from '../domain/readiness.js';
 
-// F05 T006, AC-F05-1.1: readiness over the case table of the plan (P3), both platforms. Fictional names. The rules: a platform
+// F05 T006, @AC-F05-1.1: readiness over the case table of the plan (P3), both platforms. Fictional names. The rules: a platform
 // requirement gates "ready"; what the platform did not say is unknown with its cause, never met; a known unmet line beats an unknown.
 
 const T = Date.UTC(2026, 11, 17, 12);
