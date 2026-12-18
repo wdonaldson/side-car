@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "autoreview.agent-prs-in-my-teams",
+  "kind": "auto-review",
+  "version": 1,
+  "label": "Agent PRs in my teams",
+  "enabled": true,
+  "on": [
+    "pr.opened",
+    "pr.pushed"
+  ],
+  "when": {
+    "all": [
+      {
+        "fact": "author.type",
+        "op": "eq",
+        "value": "agent"
+      },
+      {
+        "fact": "author.team",
+        "op": "in",
+        "value": {
+          "setting": "directory.myTeams"
+        }
+      },
+      {
+        "fact": "event.backfill",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "review": {
+      "model": "tier",
+      "preset": "agent-strict"
+    },
+    "backfill": false
+  }
+}

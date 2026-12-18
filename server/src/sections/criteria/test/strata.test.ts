@@ -1,14 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import type { Criterion, FactDefinition } from '@prdash/contracts';
+import type { FactDefinition } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { FACT_CATALOGUE, evaluationOrder, strataIssues, stratumOf } from './internal.js';
 import { criterion } from './helpers.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T003: a criterion that defines a fact may read only lower strata; a cycle is rejected with the cycle named.
 
 const catalogue = new Map<string, FactDefinition>(FACT_CATALOGUE.map((f) => [f.id, f]));
-const builtin = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
+const builtin = readBuiltinPack();
 
 describe('strata', () => {
   it('holds for every built-in criterion', () => {

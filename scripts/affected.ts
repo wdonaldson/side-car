@@ -10,7 +10,7 @@
  * means a wrong `dependsOn`.
  *
  * Environment (what CI sets): AFFECTED_ALL=1 is `--all` (main and `train/*` pull requests); AFFECTED_ENFORCE=1 is `--enforce`: a run over
- * its budget then fails, unless every project ran (a full run has no budget). AFFECTED_BASE is the ref to diff against.
+ * its budget then fails, unless every project ran, or half of them or more (a full or wide run has no budget). AFFECTED_BASE is the ref to diff against.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -38,6 +38,8 @@ export interface Plan {
   stories: string[];
   /** True when every story runs: the plan is `all`, or shared web code (`web/src/ui`, a root file) changed. */
   allStories: boolean;
+  /** How many projects (folders, for the stories) there are in all, so a run can tell it reached past half of them. */
+  totals: { vitest: number; playwright: number; stories: number };
   /** Changed files that no test depends on (documentation and the like). */
   ignored: string[];
 }
@@ -46,6 +48,13 @@ export type Tool = 'vitest' | 'playwright' | 'stories';
 
 const BUDGETS: Record<Tool, number> = { vitest: 90_000, playwright: 180_000, stories: 180_000 };
 export const budgetFor = (tool: Tool): number => BUDGETS[tool];
+
+/**
+ * A run that reaches at least half of all the projects is a wide run, not a narrow one: a section many others depend on (facts, ranking, sync) pulls
+ * most of the suite in, and the budget is for a change that stays in its own corner. It is treated as a full run and has no budget; the merge
+ * train runs the full suite before main either way (D32).
+ */
+export const isWide = (projects: number, total: number): boolean => total > 0 && projects * 2 >= total;
 
 /** Files and folders whose change can affect any section. */
 const EVERYTHING_FILES = new Set([
@@ -81,6 +90,7 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
   const storyFolders = (id: string): string[] =>
     (manifest.sections.find((s) => s.id === id)?.paths ?? []).filter((p) => p.startsWith('web/') && !under(p, 'web/dist')).map((p) => p.slice('web/'.length));
   const ids = manifest.sections.map((s) => s.id);
+  const totals = { vitest: allVitest.length, playwright: allPlaywright.length, stories: new Set(ids.flatMap(storyFolders)).size };
 
   const trigger = changedFiles.find((f) => EVERYTHING_FILES.has(f) || EVERYTHING_PREFIXES.some((p) => f.startsWith(p)));
   const changed = new Set<string>();
@@ -120,6 +130,7 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
       allE2e: true,
       stories: [],
       allStories: true,
+      totals,
       ignored,
     };
   }
@@ -149,7 +160,7 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
   // Stories live beside their screens: the affected sections' own web folders. Shared web code (the ui kit, the shell's root) is used by every story.
   const allStories = extras.has('web');
   const stories = allStories ? [] : [...new Set(sections.flatMap(storyFolders))];
-  return { all: false, reason: '', changed: ids.filter((id) => changed.has(id)), sections, vitest, playwright, allE2e, stories, allStories, ignored };
+  return { all: false, reason: '', changed: ids.filter((id) => changed.has(id)), sections, vitest, playwright, allE2e, stories, allStories, totals, ignored };
 }
 
 /** Whether a run fails: it did not pass, or (when enforced, and not every project ran) it went over its budget. */
@@ -224,13 +235,21 @@ function main(args: string[]): number {
   return execute(root, run, cmd, names.length, plan, enforce, 'npx');
 }
 
+/**
+ * The story run's command. A section can own web folders with no story files (or none at all: `service`), and Vitest exits 1 when its filter
+ * finds no test, so a narrow run passes `--passWithNoTests`: a section without stories has nothing to fail.
+ */
+export const storiesCommand = (plan: Pick<Plan, 'allStories' | 'stories'>): string[] => [
+  'run', 'test:stories', '-w', '@prdash/web', ...(plan.allStories ? [] : ['--', '--passWithNoTests', ...plan.stories]),
+];
+
 /** The story tests of the affected sections (or all of them), through the web package's own config. */
 function runStories(root: string, plan: Plan, enforce: boolean): number {
   if (!plan.allStories && plan.stories.length === 0) {
     process.stdout.write('affected stories: nothing to run\n');
     return 0;
   }
-  const cmd = ['run', 'test:stories', '-w', '@prdash/web', ...(plan.allStories ? [] : ['--', ...plan.stories])];
+  const cmd = storiesCommand(plan);
   return execute(root, 'stories', cmd, plan.allStories ? 0 : plan.stories.length, plan, enforce, 'npm');
 }
 
@@ -241,8 +260,9 @@ function execute(root: string, tool: Tool, cmd: string[], projects: number, plan
   if (result.error !== undefined) process.stderr.write(`affected ${tool}: could not start ${program}: ${result.error.message}\n`);
   const ms = performance.now() - started;
   const passed = result.status === 0;
-  const all = plan.all || (tool === 'stories' && plan.allStories) || (tool === 'playwright' && plan.allE2e);
-  process.stdout.write(`${formatSummary({ tool, projects, ms, passed })}${enforce && all ? ' (a full run has no budget)' : ''}\n`);
+  const reach = tool === 'vitest' ? [plan.vitest.length, plan.totals.vitest] : tool === 'playwright' ? [plan.playwright.length, plan.totals.playwright] : [plan.stories.length, plan.totals.stories];
+  const all = plan.all || (tool === 'stories' && plan.allStories) || (tool === 'playwright' && plan.allE2e) || isWide(reach[0] ?? 0, reach[1] ?? 0);
+  process.stdout.write(`${formatSummary({ tool, projects, ms, passed })}${enforce && all ? ' (a full or wide run, half of the projects or more, has no budget)' : ''}\n`);
   return runFails({ tool, ms, passed, enforce, all }) ? 1 : 0;
 }
 
