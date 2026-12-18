@@ -69,6 +69,23 @@ const mine = (label: string, over: Record<string, unknown> = {}): any => ({
 });
 const stored = async (id: string): Promise<any> => (await get(`/criteria/item?id=${id}`)).body.item.criterion;
 
+describe('what the queue supplies', () => {
+  it('@AC-F17-2.1 the facts route calls a fact the queue supplies available, and one nothing fills not available yet', async () => {
+    const facts = (await get('/criteria/facts')).body.facts as { id: string; available: boolean }[];
+    expect(facts.find((f) => f.id === 'size.linesChanged')?.available).toBe(true);
+    expect(facts.find((f) => f.id === 'ai.highestSeverity')?.available).toBe(false);
+  });
+
+  it('@AC-F17-2.1 where no queue is composed the facts route is as it was: nothing the queue supplies is claimed', async () => {
+    await app.close();
+    db.close();
+    withMatcher = false;
+    await boot();
+    const facts = (await get('/criteria/facts')).body.facts as { id: string; available: boolean }[];
+    expect(facts.find((f) => f.id === 'size.linesChanged')?.available).toBe(false);
+  });
+});
+
 describe('POST /criteria/preview', () => {
   it('@AC-F17-2.2 judges a draft over the queue\'s PRs and lists who would join and leave, each with its trace', async () => {
     const before = await stored('view.waiting-on-me');

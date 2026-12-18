@@ -35,11 +35,19 @@ export interface CriteriaEngineDeps {
   floorOptions?: (scope: ScopeRef) => FloorOptions;
 }
 
+/** What a caller can tell the engine about the facts it will judge with. */
+export interface CompileOptions {
+  /** Facts the caller supplies itself (the queue's own), though no registered provider fills them: an unknown among them is "not known for this PR", not "not available yet". */
+  supplied?: ReadonlySet<string>;
+}
+
 export interface Engine extends CriteriaEngine {
   registerProvider(provider: FactProvider): void;
   providers(): readonly FactProvider[];
-  /** Facts in the catalogue that no registered provider fills yet; an unknown among them says "not available yet". */
-  unavailable(): ReadonlySet<string>;
+  /** Facts in the catalogue that no registered provider fills yet, less any the caller supplies; an unknown among them says "not available yet". */
+  unavailable(supplied?: ReadonlySet<string>): ReadonlySet<string>;
+  /** `compile` of the contract, told which facts the caller supplies. Left out, nothing changes. */
+  compile(c: Criterion, scope: ScopeRef, options?: CompileOptions): CompiledCriterion;
   catalogue(): ReadonlyMap<string, FactDefinition>;
   buildSnapshot(pr: PrKey, principal: Principal, scope: ScopeRef, now: number): Promise<FactSnapshot>;
   /** Every enabled, valid criterion at a scope, compiled once and in strata order: evaluate it over many snapshots without paying for validation again. */
@@ -122,21 +130,21 @@ export function createCriteriaEngine(deps: CriteriaEngineDeps = {}): Engine {
     return [];
   };
 
-  const toCompiled = (c: Criterion, compiled: Compiled, floorOpts: FloorOptions): CompiledCriterion => ({
+  const toCompiled = (c: Criterion, compiled: Compiled, floorOpts: FloorOptions, supplied?: ReadonlySet<string>): CompiledCriterion => ({
     id: c.id,
     version: c.version,
     scope: compiled.scope,
     factsUsed: compiled.factsUsed,
     eval: (s) => applyFloor(c.kind, evaluateCompiled(compiled, s), s, floorOpts),
-    explain: (s) => withFloor(c.kind, explainCompiled(compiled, s, { catalogue: defs, unavailable: unavailable() }), s, floorOpts),
+    explain: (s) => withFloor(c.kind, explainCompiled(compiled, s, { catalogue: defs, unavailable: unavailable(supplied) }), s, floorOpts),
   });
 
-  const unavailable = (): ReadonlySet<string> => new Set([...defs.keys()].filter((id) => !owners.has(id) && defs.get(id)?.origin !== 'criteria'));
+  const unavailable = (supplied?: ReadonlySet<string>): ReadonlySet<string> => new Set([...defs.keys()].filter((id) => !owners.has(id) && defs.get(id)?.origin !== 'criteria' && supplied?.has(id) !== true));
 
-  const compile = (c: Criterion, scope: ScopeRef): CompiledCriterion => {
+  const compile = (c: Criterion, scope: ScopeRef, options: CompileOptions = {}): CompiledCriterion => {
     const issues = validate(c);
     if (issues.length > 0) throw new CompileError(issues);
-    return toCompiled(c, compiler.compile(c, scope, ctxFor(scope)), deps.floorOptions?.(scope) ?? {});
+    return toCompiled(c, compiler.compile(c, scope, ctxFor(scope)), deps.floorOptions?.(scope) ?? {}, options.supplied);
   };
 
   const buildSnapshot = async (pr: PrKey, principal: Principal, scope: ScopeRef, now: number): Promise<FactSnapshot> => {

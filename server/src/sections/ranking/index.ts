@@ -6,7 +6,7 @@ export type { Queue, QueueReadPort, QueueRecord } from './domain/queue.js';
 export { BUILTIN_HINTS, FAST_PATH_MAX_LINES, GROUPS, UnknownViewError, viewIdOf, waitingOnMe } from './domain/views.js';
 export type { RecordFile, ReviewFacts, ViewRecord, ViewSet, ViewSpec } from './domain/views.js';
 export { BRIDGE_FACTS, READINESS_ROW_FACTS, createQueueFactProvider, queueFacts } from './adapters/queue-facts.js';
-export { builtinViewSet, createSnapshotFactory, createViewSetFactory, repoKeyOf, type CriteriaByRepo } from './adapters/engine-views.js';
+export { builtinViewSet, createSnapshotFactory, createViewSetFactory, QUEUE_FACTS, repoKeyOf, type CriteriaByRepo } from './adapters/engine-views.js';
 export { criteriaByRepo, type RepoCriteriaDeps } from './adapters/repo-criteria.js';
 export { createCriteriaMatcher } from './adapters/criteria-matcher.js';
 export type { CriteriaMatcherDeps } from './adapters/criteria-matcher.js';

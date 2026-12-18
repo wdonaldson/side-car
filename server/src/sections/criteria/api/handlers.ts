@@ -66,6 +66,8 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
   const { service, principal } = deps;
   const sc = (s: CriteriaScope): ScopeRef => scopeOf(s.level, s.key);
   const list = (scope: ScopeRef) => service.list(scope, principal);
+  /** What the queue supplies itself, told to `compile` so an unknown among those facts is "not known for this PR". */
+  const supplied = deps.matcher?.supplied === undefined ? {} : { supplied: deps.matcher.supplied };
   const overridesOf = async (): Promise<{ by: Overrides; all: { criterionId: string; scope: ScopeRef }[] }> => {
     const all = await service.overrides(principal);
     const by = new Map<string, CriteriaScope[]>();
@@ -122,7 +124,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
       const issues = deps.engine.validate(draft);
       if (issues.length > 0) return { ok: false as const, reason: 'invalid' as const, issues: issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })) };
       const inForce = (await list(scope)).find((r) => r.criterion.id === draft.id && r.criterion.enabled && r.issues.length === 0);
-      const report = await matcher.preview(principal, deps.engine.compile(draft, scope), inForce === undefined ? undefined : deps.engine.compile(inForce.criterion, scope), CRITERIA_PREVIEW_LIST, scope);
+      const report = await matcher.preview(principal, deps.engine.compile(draft, scope, supplied), inForce === undefined ? undefined : deps.engine.compile(inForce.criterion, scope, supplied), CRITERIA_PREVIEW_LIST, scope);
       const wire = (m: MatchedPr) => ({
         prKey: m.prKey, repo: m.repo, number: m.number, title: m.title.slice(0, 300), now: tri(m.now), before: m.before === 'none' ? ('none' as const) : tri(m.before), trace: traceLines(m.trace),
       });
@@ -136,13 +138,13 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
       const found = (await list(scope)).find((r) => r.criterion.id === query.id);
       if (found === undefined) throw new ApiFailure(404, 'not-found', `There is no criterion ${query.id} at this scope.`);
       if (found.issues.length > 0) throw new ApiFailure(409, 'conflict', `${query.id} does not validate, so it judges nothing: ${found.issues[0]?.message ?? ''}`);
-      const answer = await matcher.explain(principal, deps.engine.compile(found.criterion, scope), query.prKey, scope);
+      const answer = await matcher.explain(principal, deps.engine.compile(found.criterion, scope, supplied), query.prKey, scope);
       if (answer === undefined) throw new ApiFailure(404, 'not-found', 'That PR is not in your queue.');
       return { criterionId: found.criterion.id, version: found.criterion.version, scope: scopeDto(scope), prKey: query.prKey, result: tri(answer.result), trace: traceLines(answer.trace) };
     }),
 
     handler(routes.criteriaFacts, () => {
-      const unavailable = deps.engine.unavailable();
+      const unavailable = deps.engine.unavailable(deps.matcher?.supplied);
       return {
         catalogVersion: FACT_CATALOG_VERSION,
         operators: OPERATORS.map((o) => ({ op: o.op, appliesTo: [...o.appliesTo], template: o.template })),
