@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readToken } from '../launch-code.js';
 import { launcherEnv, prdashCli, repo, scaled } from './pm2-helpers.js';
 
 // Foreground mode (F00 T079): `npm start` and `prdash run` with no PR run the service and the worker in one process, with
@@ -70,7 +71,11 @@ describe('foreground mode', () => {
     const dir = scratch();
     const run = foreground(dir);
     await run.ready();
-    expect(run.out()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/\?token=/);
+    // Where it is, with no token in it: the terminal's scrollback and any captured log must not hold the launch token (#815).
+    expect(run.out()).toMatch(/running in the foreground: http:\/\/127\.0\.0\.1:\d+\/\s/);
+    expect(run.out()).not.toMatch(/token=/);
+    expect(readToken(dir)).toBeDefined();
+    expect(run.out()).not.toContain(readToken(dir) as string);
     expect(run.out()).toMatch(/only while this terminal is open/);
 
     let status = '';
@@ -91,10 +96,14 @@ describe('foreground mode', () => {
   }, scaled(120_000));
 
   it('serves the sync status and refuses it without the launch token, like the PM2 service (F01 T041)', async () => {
-    const run = foreground(scratch());
+    const dir = scratch();
+    const run = foreground(dir);
     await run.ready();
-    const url = new URL(/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(run.out())?.[0] ?? '');
-    const status = await fetch(`${url.origin}/api/v1/sync/status?token=${url.searchParams.get('token')}`);
+    const url = new URL(/http:\/\/127\.0\.0\.1:\d+\//.exec(run.out())?.[0] ?? '');
+    // The token is in the owner-only run/token file, as `prdash open` reads it; it is not in what the process printed.
+    const token = readToken(dir) ?? '';
+    expect(token).not.toBe('');
+    const status = await fetch(`${url.origin}/api/v1/sync/status?token=${token}`);
     expect(status.status).toBe(200);
     expect(await status.json()).toEqual({ sources: [] });
     expect((await fetch(`${url.origin}/api/v1/sync/status`)).status).toBe(401);
