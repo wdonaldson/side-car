@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "urgency.waiting-on-you",
+  "kind": "urgency",
+  "version": 1,
+  "label": "Waiting on you longer than a threshold",
+  "enabled": true,
+  "params": {
+    "days": {
+      "type": "integer",
+      "default": 3,
+      "enum": [
+        1,
+        2,
+        3,
+        5
+      ]
+    }
+  },
+  "when": {
+    "all": [
+      {
+        "fact": "reviewers.viewerRequested",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "wait.onViewer",
+        "op": "gte",
+        "value": {
+          "duration": {
+            "param": "days"
+          },
+          "unit": "businessDays"
+        }
+      }
+    ]
+  },
+  "then": {
+    "urgency": "soon"
+  }
+}
