@@ -74,6 +74,8 @@ export const plusMinus = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0
 
 export function authorLabel(a: QueueItem['author']): { name: string; note: string } {
   if (a.kind === 'human') return { name: a.name, note: 'human' };
+  if (a.kind === 'bot') return { name: a.name, note: 'bot' };
+  if (a.kind === 'unknown') return { name: a.name, note: 'author type not known' };
   return { name: a.agent, note: a.directedBy === undefined ? (a.ownerUnknown === true ? 'agent, owner not known yet' : 'agent, no owner') : `agent, directed by ${a.directedBy}` };
 }
 
@@ -119,7 +121,7 @@ export interface DetailModel {
 
 /** What the details column shows, derived from the row: the factors with their points and the total, the readiness lines, the wait against p75 and the size. */
 export function detailModel(item: QueueItem): DetailModel {
-  const owner = item.author.kind === 'human' ? item.author.name : item.author.directedBy;
+  const owner = item.author.kind === 'agent' ? item.author.directedBy : item.author.name;
   const late = item.waitHours > item.p75Hours;
   const lines = changedLines(item);
   return {
@@ -130,7 +132,7 @@ export function detailModel(item: QueueItem): DetailModel {
       { label: 'Approvals', ok: typeof item.approvals.need === 'number' && item.approvals.have >= item.approvals.need, text: item.approvals.need === 'unknown' ? `${String(item.approvals.have)}, how many are needed is unknown` : `${String(item.approvals.have)} of ${String(item.approvals.need)}` },
       { label: 'Threads', ok: item.openThreads === 0, text: item.openThreads === 0 ? 'none open' : `${String(item.openThreads)} unresolved` },
       { label: 'Conflicts', ok: item.conflict === false, text: item.conflict === 'unknown' ? 'the platform has not said' : item.conflict ? 'conflicts with the target branch' : 'none' },
-      item.author.kind === 'agent' && item.author.ownerUnknown === true && owner === undefined
+      (item.author.kind === 'agent' && item.author.ownerUnknown === true && owner === undefined) || item.author.kind === 'unknown'
         ? { label: 'Accountable human', ok: false, text: 'not known yet' }
         : { label: 'Accountable human', ok: owner !== undefined, text: owner ?? 'none: assign one, or the agent PR auto-closes' },
     ],

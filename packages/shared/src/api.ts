@@ -655,7 +655,7 @@ export const QueueReadiness = Type.Object(
 );
 export type QueueReadiness = Static<typeof QueueReadiness>;
 
-/** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
+/** Who wrote the PR, as the provenance facts say. An agent PR names the human directing it, or none (no owner). */
 export const QueueAuthor = Type.Union([
   Type.Object({ kind: Type.Literal('human'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
   Type.Object(
@@ -668,6 +668,10 @@ export const QueueAuthor = Type.Union([
     },
     { additionalProperties: false },
   ),
+  /** An automation account the detectors name as a bot (a dependency updater): it has no accountable human by design. */
+  Type.Object({ kind: Type.Literal('bot'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+  /** Whether a person, an agent or a bot wrote it is not known: a detector could not be judged. Never shown as a person. */
+  Type.Object({ kind: Type.Literal('unknown'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
 ]);
 export type QueueAuthor = Static<typeof QueueAuthor>;
 

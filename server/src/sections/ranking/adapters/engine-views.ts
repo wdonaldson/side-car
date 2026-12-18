@@ -3,6 +3,7 @@
 // selects its rows and what counts them, so the number beside a view is the length of its list by construction.
 
 import type { CompiledCriterion, Criterion, FactSnapshot, Principal, ScopeRef, Tri } from '@prdash/contracts';
+import { resolveRisk } from '../../facts/index.js';
 import { FACT_CATALOGUE, createCriteriaEngine, loadBuiltinPack, type Engine } from '../../criteria/index.js';
 import { BUILTIN_HINTS, GROUPS, viewIdOf, type ViewRecord, type ViewSet, type ViewSpec } from '../domain/views.js';
 import { BRIDGE_FACTS, queueFacts } from './queue-facts.js';
@@ -12,20 +13,6 @@ const SECTION_ORDER = ['my-queue', 'attention', 'sources'];
 /** What the queue can answer: the bridge's facts, and the one the fast-path criteria define. A view that reads anything else judges no PR. */
 const AVAILABLE: ReadonlySet<string> = new Set([...BRIDGE_FACTS, 'risk.tier', 'fastPath.eligible']);
 const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
-
-const TIER_RANK: Readonly<Record<string, number>> = { low: 1, medium: 2, high: 3 };
-
-/**
- * The risk tier the enabled `risk-tier` criteria give a PR (a fact they define, below the fast path's). The highest tier whose
- * criterion holds; but while a higher tier's criterion could not be judged, the tier is unknown, because that tier might be the true
- * one. No criterion holding, or none enabled, is unknown too, never a default of low.
- */
-export function resolveTier(results: readonly { tier: string; result: Tri }[]): string {
-  const held = results.filter((r) => r.result === true).map((r) => r.tier);
-  const top = held.reduce((a, t) => ((TIER_RANK[t] ?? 0) > (TIER_RANK[a] ?? 0) ? t : a), '');
-  if (top === '') return 'unknown';
-  return results.some((r) => r.result === 'unknown' && (TIER_RANK[r.tier] ?? 0) > (TIER_RANK[top] ?? 0)) ? 'unknown' : top;
-}
 
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');
 const orderOf = (c: Criterion): number => (typeof c.then?.['order'] === 'number' ? c.then['order'] : Number.MAX_SAFE_INTEGER);
@@ -83,7 +70,7 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       .filter((c) => c.kind === 'risk-tier' && c.enabled && typeof c.then?.['tier'] === 'string')
       .flatMap((c) => {
         const criterion = compileOnce(c);
-        return criterion === undefined ? [] : [{ tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
+        return criterion === undefined ? [] : [{ id: c.id, tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
       });
     // Only a tier that reads nothing but the file list and what the paths give can be kept by the list.
     const keepable = tiers.every((t) => [...t.criterion.factsUsed].every((f) => f === 'files' || f.startsWith('file.') || f.startsWith('content.')));
@@ -112,7 +99,8 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
         const list = keepable ? record.files : undefined;
         let tier = list === undefined ? undefined : tierKept.get(list)?.get(tierKey);
         if (tier === undefined) {
-          tier = resolveTier(tiers.map((t) => ({ tier: t.tier, result: t.criterion.eval(base) })));
+          // The one rule `facts.risk` uses (D1): the highest tier any matching rule gives, unknown while a higher one could not be judged.
+          tier = resolveRisk(tiers.map((t) => ({ id: t.id, tier: t.tier, result: t.criterion.eval(base) }))).tier;
           if (list !== undefined) tierKept.set(list, (tierKept.get(list) ?? new Map<string, string>()).set(tierKey, tier));
         }
         facts.set('risk.tier', tier);

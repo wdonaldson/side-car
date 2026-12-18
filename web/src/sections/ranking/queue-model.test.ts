@@ -70,6 +70,8 @@ describe('the words', () => {
     expect(authorLabel({ kind: 'human', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'human' });
     expect(authorLabel({ kind: 'agent', agent: 'Codex', directedBy: 'Ana R.' })).toEqual({ name: 'Codex', note: 'agent, directed by Ana R.' });
     expect(authorLabel({ kind: 'agent', agent: 'Codex' })).toEqual({ name: 'Codex', note: 'agent, no owner' });
+    expect(authorLabel({ kind: 'bot', name: 'dependabot[bot]' })).toEqual({ name: 'dependabot[bot]', note: 'bot' });
+    expect(authorLabel({ kind: 'unknown', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'author type not known' });
   });
 
   it('formats waits, ages, counts and points', () => {

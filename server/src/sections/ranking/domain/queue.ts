@@ -46,7 +46,7 @@ export function matchesText(item: QueueItem & { searchText?: string }, q: string
     item.repo,
     String(item.number),
     `#${item.number}`,
-    item.author.kind === 'human' ? item.author.name : `${item.author.agent} ${item.author.directedBy ?? ''}`,
+    item.author.kind === 'agent' ? `${item.author.agent} ${item.author.directedBy ?? ''}` : item.author.name,
     item.team ?? '',
     item.workItem ?? '',
     item.searchText ?? '',
