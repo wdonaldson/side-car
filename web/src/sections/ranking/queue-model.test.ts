@@ -112,9 +112,9 @@ describe('the details', () => {
   });
 
   it('@AC-F02-1.3 says "unknown" for what the app does not know, and never calls it met', () => {
-    const m = detailModel(item({ checks: 'none', approvals: { have: 1, need: 'unknown' }, conflict: 'unknown', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true }, risk: 'unknown', riskFrom: 'not assessed yet' }));
+    const m = detailModel(item({ checks: 'unknown', approvals: { have: 1, need: 'unknown' }, conflict: 'unknown', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true }, risk: 'unknown', riskFrom: 'not assessed yet' }));
     expect(m.readiness.map((r) => [r.label, r.ok, r.text])).toEqual([
-      ['Required checks', false, 'none reported'],
+      ['Required checks', false, 'not known: the rules for this branch cannot be read'],
       ['Approvals', false, '1, how many are needed is unknown'],
       ['Threads', false, '2 unresolved'],
       ['Conflicts', false, 'the platform has not said'],

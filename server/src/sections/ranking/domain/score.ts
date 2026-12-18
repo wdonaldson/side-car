@@ -23,7 +23,7 @@ export interface ScoreInputs {
   requiredReviewer: boolean;
   /** Threads waiting on the user. */
   repliesWaiting: number | 'unknown';
-  checks: 'pass' | 'fail' | 'running' | 'none';
+  checks: 'pass' | 'fail' | 'running' | 'none' | 'unknown';
   size: { added: number | 'unknown'; deleted: number | 'unknown'; budget: number };
   author: QueueAuthor;
   ai: QueueAi;
@@ -70,7 +70,7 @@ const SIGNAL: Record<(typeof SIGNALS)[number], Signal> = {
   requiredReviewer: (i, w) => (i.requiredReviewer ? { label: 'You are a required reviewer or code owner', points: w } : undefined),
   repliesWaiting: (i, w) => (typeof i.repliesWaiting === 'number' && i.repliesWaiting > 0 ? { label: `${plural(i.repliesWaiting, 'reply', 'replies')} waiting on you`, points: w * Math.min(i.repliesWaiting, REPLIES_CAP) } : undefined),
   checks: (i, w) =>
-    i.checks === 'none' ? undefined : i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
+    i.checks === 'none' || i.checks === 'unknown' ? undefined : i.checks === 'pass' ? { label: 'Checks green', points: w } : i.checks === 'running' ? { label: 'Checks still running', points: -w } : { label: 'Failing checks: not reviewable yet', points: -FAILING_CHECKS * w },
   sizePenalty: (i, w) => {
     const n = lines(i.size);
     return n !== undefined && n > i.size.budget ? { label: `Over the size budget (${n.toLocaleString('en-US')} lines)`, points: -w } : undefined;
@@ -92,7 +92,7 @@ export function unknownInputs(i: ScoreInputs): string[] {
   const out: string[] = [];
   if (i.repliesWaiting === 'unknown') out.push('replies waiting on you');
   if (i.newCommits === 'unknown') out.push('commits since you reviewed');
-  if (i.checks === 'none') out.push('checks (none reported)');
+  if (i.checks === 'unknown') out.push('checks (which are required is not known)');
   if (lines(i.size) === undefined) out.push('size (this platform gives no line counts)');
   if (i.author.kind === 'agent' && i.author.ownerUnknown === true) out.push('who directs the agent');
   return out;

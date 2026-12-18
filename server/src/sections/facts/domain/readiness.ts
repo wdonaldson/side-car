@@ -1,4 +1,5 @@
 import type { Check, CheckState, PolicyRequirement, PullRequestDetail, Vote } from '@prdash/contracts';
+import { READINESS_CAUSE_TEXT } from '@prdash/shared';
 
 // Merge readiness (F05 T006, AC-F05-1.1): what the platform's own merge box would say about a PR, worked out once, here, from the
 // cached PR detail. The queue row, the "Ready to merge" view, Focus and the action column all read this result (plan P1).
@@ -12,15 +13,8 @@ export type LineId = 'checks' | 'approvals' | 'threads' | 'conflicts' | 'owner' 
 export type LineState = 'met' | 'not-met' | 'waiting' | 'unknown';
 export type UnknownCause = 'rules-unreadable' | 'rules-not-read' | 'not-computed' | 'not-provided' | 'owner-not-known' | 'not-cached';
 
-/** The words shown for each cause. */
-export const UNKNOWN_CAUSE_TEXT: Readonly<Record<UnknownCause, string>> = {
-  'rules-unreadable': "the token cannot read this repository's branch rules",
-  'rules-not-read': 'merge rules not read yet',
-  'not-computed': 'the platform has not worked this out yet',
-  'not-provided': 'the platform does not say',
-  'owner-not-known': 'accountable human not known yet',
-  'not-cached': 'this PR has not been fully read yet',
-};
+/** The words shown for each cause: one list in `@prdash/shared`, which the checklist reads too. */
+export const UNKNOWN_CAUSE_TEXT: Readonly<Record<UnknownCause, string>> = READINESS_CAUSE_TEXT;
 
 export interface ReadinessCheck { name: string; state: CheckState; required: boolean | 'unknown' }
 export interface ReadinessReviewer { name: string; kind: 'account' | 'team' | 'group'; state: 'approved' | 'waiting' | 'changes-requested' }
@@ -36,6 +30,8 @@ export interface ReadinessLine {
   checks?: ReadinessCheck[];
   reviewers?: ReadinessReviewer[];
   counts?: { have: number; need: number | 'unknown' };
+  /** On the `threads` line: how many threads are unresolved (those a platform can resolve, as the line counts them). */
+  open?: number;
 }
 
 export interface Readiness {
@@ -104,7 +100,7 @@ function checksLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
 
 // ---- approvals
 
-function latestVotes(votes: readonly Vote[]): Vote[] {
+export function latestVotes(votes: readonly Vote[]): Vote[] {
   const latest = new Map<string, Vote>();
   for (const v of votes) {
     const had = latest.get(v.reviewerRef);
@@ -172,10 +168,10 @@ function threadsLine(d: PullRequestDetail, rules: Rules): ReadinessLine {
   const open = d.threads.filter((t) => !t.resolved && (isAdo(d) || t.kind === 'review')).length;
   const policy = d.policies.find((p) => p.kind === 'comments-resolved' && p.blocking && p.state !== 'not-applicable');
   const required: boolean | undefined = rules.threadResolutionRequired ?? (policy !== undefined ? true : rules.state === 'read' ? false : undefined);
-  if (open === 0) return { id: 'threads', state: 'met', gates: required === true, text: 'none open' };
+  if (open === 0) return { id: 'threads', state: 'met', gates: required === true, text: 'none open', open };
   const words = plural(open, 'thread', 'threads') + ' unresolved';
-  if (required === undefined) return { id: 'threads', state: 'unknown', gates: false, cause: rules.cause, text: `${words}, whether they block is not known` };
-  return { id: 'threads', state: 'not-met', gates: required, text: required ? words : `${words}, does not block` };
+  if (required === undefined) return { id: 'threads', state: 'unknown', gates: false, cause: rules.cause, text: `${words}, whether they block is not known`, open };
+  return { id: 'threads', state: 'not-met', gates: required, text: required ? words : `${words}, does not block`, open };
 }
 
 function conflictsLine(d: PullRequestDetail): ReadinessLine {
