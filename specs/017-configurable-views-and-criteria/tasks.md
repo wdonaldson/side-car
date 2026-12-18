@@ -213,7 +213,7 @@ Phase 9  T035 -> T036 ; T037 ; T038                (after the stories)
 
 - [x] T046 [US1] List the `ai-quarantine` floor with its words (follows T020): `server/src/sections/criteria/domain/floors.ts` lists it (no kind, no check: it is applied when a criterion is saved) so `GET /criteria/floors` and the editor's refusal name it in words, not by its id; `server/src/sections/criteria/test/floors.test.ts` ties every floor id a refusal can name to the list. No change to what any floor refuses. (AC-F17-4.2) (#717) **Done:** as described.
 
-- [x] T048 [US1] Declare the fast path's line cap and file kinds as parameters (follows T022): `packs/builtin.json` is 2.1.0 and `fastpath.default` is version 3, with `maxLines` (integer, 300, 1 to 5000) and `kinds` (string list, docs, test, lockfile) read by its condition in place of the literals, so a repo or org can override them (AC-F17-1.2) and the shipped rule is unchanged (the parity test over the fixture still holds, and `engine-views.test.ts` proves a changed default moves a PR). Nothing else in the pack changes; no `ai.*` input is added. (#740)
+- [x] T048 [US1] Declare the fast path's line cap and file kinds as parameters (follows T022): `packs/builtin/_pack.json` is 2.1.0 and `fastpath.default` (`packs/builtin/0410-fastpath.default.json`) is version 3, with `maxLines` (integer, 300, 1 to 5000) and `kinds` (string list, docs, test, lockfile) read by its condition in place of the literals, so a repo or org can override them (AC-F17-1.2) and the shipped rule is unchanged (the parity test over the fixture still holds, and `server/src/sections/ranking/test/engine-views.test.ts` proves a changed default moves a PR). Nothing else in the pack changes; no `ai.*` input is added. (#740)
 
 ## Paused (2026-12-17)
 
