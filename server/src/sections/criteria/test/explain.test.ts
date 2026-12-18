@@ -4,6 +4,7 @@ import type { Criterion, Trace } from '@prdash/contracts';
 import { describe, expect, it } from 'vitest';
 import { compile, evaluate, explain } from './internal.js';
 import { GLOBAL, criterion, snap } from './helpers.js';
+import { readBuiltinPack } from '../app/builtin.js';
 
 // F17 T004 (AC-F17-2.1): the explanation of one criterion for one PR: each condition, the PR's value, pass, fail or unknown, and why.
 
@@ -90,7 +91,7 @@ describe('the shape of the tree', () => {
 });
 
 describe('explanations of the built-in criteria', () => {
-  const builtin = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url)), 'utf8')) as { criteria: Criterion[] };
+  const builtin = readBuiltinPack();
   const golden = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/explanations.json', import.meta.url)), 'utf8')) as Record<string, Trace>;
   const pr = {
     platform: 'github', isDraft: false, 'size.overBudget': false, 'size.linesChanged': 120, 'checks.required': 'passing', 'risk.tier': 'low', 'author.type': 'human', 'wait.vsTeamP75': 1.4,

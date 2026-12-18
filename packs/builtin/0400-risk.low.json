@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "risk.low",
+  "kind": "risk-tier",
+  "version": 1,
+  "label": "Low: docs, tests and lockfiles only",
+  "enabled": true,
+  "when": {
+    "allFiles": {
+      "fact": "file.kind",
+      "op": "in",
+      "value": [
+        "docs",
+        "test",
+        "lockfile",
+        "generated"
+      ]
+    }
+  },
+  "then": {
+    "tier": "low",
+    "rule": "Low: docs, tests and lockfiles only"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "agent.renovate",
+  "kind": "agent-detector",
+  "version": 1,
+  "label": "Renovate author",
+  "enabled": true,
+  "when": {
+    "fact": "author.login",
+    "op": "in",
+    "value": [
+      "renovate[bot]"
+    ]
+  },
+  "then": {
+    "agent": "Renovate",
+    "confidence": 1.0
+  }
+}
