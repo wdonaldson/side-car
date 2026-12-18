@@ -1,0 +1,30 @@
+{
+  "id": "review",
+  "tier": 5,
+  "paths": [
+    "server/src/sections/review",
+    "web/src/sections/review",
+    "e2e/review"
+  ],
+  "dependsOn": [
+    "workspace",
+    "connectors",
+    "facts",
+    "agent-runner",
+    "settings",
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F05",
+    "F06"
+  ],
+  "namespace": "prdash:review",
+  "suites": {
+    "unit": "review",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/review"
+    }
+  }
+}

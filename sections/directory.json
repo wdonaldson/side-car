@@ -1,0 +1,30 @@
+{
+  "id": "directory",
+  "tier": 4,
+  "paths": [
+    "server/src/sections/directory",
+    "web/src/sections/directory",
+    "e2e/directory"
+  ],
+  "dependsOn": [
+    "sync",
+    "settings",
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F01",
+    "F02",
+    "F03",
+    "F04",
+    "F14"
+  ],
+  "namespace": "prdash:directory",
+  "suites": {
+    "unit": "directory",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/directory"
+    }
+  }
+}

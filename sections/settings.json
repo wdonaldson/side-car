@@ -1,0 +1,23 @@
+{
+  "id": "settings",
+  "tier": 1,
+  "paths": [
+    "server/src/sections/settings",
+    "web/src/sections/settings",
+    "e2e/settings"
+  ],
+  "dependsOn": [
+    "storage"
+  ],
+  "epics": [
+    "F11"
+  ],
+  "namespace": "prdash:settings",
+  "suites": {
+    "unit": "settings",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/settings"
+    }
+  }
+}

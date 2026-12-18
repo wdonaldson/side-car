@@ -67,6 +67,8 @@ Vitest and Playwright projects are generated from `sections.json` (one Vitest pr
 
 Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
 
+A section's entry in the manifest (its id, tier, paths, `dependsOn`, epics, namespace and suites) is one file, `sections/<id>.json`; `sections.json` is assembled from them (tier, then id), so run `npm run gen -- sections` after changing one (`npm run checks` fails when it is stale). `.dependency-cruiser.cjs` is generated from `sections.json` by `npm run check:deps` and is not committed; `npm run gen:depcruise` writes it for an editor.
+
 You can also try the [interactive walkthrough](docs/learn/README.md) in a browser, or improve a feature's definition by commenting on its epic ([index](docs/features/README.md)); the GitHub project is the source of truth for scope.
 
 ## Sending a change

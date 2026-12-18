@@ -41,7 +41,7 @@ describe('generators and checks as files', () => {
 
   it('has the repository generators as files, each one handling --check', async () => {
     const names = scriptNames(repo, 'scripts/generators');
-    expect(names).toEqual(expect.arrayContaining(['compose', 'contributing', 'registration', 'mock-routes', 'web-compose', 'shell-ext', 'worker-compose']));
+    expect(names).toEqual(expect.arrayContaining(['compose', 'contributing', 'registration', 'sections', 'mock-routes', 'web-compose', 'shell-ext', 'worker-compose']));
     const { readFileSync } = await import('node:fs');
     for (const n of names) expect(readFileSync(`${repo}scripts/generators/${n}.ts`, 'utf8'), `${n} must handle --check`).toContain("'--check'");
   });

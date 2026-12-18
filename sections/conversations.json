@@ -1,0 +1,27 @@
+{
+  "id": "conversations",
+  "tier": 4,
+  "paths": [
+    "server/src/sections/conversations",
+    "web/src/sections/conversations",
+    "e2e/conversations"
+  ],
+  "dependsOn": [
+    "sync",
+    "directory",
+    "facts",
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F07"
+  ],
+  "namespace": "prdash:conversations",
+  "suites": {
+    "unit": "conversations",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/conversations"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "activity",
+  "tier": 1,
+  "paths": [
+    "server/src/sections/activity",
+    "web/src/sections/activity",
+    "e2e/activity"
+  ],
+  "dependsOn": [
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F00",
+    "F02",
+    "F13"
+  ],
+  "namespace": "prdash:activity",
+  "suites": {
+    "unit": "activity",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/activity"
+    }
+  }
+}

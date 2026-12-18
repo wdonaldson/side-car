@@ -1,0 +1,24 @@
+{
+  "id": "storage",
+  "tier": 1,
+  "paths": [
+    "server/src/sections/storage",
+    "web/src/sections/storage",
+    "e2e/storage"
+  ],
+  "dependsOn": [
+    "core"
+  ],
+  "epics": [
+    "F00",
+    "F13"
+  ],
+  "namespace": "prdash:storage",
+  "suites": {
+    "unit": "storage",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/storage"
+    }
+  }
+}

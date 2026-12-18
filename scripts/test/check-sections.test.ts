@@ -290,7 +290,7 @@ describe('the repository', () => {
   it('declares the sections of ADR-0007 and the web ui section of ADR-0023', () => {
     const m = JSON.parse(read('sections.json')) as Manifest;
     expect(m.sections).toHaveLength(23);
-    expect(m.sections.filter((s) => s.tier === 'web').map((s) => s.id)).toEqual(['ui', 'theming', 'shell']);
+    expect(m.sections.filter((s) => s.tier === 'web').map((s) => s.id).sort()).toEqual(['shell', 'theming', 'ui']);
   });
 });
 

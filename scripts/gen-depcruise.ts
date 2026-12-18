@@ -7,13 +7,14 @@
  *   - capabilities are confined: pino to core, SQLite to storage, child processes to workspace, agent-runner and
  *     service, pm2 to the launcher;
  *   - no import cycles.
- * A violation names the importing file, the imported file and the rule. Run `npm run gen:depcruise` after a change to
- * sections.json; `check:deps` fails when the committed file differs.
+ * A violation names the importing file, the imported file and the rule. The file is not committed (F00 T102, ADR-0025): `check:deps`
+ * writes it from sections.json and then cruises, so a clean clone needs only `npm ci && npm run checks`. Run `npm run gen:depcruise`
+ * to write it for an editor or a one-off `depcruise`.
  *
  * Not here: "only `actions` may use ConnectorWrites". Dependency-cruiser sees files, not symbols, and connector
  * implementations must name the type; the symbol-level rule is in eslint.config.js (no-restricted-syntax on `.writes`).
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Manifest, Section } from './check-sections.js';
 
@@ -48,7 +49,7 @@ export function buildConfig(manifest: Manifest): Config {
     const named = s.dependsOn.filter((d) => byId.has(d));
     forbidden.push({
       name: `section-${s.id}-dependencies`,
-      comment: `${s.id} (tier ${String(s.tier)}) may import only itself and ${named.length === 0 ? 'no other section' : named.join(', ')} (sections.json dependsOn). Fix: import through a lower section's index.ts, move the code, or add the edge to sections.json, docs/architecture.md and ADR-0007.`,
+      comment: `${s.id} (tier ${String(s.tier)}) may import only itself and ${named.length === 0 ? 'no other section' : named.join(', ')} (sections.json dependsOn). Fix: import through a lower section's index.ts, move the code, or add the edge to sections/<id>.json (then run npm run gen -- sections), docs/architecture.md and ADR-0007.`,
       severity: 'error',
       from: { path: sourcePaths(s).map(under) },
       to: { path: others.map(under).join('|') },
@@ -151,28 +152,12 @@ export function renderConfig(manifest: Manifest): string {
   ].join('\n');
 }
 
-export function checkConfigFile(committed: string | undefined, manifest: Manifest): string[] {
-  if (committed === undefined) return [`${OUTPUT} does not exist. Fix: run \`npm run gen:depcruise\`.`];
-  return committed === renderConfig(manifest)
-    ? []
-    : [`${OUTPUT} is out of date with sections.json or scripts/gen-depcruise.ts. Fix: run \`npm run gen:depcruise\` and commit the result.`];
-}
-
-function main(args: string[]): number {
+function main(): number {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const manifest = JSON.parse(readFileSync(`${root}sections.json`, 'utf8')) as Manifest;
-  if (args.includes('--check')) {
-    const file = `${root}${OUTPUT}`;
-    const problems = checkConfigFile(existsSync(file) ? readFileSync(file, 'utf8') : undefined, manifest);
-    if (problems.length > 0) {
-      process.stderr.write(`check:deps failed:\n${problems.map((p) => `  - ${p}`).join('\n')}\n`);
-      return 1;
-    }
-    return 0;
-  }
   writeFileSync(`${root}${OUTPUT}`, renderConfig(manifest));
   process.stdout.write(`gen:depcruise: wrote ${OUTPUT} (${buildConfig(manifest).forbidden.length} rules).\n`);
   return 0;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main();

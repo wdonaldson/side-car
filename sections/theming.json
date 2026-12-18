@@ -1,0 +1,22 @@
+{
+  "id": "theming",
+  "tier": "web",
+  "paths": [
+    "web/src/theme",
+    "e2e/theming"
+  ],
+  "dependsOn": [
+    "shared"
+  ],
+  "epics": [
+    "F16"
+  ],
+  "namespace": "prdash:theming",
+  "suites": {
+    "unit": "theming",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/theming"
+    }
+  }
+}

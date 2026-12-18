@@ -1,0 +1,35 @@
+{
+  "id": "actions",
+  "tier": 6,
+  "paths": [
+    "server/src/sections/actions",
+    "web/src/sections/actions",
+    "e2e/actions"
+  ],
+  "dependsOn": [
+    "connectors",
+    "review",
+    "facts",
+    "directory",
+    "settings",
+    "activity",
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F03",
+    "F04",
+    "F05",
+    "F07",
+    "F08",
+    "F15"
+  ],
+  "namespace": "prdash:actions",
+  "suites": {
+    "unit": "actions",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/actions"
+    }
+  }
+}
