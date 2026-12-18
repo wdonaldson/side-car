@@ -54,8 +54,9 @@ export function waitingOnMe(f: ReviewFacts): boolean {
 
 /** One view of the left column, as the engine's `view` criteria and the words of the built-ins make it. */
 export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' | 'hint'> {
-  /** The criterion this view is. */
+  /** The criterion this view is, and the version of it in force. */
   criterionId: string;
+  version: number;
   /** What a PR the view could not judge is missing (F02 plan D5a): the count of them is said in the hint. Only views that read such a fact have one. */
   why?: string;
 }

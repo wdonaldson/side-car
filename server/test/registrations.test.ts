@@ -39,9 +39,9 @@ describe('registrations', () => {
 
 describe('createFactProviders', () => {
   it('lists the built-in fact providers, once each, and the criteria engine takes them all', () => {
-    const providers = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => undefined, belowReserve: () => false });
-    expect(providers.map((p) => p.id)).toEqual(['facts.files', 'facts.content']);
+    const providers = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => undefined, belowReserve: () => false, criteria: () => Promise.resolve([]) });
+    expect(providers.map((p) => p.id)).toEqual(['facts.pr', 'facts.provenance', 'facts.risk', 'facts.files', 'facts.content']);
     const engine = createCriteriaEngine({ providers });
-    for (const id of ['files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged']) expect(engine.unavailable().has(id), id).toBe(false);
+    for (const id of ['platform', 'repo', 'headBranch', 'labels', 'author.login', 'author.accountKind', 'assignees', 'commits.trailers', 'author.type', 'author.agentName', 'author.agentRule', 'author.accountableHuman', 'risk.tier', 'risk.ruleMatched', 'risk.matchedPath', 'files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged']) expect(engine.unavailable().has(id), id).toBe(false);
   });
 });
