@@ -84,6 +84,8 @@ function mergeStateOf(pr: WorldPr, rules: WorldRequirements, decision: string | 
   if (rules.requiredChecks.some((n) => !passed(byName.get(n) ?? ({ type: 'CheckRun', name: n, id: 0, status: '', conclusion: null, state: '' } as Context)))) return 'BLOCKED';
   if (rules.requiredApprovals > 0 && decision !== 'APPROVED') return 'BLOCKED';
   if (rules.threadResolution && pr.reviewComments.some((c) => c.replyTo === undefined && !c.resolved)) return 'BLOCKED';
+  // A branch that is behind and must be up to date cannot merge as it is: GitHub says BEHIND once nothing else blocks it (an unmet requirement says BLOCKED first).
+  if (rules.upToDate && pr.behind) return 'BEHIND';
   return contexts.some(failed) ? 'UNSTABLE' : 'CLEAN';
 }
 
