@@ -98,3 +98,15 @@ export function createFakeOpener(opts: { fail?: string } = {}): FakeOpener {
     },
   };
 }
+
+/**
+ * The service's address with no query and no fragment: what a terminal or a log may show. `ServiceHandle.url` carries the launch token
+ * for callers in this process (the dev server, tests); a bin that prints an address prints this one, and `prdash open` hands the
+ * browser a one-time launch code (ADR-0005, ADR-0020).
+ */
+export function addressWithoutToken(url: string): string {
+  const u = new URL(url);
+  u.search = '';
+  u.hash = '';
+  return u.toString();
+}

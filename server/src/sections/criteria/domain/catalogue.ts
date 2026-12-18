@@ -46,7 +46,8 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'size.files': { type: 'int', label: 'Changed files', description: 'The number of files the PR changes.', example: 12, section: 'sync' },
   'size.linesChanged': { type: 'int', unit: 'lines', label: 'Changed lines', description: 'Lines added plus lines deleted.', example: 240, section: 'sync' },
   'size.overBudget': { type: 'bool', label: 'Over the size budget', description: 'More changed lines than the size budget setting for the PR scope.', example: false, section: 'sync' },
-  // checks and approvals (sync)
+  // checks and approvals (sync). Until sync has a provider of its own, `facts.readiness` fills `checks.required`, `checks.failingNames`, the `approvals.*` counts
+  // and `workItem.linked` from `readinessOf` (F05 T007), so a criterion, the queue and the checklist read one answer.
   'checks.required': { type: 'enum', enumValues: ['passing', 'failing', 'pending', 'none'], label: 'Required checks', description: 'The state of the required checks: GitHub required status checks, Azure DevOps policies. none: nothing is required.', example: 'passing', section: 'sync' },
   'checks.failingNames': { type: 'string[]', label: 'Failing checks', description: 'The names of the required checks that fail.', example: ['build'], section: 'sync' },
   'approvals.count': { type: 'int', label: 'Approvals', description: 'Approvals the PR has.', example: 1, section: 'sync' },
@@ -104,13 +105,13 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'wait.vsSla': { type: 'ratio', label: 'Wait against the SLA', description: 'The wait divided by the review SLA.', example: 0.5, section: 'metrics', stratum: 1, origin: 'derived', viewer: true },
   'team.p75': { type: 'duration', label: 'Team p75 pickup time', description: 'The team p75 time to first review. Unknown until the team has history.', example: '24 hours', section: 'metrics', stratum: 1, origin: 'derived' },
   'autoClose.in': { type: 'duration', label: 'Auto-close in', description: 'Time until an unowned agent PR auto-closes.', example: '6 hours', section: 'facts', stratum: 1, origin: 'derived' },
-  // readiness (facts, level 2)
+  // readiness (facts, level 2): filled by `facts.readiness`, except `readiness.autoMergeOn` (not in M1)
   'readiness.conflict': { type: 'bool', label: 'Merge conflict', description: 'The PR has a merge conflict.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.mergeable': { type: 'bool', label: 'Mergeable', description: 'The platform says the PR can be merged.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
-  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'Approvals and required checks complete, no open threads, no conflict.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
+  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
-  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The first matching risk-tier criterion. AI never lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
+  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
   'risk.matchedPath': { type: 'string', label: 'Risk rule matched path', description: 'The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path.', example: 'infra/prod.tf', section: 'facts', stratum: 2, origin: 'derived' },
   'risk.ruleMatched': { type: 'ref', label: 'Risk rule matched', description: 'The id of the risk-tier criterion that set the tier.', example: 'risk.low', section: 'facts', stratum: 2, origin: 'criteria' },
   'fastPath.eligible': { type: 'bool', label: 'On the fast path', description: 'The fast-path criterion matches and no floor refuses. AI findings can only remove a PR from it.', example: true, section: 'facts', stratum: 3, origin: 'criteria' },

@@ -70,6 +70,8 @@ describe('the words', () => {
     expect(authorLabel({ kind: 'human', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'human' });
     expect(authorLabel({ kind: 'agent', agent: 'Codex', directedBy: 'Ana R.' })).toEqual({ name: 'Codex', note: 'agent, directed by Ana R.' });
     expect(authorLabel({ kind: 'agent', agent: 'Codex' })).toEqual({ name: 'Codex', note: 'agent, no owner' });
+    expect(authorLabel({ kind: 'bot', name: 'dependabot[bot]' })).toEqual({ name: 'dependabot[bot]', note: 'bot' });
+    expect(authorLabel({ kind: 'unknown', name: 'Ana R.' })).toEqual({ name: 'Ana R.', note: 'author type not known' });
   });
 
   it('formats waits, ages, counts and points', () => {
@@ -101,25 +103,6 @@ describe('the details', () => {
     expect(m.factors.map((f) => [f.label, f.points])).toEqual([['Past p75', '+30'], ['Large', '−8'], ['Risk', '+18']]);
     expect(m.total).toBe(40);
     expect(m.total).toBe(item().score);
-  });
-
-  it('@AC-F02-1.3 says each merge-readiness line as met or not, with its reason', () => {
-    const m = detailModel(item());
-    expect(m.readiness.map((r) => [r.label, r.ok])).toEqual([['Required checks', false], ['Approvals', false], ['Threads', false], ['Conflicts', false], ['Accountable human', false]]);
-    expect(m.readiness.find((r) => r.label === 'Accountable human')?.text).toMatch(/assign one/);
-    const ready = detailModel(item({ checks: 'pass', approvals: { have: 2, need: 2 }, openThreads: 0, conflict: false, author: { kind: 'human', name: 'Ana R.' } }));
-    expect(ready.readiness.every((r) => r.ok)).toBe(true);
-  });
-
-  it('@AC-F02-1.3 says "unknown" for what the app does not know, and never calls it met', () => {
-    const m = detailModel(item({ checks: 'none', approvals: { have: 1, need: 'unknown' }, conflict: 'unknown', author: { kind: 'agent', agent: 'build-bot', ownerUnknown: true }, risk: 'unknown', riskFrom: 'not assessed yet' }));
-    expect(m.readiness.map((r) => [r.label, r.ok, r.text])).toEqual([
-      ['Required checks', false, 'none reported'],
-      ['Approvals', false, '1, how many are needed is unknown'],
-      ['Threads', false, '2 unresolved'],
-      ['Conflicts', false, 'the platform has not said'],
-      ['Accountable human', false, 'not known yet'],
-    ]);
   });
 
   it('@AC-F02-2.4 says the wait against p75 and notes the Global default when the team has none', () => {

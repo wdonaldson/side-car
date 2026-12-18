@@ -20,3 +20,5 @@ export { directoryHandlers, directoryView } from './api/handlers.js';
 export type { DirectoryHandlerDeps, DirectorySourceInfo } from './api/handlers.js';
 export { DEGRADED_FEATURES, degradations } from './domain/degrade.js';
 export type { Degradation, DegradedFeature, DegradeInput } from './domain/degrade.js';
+export { createPersonOf } from './app/person-of.js';
+export type { PersonOfDeps } from './app/person-of.js';

@@ -158,6 +158,26 @@
     {
       "match": "AC-F15-*",
       "section": "notifications"
+    },
+    {
+      "match": "AC-F18-8.10",
+      "section": "sample"
+    },
+    {
+      "match": "AC-F18-8.11",
+      "section": "sample"
+    },
+    {
+      "match": "AC-F18-8.12",
+      "section": "sample"
+    },
+    {
+      "match": "AC-F18-8.13",
+      "section": "sample"
+    },
+    {
+      "match": "AC-F18-*",
+      "section": "shell"
     }
   ]
 }
