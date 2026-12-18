@@ -13,9 +13,7 @@ export const ERROR_LINES = 600;
  * from tasks.md and say why in the PR; remove the line in the PR that does the split. One line each, apart from each other, so two PRs
  * removing two lines do not conflict.
  */
-export const SIZE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'server/src/sections/connectors/adapters/github/pull-request.ts': 'T098',
-};
+export const SIZE_EXCEPTIONS: Readonly<Record<string, string>> = {};
 
 /** Where the limits apply: the source of the app, its packages, the mocks and the scripts. */
 export const SIZE_FILES = ['server/src/**/*.{ts,tsx}', 'web/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}', 'mocks/*/src/**/*.{ts,tsx}', 'scripts/**/*.ts'];

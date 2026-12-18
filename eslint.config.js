@@ -51,9 +51,6 @@ export default tseslint.config(
       'max-lines': ['error', { max: ERROR_LINES }],
     },
   },
-  {
-    // The few files allowed past the limit, each with the task that splits it (SIZE_EXCEPTIONS).
-    files: Object.keys(SIZE_EXCEPTIONS),
-    rules: { 'max-lines': 'off' },
-  },
+  // The few files allowed past the limit, each with the task that splits it (SIZE_EXCEPTIONS). A config with no files is an error, so none is added when the list is empty.
+  ...(Object.keys(SIZE_EXCEPTIONS).length === 0 ? [] : [{ files: Object.keys(SIZE_EXCEPTIONS), rules: { 'max-lines': 'off' } }]),
 );
