@@ -41,9 +41,10 @@ export function writeSample(store: SampleStore | null, on: boolean): void {
 }
 
 /** The sample client: the real client with the sample base URL, which leaves sample data when the service says a source now exists. */
-export function createSampleClient(onEnded: () => void): ApiClient {
+export function createSampleClient(onEnded: () => void, onUnauthorized?: () => void): ApiClient {
   return createApiClient({
     baseUrl: SAMPLE_BASE,
+    ...(onUnauthorized === undefined ? {} : { onUnauthorized }),
     fetch: async (input, init) => {
       const res = await globalThis.fetch(input, init);
       if (res.status === 409) {
@@ -67,6 +68,8 @@ export interface SampleModeOptions {
   sampleApi?: ApiClient;
   /** How often, while sample data is on, the real sources are read to see whether one was connected. Default 5 s. */
   pollMs?: number;
+  /** Told when a sample read answers 401: the page is signed out (AC-F18-8.14), as for the real client. */
+  onUnauthorized?: () => void;
 }
 
 /**
@@ -84,7 +87,7 @@ export function useSampleMode(real: ApiClient, options: SampleModeOptions = {}):
     writeSample(store, false);
     setOn(false);
   }, [store]);
-  const sampleApi = useMemo(() => options.sampleApi ?? createSampleClient(leave), [options.sampleApi, leave]);
+  const sampleApi = useMemo(() => options.sampleApi ?? createSampleClient(leave, options.onUnauthorized), [options.sampleApi, options.onUnauthorized, leave]);
 
   useEffect(() => {
     if (!on) return undefined;
