@@ -71,7 +71,7 @@ C4Container
 
 ## Sections
 
-The app is 21 **sections**. Each owns its code, its data, its tests, its proof suite and its log namespace `prdash:<section>:<component>` (constitution X, XI). `sections.json` (repo root, from the M0 scaffold) is the machine copy of this table; `check:sections` fails if they differ. `core` (ids, Clock, logger, `Secret`, Registry, `Principal`) is a shared package, not a section.
+The app is 22 **sections**. Each owns its code, its data, its tests, its proof suite and its log namespace `prdash:<section>:<component>` (constitution X, XI). `sections.json` (repo root, from the M0 scaffold) is the machine copy of this table; `check:sections` fails if they differ. `core` (ids, Clock, logger, `Secret`, Registry, `Principal`) is a shared package, not a section.
 
 Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases, consumers, job handlers), `adapters/` (I/O), `api/` (routes), `index.ts` (its only public surface). Its screens are in `web/src/sections/<section>/`, its e2e tests in `e2e/<section>/`.
 
@@ -95,6 +95,7 @@ Each section has the same shape: `domain/` (pure, test-first), `app/` (use cases
 | 6 | `focus` | Focus reasons, Critical, snooze, hide, Not me, away | `snooze`, `hide`, `follow_up`, `away_state`, `away_route` | F03 | ranking, review, conversations, facts, credentials, criteria, settings, storage, ui | reasons, urgency order, snooze wake | `e2e/focus` | `prdash:focus` |
 | 6 | `actions` | **The only write path**: action ids, confirmations, PR actions, bulk | `action`, `action_batch`, `action_result` | F05, F08, posts for F03, F04, F07, F15 | connectors (write), review, facts, directory, settings, activity, storage, ui | eligibility, cap of 5, stale head | `e2e/actions` | `prdash:actions` |
 | 7 | `notifications` | Digest, opt-in alerts, quiet hours, nudge eligibility | `notification_log`, `nudge_log` | F15 | focus, actions, settings, storage, activity | once per event, nudge eligibility | `e2e/notifications` | `prdash:notifications` |
+| 7 | `sample` | Sample data: an in-memory world seeded from a pack of made-up PRs, served read-only under `/sample` | none (a committed pack; nothing written) | F18 | storage | pack allow-list, whole-week rebase, GET-only, never real | `e2e/sample` | `prdash:sample` |
 | 7 | `service` | Loopback server, token, Host/Origin, routes, version, diagnostics bundle | launch token (file, not DB) | F13, F00 | every section (composition) | token, Host and Origin checks | `e2e/service` | `prdash:service` |
 | web | `ui` | The interface primitives: Button, Tag, Tooltip, Popover, Menu, Sheet, ConfirmDialog, CardList, SplitView, states, icons and the layout hooks, with their stories | none | F00 | (nothing: it imports neither the shell, the theme nor a section) | focus order, resizing math, placement | `e2e/ui` | `prdash:ui` |
 | web | `theming` | Tokens, Light/Dark/System, brand packs, contrast | pack reference (a setting) | F16 | shared | pack validation, contrast | `e2e/theming` (pixel diffs) | `prdash:theming` |
