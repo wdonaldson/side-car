@@ -299,7 +299,14 @@ describe('a change made elsewhere', () => {
       listeners.add(l);
       return () => void listeners.delete(l);
     };
-    return { subscribe, say: () => act(() => listeners.forEach((l) => l([LIVE_KEY_CRITERIA]))) };
+    return {
+      subscribe,
+      // The editor listens from an effect that runs after the form is on screen, so wait for it to be listening: a message sent before is lost, as it would be in the browser.
+      say: async () => {
+        await waitFor(() => expect(listeners.size).toBeGreaterThan(0));
+        act(() => listeners.forEach((l) => l([LIVE_KEY_CRITERIA])));
+      },
+    };
   }
 
   it('is taken in place when the form is untouched', async () => {
