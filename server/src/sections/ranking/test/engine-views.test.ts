@@ -40,7 +40,8 @@ describe('the queue views are the engine\'s verdicts', () => {
   });
 
   it('every built-in view criterion has its short id, and every short id names one', () => {
-    const inPack = pack.criteria.filter((c) => c.kind === 'view').map((c) => c.id);
+    // (`view.focus.*` are Focus's reasons, not views of the queue.)
+    const inPack = pack.criteria.filter((c) => c.kind === 'view' && !c.id.startsWith('view.focus.')).map((c) => c.id);
     expect(inPack.sort()).toEqual(Object.values(QUEUE_VIEW_ALIASES).sort());
     for (const [alias, criterion] of Object.entries(QUEUE_VIEW_ALIASES)) expect(viewIdOf(criterion), criterion).toBe(alias);
   });
