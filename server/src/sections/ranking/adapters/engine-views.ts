@@ -96,8 +96,11 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
         const facts = new Map(queueFacts(record));
         const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
-        const list = keepable ? record.files : undefined;
-        let tier = list === undefined ? undefined : tierKept.get(list)?.get(tierKey);
+        // The tier the engine gave the row, at its repository's scope, is the tier the views read (F04 T025). Where there is none
+        // (no engine behind the queue), it is worked out here from the rules in force.
+        const given = record.facts.risk;
+        const list = keepable && given === undefined ? record.files : undefined;
+        let tier: string | undefined = given ?? (list === undefined ? undefined : tierKept.get(list)?.get(tierKey));
         if (tier === undefined) {
           // The one rule `facts.risk` uses (D1): the highest tier any matching rule gives, unknown while a higher one could not be judged.
           tier = resolveRisk(tiers.map((t) => ({ id: t.id, tier: t.tier, result: t.criterion.eval(base) }))).tier;
