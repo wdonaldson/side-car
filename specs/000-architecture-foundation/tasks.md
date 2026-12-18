@@ -345,4 +345,4 @@ description: "Tasks for F00 Architecture foundation"
 
 - [ ] T097 [US8] A size guard: ESLint max-lines (warn 400, error 600, exceptions name a task) and `npm run report:hotspots` for the most-touched files (#803)
 
-- [ ] T098 [US8] Split the GitHub pull-request adapter (631 lines) by concern, then remove its size-guard exception (#840)
+- [x] T098 [US8] Split the GitHub pull-request adapter (631 lines, server/src/sections/connectors/adapters/github/pull-request.ts) by concern into queries, requirements and merge state, mapping and the read, then remove its size-guard exception (#840)
