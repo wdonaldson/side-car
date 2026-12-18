@@ -14,7 +14,6 @@ export const ERROR_LINES = 600;
  * removing two lines do not conflict.
  */
 export const SIZE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'server/src/sections/connectors/adapters/github/pull-request.ts': 'T098',
 };
 
 /** Where the limits apply: the source of the app, its packages, the mocks and the scripts. */
