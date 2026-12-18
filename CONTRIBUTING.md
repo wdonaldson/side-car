@@ -20,6 +20,10 @@ npm run ci      # lint, typecheck and tests; run before every commit
 
 The service prints a link with a launch token; it refuses any request without that token. Set `PRDASH_NO_OPEN=1` to skip opening the browser and `PRDASH_PORT` to change the port.
 
+### Task lists
+
+A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and its issue), never a neighbour's, and a blank line stands between every two task lines so two PRs on neighbouring tasks merge without a conflict. `npm run check:tasks-layout` (part of `npm run ci`) fails when two task lines touch; `npm run check:tasks-layout -- --write` fixes it. The reason, and the same rule for the other files every PR used to edit, is [ADR-0025](docs/adr/0025-hotspot-files-one-file-per-contribution.md).
+
 ### Tests
 
 ```bash
