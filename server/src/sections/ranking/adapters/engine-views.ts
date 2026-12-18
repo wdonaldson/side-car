@@ -105,7 +105,8 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
 
   return (who, criteria) => {
     const chosen = criteria
-      .filter((c) => c.kind === 'view' && c.enabled)
+      // The `focus.*` sections are Focus's reasons (F03): view criteria that the Focus screen reads, not views of the Full queue.
+      .filter((c) => c.kind === 'view' && c.enabled && !sectionOf(c).startsWith('focus.'))
       .sort((a, b) => {
         const sa = SECTION_ORDER.indexOf(sectionOf(a));
         const sb = SECTION_ORDER.indexOf(sectionOf(b));

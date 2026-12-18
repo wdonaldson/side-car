@@ -28,15 +28,15 @@ const FILE_KINDS = ['source', 'test', 'docs', 'generated', 'lockfile', 'manifest
 
 const SPECS: Readonly<Record<string, Spec>> = {
   // pr (sync, level 0)
-  platform: { type: 'enum', enumValues: ['github', 'ado'], label: 'Platform', description: 'Where the PR lives: GitHub or Azure DevOps.', example: 'github', section: 'sync' },
-  repo: { type: 'string', label: 'Repository', description: 'The repository as org/name (GitHub) or project/name (Azure DevOps). Matched with glob.', example: 'acme/api', section: 'sync' },
-  baseBranch: { type: 'string', label: 'Target branch', description: 'The branch the PR merges into. Matched with glob.', example: 'main', section: 'sync' },
-  headBranch: { type: 'string', label: 'Source branch', description: 'The branch the PR comes from. Matched with glob.', example: 'dependabot/npm_and_yarn/x', section: 'sync' },
-  labels: { type: 'string[]', label: 'Labels', description: 'The labels on the PR (GitHub labels, Azure DevOps tags).', example: ['do-not-merge'], section: 'sync' },
-  isDraft: { type: 'bool', label: 'Draft', description: 'The PR is a draft.', example: false, section: 'sync' },
-  createdAt: { type: 'int', unit: 'ms', label: 'Opened at', description: 'When the PR was opened, UTC milliseconds.', example: 1766000000000, section: 'sync' },
+  platform: { type: 'enum', enumValues: ['github', 'ado'], label: 'Platform', description: 'Where the PR lives: GitHub or Azure DevOps.', example: 'github', section: 'facts' },
+  repo: { type: 'string', label: 'Repository', description: 'The repository as org/name (GitHub) or project/name (Azure DevOps). Matched with glob.', example: 'acme/api', section: 'facts' },
+  baseBranch: { type: 'string', label: 'Target branch', description: 'The branch the PR merges into. Matched with glob.', example: 'main', section: 'facts' },
+  headBranch: { type: 'string', label: 'Source branch', description: 'The branch the PR comes from. Matched with glob.', example: 'dependabot/npm_and_yarn/x', section: 'facts' },
+  labels: { type: 'string[]', label: 'Labels', description: 'The labels on the PR (GitHub labels, Azure DevOps tags).', example: ['do-not-merge'], section: 'facts' },
+  isDraft: { type: 'bool', label: 'Draft', description: 'The PR is a draft.', example: false, section: 'facts' },
+  createdAt: { type: 'int', unit: 'ms', label: 'Opened at', description: 'When the PR was opened, UTC milliseconds.', example: 1766000000000, section: 'facts' },
   age: { type: 'duration', label: 'Age', description: 'Time since the PR was opened.', example: '3 days', section: 'sync', origin: 'derived' },
-  'commits.trailers': { type: 'string', label: 'Commit trailers', description: 'The trailer lines of the PR commits (for example Co-Authored-By), one per line. Matched with containsAny on literal text.', example: 'Co-Authored-By: Claude', section: 'sync' },
+  'commits.trailers': { type: 'string', label: 'Commit trailers', description: 'The trailer lines of the PR commits (for example Co-Authored-By), one per line. Matched with containsAny on literal text.', example: 'Co-Authored-By: Claude', section: 'facts' },
   // work item (sync)
   'workItem.linked': { type: 'bool', label: 'Linked work item', description: 'The PR is linked to a work item or a closing issue.', example: true, section: 'sync' },
   'workItem.priority': { type: 'int', label: 'Work item priority', description: 'The linked work item priority, 1 the most urgent. GitHub has no such field: unknown there.', example: 1, section: 'sync', platforms: ['ado'] },
@@ -79,7 +79,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   'author.type': { type: 'enum', enumValues: ['human', 'bot', 'agent'], label: 'Author type', description: 'Who wrote the PR: a person, a bot such as Dependabot, or a coding agent. Set by the agent-detector criteria.', example: 'human', section: 'facts', stratum: 1, origin: 'derived' },
   'author.accountKind': { type: 'enum', enumValues: ['person', 'service', 'bot'], label: 'Author account kind', description: 'What the platform says the author account is: a person, a service account or a bot. The input of the agent detectors and of the accountable-human rule.', example: 'person', section: 'facts' },
   assignees: { type: 'ref[]', label: 'Assignees', description: 'The logins of the accounts assigned to the PR. Unknown where the platform has no assignee (Azure DevOps).', example: ['octocat'], section: 'facts', platforms: ['github'] },
-  'author.login': { type: 'string', label: 'Author login', description: 'The login of the PR author.', example: 'octocat', section: 'sync' },
+  'author.login': { type: 'string', label: 'Author login', description: 'The login of the PR author.', example: 'octocat', section: 'facts' },
   'author.agentName': { type: 'string', label: 'Agent name', description: 'The agent that wrote the PR, when the author type is agent.', example: 'copilot', section: 'facts', stratum: 1, origin: 'derived' },
   'author.agentRule': { type: 'ref', label: 'Agent rule matched', description: 'The id of the agent-detector criterion that decided the agent name.', example: 'agent.copilot', section: 'facts', stratum: 1, origin: 'derived' },
   'author.accountableHuman': { type: 'ref', label: 'Accountable human', description: 'The person accountable for an agent PR. Empty for an unowned agent PR.', example: 'p-1', section: 'facts', stratum: 1, origin: 'derived' },
@@ -107,10 +107,10 @@ const SPECS: Readonly<Record<string, Spec>> = {
   // readiness (facts, level 2)
   'readiness.conflict': { type: 'bool', label: 'Merge conflict', description: 'The PR has a merge conflict.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.mergeable': { type: 'bool', label: 'Mergeable', description: 'The platform says the PR can be merged.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
-  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'Approvals and required checks complete, no open threads, no conflict.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
+  'readiness.ready': { type: 'bool', label: 'Ready to merge', description: 'What the platform would need to merge it: every requirement it has is met. Unknown when the rules for the branch cannot be read.', example: true, section: 'facts', stratum: 2, origin: 'derived' },
   'readiness.autoMergeOn': { type: 'bool', label: 'Auto-merge on', description: 'Auto-merge is enabled on the PR.', example: false, section: 'facts', stratum: 2, origin: 'derived' },
   // defined by criteria
-  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The first matching risk-tier criterion. AI never lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
+  'risk.tier': { type: 'enum', enumValues: ['high', 'medium', 'low'], label: 'Risk tier', description: 'The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it.', example: 'low', section: 'facts', stratum: 2, origin: 'criteria' },
   'risk.matchedPath': { type: 'string', label: 'Risk rule matched path', description: 'The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path.', example: 'infra/prod.tf', section: 'facts', stratum: 2, origin: 'derived' },
   'risk.ruleMatched': { type: 'ref', label: 'Risk rule matched', description: 'The id of the risk-tier criterion that set the tier.', example: 'risk.low', section: 'facts', stratum: 2, origin: 'criteria' },
   'fastPath.eligible': { type: 'bool', label: 'On the fast path', description: 'The fast-path criterion matches and no floor refuses. AI findings can only remove a PR from it.', example: true, section: 'facts', stratum: 3, origin: 'criteria' },
