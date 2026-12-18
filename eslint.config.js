@@ -1,11 +1,16 @@
 import js from '@eslint/js';
+import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
 import noConsole from './tools/eslint-rules/no-console.ts';
 import noLiteralStyle from './tools/eslint-rules/no-literal-style.ts';
 import noRawSetting from './tools/eslint-rules/no-raw-setting.ts';
+import { ERROR_LINES, SIZE_EXCEPTIONS, SIZE_FILES, SIZE_IGNORES, WARN_LINES } from './scripts/lib/size-limits.ts';
 
 // Project rules (ADR-0007): see tools/eslint-rules. They are loaded through Node's type stripping, so a rule file is erasable TypeScript.
-const prdash = { rules: { 'no-raw-setting': noRawSetting, 'no-literal-style': noLiteralStyle, 'no-console': noConsole } };
+// `max-lines` is there twice, as the core rule and under a second name, because a rule takes one limit: the warning and the error are two rules (F00 T097).
+const prdash = {
+  rules: { 'no-raw-setting': noRawSetting, 'no-literal-style': noLiteralStyle, 'no-console': noConsole, 'max-lines-warn': builtinRules.get('max-lines') },
+};
 
 const WRITES_MESSAGE =
   'Only the actions section may use the connector write port (ADR-0012, constitution IV). Ask actions to perform the write; a write needs an action id minted by a click.';
@@ -35,5 +40,20 @@ export default tseslint.config(
         { selector: "ObjectPattern > Property[key.name='writes']", message: WRITES_MESSAGE },
       ],
     },
+  },
+  {
+    // File size (F00 T097, ADR-0025, scripts/lib/size-limits.ts): a long file is where merge conflicts come from. Warn past WARN_LINES, fail past ERROR_LINES.
+    files: SIZE_FILES,
+    ignores: SIZE_IGNORES,
+    plugins: { prdash },
+    rules: {
+      'prdash/max-lines-warn': ['warn', { max: WARN_LINES }],
+      'max-lines': ['error', { max: ERROR_LINES }],
+    },
+  },
+  {
+    // The few files allowed past the limit, each with the task that splits it (SIZE_EXCEPTIONS).
+    files: Object.keys(SIZE_EXCEPTIONS),
+    rules: { 'max-lines': 'off' },
   },
 );
