@@ -56,9 +56,9 @@ description: "Tasks for F03 Focus"
 
 - [ ] T011 [US1] The reason tiles in `web/src/sections/focus/ReasonTiles.tsx`: five large blocks with their counts (Other only), click or `1` to `5` filters, a second click or "Show all" clears, `ff` in the address, pinned while the list scrolls (a slim row once scrolled), a scrollable chip row at 390 px with 44 px targets; a reason the filter implies is not repeated on the cards. Stories for each state. (AC-F03-1.4, AC-F03-1.5, AC-F03-6.9; #42) (#42)
 
-- [ ] T012 [US1] The Critical section in `web/src/sections/focus/Critical.tsx` and `CriticalRow.tsx`: one compact row per item (reasons as red chips with text, platform, repo, number and age; one primary action: Review now, Open or Renew PAT; Open in source ↗ in a new tab; "1h" with a clock icon, the accessible name and tooltip "Hide for 1 hour"), every item shown, static (no rotation or animation, nothing hidden behind a fold or a cap), the warning and link to Settings → Focus and urgency above `focus.criticalWarnAt` items (`data-model.md` `focus.criticalWarnAt`), rows wrap at 390 px (UX-22). Stories for each state. (AC-F03-1.2, AC-F03-1.3, AC-F03-1.6; #47, #134) Open in source goes through the shared `<OpenInPlatform>` with the PR address from the one URL builder (F05 T016), never a hand-built `<a>`; the Critical row is registered as the surface `focus-critical-row` in `scripts/open-in-surfaces.json` (the `focus-card` entry is T015's) and proved by an e2e that its link has the source's address and opens in a new tab with no opener (AC-F05-3.1, F05 decision D4; `npm run check:open-in` fails the PR otherwise). (#47)
+- [ ] T012 [US1] **(M2, with #47)** The Critical section in `web/src/sections/focus/Critical.tsx` and `CriticalRow.tsx`: one compact row per item (reasons as red chips with text, platform, repo, number and age; one primary action: Review now, Open or Renew PAT; Open in source ↗ in a new tab; "1h" with a clock icon, the accessible name and tooltip "Hide for 1 hour"), every item shown, static (no rotation or animation, nothing hidden behind a fold or a cap), the warning and link to Settings → Focus and urgency above `focus.criticalWarnAt` items (`data-model.md` `focus.criticalWarnAt`), rows wrap at 390 px (UX-22). Stories for each state. (AC-F03-1.2, AC-F03-1.3, AC-F03-1.6; #47, #134) Open in source goes through the shared `<OpenInPlatform>` with the PR address from the one URL builder (F05 T016), never a hand-built `<a>`; the Critical row is registered as the surface `focus-critical-row` in `scripts/open-in-surfaces.json` (the `focus-card` entry is T015's) and proved by an e2e that its link has the source's address and opens in a new tab with no opener (AC-F05-3.1, F05 decision D4; `npm run check:open-in` fails the PR otherwise). (#47)
 
-- [ ] T013 [US1] Urgency, hide and system alerts: `server/src/sections/focus/domain/urgency.ts` evaluates the enabled `urgency` criteria at each PR's repo scope with its params and adds the alerts of every registered `SystemAlertSource` (a double now, F12's `expiringCredentials` when it ships: DEP-4); `domain/hide.ts` and the hide routes (`data-model.md` `hide.until_at`: created plus one hour, one active per subject, Unhide); the criterion's level is the strongest it meets. Test first: a table over the nine criteria and the alert where a fixture PR starts and stops meeting each, a hidden item returning after the hour only if still urgent (fixed clock), the unknown-fact case. (AC-F03-1.6, AC-F03-1.7, AC-F03-1.8, AC-F03-6.8; #47) (#47)
+- [ ] T013 [US1] **(M2, with #47)** Urgency, hide and system alerts: `server/src/sections/focus/domain/urgency.ts` evaluates the enabled `urgency` criteria at each PR's repo scope with its params and adds the alerts of every registered `SystemAlertSource` (a double now, F12's `expiringCredentials` when it ships: DEP-4); `domain/hide.ts` and the hide routes (`data-model.md` `hide.until_at`: created plus one hour, one active per subject, Unhide); the criterion's level is the strongest it meets. Test first: a table over the nine criteria and the alert where a fixture PR starts and stops meeting each, a hidden item returning after the hour only if still urgent (fixed clock), the unknown-fact case. (AC-F03-1.6, AC-F03-1.7, AC-F03-1.8, AC-F03-6.8; #47) (#47)
 
 - [ ] T014 [US1] "Review requested of you" end to end: the `requested` card block (who requested, when, via a team or group), Review and Open in source, "it is their turn" from `view.focus.requested`; over both mocks (a requested team on GitHub, a required group on Azure DevOps). (AC-F03-1.1; #87) (#87)
 
@@ -70,35 +70,35 @@ description: "Tasks for F03 Focus"
 
 - [ ] T018 [US1] The count: `GET /api/v1/focus/count` and `LIVE_KEY_FOCUS` serve one number, Critical plus Other, equal to the page's; the nav badge is F18's (DEP-3), so this task is **blocked by** that for the nav half and proves the route and the page now. (AC-F03-1.9; #42) (#42)
 
-- [ ] T019 [US1] Settings → Focus and urgency: `web/src/sections/focus/SettingsPanel.tsx` registered through `settingsPanels` at `#tab=settings&scope=global&stab=focus`: the nine urgency criteria and the credential alert with an on/off switch and typed threshold fields at the scope in the address (a project overrides `enabled` and `params` only), the current count each puts in Critical and the total, the three `focus.*` keys, and a link to F17's editor (`crit=<id>`). The write controls are **blocked by** F17's override API (DEP-12); the list, counts and links are not. Stories for each state. (AC-F03-1.3, AC-F03-6.8; #47) (#47)
+- [ ] T019 [US1] **(M2, with #47)** Settings → Focus and urgency: `web/src/sections/focus/SettingsPanel.tsx` registered through `settingsPanels` at `#tab=settings&scope=global&stab=focus`: the nine urgency criteria and the credential alert with an on/off switch and typed threshold fields at the scope in the address (a project overrides `enabled` and `params` only), the current count each puts in Critical and the total, the three `focus.*` keys, and a link to F17's editor (`crit=<id>`). The write controls are **blocked by** F17's override API (DEP-12); the list, counts and links are not. Stories for each state. (AC-F03-1.3, AC-F03-6.8; #47) (#47)
 
-- [ ] T020 [US1] `e2e/focus/focus.spec.ts`, `critical.spec.ts`, `tiles.spec.ts`, `keys.spec.ts`, `why.spec.ts`, `settings.spec.ts` at 390, 768 and 1440, tagged `@AC-F03-1.1` to `@AC-F03-1.9`, `@AC-F03-6.1`, `@AC-F03-6.2`, `@AC-F03-6.7`, `@AC-F03-6.8` and `@AC-F03-6.9`: Critical first, sorted and complete, the warning, the tiles and `1` to `5`, hide and Unhide, no Approve anywhere, the popover, the keys with Critical in the ring, Back restoring the filter and selection (`@AC-F18-1.1`), axe in both themes, no sideways scroll, 44 px targets; screenshots of each. (AC-F03-1.1 to 1.9, AC-F03-6.1, AC-F03-6.2, AC-F03-6.7, AC-F03-6.8, AC-F03-6.9) (#630)
+- [ ] T020 [US1] **(`critical.spec.ts` and `settings.spec.ts` are M2, with #47; the rest is M1)** `e2e/focus/focus.spec.ts`, `critical.spec.ts`, `tiles.spec.ts`, `keys.spec.ts`, `why.spec.ts`, `settings.spec.ts` at 390, 768 and 1440, tagged `@AC-F03-1.1` to `@AC-F03-1.9`, `@AC-F03-6.1`, `@AC-F03-6.2`, `@AC-F03-6.7`, `@AC-F03-6.8` and `@AC-F03-6.9`: Critical first, sorted and complete, the warning, the tiles and `1` to `5`, hide and Unhide, no Approve anywhere, the popover, the keys with Critical in the ring, Back restoring the filter and selection (`@AC-F18-1.1`), axe in both themes, no sideways scroll, 44 px targets; screenshots of each. (AC-F03-1.1 to 1.9, AC-F03-6.1, AC-F03-6.2, AC-F03-6.7, AC-F03-6.8, AC-F03-6.9) (#630)
 
-## Phase 4: User Story 2 - Code owners (P1)
+## Phase 4: User Story 2 - Code owners (P1, M2)
 
 **Goal**: every PR touching paths the user owns appears, with the rule that made it theirs, on both platforms.
 
 **Independent test**: a fixture PR under overlapping CODEOWNERS rules and an Azure DevOps PR under a required-reviewer path policy.
 
-- [x] T021 [P] [US2] The ownership matcher in `server/src/sections/facts/domain/ownership.ts`: `matchOwnership(rules, changedPaths, me)` over the neutral `OwnershipRule[]`; the last matching `codeowners` rule per file wins, gitignore-style patterns by the section's own linear-time matcher (no regular expressions: the file is repository-supplied), owners as users, `@org/team` and emails, `path-policy` rules by path filter and `required`; returns the owned files with `{ path, rule, pattern, via }`. Test first with tables: overlapping and nested rules, a rule with no owners, a directory pattern, a team the user belongs to, a group, a hostile pattern that must finish quickly. (AC-F03-2.1, AC-F03-2.2; #43) (#43)
+- [x] T021 [P] [US2] **(M2)** The ownership matcher in `server/src/sections/facts/domain/ownership.ts`: `matchOwnership(rules, changedPaths, me)` over the neutral `OwnershipRule[]`; the last matching `codeowners` rule per file wins, gitignore-style patterns by the section's own linear-time matcher (no regular expressions: the file is repository-supplied), owners as users, `@org/team` and emails, `path-policy` rules by path filter and `required`; returns the owned files with `{ path, rule, pattern, via }`. Test first with tables: overlapping and nested rules, a rule with no owners, a directory pattern, a team the user belongs to, a group, a hostile pattern that must finish quickly. (AC-F03-2.1, AC-F03-2.2; #43) (#43)
 
-- [ ] T022 [US2] The ownership provider: `server/src/sections/facts/app/ownership-provider.ts` fills `ownership.viewerOwns` and `ownership.ownedFiles` for a PR from cached rules and the cached changed paths, registered in `server/src/registrations.ts`; `adapters/ownership-rules.ts` reads the rules through sync's public surface (DEP-2: **blocked by** it for live data) and, for tests, from the mocks' CODEOWNERS and branch-policy scenarios (added to `mocks/github` and `mocks/ado`); a team the credential cannot read makes the fact `unknown` and marks the reason degraded; a repo with no cached rules is `unknown`, never "not owner". Integration test over both mocks. (AC-F03-2.1, AC-F03-2.2; #43) (#43)
+- [ ] T022 [US2] **(M2)** The ownership provider: `server/src/sections/facts/app/ownership-provider.ts` fills `ownership.viewerOwns` and `ownership.ownedFiles` for a PR from cached rules and the cached changed paths, registered in `server/src/registrations.ts`; `adapters/ownership-rules.ts` reads the rules through sync's public surface (DEP-2: **blocked by** it for live data) and, for tests, from the mocks' CODEOWNERS and branch-policy scenarios (added to `mocks/github` and `mocks/ado`); a team the credential cannot read makes the fact `unknown` and marks the reason degraded; a repo with no cached rules is `unknown`, never "not owner". Integration test over both mocks. (AC-F03-2.1, AC-F03-2.2; #43) (#43)
 
-- [ ] T023 [US2] The `owner` card block and its tag: the matched rule, the path pattern, "via" the team or group and the number of owned files, the `codeowner` tag with a tooltip, the degraded note. (AC-F03-2.3; #43) (#43)
+- [ ] T023 [US2] **(M2)** The `owner` card block and its tag: the matched rule, the path pattern, "via" the team or group and the number of owned files, the `codeowner` tag with a tooltip, the degraded note. (AC-F03-2.3; #43) (#43)
 
-- [ ] T024 [US2] `e2e/focus/owner.spec.ts` at three widths, tagged `@AC-F03-2.3`, over both mocks; the matcher's unit tests are tagged `@AC-F03-2.1` and `@AC-F03-2.2` and the integration over both mocks in `server/test/focus-ownership.test.ts`; screenshots. (AC-F03-2.1, AC-F03-2.2, AC-F03-2.3) (#630)
+- [ ] T024 [US2] **(M2)** `e2e/focus/owner.spec.ts` at three widths, tagged `@AC-F03-2.3`, over both mocks; the matcher's unit tests are tagged `@AC-F03-2.1` and `@AC-F03-2.2` and the integration over both mocks in `server/test/focus-ownership.test.ts`; screenshots. (AC-F03-2.1, AC-F03-2.2, AC-F03-2.3) (#630)
 
-## Phase 5: User Story 3 - Mentions (P1)
+## Phase 5: User Story 3 - Mentions (P1, M2)
 
 **Goal**: see an unanswered mention and answer it from the card.
 
 **Independent test**: a fixture PR with an unanswered mention of the user; read the card; reply; the reason clears.
 
-- [ ] T025 [US3] The `mentioned` card block: an excerpt of the comment (`data-model.md` `reasons[].detail.excerpt`, at most 280 characters, text only), its author, age and location (file and line, or "PR comment"), read from the conversations port (DEP-6; the fixture provider until F07); a mention of a team the user is in is marked "team"; an unreadable team is degraded, not hidden. (AC-F03-3.1; #44) (#44)
+- [ ] T025 [US3] **(M2)** The `mentioned` card block: an excerpt of the comment (`data-model.md` `reasons[].detail.excerpt`, at most 280 characters, text only), its author, age and location (file and line, or "PR comment"), read from the conversations port (DEP-6; the fixture provider until F07); a mention of a team the user is in is marked "team"; an unreadable team is degraded, not hidden. (AC-F03-3.1; #44) (#44)
 
-- [ ] T026 [US3] Reply inline from the card: the composer is F07's; the card opens it (multi-line, resizable, keeps unsent text per place through `useDraft`, sends with `⌘↵`), the send mints a click-bound action id and calls `actions` `reply` on the right thread, and on success the card refetches and the reason is gone. **Blocked by** F05 (`reply` in `actions`) and F07 (the composer); until then Reply is disabled with its reason. Integration test over both mocks' request logs. (AC-F03-3.2; #44) (#44)
+- [ ] T026 [US3] **(M2)** Reply inline from the card: the composer is F07's; the card opens it (multi-line, resizable, keeps unsent text per place through `useDraft`, sends with `⌘↵`), the send mints a click-bound action id and calls `actions` `reply` on the right thread, and on success the card refetches and the reason is gone. **Blocked by** F05 (`reply` in `actions`) and F07 (the composer); until then Reply is disabled with its reason. Integration test over both mocks' request logs. (AC-F03-3.2; #44) (#44)
 
-- [ ] T027 [US3] `e2e/focus/mentions.spec.ts` at three widths over both mocks, tagged `@AC-F03-3.1` and, when T026 lands, `@AC-F03-3.2`; screenshots. (AC-F03-3.1, AC-F03-3.2) (#630)
+- [ ] T027 [US3] **(M2)** `e2e/focus/mentions.spec.ts` at three widths over both mocks, tagged `@AC-F03-3.1` and, when T026 lands, `@AC-F03-3.2`; screenshots. (AC-F03-3.1, AC-F03-3.2) (#630)
 
 ## Phase 6: User Story 4 - Your PRs (P1)
 
@@ -112,15 +112,15 @@ description: "Tasks for F03 Focus"
 
 - [ ] T030 [US4] `e2e/focus/yours.spec.ts` at three widths over both mocks, tagged `@AC-F03-4.1` and, when T029 lands, `@AC-F03-4.2`; screenshots. (AC-F03-4.1, AC-F03-4.2) (#630)
 
-## Phase 7: User Story 5 - Raised by auto-review (P1, M3)
+## Phase 7: User Story 5 - Raised by auto-review (P1, Phase 2)
 
 **Goal**: PRs the user's auto-review raised, with the top finding labelled as a suggestion.
 
 **Independent test**: a fixture PR whose latest run is marked raised under its scope's threshold.
 
-- [ ] T031 [US5] The `raised` card block: the top finding by severity from the findings port (DEP-8; the fixture provider until F09 and F10) labelled "AI suggestion, may be wrong", with file:line, the model, its age and "+N more", the action "Review with findings" (opens the review at the findings), the AI state; the finding text is an excerpt shown as text; a test that AI never removes or lowers: a raised run adds a reason and nothing else. (AC-F03-5.1; #48) (#48)
+- [ ] T031 [US5] **(Phase 2)** The `raised` card block: the top finding by severity from the findings port (DEP-8; the fixture provider until F09 and F10) labelled "AI suggestion, may be wrong", with file:line, the model, its age and "+N more", the action "Review with findings" (opens the review at the findings), the AI state; the finding text is an excerpt shown as text; a test that AI never removes or lowers: a raised run adds a reason and nothing else. (AC-F03-5.1; #48) (#48)
 
-- [ ] T032 [US5] `e2e/focus/raised.spec.ts` at three widths, tagged `@AC-F03-5.1`; unit tests for the clamp tagged the same; screenshots. (AC-F03-5.1) (#630)
+- [ ] T032 [US5] **(Phase 2)** `e2e/focus/raised.spec.ts` at three widths, tagged `@AC-F03-5.1`; unit tests for the clamp tagged the same; screenshots. (AC-F03-5.1) (#630)
 
 ## Phase 8: User Story 6 - Workload controls (P2)
 
@@ -162,9 +162,10 @@ description: "Tasks for F03 Focus"
 
 - Phase 2 blocks every story. Within it: T002 to T005 and T001 are independent; T006 waits for F17 T016; T007 and T008 wait for T002; T009 waits for T003, T004, T005, T007 and T008; T010 waits for T005 and T009.
 - US1 (T011 to T020) is the M1 spine with T021 to T025, T028 and T040. T013 waits for T003 and T007; T014 for T008; T016 for T008; T017 for T011, T012 and T015; T018's nav half for DEP-3; T019's write controls for DEP-12.
+- **Milestones moved (PO, 2026-12-17):** US2 (#43), US3 (#44) and the Immediate action bar (#47: T012, T013, T019 and the Critical and settings specs in T020) are **M2**; US5 (#48) is **Phase 2**, which replaces M3 and M5. M1 Focus is #42 (the screen), #45 (your own PRs), the "requested" reason (#87), Why (#88), the keyboard (#89) and #134's menus. The built-in criteria and the fact bridge stay M1 because the screen needs them. T021 is built and stays as it is.
 - US2: T021 is independent (a pure function) and can start with T001; T022's live data waits for DEP-2.
-- US3 and US4: the read sides (T025, T028) are M1; T026 and T029 wait for F05, F07 and F15 and carry the posting proofs.
-- US5 (M3) waits for F09 and F10's findings (DEP-8); US6's snooze (T033, T034) is M2 and needs only the event log; Not me (T035) waits for F05 for its writes; T036, T037 and T038 are M4 and wait for F06 and F05 only for real data and Route.
+- US3 (M2) and US4: the read side T028 is M1, the mention card T025 is M2; T026 and T029 wait for F05, F07 and F15 and carry the posting proofs.
+- US5 (Phase 2) waits for F09 and F10's findings (DEP-8); US6's snooze (T033, T034) is M2 and needs only the event log; Not me (T035) waits for F05 for its writes; T036, T037 and T038 are M4 and wait for F06 and F05 only for real data and Route.
 - T040 waits for T010 and T017; T041 for the tests; T042 for the screen; T045 last.
 
 ## Slices to tasks
@@ -173,16 +174,16 @@ description: "Tasks for F03 Focus"
 |---|---|---|---|
 | #42 | Focus screen: tiles, cards, snooze | T007 to T011, T015, T018 | AC-F03-1.1, 1.4, 1.5, 1.9, 6.1, 6.9 |
 | #87 | Review requested of you | T014 | AC-F03-1.1 |
-| #43 | Code owner and required-reviewer detection | T021 to T024 | AC-F03-2.1 to 2.3 |
-| #44 | Mentions with reply | T025 to T027 | AC-F03-3.1, 3.2 |
+| #43 (M2) | Code owner and required-reviewer detection | T021 to T024 | AC-F03-2.1 to 2.3 |
+| #44 (M2) | Mentions with reply | T025 to T027 | AC-F03-3.1, 3.2 |
 | #45 | Your own PRs | T028 to T030 | AC-F03-4.1, 4.2 |
-| #47 | Immediate action required bar | T006, T012, T013, T019 | AC-F03-1.2, 1.3, 1.6, 1.7, 1.8, 6.8 |
+| #47 (M2) | Immediate action required bar | T006, T012, T013, T019 | AC-F03-1.2, 1.3, 1.6, 1.7, 1.8, 6.8 |
 | #88 | Why is this here | T016 | AC-F03-6.2 |
 | #89 | Keyboard model | T017 | AC-F03-6.7, 1.5 |
 | #134 | Focus polish (UX review) | T012, T015, T034 (menus, selection, Critical rows, the "1h" control's icon and name); the set-aside list and the cap are not built (question 5) | none |
 | #97 | Snooze until an event | T033, T034 | AC-F03-6.3 |
 | #98 | Not me | T035 | AC-F03-6.4 |
-| #48 | Raised by auto-review | T031, T032 | AC-F03-5.1 |
+| #48 (Phase 2) | Raised by auto-review | T031, T032 | AC-F03-5.1 |
 | #99 | Slots, follow-ups, away | T036 to T038 | AC-F03-6.5, 6.6 |
 | #96 | Learning mode | none (question 6) | none |
 | new | Foundation: scaffold, contracts, tables, settings, API types, the ten criteria, the read model, the reasons, the service | T001 to T010 | AC-F03-1.1, 1.9, 6.1, 6.3, 6.8 |

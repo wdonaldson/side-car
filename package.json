@@ -49,6 +49,8 @@
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
     "gen:dev-parts": "tsx scripts/gen-dev-parts.ts",
     "check:dev-parts": "tsx scripts/gen-dev-parts.ts --check",
+    "gen:fact-registry": "tsx scripts/gen-fact-registry.ts",
+    "check:fact-registry": "tsx scripts/gen-fact-registry.ts --check",
     "gen:registration": "tsx scripts/gen-registration.ts",
     "check:registration": "tsx scripts/gen-registration.ts --check",
     "gen:worker-compose": "tsx scripts/gen-worker-compose.ts",
