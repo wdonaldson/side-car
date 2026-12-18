@@ -2,9 +2,10 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, LIVE_KEY_CRITERIA, type ApiClient, type CriteriaFactsResponse, type CriteriaIssue, type CriteriaItem, type CriterionDetailResponse, type CriterionDto } from '@prdash/shared';
 import { Button, ConfirmDialog, ErrorState, LoadingRows, Tag } from '../../ui/index.js';
 import { Conditions, IssueList, type ConditionsContext } from './Conditions.js';
+import { Params } from './Params.js';
 import { ReasonButton } from './ReasonButton.js';
 import { Field } from './ValueInput.js';
-import { blanks, ownerOf, pathKey, setAt, sameCriterion, toWire, type Path } from './editor-model.js';
+import { allPaths, getAt, kindOf, ownerOf, paramUses, paramsOf, pathKey, setAt, sameCriterion, toWire, unfilled, type ParamDef, type Path } from './editor-model.js';
 
 /** What the editor needs of the API client. */
 export type CriteriaEditorApi = Pick<ApiClient, 'criterion' | 'criteriaFacts' | 'saveCriterion'>;
@@ -105,20 +106,33 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
   const loaded = load.state === 'ready' ? load.loaded : undefined;
   const locked = loaded?.item.locked === true;
 
-  const issues = useMemo(() => {
-    const map = new Map<string, CriteriaIssue[]>();
-    if (outcome?.kind !== 'refused' || draft === undefined) return map;
+  // The reasons of a refused save, put where they belong: under a condition, under a parameter, or (the rest) in the summary.
+  const placed = useMemo(() => {
+    const conditions = new Map<string, CriteriaIssue[]>();
+    const params = new Map<string, CriteriaIssue[]>();
+    const rest: CriteriaIssue[] = [];
+    if (outcome?.kind !== 'refused' || draft === undefined) return { conditions, params, rest };
     for (const i of outcome.issues) {
       const owner = ownerOf(i.path, draft.when);
-      if (owner === undefined) continue;
-      const k = pathKey(owner);
-      map.set(k, [...(map.get(k) ?? []), i]);
+      const param = /^params\.([^.[]+)/.exec(i.path)?.[1];
+      if (owner !== undefined) conditions.set(pathKey(owner), [...(conditions.get(pathKey(owner)) ?? []), i]);
+      else if (param !== undefined && paramsOf(draft)[param] !== undefined) params.set(`params.${param}`, [...(params.get(`params.${param}`) ?? []), i]);
+      else rest.push(i);
     }
-    return map;
+    return { conditions, params, rest };
   }, [outcome, draft]);
+  const issues = placed.conditions;
 
   const change = useCallback((path: Path, next: unknown) => {
     setDraft((d) => (d === undefined ? d : { ...d, when: setAt(d.when, path, next) }));
+    setOutcome((o) => (o?.kind === 'saved' ? undefined : o));
+  }, []);
+  const rebuild = useCallback((make: (tree: unknown) => unknown) => {
+    setDraft((d) => {
+      if (d === undefined) return d;
+      const next = make(d.when);
+      return next === undefined ? d : { ...d, when: next };
+    });
     setOutcome((o) => (o?.kind === 'saved' ? undefined : o));
   }, []);
   const edit = (patch: Partial<CriterionDto>): void => {
@@ -127,8 +141,8 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
   };
 
   const nameId = useId();
-  const unfilled = draft === undefined ? [] : blanks(draft.when);
-  const reason = locked ? LOCKED_REASON : unfilled.length > 0 ? 'Fill in every value first.' : !dirty ? 'Nothing has changed yet.' : undefined;
+  const empty = draft === undefined ? undefined : unfilled(draft);
+  const reason = locked ? LOCKED_REASON : empty !== undefined && empty.conditions.length + empty.params.length > 0 ? 'Fill in every value first.' : !dirty ? 'Nothing has changed yet.' : undefined;
 
   const save = async (): Promise<void> => {
     if (draft === undefined || busy.current) return;
@@ -198,8 +212,10 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
   }
   if (draft === undefined || loaded === undefined) return null;
 
-  const ctx: ConditionsContext = { facts: loaded.facts.facts, operators: loaded.facts.operators, disabled: locked, issues, floorText, change };
-  const nonCondition = outcome?.kind === 'refused' ? outcome.issues.filter((i) => ownerOf(i.path, draft.when) === undefined) : [];
+  const params = paramsOf(draft);
+  const ctx: ConditionsContext = { facts: loaded.facts.facts, operators: loaded.facts.operators, disabled: locked, params, issues, floorText, change, edit: rebuild };
+  const nonCondition = placed.rest;
+  const nameOf = (p: Path): string => `Condition ${allPaths(draft.when).filter((q) => kindOf(getAt(draft.when, q)) === 'test').findIndex((q) => pathKey(q) === pathKey(p)) + 1}`;
 
   return (
     <section className="crit-editor" aria-label={`Edit ${draft.label}`}>
@@ -235,6 +251,16 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
       <p className="crit-hint">A condition that cannot be worked out for a PR (a fact that is unknown) leaves the PR out, and says why.</p>
       <Conditions tree={draft.when} ctx={ctx} />
 
+      <Params
+        params={params}
+        uses={paramUses(draft.when)}
+        nameOf={nameOf}
+        disabled={locked}
+        issues={placed.params}
+        floorText={floorText}
+        onChange={(next: Record<string, ParamDef>) => edit({ params: Object.keys(next).length === 0 ? undefined : next } as Partial<CriterionDto>)}
+      />
+
       <div aria-live="polite" className="crit-outcome">
         {outcome?.kind === 'saved' ? (
           <p className="crit-note" data-tone="good" role="status">
@@ -248,7 +274,7 @@ export function Editor({ api, id, floors, live, onClose }: { api: CriteriaEditor
             <strong>Not saved: {outcome.issues.length === 1 ? 'one reason' : `${outcome.issues.length} reasons`}.</strong> Nothing was changed.
           </p>
           <IssueList issues={nonCondition} floorText={floorText} />
-          {nonCondition.length < outcome.issues.length ? <p className="crit-hint">The others are shown under their conditions.</p> : null}
+          {nonCondition.length < outcome.issues.length ? <p className="crit-hint">{nonCondition.length === 0 ? (outcome.issues.length === 1 ? 'It is shown under its condition, parameter or group.' : 'They are shown under their conditions, parameters and groups.') : 'The others are shown under their conditions, parameters and groups.'}</p> : null}
         </div>
       ) : null}
       {outcome?.kind === 'message' ? (

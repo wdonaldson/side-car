@@ -20,6 +20,10 @@ npm run ci      # lint, typecheck and tests; run before every commit
 
 The service prints a link with a launch token; it refuses any request without that token. Set `PRDASH_NO_OPEN=1` to skip opening the browser and `PRDASH_PORT` to change the port.
 
+### Task lists
+
+A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and its issue), never a neighbour's, and a blank line stands between every two task lines so two PRs on neighbouring tasks merge without a conflict. `npm run check:tasks-layout` (part of `npm run ci`) fails when two task lines touch; `npm run check:tasks-layout -- --write` fixes it. The reason, and the same rule for the other files every PR used to edit, is [ADR-0025](docs/adr/0025-hotspot-files-one-file-per-contribution.md).
+
 ### Tests
 
 ```bash
@@ -35,7 +39,11 @@ npm run test:stories     # every Storybook story as a test in a browser (renders
 
 A section's fixtures in the development server (`npm run dev`, which the browser tests run against) are one file, `server/src/bin/dev-parts/<name>.dev.ts`; run `npm run gen:dev-parts` after adding one (`npm run check:dev-parts` fails when the list is stale).
 
-Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it.
+A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
+
+A job of the worker is one file, `server/src/worker-compose/<name>.contribution.ts` (its handlers, its recurring spec and its job kind), and the service's wiring is `server/src/compose/` the same way; run `npm run gen:worker-compose` after adding one (`npm run check:worker-compose` fails when the list is stale).
+
+Vitest and Playwright projects are generated from `sections.json` (one Vitest project per section that has code, plus core, contracts, shared, scripts, server, web and every `mocks/*` package; one Playwright project per section with an `e2e/<section>/` folder, at phone 390, tablet 768 and desktop 1440). To add tests, add files in the section's folders; nothing to register. `npm run ci` runs everything when `core`, `contracts`, `shared`, `sections.json`, a root or test config, `fixtures/`, `mocks/` or `server/src/registrations.ts` change, and prints its time against the 90 s budget (3 minutes for e2e). To use an installed Google Chrome instead of the downloaded Chromium, set `PRDASH_E2E_CHANNEL=chrome`. `npm run check:ac` reports every AC of every pulled spec with the tagged tests (`@AC-Fnn-x.y`) and `specs/<feature>/ac-proof.json` entries that prove it. The same file may list `deferred` ACs (with the milestone that builds them, so a missing proof is a plan, not a gap) and `measures` (a success measure with the unit, integration or check proof it stands on).
 
 Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
 
