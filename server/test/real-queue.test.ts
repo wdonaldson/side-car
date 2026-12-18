@@ -98,7 +98,9 @@ describe('the real service serves the queue from the cache', () => {
     expect(all.total).toBe(all.all);
     for (const item of all.items) {
       expect(item.url, item.prKey).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[^/]+\/[^/]+\/pull\/\d+$/);
-      expect([item.risk, item.repliesWaiting, item.newCommits, item.approvals.need, item.ai.state], item.prKey).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'not-run']);
+      expect([item.risk, item.repliesWaiting, item.newCommits, item.ai.state], item.prKey).toEqual(['unknown', 'unknown', 'unknown', 'not-run']);
+      // What the platform requires comes from the rules the connector read for the branch (F05): this mock repository has none, so none is needed; it is not left "unknown".
+      expect(item.approvals.need, item.prKey).toEqual(expect.any(Number));
       expect(item.p75From, item.prKey).toBe('default');
       expect(item.factors.reduce((n, f) => n + f.points, 0), item.prKey).toBe(item.score);
     }
