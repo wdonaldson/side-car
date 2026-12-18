@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-<<<<<<< HEAD
-import { NoDataProvider, Tag, ToastProvider, useDataState, useLayoutMode, type DataStateLive, type NoDataActionId } from '../ui/index.js';
-=======
-import { OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
->>>>>>> f18-nodata-1
+import { NoDataProvider, OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useDataState, useLayoutMode, useSessionLost, type DataStateLive, type NoDataActionId, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { clearSelection, currentSelection, topEscLayer, warnSelection } from './app/esc-layers.js';
 import { describeTarget, keyAction } from './app/keys.js';
@@ -71,21 +67,14 @@ export function Shell(props: ShellProps) {
 /** How long typing in the search pauses before the queue lists the matches. */
 const SEARCH_DELAY_MS = 200;
 
-<<<<<<< HEAD
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, live, sample: sampleOptions }: ShellProps) {
-  const client = useMemo(() => api ?? createApiClient(), [api]);
-  // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
-  const sample = useSampleMode(client, sampleOptions);
-  // Why a screen may be empty (F18 story 8): one read of the real data state for the whole shell, never of the sample client.
-  const dataState = useDataState(client, live);
-=======
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions, session = browserSession }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, live, sample: sampleOptions, session = browserSession }: ShellProps) {
   // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
   const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
   const signedOut = useSessionLost();
   // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
   const sample = useSampleMode(client, { ...sampleOptions, onUnauthorized: session.lose });
->>>>>>> f18-nodata-1
+  // Why a screen may be empty (F18 story 8): one read of the real data state for the whole shell, never of the sample client.
+  const dataState = useDataState(client, live);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
@@ -242,11 +231,8 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const noData = useMemo(() => ({ read: dataState.read, sample: sample.on, canSample: !sample.on, act }), [dataState.read, sample.on, act]);
   return (
     <PlaceNoteContext.Provider value={placeNote}>
-<<<<<<< HEAD
-    <NoDataProvider value={noData}>
-=======
     <OpenInHosts hosts={openInHosts}>
->>>>>>> f18-nodata-1
+    <NoDataProvider value={noData}>
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
@@ -278,11 +264,8 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
         {said}
       </p>
     </AppFrame>
-<<<<<<< HEAD
     </NoDataProvider>
-=======
     </OpenInHosts>
->>>>>>> f18-nodata-1
     </PlaceNoteContext.Provider>
   );
 }
