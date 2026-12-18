@@ -43,14 +43,16 @@ function detail(n: number): PullRequestDetail {
     prKey: `${repo}#${String(n)}` as PrKey, platformId: `PR_${String(n)}`, repo, number: n, state: 'open', draft: n % 25 === 0, title: `Change ${String(n)}: handle the retry and the timeout`, body: BODY, author, baseRef: 'main', headRef: `f/${String(n)}`, headSha: head,
     createdAt: T0 - 40 * HOUR, updatedAt: T0 - HOUR, labels: ['backend'], mergeable: n % 7 === 0 ? 'conflicting' : 'mergeable',
     reviewers: [
-      { reviewerRef: n % 3 === 0 ? 'U_me' : 'U_x', kind: 'account', login: n % 3 === 0 ? 'me' : 'x', required: true, requestedAt: T0 - 18 * HOUR },
+      { reviewerRef: n % 3 === 0 ? 'U_me' : 'U_x', kind: 'account', login: n % 3 === 0 ? 'me' : 'x', required: n % 4 === 1, requestedAt: T0 - 18 * HOUR },
       { reviewerRef: 'T_core', kind: 'team', login: 'acme/core', required: false, requestedAt: T0 - 18 * HOUR },
       { reviewerRef: 'U_y', kind: 'account', login: 'y', required: false },
     ],
     threads,
     votes: [{ reviewerRef: 'U_y', value: 'approved', platformValue: 'APPROVED', votedAt: T0 - 10 * HOUR, revisionId: head, stale: false }, { reviewerRef: 'U_z', value: 'commented', platformValue: 'COMMENTED', votedAt: T0 - 9 * HOUR, stale: false }],
     checks: Array.from({ length: 6 }, (_, c) => ({ name: `check-${String(c)}`, state: c === 5 && n % 4 === 0 ? ('failure' as const) : ('success' as const), required: c < 3, revisionId: head })),
-    policies: [{ name: 'reviewers', kind: 'min-reviewers', state: 'pending', blocking: true }],
+    policies: [{ name: 'reviewers', kind: 'min-reviewers', state: 'pending', blocking: true, approvalsRequired: 1, authorCounts: false }],
+    // The rules were read (F05): the merge readiness of every row is worked out in full, so the budgets below include it.
+    mergeRules: { state: 'read', staleApprovalsDismissed: n % 2 === 0, threadResolutionRequired: n % 3 === 0, upToDateRequired: n % 5 === 0 },
     revisions,
     files: Array.from({ length: 30 }, (_, f) => ({ path: `src/mod${String(f % 8)}/file${String(f)}.ts`, status: 'modified' as const, additions: 12, deletions: 4, revisionId: head })),
     workItems: [],
@@ -111,8 +113,13 @@ describe('the list at 500 PRs on the real cache', () => {
       await request(fresh);
       coldMs = Math.min(coldMs, performance.now() - t);
     }
-    const first = JSON.parse(await request(queue)) as { all: number; total: number; items: unknown[] };
+    const first = JSON.parse(await request(queue)) as { all: number; total: number; items: { readiness?: { state: string; lines: { id: string }[] } }[] };
     expect([first.all, first.total, first.items.length]).toEqual([COUNT, COUNT, COUNT]);
+    // Readiness is on for every row, in full: a verdict and its lines (the up to date line where the branch must be), none left as "not known" for want of rules.
+    expect(first.items.every((i) => i.readiness !== undefined && i.readiness.lines.length >= 6)).toBe(true);
+    const states = new Set(first.items.map((i) => i.readiness?.state));
+    expect(states.has('ready') && states.has('not-ready')).toBe(true);
+    expect(first.items.some((i) => i.readiness?.lines.some((l) => l.id === 'upToDate'))).toBe(true);
     let warmMs = Infinity;
     let warmRuns = 0;
     for (; warmRuns < 30 && (warmRuns < 7 || warmMs >= WARM_BUDGET); warmRuns += 1) {

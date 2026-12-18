@@ -3,12 +3,12 @@
  *   1. against scripts/schema/sections.schema.json;
  *   2. as a graph: every dependsOn exists, tiers point down, web sections see only shared, nothing depends on
  *      `service`, no cycles, no duplicate ids, paths, namespaces or unit projects;
- *   3. against the Sections table in docs/architecture.md: same sections, tiers, dependencies, epics,
+ *   3. against the Sections table, one file per section in docs/architecture/sections/ (ADR-0025): same sections, tiers, dependencies, epics,
  *      namespaces and proof suites. The table wins; a difference is fixed in sections.json, or in the table
  *      together with an ADR-0007 update.
  * Every problem names the section and ends with the fix.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validateSchema, type Schema } from './lib/json-schema.js';
 
@@ -59,7 +59,9 @@ export const REQUIRED_COLUMNS = [
 
 /** Packages every section may import (ADR-0007 rule 1); web sections may import only `shared`. */
 const PACKAGES = new Set(['core', 'contracts', 'shared']);
-const ARCHITECTURE_DOC = 'docs/architecture.md';
+/** One file per section, each holding that section's row of the Sections table (ADR-0025). */
+const ARCHITECTURE_DIR = 'docs/architecture/sections';
+const ARCHITECTURE_DOC = `${ARCHITECTURE_DIR}/`;
 const MANIFEST = 'sections.json';
 
 const isWeb = (s: Section): boolean => s.tier === 'web';
@@ -67,7 +69,7 @@ const isWeb = (s: Section): boolean => s.tier === 'web';
 const WEB_LIBRARIES: ReadonlySet<string> = new Set(['ui']);
 
 // ---------------------------------------------------------------------------------------------------------------
-// The Sections table in docs/architecture.md
+// The Sections table: one file per section in docs/architecture/sections/, each with the header and its own row
 
 const splitRow = (line: string): string[] =>
   line
@@ -93,6 +95,18 @@ function parseProof(cell: string): ArchProof {
   if (e2e?.[1] !== undefined) return { kind: 'e2e', path: e2e[1] };
   if (/^integration/i.test(strip(cell))) return { kind: 'integration' };
   return { kind: 'unknown', text: strip(cell) };
+}
+
+/**
+ * The Sections table as one markdown table, from the per-section files: the header and separator of the first file, then the row of
+ * each file (the table lines that are neither). Printed by `npm run docs:sections`, and what the checks below read.
+ */
+export function combineSectionFiles(files: Readonly<Record<string, string>>): string {
+  const names = Object.keys(files).sort();
+  const tableLines = (text: string): string[] => text.split('\n').filter((l) => l.trimStart().startsWith('|'));
+  const first = tableLines(files[names[0] ?? ''] ?? '');
+  const rows = names.flatMap((n) => tableLines(files[n] ?? '').filter((l) => !first.slice(0, 2).includes(l)));
+  return ['## Sections', '', ...first.slice(0, 2), ...rows, ''].join('\n');
 }
 
 /** Reads the table under `## Sections`. Columns are found by header name, so adding a column does not break it. */
@@ -248,7 +262,7 @@ function findCycles(byId: Map<string, Section>): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Against docs/architecture.md
+// Against the Sections table
 
 const describeProof = (proof: ArchProof | Section['suites']['proof']): string =>
   proof.kind === 'e2e' ? JSON.stringify(proof.path) : proof.kind === 'integration' ? 'integration' : 'unrecognised';
@@ -333,12 +347,21 @@ function main(): number {
     process.stderr.write(`check:sections: cannot read ${MANIFEST} or its schema: ${(error as Error).message}\n`);
     return 1;
   }
-  const problems = checkSections({ manifest, schema, architecture: read(ARCHITECTURE_DOC) });
+  const dir = `${root}${ARCHITECTURE_DIR}`;
+  const files = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(`${dir}/${f}`, 'utf8')]));
+  const architecture = combineSectionFiles(files);
+  if (process.argv.includes('--table')) {
+    // The whole table, in the order of sections.json, for reading.
+    const byId = new Map(Object.entries(files).map(([f, text]) => [f.replace(/\.md$/, ''), text]));
+    process.stdout.write(`${combineSectionFiles(Object.fromEntries(manifest.sections.flatMap((x) => (byId.has(x.id) ? [[`${String(manifest.sections.indexOf(x)).padStart(3, '0')}-${x.id}`, byId.get(x.id) ?? '']] : []))))}\n`);
+    return 0;
+  }
+  const problems = checkSections({ manifest, schema, architecture });
   if (problems.length > 0) {
     process.stderr.write(`check:sections failed with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map((p) => `  - ${p}`).join('\n')}\n`);
     return 1;
   }
-  process.stdout.write(`check:sections: ${manifest.sections.length} sections match ${ARCHITECTURE_DOC}.\n`);
+  process.stdout.write(`check:sections: ${manifest.sections.length} sections match the ${String(Object.keys(files).length)} files in ${ARCHITECTURE_DOC}\n`);
   return 0;
 }
 
