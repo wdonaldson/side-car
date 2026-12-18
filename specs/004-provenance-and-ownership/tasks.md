@@ -74,7 +74,7 @@ description: "Tasks for F04 Provenance and ownership (v0.1: #49 and #50)"
 
 - [ ] T020 [P] Docs: the learn page's "Ranking and provenance" section describes detection, the accountable human and the risk rule in the app's words; the criteria guide gains the new facts (`author.accountKind`, `assignees`, `author.agentRule`, `risk.matchedPath`) and the `then.type` field (#758)
 
-- [ ] T021 Retake `docs/visuals/F04-provenance-and-ownership/` from the running app (`scripts/shoot-visuals.sh`); close with an analysis pass: every AC in the spec has a task and a proof, no task edits a file it does not own, the PR set is green (#759)
+- [x] T021 Retake `docs/visuals/F04-provenance-and-ownership/` from the running app (`scripts/shoot-visuals.sh`); close with an analysis pass: every AC in the spec has a task and a proof, no task edits a file it does not own, the PR set is green (#759)
 
 - [x] T022 [US1] `facts.provenance` takes `personOf` (the optional dependency T008 left): `server/src/sections/directory/app/person-of.ts` answers from the directory's links and the composition (`service-handlers.ts`, `fact-providers.ts`) passes it, so `author.accountableHuman` is the directory person id when the platform account is linked to a person, else the account; test first with a linked and an unlinked assignee on both platforms (AC-F04-1.2) (#760)
 
@@ -101,3 +101,13 @@ description: "Tasks for F04 Provenance and ownership (v0.1: #49 and #50)"
 - Task order matches the plan's dependencies; no cycle. Every task ends with an issue.
 - No client or company name appears in a rule, default or fixture; the agent names used are the public ones already in the pack.
 - Open and owner-only: spec questions 1 to 4.
+
+## Analysis (closing pass, 2026-12-18, T021)
+
+The visuals in `docs/visuals/F04-provenance-and-ownership/` were retaken with `scripts/shoot-visuals.sh` from the walkthrough: the Author column with the agent and "for <name>", the "no owner" tag, the risk tag and the Ranking and provenance panel agree with the spec's words. Against the spec, the plan and the PRs:
+
+- **Every AC the plan builds has a task and a tagged proof.** AC-F04-1.1: T008, T009, T010 (`provenance*.test.ts`, `provenance-no-write.test.ts`), T006 and T023 (the trailer rule). AC-F04-1.2: T016 and T017 (`e2e/ranking/provenance-author.spec.ts`, `provenance.test.tsx`), T022 (the directory's person). AC-F04-2.1: T007 and T009, T016 and T017 (the badge, Unowned and Agent-authored views, the not-known cases). AC-F04-3.1: T011, T012 and T013 (both mock platforms, the `risk-lab` scenario), T016 and T018 (`e2e/ranking/risk.spec.ts`); bugs #918 (a renamed file's old path), #921 (the row carries the rule and path as fields) and #925 (a content match hides the path that also matched).
+- **Not planned, and why:** AC-F04-2.2 and 2.3 (#51, M2), AC-F04-2.4 and AC-F04-3.2 (no sub-issue; spec question 3). Unchanged.
+- **No task edited a file it did not own.** T016's line named the wrong folder and was corrected to `web/src/sections/ranking`; T023 edits one built-in pack file (`packs/builtin/0460-agent.claude-trailer.json`) at the PO's order, and its version 2 is why T015's pack version 3 must merge after it. The pack is one file per criterion now, so T015's text (`packs/builtin.json`) is out of date: it is `packs/builtin/0430-agent.dependabot.json` and `0440-agent.renovate.json`.
+- **Open at this pass:** T015 (#753, blocked on F17 T016 and assigned by the PO); T019's live answers (the item is written; the coordinator's run records them); the PR set (#910, #914, #916, #917, #919, #920, #923, #926, #927, #928) is approved or in review and queued behind #762, not merged yet.
+- Nothing in a rule, fixture, doc or visual names a client or company.
