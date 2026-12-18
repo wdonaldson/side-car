@@ -18,5 +18,7 @@ export { readinessOf, UNKNOWN_CAUSE_TEXT } from './domain/readiness.js';
 export type { LineId, LineState, Readiness, ReadinessCheck, ReadinessContext, ReadinessLine, ReadinessReviewer, UnknownCause } from './domain/readiness.js';
 export { RISK_TIERS, firstPath, resolveRisk } from './domain/risk.js';
 export type { RiskResult, RiskRuleResult, RiskTier } from './domain/risk.js';
+export { resolveAccountableHuman, resolveAuthorType } from './domain/provenance.js';
+export type { AccountableHuman, AccountableHumanInput, AuthorType, AuthorTypeResult, DetectorResult } from './domain/provenance.js';
 export { PR_PROVIDER_ID, createPrFactProvider, prFacts } from './app/pr-provider.js';
 export type { PrFactsDeps } from './app/pr-provider.js';
