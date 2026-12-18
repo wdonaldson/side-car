@@ -2,11 +2,15 @@
  * Affected-section gate (ADR-0018, AC-F00-8.2). Maps the files changed since the merge base to sections through
  * sections.json, adds every section that depends on them, and runs only those Vitest and Playwright projects.
  *
- *   tsx scripts/affected.ts [--base <ref>] [--all] [--json] [--run vitest|playwright]
+ *   tsx scripts/affected.ts [--base <ref>] [--all] [--enforce] [--json] [--run vitest|playwright|stories]
  *
  * Without --run it prints the plan. `core` and `contracts` always run. A change to core, contracts, shared, the
  * manifest, a root or test config, fixtures, mocks or the registration file runs every project. The full suite
- * (`npm test`, `npm run e2e`) runs on main after a merge; a miss there means a wrong `dependsOn`.
+ * (`npm test`, `npm run e2e`, every story) runs on main after a merge and on merge-train pull requests; a miss there
+ * means a wrong `dependsOn`.
+ *
+ * Environment (what CI sets): AFFECTED_ALL=1 is `--all` (main and `train/*` pull requests); AFFECTED_ENFORCE=1 is `--enforce`: a run over
+ * its budget then fails, unless every project ran (a full run has no budget). AFFECTED_BASE is the ref to diff against.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -28,13 +32,19 @@ export interface Plan {
   vitest: string[];
   /** Playwright project names to run. */
   playwright: string[];
+  /** True when every Playwright project runs (the plan is `all`, or server or web code outside a section changed). */
+  allE2e: boolean;
+  /** Story files to run, as folders relative to `web/` (`src/sections/ranking`); `[]` with `allStories` false means none. */
+  stories: string[];
+  /** True when every story runs: the plan is `all`, or shared web code (`web/src/ui`, a root file) changed. */
+  allStories: boolean;
   /** Changed files that no test depends on (documentation and the like). */
   ignored: string[];
 }
 
-export type Tool = 'vitest' | 'playwright';
+export type Tool = 'vitest' | 'playwright' | 'stories';
 
-const BUDGETS: Record<Tool, number> = { vitest: 90_000, playwright: 180_000 };
+const BUDGETS: Record<Tool, number> = { vitest: 90_000, playwright: 180_000, stories: 180_000 };
 export const budgetFor = (tool: Tool): number => BUDGETS[tool];
 
 /** Files and folders whose change can affect any section. */
@@ -68,6 +78,8 @@ export function parseChangedFiles(tracked: string, untracked: string): string[] 
 export function planAffected(changedFiles: string[], manifest: Manifest, fs: RepoFs): Plan {
   const allVitest = vitestProjects(manifest, fs);
   const allPlaywright = playwrightProjects(manifest, fs);
+  const storyFolders = (id: string): string[] =>
+    (manifest.sections.find((s) => s.id === id)?.paths ?? []).filter((p) => p.startsWith('web/') && !under(p, 'web/dist')).map((p) => p.slice('web/'.length));
   const ids = manifest.sections.map((s) => s.id);
 
   const trigger = changedFiles.find((f) => EVERYTHING_FILES.has(f) || EVERYTHING_PREFIXES.some((p) => f.startsWith(p)));
@@ -105,6 +117,9 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
       sections: ids,
       vitest: allVitest.map((p) => p.name),
       playwright: allPlaywright.map((p) => p.name),
+      allE2e: true,
+      stories: [],
+      allStories: true,
       ignored,
     };
   }
@@ -131,7 +146,15 @@ export function planAffected(changedFiles: string[], manifest: Manifest, fs: Rep
   ];
   const playwright = allPlaywright.filter((p) => allE2e || affected.has(p.section)).map((p) => p.name);
 
-  return { all: false, reason: '', changed: ids.filter((id) => changed.has(id)), sections, vitest, playwright, ignored };
+  // Stories live beside their screens: the affected sections' own web folders. Shared web code (the ui kit, the shell's root) is used by every story.
+  const allStories = extras.has('web');
+  const stories = allStories ? [] : [...new Set(sections.flatMap(storyFolders))];
+  return { all: false, reason: '', changed: ids.filter((id) => changed.has(id)), sections, vitest, playwright, allE2e, stories, allStories, ignored };
+}
+
+/** Whether a run fails: it did not pass, or (when enforced, and not every project ran) it went over its budget. */
+export function runFails(run: { tool: Tool; ms: number; passed: boolean; enforce: boolean; all: boolean }): boolean {
+  return !run.passed || (run.enforce && !run.all && run.ms > budgetFor(run.tool));
 }
 
 export function formatSummary(run: { tool: Tool; projects: number; ms: number; passed: boolean }): string {
@@ -160,12 +183,14 @@ function main(args: string[]): number {
   const fs = diskFs(root);
   const base = argValue(args, '--base') ?? process.env.AFFECTED_BASE ?? 'origin/main';
   const run = argValue(args, '--run') as Tool | undefined;
+  const everything = args.includes('--all') || process.env['AFFECTED_ALL'] === '1';
+  const enforce = args.includes('--enforce') || process.env['AFFECTED_ENFORCE'] === '1';
 
   let plan: Plan;
   const mergeBase = git(['merge-base', base, 'HEAD'], root);
-  if (args.includes('--all')) {
+  if (everything) {
     plan = planAffected(['sections.json'], manifest, fs);
-    plan.reason = '--all: every project runs.';
+    plan.reason = 'a full run was asked for (main, a merge-train pull request or --all): every project runs.';
   } else if (!mergeBase.ok) {
     plan = planAffected(['sections.json'], manifest, fs);
     plan.reason = `${base} not found, so nothing can be diffed: every project runs.`;
@@ -181,11 +206,13 @@ function main(args: string[]): number {
       plan.all ? plan.reason : `changed sections: ${plan.changed.join(', ') || 'none'}; affected: ${plan.sections.join(', ') || 'none'}`,
       `vitest projects (${plan.vitest.length}): ${plan.all ? 'all' : plan.vitest.join(', ')}`,
       `playwright projects (${plan.playwright.length}): ${plan.all ? 'all' : plan.playwright.join(', ') || 'none'}`,
+      `stories (${plan.allStories ? 'all' : plan.stories.length}): ${plan.allStories ? 'all' : plan.stories.join(', ') || 'none'}`,
     ];
     process.stdout.write(`${lines.join('\n')}\n`);
   }
   if (run === undefined) return 0;
 
+  if (run === 'stories') return runStories(root, plan, enforce);
   // A Playwright project exists per browser (PRDASH_E2E_BROWSERS; Chromium only by default).
   const browsers = selectedBrowsers(process.env['PRDASH_E2E_BROWSERS']);
   const names = run === 'vitest' ? plan.vitest : plan.playwright.flatMap((n) => browsers.map((b) => projectNameFor(n, b.id)));
@@ -194,14 +221,29 @@ function main(args: string[]): number {
     return 0;
   }
   const cmd = run === 'vitest' ? ['vitest', 'run', ...names.flatMap((n) => ['--project', n])] : ['playwright', 'test', ...names.map((n) => `--project=${n}`)];
+  return execute(root, run, cmd, names.length, plan, enforce, 'npx');
+}
+
+/** The story tests of the affected sections (or all of them), through the web package's own config. */
+function runStories(root: string, plan: Plan, enforce: boolean): number {
+  if (!plan.allStories && plan.stories.length === 0) {
+    process.stdout.write('affected stories: nothing to run\n');
+    return 0;
+  }
+  const cmd = ['run', 'test:stories', '-w', '@prdash/web', ...(plan.allStories ? [] : ['--', ...plan.stories])];
+  return execute(root, 'stories', cmd, plan.allStories ? 0 : plan.stories.length, plan, enforce, 'npm');
+}
+
+function execute(root: string, tool: Tool, cmd: string[], projects: number, plan: Plan, enforce: boolean, program: 'npx' | 'npm'): number {
   const started = performance.now();
-  // On Windows npx is a .cmd file, which Node starts only through a shell (the arguments are project names: no spaces).
-  const result = spawnSync('npx', cmd, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
-  if (result.error !== undefined) process.stderr.write(`affected ${run}: could not start npx: ${result.error.message}\n`);
+  // On Windows npx is a .cmd file, which Node starts only through a shell (the arguments are project names and folders: no spaces).
+  const result = spawnSync(program, cmd, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (result.error !== undefined) process.stderr.write(`affected ${tool}: could not start ${program}: ${result.error.message}\n`);
   const ms = performance.now() - started;
   const passed = result.status === 0;
-  process.stdout.write(`${formatSummary({ tool: run, projects: names.length, ms, passed })}\n`);
-  return passed ? 0 : 1;
+  const all = plan.all || (tool === 'stories' && plan.allStories) || (tool === 'playwright' && plan.allE2e);
+  process.stdout.write(`${formatSummary({ tool, projects, ms, passed })}${enforce && all ? ' (a full run has no budget)' : ''}\n`);
+  return runFails({ tool, ms, passed, enforce, all }) ? 1 : 0;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
