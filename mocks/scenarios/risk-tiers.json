@@ -1,0 +1,335 @@
+{
+  "name": "risk-tiers",
+  "extends": "default",
+  "repos": [
+    {
+      "org": "contoso",
+      "name": "risk-lab",
+      "description": "Synthetic repository for the risk tiers",
+      "language": "TypeScript",
+      "private": true,
+      "files": {
+        "README.md": "# risk-lab\n\nSynthetic sample repository for the risk tiers.\n",
+        "src/app.ts": "export const app = 1;\n",
+        "src/auth/token.ts": "export const token = 'x';\n",
+        "src/payments/ledger.ts": "export const ledger = [];\n",
+        "docs/guide.md": "# Guide\n"
+      },
+      "prs": [
+        {
+          "number": 401,
+          "title": "Rotate the token signing key",
+          "author": "sofia-alvarez",
+          "headRef": "risk/auth",
+          "createdAt": "2026-02-20T09:00:00Z",
+          "updatedAt": "2026-02-21T09:00:00Z",
+          "files": [
+            {
+              "filename": "src/auth/token.ts",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            },
+            {
+              "filename": "src/app.ts",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            }
+          ]
+        },
+        {
+          "number": 402,
+          "title": "Fix a typo in the guide",
+          "author": "sofia-alvarez",
+          "headRef": "risk/docs",
+          "createdAt": "2026-02-20T09:00:00Z",
+          "updatedAt": "2026-02-21T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/guide.md",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            },
+            {
+              "filename": "README.md",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            }
+          ]
+        },
+        {
+          "number": 403,
+          "title": "Tidy the app module",
+          "author": "sofia-alvarez",
+          "headRef": "risk/source",
+          "createdAt": "2026-02-20T09:00:00Z",
+          "updatedAt": "2026-02-21T09:00:00Z",
+          "files": [
+            {
+              "filename": "src/app.ts",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            }
+          ]
+        },
+        {
+          "number": 404,
+          "title": "Document the ledger and touch its code",
+          "author": "sofia-alvarez",
+          "headRef": "risk/overlap",
+          "createdAt": "2026-02-20T09:00:00Z",
+          "updatedAt": "2026-02-21T09:00:00Z",
+          "files": [
+            {
+              "filename": "docs/guide.md",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            },
+            {
+              "filename": "src/payments/ledger.ts",
+              "status": "modified",
+              "additions": 2,
+              "deletions": 1
+            }
+          ]
+        },
+        {
+          "number": 405,
+          "title": "Move the token helper out of auth",
+          "author": "sofia-alvarez",
+          "headRef": "risk/moved",
+          "createdAt": "2026-02-20T09:00:00Z",
+          "updatedAt": "2026-02-21T09:00:00Z",
+          "files": [
+            {
+              "filename": "src/util/token.ts",
+              "status": "renamed",
+              "additions": 2,
+              "deletions": 1,
+              "previousFilename": "src/auth/token.ts"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ado": {
+    "org": "contoso",
+    "identities": [
+      {
+        "key": "tomas-berg",
+        "displayName": "Tomas Berg",
+        "uniqueName": "tomas.berg@contoso.example"
+      },
+      {
+        "key": "priya-raman",
+        "displayName": "Priya Raman",
+        "uniqueName": "priya.raman@contoso.example"
+      },
+      {
+        "key": "jun-takeda",
+        "displayName": "Jun Takeda",
+        "uniqueName": "jun.takeda@contoso.example"
+      },
+      {
+        "key": "mina-okafor",
+        "displayName": "Mina Okafor",
+        "uniqueName": "mina.okafor@contoso.example"
+      },
+      {
+        "key": "sofia-alvarez",
+        "displayName": "Sofia Alvarez",
+        "uniqueName": "sofia.alvarez@contoso.example"
+      },
+      {
+        "key": "autofix-agent",
+        "displayName": "Autofix Agent",
+        "uniqueName": "autofix-agent@contoso.example",
+        "type": "service"
+      }
+    ],
+    "tokens": [
+      {
+        "value": "mock-ado-pat-tomas",
+        "identity": "tomas-berg"
+      },
+      {
+        "value": "mock-ado-pat-priya",
+        "identity": "priya-raman",
+        "expiresAt": "2026-03-02T12:00:00Z"
+      },
+      {
+        "value": "mock-ado-pat-expired",
+        "identity": "jun-takeda",
+        "expiresAt": "2026-02-28T00:00:00Z"
+      }
+    ],
+    "projects": [
+      {
+        "name": "Billing Platform",
+        "description": "Invoices, payments and the jobs that feed them",
+        "workItems": [
+          {
+            "id": 4101,
+            "title": "Invoice totals differ from printed copy",
+            "state": "Active",
+            "type": "Bug",
+            "priority": 2,
+            "tags": [
+              "billing",
+              "rounding"
+            ]
+          },
+          {
+            "id": 4102,
+            "title": "Refund rounding policy",
+            "state": "New",
+            "type": "User Story",
+            "priority": 3
+          }
+        ],
+        "teams": [
+          {
+            "name": "Billing Platform Team",
+            "description": "The default team",
+            "members": [
+              "tomas-berg",
+              "jun-takeda",
+              "priya-raman"
+            ]
+          },
+          {
+            "name": "Data Team",
+            "members": [
+              "mina-okafor",
+              "sofia-alvarez"
+            ]
+          }
+        ],
+        "policies": [],
+        "repos": [
+          {
+            "name": "risk-lab",
+            "files": {
+              "README.md": "# risk-lab\n\nSynthetic sample repository for the risk tiers.\n",
+              "src/app.ts": "export const app = 1;\n",
+              "src/auth/token.ts": "export const token = 'x';\n",
+              "src/payments/ledger.ts": "export const ledger = [];\n",
+              "docs/guide.md": "# Guide\n"
+            },
+            "prs": [
+              {
+                "id": 4001,
+                "title": "Rotate the token signing key",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "risk/auth",
+                "creationDate": "2026-02-20T09:00:00Z",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/auth/token.ts",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/src/app.ts",
+                        "changeType": "edit"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 4002,
+                "title": "Fix a typo in the guide",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "risk/docs",
+                "creationDate": "2026-02-20T09:00:00Z",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/docs/guide.md",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/README.md",
+                        "changeType": "edit"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 4003,
+                "title": "Tidy the app module",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "risk/source",
+                "creationDate": "2026-02-20T09:00:00Z",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/app.ts",
+                        "changeType": "edit"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 4004,
+                "title": "Document the ledger and touch its code",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "risk/overlap",
+                "creationDate": "2026-02-20T09:00:00Z",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/docs/guide.md",
+                        "changeType": "edit"
+                      },
+                      {
+                        "path": "/src/payments/ledger.ts",
+                        "changeType": "edit"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": 4005,
+                "title": "Move the token helper out of auth",
+                "createdBy": "sofia-alvarez",
+                "sourceBranch": "risk/moved",
+                "creationDate": "2026-02-20T09:00:00Z",
+                "iterations": [
+                  {
+                    "createdDate": "2026-02-20T09:00:00Z",
+                    "changes": [
+                      {
+                        "path": "/src/util/token.ts",
+                        "changeType": "rename",
+                        "originalPath": "/src/auth/token.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
