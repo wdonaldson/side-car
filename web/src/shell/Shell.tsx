@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { Tag, browserSession, useLayoutMode, useSessionLost, type Session } from '../ui/index.js';
+import { Tag, browserSession, useLayoutMode, useSessionLost, type DataStateLive, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
 import { SHELL_EXTENSIONS } from './app/ext/index.js';
 import type { ShellExtension, ShellState } from './app/ext/types.js';
@@ -41,6 +41,8 @@ export interface ShellProps {
    * somewhere useful with a note. Defaults to the stand-in over the queue and History reads (F18 T007); tests pass a fake.
    */
   prStatus?: PrStatusSource;
+  /** The live channel, for the data state a screen's empty message reads (composed in `main.tsx`: the shell may not import sections). Without it the state is read once per screen change. */
+  live?: DataStateLive;
   /** Sample data (F18 story 8): where the tab's choice is kept and the client for sample reads. Defaults to the tab's session storage and `/sample`; tests pass fakes. */
   sample?: SampleModeOptions;
 }
@@ -80,7 +82,7 @@ function noticeOf(shell: ShellState): ReactNode | undefined {
   return undefined;
 }
 
-function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, sample: sampleOptions , session = browserSession }: ShellProps) {
+function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, live, sample: sampleOptions, session = browserSession }: ShellProps) {
   // The first 401 on any call loses the session (AC-F18-8.14): one message at the top, the live channel stops, the panels stay quiet.
   const client = useMemo(() => api ?? createApiClient({ onUnauthorized: session.lose }), [api, session]);
   const signedOut = useSessionLost();
@@ -130,6 +132,8 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
     sample,
     status,
     signedOut,
+    live,
+    say: setSaid,
     appNotice: notice === undefined ? undefined : () => notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }),
     openSettings: () => goTo({ tab: 'settings', params: {} }),
   };

@@ -3,7 +3,7 @@ import type { ApiClient } from '@prdash/shared';
 import type { PrStatusSource } from '../pr-status.js';
 import type { Place } from '../routes.js';
 import type { SampleControl } from '../sample-mode.js';
-import type { Session } from '../../../ui/index.js';
+import type { DataStateLive, Session } from '../../../ui/index.js';
 
 /** What a shell extension may read of the shell it extends: the place, the clients and the sample state. */
 export interface ShellState {
@@ -17,6 +17,10 @@ export interface ShellState {
   status: PrStatusSource;
   /** True once the first 401 has lost the session (AC-F18-8.14). */
   signedOut: boolean;
+  /** The live channel the app's entry point composed, for the data state a screen's empty message reads. */
+  live: DataStateLive | undefined;
+  /** Says something to screen readers (a polite live region). */
+  say: (text: string) => void;
   /** The notice the app's entry point composed from the sections (`ShellProps.notice`), made only when asked for; `undefined` when it composed none. */
   appNotice: (() => ReactNode) | undefined;
   openSettings: () => void;
