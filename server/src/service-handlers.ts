@@ -1,5 +1,5 @@
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
-import { createFocusService, credentialAlerts, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
+import { createFocusFactBridge, createFocusService, credentialAlerts, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
 import { isPaused } from './sections/service/index.js';
 import type { ConnectorReads, PrKey, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
 import type { LoggerFactory } from '@prdash/core';
@@ -86,7 +86,9 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       reads.set(sourceId, { credentialId: credential.id, reads: made });
       return made;
     };
-    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) });
+    // Focus's viewer facts, from the queue's records, until the sections that own them ship providers (F03 T046).
+    const focusBridge = createFocusFactBridge();
+    const providers = [...createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent) }), focusBridge.provider];
     const criteria = createCriteria({ unitOfWork: registry.unitOfWork(), resolver: settings.resolver, ids: { ulid }, clock: { now }, principal, providers });
     const sourcesService = createSourcesService({
       stores: { sources, identities: createSqliteSourceIdentityStore({ db }) },
@@ -120,7 +122,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // Focus reads the same candidates as the queue, through the same draft setting, and the criteria in force at each PR's repository.
     const focus = createFocusService({
-      candidates: queuePort,
+      candidates: focusBridge.tracking(queuePort),
       showDrafts: (who) => showDraftsOf(settings.resolver, who),
       criteria: criteria.service,
       engine: criteria.engine,
