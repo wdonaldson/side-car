@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Principal, ScopeRef, Ulid } from '@prdash/contracts';
+import { tokenCookieName } from '@prdash/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -11,7 +12,10 @@ import { createCriteriaMatcher, createFixtureQueuePort, createViewSetFactory, cr
 // F17 T022 (AC-F17-1.2): a scope overrides a criterion's `enabled` and `params`; the PRs of that scope (and only those) are judged by the
 // result, the panel's list says which scopes override what, and explain can be asked at a repository's scope.
 
-const COOKIE = 'prdash_token_80=launch-token-0123456789';
+// An injected request has no socket, so the service names the cookie for the port in its Host header: say which port, and name the cookie from it.
+const PORT = 8123;
+const HOST = `127.0.0.1:${PORT}`;
+const COOKIE = `${tokenCookieName(PORT)}=launch-token-0123456789`;
 const principal: Principal = { id: 'owner-1' as Ulid, kind: 'local' };
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
 const SOURCE: ScopeRef = { level: 'source', key: 'gh:github.com' };
@@ -59,8 +63,8 @@ afterEach(async () => {
 });
 
 const q = (scope: ScopeRef): string => (scope.level === 'global' ? '' : `&level=${scope.level}&key=${encodeURIComponent(scope.key)}`);
-const get = async (url: string): Promise<any> => (await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE } })).json();
-const post = async (url: string, payload: unknown): Promise<any> => (await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE }, payload: payload as never })).json();
+const get = async (url: string): Promise<any> => (await app.inject({ method: 'GET', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST } })).json();
+const post = async (url: string, payload: unknown): Promise<any> => (await app.inject({ method: 'POST', url: `/api/v1${url}`, headers: { cookie: COOKIE, host: HOST }, payload: payload as never })).json();
 const detail = async (id: string, scope: ScopeRef = GLOBAL): Promise<any> => get(`/criteria/item?id=${id}${q(scope)}`);
 
 /** The built-in fast path, with its line cap made a parameter (so a scope can override it), saved at Global. */
