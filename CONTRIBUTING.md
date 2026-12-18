@@ -27,17 +27,20 @@ A PR edits only its own task line in `specs/<NNN>-*/tasks.md` (its checkbox and 
 ### Tests
 
 ```bash
-npm run ci              # lint, typecheck, check:sections, check:adrs, check:docs, check:skills, check:ac, then only the affected Vitest projects
+npm run ci              # lint, typecheck, every check:* script (npm run checks), then only the affected Vitest projects
 npm test                # every Vitest project (what main runs after a merge)
 npm run affected        # print which sections and projects your change touches (git diff against origin/main)
 npx playwright install chromium   # once, to run the e2e tests; no script installs browsers for you (add firefox webkit for PRDASH_E2E_BROWSERS=all)
 npm run e2e             # every Playwright project, against the built web shell served by the local service (Chromium; PRDASH_E2E_BROWSERS=all adds Firefox and WebKit)
-npm run e2e:affected    # only the affected Playwright projects
+npm run e2e:affected    # only the affected Playwright projects (3 minutes; what a pull request runs in CI)
+npm run test:stories:affected   # only the stories of the affected sections (what a pull request runs in CI)
 npm run perf           # the timing budgets (cold start, memory, queue render); slow, not part of ci. See docs/architecture/quality-attributes.md
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
 `packs/sample-pack.json` is generated from the mocks and the storage schema (`npm run build:sample`) and stays committed (ADR-0024): a PR that changes `mocks/`, a scenario or the schema rebuilds it. If it conflicts when you merge main, take either side of the file and run `npm run build:sample`; do not merge its rows by hand.
+
+A new check is a `check:<name>` script in `package.json`; `npm run checks` finds every one (all but `check:speckit`, which needs a pull request), so `ci:core` is never edited to add it (ADR-0025). `npm run checks -- --list` prints them.
 
 A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen:registration` after adding one (`npm run check:registration` fails when the list is stale).
 
@@ -56,7 +59,7 @@ You can also try the [interactive walkthrough](docs/learn/README.md) in a browse
 3. **Update the spec in the same PR** if you change behaviour, including the spec's status table.
 4. **Run `npm run ci`** before every commit.
 5. **Show it.** For anything a user can see, attach screenshots or a short recording made with the fixture data. Never use real company code, names or credentials.
-6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks (`npm run perf`, visual snapshots); the static checks and unit tests (`npm run ci:core`) run on Linux, macOS and Windows, and the story tests and Playwright suites in Chromium, Firefox and WebKit, on every push. [Workflows](docs/practices/repo-and-ci-practices.md#7-this-repositorys-workflows). Merges are squash merges.
+6. **Fill in the PR template**, mark the PR ready, and respond to review. The maintainer adds `approved-for-ci` to run the expensive checks (`npm run perf`, visual snapshots); a pull request runs the static checks, and the unit, story and Playwright tests of the sections it touches and the sections that depend on them (every one when a shared root changes), on Linux in Chromium; a merge-train pull request (`train/*`) and main run everything, including `perf`, visual snapshots and all tests. Windows, macOS, Firefox and WebKit run by hand (`cross-browser.yml`). [Workflows](docs/practices/repo-and-ci-practices.md#7-this-repositorys-workflows). Merges are squash merges.
 
 Don't push only to catch up with `main`. If you need to push anyway and there's a conflict, rebase onto `main` and push your branch with `--force-with-lease`.
 
