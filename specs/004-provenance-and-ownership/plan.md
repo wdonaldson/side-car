@@ -89,7 +89,7 @@ The catalogue defines `headBranch`, `labels`, `author.login` and the rest, but i
 | Branch, labels | in the PR payload | in the PR payload | present |
 | Assignees | `assignees` in the PR payload (free) | no field: `assignees` `unknown` | `unknown` |
 
-The commits read is one request per detail refresh, **only when the head SHA changed** (the detail is keyed by head), inside the sync budget and the rate reserve; over budget the PR keeps its previous trailers or, with none, NULL. An Azure DevOps comment may be truncated in the list endpoint: this is the one **verify-live** item (a task for the live check, run by the coordinator), with the safe fallback `unknown`.
+The commits read is one request per detail refresh, **only when the head SHA changed** (the detail is keyed by head), inside the sync budget and the rate reserve; over budget the PR keeps its previous trailers or, with none, NULL. An Azure DevOps comment may be truncated in the list endpoint: this is the one **verify-live** item (a task for the live check, run by the coordinator), with the safe fallback `unknown`. The checks are written: [part 12 of the Azure DevOps live check](../../docs/connectors/ado-live-check.md) (do commit comments arrive whole) and [part 6 of the GitHub live check](../../docs/connectors/github-live-check.md) (does the commits read stay inside the rate reserve at the pilot's PR volume). **Answers: not recorded yet**; they are filled in the tables of those two documents when the coordinator runs them, and this paragraph is then updated with what was found.
 
 ### D5. Resolution rules (pure, test first)
 

@@ -63,6 +63,17 @@ GitHub gives no push time for a pull request's commits. A head named by a force 
 2. Expect every comment, in order (the thread is read 100 a page, up to 5,000), and no `github.thread.truncated` warning. With more than 5,000, expect the warning and the thread marked as shown in part.
 3. Compare the comment count the browser shows with the count in the cache.
 
+## 6. The commits read for provenance (F04, T019)
+
+The connector reads `GET /pulls/{n}/commits?per_page=100` once for a PR, only when the head commit changed since it last looked and only while the allowance is above its reserve (10% of the window; `readTrailers` in `adapters/github/requirements.ts`). It uses the lines found as the PR's trailers (`commits.trailers`, which the criteria `agent.claude-trailer` and its siblings read). What the mock cannot say is whether this stays inside the reserve at the pilot's PR volume.
+
+1. Count the open PRs the pilot's sources hold (`select count(*) from pull_request where state = 'open'`) and how many of them change head between two syncs (a number to estimate from a week of the repository's history, not guessed).
+2. Read the allowance (`gh api rate_limit --jq '.resources.core'`), Sync now twice with no head moving, and again after pushing a commit to one PR. Expect the first sync to read the commits of every open PR once (one request each), the second to read none, and the third to read one.
+3. Add that first-sync cost to the cost of the cycle without the commits read (the setup and first sync): record the total against the window's limit. The reserve holds when the total leaves more than 10% of the window; on a test account with a small window (60 requests an hour unauthenticated, 5,000 authenticated) say which one.
+4. Expect `author.agentRule` to name the trailer rule on a PR whose commit message ends with a `Co-Authored-By: Claude` trailer (a trailer line, not a mention in the body), and `commits.trailers` to read `unknown` on a PR whose commits were not read (the reserve, a token that cannot see the commits, or more than 100 commits with no trailer in the first 100).
+
+Record: the commits requests in a cycle, the open PR count, the allowance before and after, and whether any PR read `unknown` for a reason other than the three above.
+
 ## What to record
 
 | Part | Run? | Requests (allowance delta) | Cycle duration | PRs / events | Differs from the mock? |
@@ -73,6 +84,7 @@ GitHub gives no push time for a pull request's commits. A head named by a force 
 | 3 Enterprise Server (version) | | | | | |
 | 4 Push times | | | | | |
 | 5 Long thread | | | | | |
+| 6 Commits read for provenance (F04) | | | | | |
 
 File each difference from the mock as a `type:bug` issue under #2 (title says what differs; the body has the steps and the counts, no payloads) and link it from the table.
 
