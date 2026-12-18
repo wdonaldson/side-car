@@ -38,6 +38,8 @@ npm run perf           # the timing budgets (cold start, memory, queue render); 
 npm run test:stories     # every Storybook story as a test in a browser (renders, runs its play function, axe), light and dark; part of npm run ci
 ```
 
+Source files are held to a size: ESLint warns past 400 lines and fails past 600 (tests, stories and end-to-end specs are not counted). A long file is where merge conflicts come from, so split it by concern. A file that cannot be split yet is listed in `scripts/lib/size-limits.ts` with the task that splits it; add a line there only with a task from tasks.md, and remove it in the PR that does the split. `npm run report:hotspots` prints the files touched by the most merged changes in the last seven days (a report, it never fails), so a new hotspot shows before it hurts.
+
 A mocked platform's API is one file per area, `mocks/<platform>/src/routes/<area>.routes.ts` (pull requests, checks, organisations, ...); a file exports a `RouteGroup` and the generated `routes/index.ts` lists them. Add an endpoint to the area's file, or a new area as a new file, then run `npm run gen -- mock-routes` (`npm run checks` fails when an index is stale). `server.ts` keeps what every request goes through: faults, authentication, rate limits, the control routes.
 
 What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen -- web-compose` after adding one (`npm run checks` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.
