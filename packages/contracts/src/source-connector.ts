@@ -164,8 +164,18 @@ export interface MergeRules {
   staleApprovalsDismissed?: boolean;
   /** The branch must be up to date before merge. Absent means not known. */
   upToDateRequired?: boolean;
+  /**
+   * The head branch is behind its base. Absent means not known: GitHub says so only when it is (BEHIND), or that it is not when the branch
+   * must be up to date and every requirement is met. A platform with no such state never sets it.
+   */
+  behind?: boolean;
   /** Unresolved threads block the merge. Absent means not known. */
   threadResolutionRequired?: boolean;
+  /**
+   * `false` when the connector stopped reading the checks of the head commit before the end (more than it reads): a required check may be on
+   * a page it did not see. Absent means every check was read, or the platform has no such limit.
+   */
+  checksComplete?: boolean;
 }
 
 /** A revision of the PR's code: a head commit (GitHub) or an iteration (Azure DevOps). */
