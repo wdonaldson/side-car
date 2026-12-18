@@ -149,6 +149,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
       defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
       workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
       now,
+      readinessLog: logs.log('prdash:facts:readiness'),
     });
     const viewsFor = createViewSetFactory({
       engine: criteria.engine,
