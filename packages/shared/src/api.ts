@@ -619,7 +619,7 @@ export const UNKNOWN = 'unknown' as const;
 const OrUnknown = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Literal(UNKNOWN)]);
 
 const READINESS_LINES = ['checks', 'approvals', 'threads', 'conflicts', 'owner', 'workItem', 'draft', 'upToDate'] as const;
-export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached'] as const;
+export const READINESS_CAUSES = ['rules-unreadable', 'rules-not-read', 'not-computed', 'not-provided', 'owner-not-known', 'not-cached', 'checks-truncated'] as const;
 /** The words shown for why a line is not known, on the server's text and in the checklist (one list, so they cannot differ). */
 export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[number], string>> = {
   'rules-unreadable': "the token cannot read this repository's branch rules",
@@ -628,6 +628,7 @@ export const READINESS_CAUSE_TEXT: Readonly<Record<(typeof READINESS_CAUSES)[num
   'not-provided': 'the platform does not say',
   'owner-not-known': 'accountable human not known yet',
   'not-cached': 'this PR has not been fully read yet',
+  'checks-truncated': 'not all checks were read',
 };
 const lit = <const T extends readonly string[]>(values: T) => Type.Union(values.map((v) => Type.Literal(v)) as unknown as TLiteral<T[number]>[]);
 
@@ -664,7 +665,7 @@ export const QueueReadiness = Type.Object(
 );
 export type QueueReadiness = Static<typeof QueueReadiness>;
 
-/** Who wrote the PR. An agent PR names the human directing it, or none (no owner). */
+/** Who wrote the PR, as the provenance facts say. An agent PR names the human directing it, or none (no owner). */
 export const QueueAuthor = Type.Union([
   Type.Object({ kind: Type.Literal('human'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
   Type.Object(
@@ -677,6 +678,10 @@ export const QueueAuthor = Type.Union([
     },
     { additionalProperties: false },
   ),
+  /** An automation account the detectors name as a bot (a dependency updater): it has no accountable human by design. */
+  Type.Object({ kind: Type.Literal('bot'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+  /** Whether a person, an agent or a bot wrote it is not known: a detector could not be judged. Never shown as a person. */
+  Type.Object({ kind: Type.Literal('unknown'), name: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
 ]);
 export type QueueAuthor = Static<typeof QueueAuthor>;
 
@@ -1106,6 +1111,8 @@ export const CriteriaItem = Type.Object(
     overriddenAt: Type.Array(CriteriaScope),
     /** Why a stored criterion that no longer validates was returned off. */
     issues: Type.Array(CriteriaIssue),
+    /** When it last matched a PR (or was first judged, if it never has), set only when that is 30 days ago or more: the editor says it matches nothing. Left out when unknown. */
+    matchesNothingSince: Type.Optional(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
 );
@@ -1160,9 +1167,12 @@ export const CriteriaFact = Type.Object(
     id: Type.String(), type: Type.String(), label: Type.String(), description: Type.String(), example: Type.Any(), origin: Type.String(), stratum: Type.Integer(),
     enumValues: Type.Optional(Type.Array(Type.String())), unit: Type.Optional(Type.String()), perFile: Type.Optional(Type.Boolean()), deprecated: Type.Optional(Type.String()),
     platforms: Type.Array(Type.String()), viewerRelative: Type.Boolean(), available: Type.Boolean(),
+    /** The section that owns (fills) the fact, shown in the editor's picker. */
+    section: Type.String(),
   },
   { additionalProperties: false },
 );
+export type CriteriaFact = Static<typeof CriteriaFact>;
 export const CriteriaFactsResponse = Type.Object({ catalogVersion: Type.String(), operators: Type.Array(Type.Object({ op: Type.String(), appliesTo: Type.Array(Type.String()), template: Type.String() }, { additionalProperties: false })), facts: Type.Array(CriteriaFact) }, { additionalProperties: false });
 export type CriteriaFactsResponse = Static<typeof CriteriaFactsResponse>;
 

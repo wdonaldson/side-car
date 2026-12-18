@@ -25,6 +25,11 @@ export interface ReviewFacts {
   mentionsMe: boolean;
   /** I wrote the PR. */
   authoredByMe: boolean;
+  /**
+   * The risk tier `facts.risk` gave this PR at its repository's scope (F04 T025). Present where the port reads the engine's facts, and the views
+   * then use it as it is; absent where there is no engine (the sample queue), and the views work the tier out from the rules.
+   */
+  risk?: QueueItem['risk'];
 }
 
 /** One changed file as the file rules see it: its path and what kind of file it is (docs, test, lockfile, source, ...). */
@@ -65,6 +70,8 @@ export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' |
 export interface ViewSet {
   views: readonly ViewSpec[];
   verdicts(record: ViewRecord): ReadonlyMap<string, Tri>;
+  /** Told, on each read, whether each view's criterion matched a PR: only the ones that were judged over every open PR, so "matches nothing" is never said of a criterion that could not be judged. */
+  observe?(results: readonly { criterionId: string; version: number; matched: boolean }[]): void;
 }
 
 /** The queue's id for a view: the short alias of a built-in (`mine`), else the criterion's own id (`view.custom.reviews-for-api`). */

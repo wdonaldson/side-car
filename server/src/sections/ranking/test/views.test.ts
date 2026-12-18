@@ -1,7 +1,7 @@
 import type { QueueItem, QueueViewId } from '@prdash/shared';
 import { QUEUE_VIEW_IDS } from '@prdash/shared';
 import { describe, expect, it } from 'vitest';
-import { FAST_PATH_MAX_LINES, waitingOnMe, type QueueRecord, type RecordFile, type ReviewFacts } from '../index.js';
+import { FAST_PATH_MAX_LINES, builtinViewSet, waitingOnMe, type QueueRecord, type RecordFile, type ReviewFacts } from '../index.js';
 import { VIEWS, membership, selectQueue } from './views-support.js';
 import { createFixtureQueuePort } from '../index.js';
 import { fileKind } from '../../facts/index.js';
@@ -238,5 +238,27 @@ describe('the default criteria reproduce the agreed membership over the 50-PR fi
     expect(on.has('docs-site#431')).toBe(false);
     expect(find('web-portal#101')?.conflict).toBe(true);
     expect(on.has('web-portal#101')).toBe(false);
+  });
+});
+
+// F17 T019 (AC-F17-1.1): the queue tells the criteria section what each view found, so "matches nothing for 30 days" can be said.
+describe('what the queue reports of each view', () => {
+  const observed = (rows: readonly QueueRecord[], unknownFor: (r: QueueRecord) => boolean = () => false) => {
+    const told: { criterionId: string; version: number; matched: boolean }[][] = [];
+    const base = builtinViewSet();
+    const views = { ...base, verdicts: (r: QueueRecord) => new Map([...base.verdicts(r)].map(([id, v]) => [id, id === 'ado' && unknownFor(r) ? 'unknown' : v] as const)), observe: (x: typeof told[number]) => void told.push([...x]) };
+    selectQueue(rows, { view: 'mine' }, { views: views as typeof base });
+    return told[0] ?? [];
+  };
+
+  it('says a view matched when a PR is in it, and that it did not when every open PR was judged and none is', () => {
+    const told = observed([record({ prKey: 'gh:contoso/docs-site#1' })]);
+    expect(told.find((t) => t.criterionId === 'view.github')?.matched).toBe(true);
+    expect(told.find((t) => t.criterionId === 'view.azure-devops')?.matched).toBe(false);
+  });
+
+  it('says nothing of a view it could not judge over every PR, nor when there is no PR at all', () => {
+    expect(observed([record({ prKey: 'gh:contoso/docs-site#1' })], () => true).some((t) => t.criterionId === 'view.azure-devops')).toBe(false);
+    expect(observed([])).toEqual([]);
   });
 });

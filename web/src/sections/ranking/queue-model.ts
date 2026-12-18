@@ -74,6 +74,8 @@ export const plusMinus = (n: number): string => (n > 0 ? `+${String(n)}` : n < 0
 
 export function authorLabel(a: QueueItem['author']): { name: string; note: string } {
   if (a.kind === 'human') return { name: a.name, note: 'human' };
+  if (a.kind === 'bot') return { name: a.name, note: 'bot' };
+  if (a.kind === 'unknown') return { name: a.name, note: 'author type not known' };
   return { name: a.agent, note: a.directedBy === undefined ? (a.ownerUnknown === true ? 'agent, owner not known yet' : 'agent, no owner') : `agent, directed by ${a.directedBy}` };
 }
 

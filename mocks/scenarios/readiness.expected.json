@@ -141,6 +141,55 @@
       "mergeStateStatus": "BLOCKED",
       "section": "unknown",
       "note": "REST shows no rules (protection hidden, rulesets empty: partial) and GitHub says blocked: the blocker is not known"
+    },
+    "contoso/rd-many#1": {
+      "case": "paging",
+      "reviewDecision": null,
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "120 checks on the head commit: a required one (ci/job-110) is on the second page of the GraphQL rollup; protection is hidden, so only GraphQL names it"
+    },
+    "contoso/rd-many-more#1": {
+      "case": "paging",
+      "reviewDecision": null,
+      "mergeStateStatus": "CLEAN",
+      "section": "unknown",
+      "note": "520 checks: the connector reads five pages (500); ci/job-510 is required and on the sixth, unseen, so GitHub says clean but the app cannot say every required check was seen"
+    },
+    "contoso/rd-behind#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BEHIND",
+      "section": "not-ready",
+      "note": "must be up to date and is behind: the upToDate line is not met"
+    },
+    "contoso/rd-behind#2": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "must be up to date and is: the upToDate line is met"
+    },
+    "contoso/rd-behind#3": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BLOCKED",
+      "section": "not-ready",
+      "note": "GitHub says blocked (a required check fails) and hides that it is also behind: the upToDate line is not known, the checks line stands"
+    },
+    "contoso/rd-behind-hidden#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "BEHIND",
+      "section": "not-ready",
+      "note": "protection hidden, but GitHub says BEHIND, which it says only where the branch must be up to date"
+    },
+    "contoso/rd-behind-lax#1": {
+      "case": 24,
+      "reviewDecision": "APPROVED",
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "behind, but nothing requires it to be up to date: GitHub merges it, and there is no upToDate line"
     }
   },
   "ado": {

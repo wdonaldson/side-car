@@ -438,6 +438,26 @@ describe('the running version and the database (AC-F00-6.1, T049)', () => {
     expect(await screen.findByText('A section panel')).toBeInTheDocument();
   });
 
+  it('hands the Settings panels the address parameters and a way to change them (the criteria editor opens what crit= names)', async () => {
+    startAt('#tab=settings&scope=global&stab=criteria&crit=view.fast');
+    const user = userEvent.setup();
+    render(
+      <Shell
+        api={withSchema(schema())}
+        settingsPanels={(_api, place) => (
+          <button type="button" onClick={() => place.setParams({ scope: 'global', stab: 'criteria' })}>
+            Open {place.params['crit'] ?? 'nothing'}
+          </button>
+        )}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open view.fast' }));
+    expect(hash()).toBe('#tab=settings&scope=global&stab=criteria');
+    expect(await screen.findByRole('button', { name: 'Open nothing' })).toBeInTheDocument();
+    act(() => window.history.back());
+    expect(await screen.findByRole('button', { name: 'Open view.fast' })).toBeInTheDocument();
+  });
+
   it('shows the notice the app passes in above every screen, and hands it a way to Settings @AC-F18-3.3', async () => {
     startAt('#tab=queue');
     const user = userEvent.setup();
