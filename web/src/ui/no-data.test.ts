@@ -79,6 +79,12 @@ describe('the state of an empty screen', () => {
     expect(words({ view: 'queue', facts: { total: 0, viewLabel: 'All open' } }).action).toBeUndefined();
   });
 
+  it('names what the view lists, for a filter and for a history that is empty @AC-F18-8.5', () => {
+    const f = words({ view: 'history', facts: { total: 5, filteredOut: 5, filters: 'Outcome: merged', noun: 'closed PR' } });
+    expect(f).toMatchObject({ kind: 'filtered', title: 'No closed PRs match Outcome: merged', hint: '5 closed PRs are hidden by your filters.' });
+    expect(words({ view: 'history', facts: { viewHint: 'History fills as you work on PRs.' } })).toMatchObject({ kind: 'empty', title: 'No history yet', hint: 'History fills as you work on PRs.' });
+  });
+
   it('in sample data never says no source, first sync or a problem, and still says what a filter did @AC-F18-8.10', () => {
     const real = data({ phase: 'no-source', sources: [], openPrs: null });
     expect(words({ read: { state: 'ready', data: real }, sample: true })).toMatchObject({ kind: 'empty', title: 'Nothing waiting on you' });

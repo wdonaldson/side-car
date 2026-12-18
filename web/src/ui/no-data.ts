@@ -25,6 +25,8 @@ export interface NoDataFacts {
   historyDays?: number;
   neededDays?: number;
   /** The Full queue: the view that is empty, what it is for, and whether (and how many) all open could be shown instead (`null`: yes, count unknown). */
+  /** What the view lists, singular ("closed PR"); default "pull request". */
+  noun?: string;
   viewLabel?: string;
   viewHint?: string;
   showAll?: number | null;
@@ -61,6 +63,8 @@ export interface NoDataInput {
 
 const LABEL: Record<NoDataView, string> = { focus: 'Focus', queue: 'Full queue', history: 'History', health: 'Team health', identity: 'Identity', pr: 'Pull request' };
 const OPEN_QUEUE: NoDataAction = { id: 'open-queue', label: 'Open Full queue' };
+
+const plural = (noun: string): string => `${noun}s`;
 
 const names = (list: readonly DataStateSource[]): string => (list.length <= 2 ? list.map((s) => s.displayName).join(' and ') : `${String(list.length)} sources`);
 
@@ -117,7 +121,7 @@ function emptyWords(view: NoDataView, facts: NoDataFacts, known: number | null):
       if (open === 0) return { kind: 'empty', title: 'No open pull requests', hint: 'Your sources have none open right now.' };
       return { kind: 'empty', title: 'Nothing to list', hint: 'Pull requests appear here once a sync has read them.' };
     case 'history':
-      return { kind: 'empty', title: 'No history yet', hint: 'Pull requests you reviewed or opened appear here once they close.' };
+      return { kind: 'empty', title: 'No history yet', hint: facts.viewHint ?? 'Pull requests you reviewed or opened appear here once they close.' };
     case 'health':
       return { kind: 'empty', title: 'No team data yet', hint: 'Team health is built from the merged pull requests of your sources.' };
     case 'identity':
@@ -151,10 +155,11 @@ export function noDataWords({ read, view, facts, now, sample = false, canSample 
 
   // A filter that hid every row is the true reason, whatever else is going on (the sync notice speaks for the sources).
   if (facts.filteredOut !== undefined && facts.filteredOut > 0) {
+    const noun = facts.noun ?? 'pull request';
     return {
       kind: 'filtered',
-      title: facts.filters === undefined ? 'No pull requests match your filters' : `No pull requests match ${facts.filters}`,
-      hint: `${count(facts.filteredOut, 'pull request')} ${facts.filteredOut === 1 ? 'is' : 'are'} hidden by your filters.`,
+      title: facts.filters === undefined ? `No ${plural(noun)} match your filters` : `No ${plural(noun)} match ${facts.filters}`,
+      hint: `${count(facts.filteredOut, noun)} ${facts.filteredOut === 1 ? 'is' : 'are'} hidden by your filters.`,
       action: { id: 'clear-filters', label: 'Clear filters' },
     };
   }
