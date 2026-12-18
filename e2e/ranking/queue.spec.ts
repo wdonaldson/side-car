@@ -92,7 +92,7 @@ test.describe('Full queue: the ranked list', () => {
     await expect(links).toHaveCount(await cards(page).count());
     await expect(links.first()).toHaveAttribute('href', /^https:\/\//);
     await expect(links.first()).toHaveAttribute('aria-label', /^Open in (GitHub|Azure DevOps) \(opens in a new tab\)$/);
-    await expect(first).toContainText(/\((human|agent)/);
+    await expect(first).toContainText(/\((human|bot|agent|for |owner not known|author type not known)/);
     await expect(first).toContainText(/(High|Medium|Low) risk/);
     await expect(first).toContainText(/\+[\d,]+ −[\d,]+ in \d+ files?/);
     await expect(first).toContainText(/Checks (passed|failed|running)/);
@@ -102,11 +102,11 @@ test.describe('Full queue: the ranked list', () => {
     await expect(first).toContainText(/p75 \d+[hd]/);
   });
 
-  test('@AC-F02-1.3 an agent PR names the human directing it, or says it has no owner', async ({ page }) => {
+  test('@AC-F02-1.3 @AC-F04-1.2 @AC-F04-2.1 an agent PR shows the agent and "for <name>", or the "No owner" badge', async ({ page }) => {
     await open(page, '#tab=queue&view=agent');
     await expect(cards(page).first()).toBeVisible();
-    await expect(cards(page).filter({ hasText: 'agent, directed by' }).first()).toBeVisible();
-    await expect(cards(page).filter({ hasText: 'agent, no owner' }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: /\(for [A-Z]/ }).first()).toBeVisible();
+    await expect(cards(page).filter({ hasText: 'No owner' }).first()).toBeVisible();
   });
 
   test('@AC-F02-1.2 n selects the top PR of Waiting on me from any view and shows its details', async ({ page }) => {
@@ -342,7 +342,8 @@ test.describe('Full queue: why it is ranked here and the AI state', () => {
     expect(sum).toBe(score);
     await expect(why.getByTestId('why-total')).toHaveText(String(score));
     await expect(why).toContainText('Written by');
-    await expect(why).toContainText('Risk tier from');
+    await expect(why).toContainText('Risk rule');
+    await expect(why).toContainText('Matched path');
     await shot(page, testInfo, 'queue-why-ranked');
   });
 
