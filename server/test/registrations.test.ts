@@ -40,7 +40,10 @@ describe('registrations', () => {
 describe('createFactProviders', () => {
   it('lists the built-in fact providers, once each, and the criteria engine takes them all', () => {
     const providers = createFactProviders({ prs: { get: () => Promise.resolve(undefined) }, blobReader: () => undefined, belowReserve: () => false, criteria: () => Promise.resolve([]) });
-    expect(providers.map((p) => p.id)).toEqual(['facts.pr', 'facts.provenance', 'facts.risk', 'facts.files', 'facts.content', 'facts.readiness']);
+    // Every provider registers itself from its own file (ADR-0025), so the list is checked as a set: these are there, each once, in any order.
+    const ids = providers.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['facts.pr', 'facts.provenance', 'facts.risk', 'facts.files', 'facts.content', 'facts.readiness']));
+    expect(new Set(ids).size).toBe(ids.length);
     const engine = createCriteriaEngine({ providers });
     for (const id of ['platform', 'repo', 'headBranch', 'labels', 'author.login', 'author.accountKind', 'assignees', 'commits.trailers', 'author.type', 'author.agentName', 'author.agentRule', 'author.accountableHuman', 'risk.tier', 'risk.ruleMatched', 'risk.matchedPath', 'files', 'file.path', 'file.kind', 'content.flags', 'content.newDependencies', 'content.newInstallScripts', 'content.ciConfigChanged', 'readiness.ready', 'readiness.conflict', 'checks.required', 'approvals.required']) expect(engine.unavailable().has(id), id).toBe(false);
   });

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.owner",
+  "kind": "view",
+  "version": 1,
+  "label": "You own files in it",
+  "description": "A PR that is not mine changes files I own by CODEOWNERS.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "ownership.viewerOwns",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": false
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.owner",
+    "order": 3,
+    "sort": "score"
+  }
+}

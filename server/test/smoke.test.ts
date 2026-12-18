@@ -34,7 +34,7 @@ describe('local service', () => {
   });
 
   it('accepts the cookie on later requests', async () => {
-    const res = await app.inject({ url: '/api/health', cookies: { prdash_token: token } });
+    const res = await app.inject({ url: '/api/health', cookies: { prdash_token_80: token } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
   });

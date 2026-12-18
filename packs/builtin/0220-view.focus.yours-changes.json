@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "view.focus.yours-changes",
+  "kind": "view",
+  "version": 1,
+  "label": "Changes requested",
+  "description": "A reviewer asked for changes on my PR.",
+  "enabled": true,
+  "when": {
+    "all": [
+      {
+        "fact": "author.isViewer",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "fact": "approvals.changesRequested",
+        "op": "eq",
+        "value": true
+      }
+    ]
+  },
+  "then": {
+    "section": "focus.yours",
+    "order": 5,
+    "sort": "score"
+  }
+}

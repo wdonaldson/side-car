@@ -54,7 +54,7 @@ describe('offline @AC-F00-6.2', () => {
     const app = await buildApp({ token, webRoot });
     try {
       expect((await app.inject({ url: `/?token=${token}` })).statusCode).toBe(200);
-      const health = await app.inject({ url: '/api/health', cookies: { prdash_token: token } });
+      const health = await app.inject({ url: '/api/health', cookies: { prdash_token_80: token } });
       expect(health.statusCode).toBe(200);
       expect(health.json()).toEqual({ ok: true });
     } finally {
