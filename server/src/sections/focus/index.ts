@@ -12,6 +12,8 @@ export { buildFocus } from './domain/build.js';
 export type { FocusLocalState, FocusMatch, SystemAlertItem } from './domain/build.js';
 export { FOCUS_REASONS, mentionedReason, ownerReason, raisedReason, requestedReason, yoursReason } from './domain/reasons/index.js';
 export type { FocusReasonModule, ReasonContext, ReasonExtras } from './domain/reasons/index.js';
+export { FOCUS_BRIDGE_FACTS, createFocusFactBridge } from './adapters/viewer-facts-bridge.js';
+export type { FocusFactBridge } from './adapters/viewer-facts-bridge.js';
 export { createFocusService } from './app/service.js';
 export type { FocusService, FocusServiceDeps } from './app/service.js';
 export { CREDENTIALS_LINK, CREDENTIAL_ALERT_PREFIX, credentialAlerts } from './app/alerts.js';

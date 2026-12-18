@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LIVE_KEY_CRITERIA, LIVE_KEY_DIRECTORY } from '@prdash/shared';
-import { createFocusService, credentialAlerts, focusHandlers, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
+import { createFocusFactBridge, createFocusService, credentialAlerts, focusHandlers, focusKeysFor, readFocusSettings } from './sections/focus/index.js';
 import { isPaused } from './sections/service/index.js';
 import type { SampleDeps } from './sections/sample/index.js';
 import type { ConnectorReads, PrKey, Principal, ScopeRef, SettingsRegistry, SourceConnector, Ulid } from '@prdash/contracts';
@@ -98,7 +98,9 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     const criteriaMemo = createCriteriaMemo({ source: async (scope, who) => (await criteriaRef.current?.service.list(scope, who))?.map((r) => r.criterion) ?? [] });
     // A linked account is the directory's person: what the user confirmed in Settings, read when a PR is.
     const personOf = createPersonOf({ store: directoryStore, ownerId: principal.id });
-    const providers = createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent), criteria: criteriaMemo.list, personOf });
+    // Focus's viewer facts, from the queue's records, until the sections that own them ship providers (F03 T046).
+    const focusBridge = createFocusFactBridge();
+    const providers = [...createFactProviders({ prs, blobReader, belowReserve: (budget) => belowReserve(budget, reservePercent), criteria: criteriaMemo.list, personOf }), focusBridge.provider];
     // What the criteria in force were when the queue last read a PR's facts: a change lets the kept answers go (F04 T014).
     let criteriaVersion = 0;
     const criteria = createCriteria({
@@ -164,7 +166,7 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: { db: Db; ulid: () 
     });
     // Focus reads the same candidates as the queue, through the same draft setting, and the criteria in force at each PR's repository.
     const focus = createFocusService({
-      candidates: queuePort,
+      candidates: focusBridge.tracking(queuePort),
       showDrafts: (who) => showDraftsOf(settings.resolver, who),
       criteria: criteria.service,
       engine: criteria.engine,
