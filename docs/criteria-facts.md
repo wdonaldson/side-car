@@ -71,7 +71,7 @@ Origin: `platform` (read from the platform), `derived` (computed from other fact
 | `repo` | string | platform | 0 | GitHub, Azure DevOps |  | The repository as org/name (GitHub) or project/name (Azure DevOps). Matched with glob. |
 | `risk.matchedPath` | string | derived | 2 | GitHub, Azure DevOps |  | The first changed path that matched the risk rule. Absent when the rule matched on content, not on a path. |
 | `risk.ruleMatched` | ref | criteria | 2 | GitHub, Azure DevOps |  | The id of the risk-tier criterion that set the tier. |
-| `risk.tier` | enum: high, medium, low | criteria | 2 | GitHub, Azure DevOps |  | The first matching risk-tier criterion. AI never lowers it. |
+| `risk.tier` | enum: high, medium, low | criteria | 2 | GitHub, Azure DevOps |  | The highest tier any matching risk-tier criterion gives, whatever the order of the rules. AI never sets or lowers it. |
 
 ## Owned by `metrics`
 
