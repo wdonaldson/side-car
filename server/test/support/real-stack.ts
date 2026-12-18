@@ -6,7 +6,7 @@ import { REVIEW_ENGINE_CONTRACT_VERSION, type ReviewEngine } from '@prdash/contr
 import { createLoggerFactory, createRegistry, memoryDestination } from '@prdash/core';
 import { createMockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
-import { TOKEN_COOKIE, createApiClient } from '@prdash/shared';
+import { tokenCookieName, createApiClient } from '@prdash/shared';
 import { createRegistrations } from '../../src/registrations.js';
 import type { Engine } from '../../src/sections/criteria/index.js';
 import { createGithubConnector } from '../../src/sections/connectors/index.js';
@@ -85,7 +85,7 @@ export async function startRealStack(opts: RealStackOptions): Promise<RealStack>
     closers.push(() => service.stop());
 
     const base = new URL(service.url).origin;
-    const cookie = `${TOKEN_COOKIE}=${opts.launchToken}`;
+    const cookie = `${tokenCookieName(Number(new URL(base).port))}=${opts.launchToken}`;
     const post = (path: string, body: unknown) => fetch(`${base}/api/v1${path}`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const sourceId = githubPlatform.sourceId('ghes', githubPlatform.normaliseUrl('ghes', mockUrl));
     if ((await post('/credentials', { name: 'Contoso token file', scopeRef: sourceId, purpose: 'api', kind: 'file', locator: tokenFile })).status !== 200) throw new Error('the credential was refused');
