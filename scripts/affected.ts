@@ -235,13 +235,21 @@ function main(args: string[]): number {
   return execute(root, run, cmd, names.length, plan, enforce, 'npx');
 }
 
+/**
+ * The story run's command. A section can own web folders with no story files (or none at all: `service`), and Vitest exits 1 when its filter
+ * finds no test, so a narrow run passes `--passWithNoTests`: a section without stories has nothing to fail.
+ */
+export const storiesCommand = (plan: Pick<Plan, 'allStories' | 'stories'>): string[] => [
+  'run', 'test:stories', '-w', '@prdash/web', ...(plan.allStories ? [] : ['--', '--passWithNoTests', ...plan.stories]),
+];
+
 /** The story tests of the affected sections (or all of them), through the web package's own config. */
 function runStories(root: string, plan: Plan, enforce: boolean): number {
   if (!plan.allStories && plan.stories.length === 0) {
     process.stdout.write('affected stories: nothing to run\n');
     return 0;
   }
-  const cmd = ['run', 'test:stories', '-w', '@prdash/web', ...(plan.allStories ? [] : ['--', ...plan.stories])];
+  const cmd = storiesCommand(plan);
   return execute(root, 'stories', cmd, plan.allStories ? 0 : plan.stories.length, plan, enforce, 'npm');
 }
 

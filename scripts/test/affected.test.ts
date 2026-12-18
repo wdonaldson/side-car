@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFor, formatSummary, isWide, parseChangedFiles, planAffected, runFails } from '../affected.js';
+import { budgetFor, formatSummary, isWide, storiesCommand, parseChangedFiles, planAffected, runFails } from '../affected.js';
 import type { Manifest, Section } from '../check-sections.js';
 import type { RepoFs } from '../lib/projects.js';
 
@@ -174,6 +174,11 @@ describe('stories and the full run (D32)', () => {
     expect(wide.totals.vitest).toBeGreaterThanOrEqual(wide.vitest.length);
     expect(wide.totals.vitest).toBeGreaterThan(5);
     expect(plan(['sections.json']).totals).toEqual(plan(['docs/a.md']).totals);
+  });
+
+  it('does not fail a run of stories for a section that has none: a narrow run passes with no tests, a full run runs the config as it is', () => {
+    expect(storiesCommand({ allStories: false, stories: ['src/sections/service'] })).toEqual(['run', 'test:stories', '-w', '@prdash/web', '--', '--passWithNoTests', 'src/sections/service']);
+    expect(storiesCommand({ allStories: true, stories: [] })).toEqual(['run', 'test:stories', '-w', '@prdash/web']);
   });
 
   it('has a 3 minute budget for the stories', () => {
