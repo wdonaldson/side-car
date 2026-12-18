@@ -85,3 +85,32 @@ describe('the readiness scenario, GitHub', () => {
     expect((res.json() as { errors?: unknown[] }).errors?.length).toBeGreaterThan(0);
   });
 });
+
+// F05 T022: a head commit with more checks than one page. The rollup pages with `first` and `after`, in a stable order, and names every check once.
+describe('the readiness scenario, a long rollup', () => {
+  const PAGE = `query P($owner: String!, $name: String!, $number: Int!, $after: String) {
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) { commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100, after: $after) {
+      totalCount pageInfo { hasNextPage endCursor } nodes { __typename ... on CheckRun { name isRequired(pullRequestNumber: $number) } }
+    } } } } } } }
+  }`;
+
+  it('gives a hundred checks, then the rest after the cursor, each name once, with the required flag on the page it is on', async () => {
+    const { mock } = await start({ scenario: loadScenario('readiness') });
+    open.push(mock);
+    const ask = async (after: string | null) => {
+      const res = await mock.app.inject({ method: 'POST', url: '/graphql', headers: AUTH, payload: { query: PAGE, variables: { owner: 'contoso', name: 'rd-many', number: 1, after } } });
+      const body = res.json() as { data?: any; errors?: unknown };
+      expect(body.errors).toBeUndefined();
+      return body.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts;
+    };
+    const first = await ask(null);
+    expect([first.totalCount, first.nodes.length, first.pageInfo.hasNextPage]).toEqual([120, 100, true]);
+    const second = await ask(first.pageInfo.endCursor);
+    expect([second.nodes.length, second.pageInfo.hasNextPage]).toEqual([20, false]);
+    const names = [...first.nodes, ...second.nodes].map((n: any) => n.name);
+    expect(new Set(names).size).toBe(120);
+    const flagged = (page: any) => page.nodes.filter((n: any) => n.isRequired).map((n: any) => n.name);
+    expect(flagged(first)).toEqual(['ci/job-001']);
+    expect(flagged(second)).toEqual(['ci/job-110']);
+  });
+});
