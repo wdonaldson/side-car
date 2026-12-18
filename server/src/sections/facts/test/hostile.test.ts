@@ -76,7 +76,8 @@ describe('the Cargo.toml table header', () => {
 
   it('still reads the tables it did', () => {
     const toml = ['[package]', 'name = "x"', '[dependencies]', 'serde = "1"', '[dev-dependencies.tokio]', 'version = "1"', '[[bin]]', '[ build-dependencies ]', 'cc = "1"', '[ not closed'].join('\n');
-    expect([...(dependencyNames('Cargo.toml', toml).value ?? [])].sort()).toEqual(['cc', 'serde', 'tokio']);
+    const read = dependencyNames('Cargo.toml', toml);
+    expect(read.ok ? [...read.value].sort() : read).toEqual(['cc', 'serde', 'tokio']);
   });
 });
 
