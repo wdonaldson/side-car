@@ -46,6 +46,16 @@ describe('Button', () => {
     expect(b.querySelector('[data-icon="spinner"]')).not.toBeNull();
   });
 
+  it('aria-disabled: announced as disabled, stays focusable, and is marked inert for its look', async () => {
+    render(<Button aria-disabled="true">Approve</Button>);
+    const b = screen.getByRole('button', { name: 'Approve' });
+    expect(b).toHaveAttribute('aria-disabled', 'true');
+    expect(b).toHaveAttribute('data-inert', 'true');
+    expect(b).not.toHaveAttribute('aria-busy');
+    await userEvent.tab();
+    expect(b).toHaveFocus();
+  });
+
   it('shows its icon, hidden from assistive technology', () => {
     render(<Button icon="check">Done</Button>);
     const svg = screen.getByRole('button').querySelector('svg');

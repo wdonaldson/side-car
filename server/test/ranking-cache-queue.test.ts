@@ -104,14 +104,34 @@ describe('what the cache holds becomes a queue row', () => {
     expect(await row(3)).toMatchObject({ risk: 'unknown', riskFrom: 'not assessed yet', repliesWaiting: 'unknown', newCommits: 'unknown', approvals: { have: 0, need: 'unknown' }, ai: { state: 'not-run' } });
   });
 
-  it('reads the checks of the newest revision, preferring the required ones, and says "none" when there are none', async () => {
+  it('reads the checks of the newest revision from the readiness: the required ones, "none" when nothing is required', async () => {
     const check = (state: 'success' | 'failure' | 'pending', required: boolean, revisionId = sha('a')) => ({ name: `c-${state}-${String(required)}`, state, required, revisionId });
-    await put(detail(4));
-    await put(detail(5, { checks: [check('success', true), check('failure', false)] }));
-    await put(detail(6, { checks: [check('success', true), check('failure', true)] }));
-    await put(detail(7, { checks: [check('success', true), check('pending', true)] }));
-    await put(detail(8, { checks: [check('failure', true, sha('0'))] }));
+    const read = { mergeRules: { state: 'read' as const } };
+    await put(detail(4, read));
+    await put(detail(5, { ...read, checks: [check('success', true), check('failure', false)] }));
+    await put(detail(6, { ...read, checks: [check('success', true), check('failure', true)] }));
+    await put(detail(7, { ...read, checks: [check('success', true), check('pending', true)] }));
+    await put(detail(8, { ...read, checks: [check('failure', true, sha('0'))] }));
     expect(await Promise.all([4, 5, 6, 7, 8].map(async (n) => (await row(n)).checks))).toEqual(['none', 'pass', 'fail', 'running', 'none']);
+  });
+
+  it('says the checks are not known when the rules for the branch were not read, and not "none"', async () => {
+    const c = { name: 'ci', state: 'success' as const, required: false, revisionId: sha('a') };
+    await put(detail(40, { checks: [c] }));
+    await put(detail(41, { checks: [c], mergeRules: { state: 'unreadable', cause: 'no-access' } }));
+    expect(await Promise.all([40, 41].map(async (n) => (await row(n)).checks))).toEqual(['unknown', 'unknown']);
+  });
+
+  it('reads approvals and the need from the platform\'s rules, and a repository with no required checks is ready when nothing is against it', async () => {
+    const vote = { reviewerRef: 'U_a', value: 'approved' as const, platformValue: 'approved', votedAt: 1, stale: false };
+    await put(detail(42, { mergeRules: { state: 'read' }, votes: [vote], policies: [{ name: '1 approving review', kind: 'min-reviewers', state: 'satisfied', blocking: true, approvalsRequired: 1 }] }));
+    await put(detail(43, { mergeRules: { state: 'read' } }));
+    await put(detail(44, { mergeRules: { state: 'partial', cause: 'no-access' } }));
+    expect(await row(42)).toMatchObject({ approvals: { have: 1, need: 1 }, checks: 'none', readiness: { state: 'ready' } });
+    expect(await row(43)).toMatchObject({ approvals: { have: 0, need: 0 }, readiness: { state: 'ready' } });
+    expect((await row(44)).readiness?.state).toBe('unknown');
+    const { views } = await createQueue({ port: port() }).select(who, {});
+    expect(views.find((v) => v.id === 'ready')?.count).toBe(2);
   });
 
   it('counts approvals from each reviewer\'s latest standing vote, and mergeability as the platform said it', async () => {
@@ -262,7 +282,7 @@ describe('the kept answer follows exclusions and who I am (T045, #611)', () => {
 
 describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () => {
   it('skips what is unknown, and says so in a row that adds no points', async () => {
-    await put(detail(30, { reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
+    await put(detail(30, { mergeRules: { state: 'read' }, mergeable: 'unknown', reviewers: [{ reviewerRef: 'U_me', kind: 'account', login: 'me', required: false, requestedAt: T0 - 60 * HOUR }], checks: [{ name: 'ci', state: 'success', required: true, revisionId: sha('a') }] }));
     const queue = createQueue({ port: port(), settings: () => Promise.resolve({ weights: DEFAULT_WEIGHTS, defaultP75Hours: 24, sizeBudget: 400, showDrafts: false }) });
     const { items, views } = await queue.select(who, { view: 'mine' });
     const [item] = items;
@@ -272,7 +292,7 @@ describe('scored and ranked with the weights in force (T021, AC-F02-2.4)', () =>
     // A source change is medium risk by the criteria, so it is judged and left off the fast path; the views that need a fact that is unknown leave the PR out and say how many and why.
     const fast = views.find((v) => v.id === 'fast');
     expect([fast?.count, fast?.hint]).toEqual([0, expect.not.stringContaining('not judged')]);
-    expect(views.find((v) => v.id === 'ready')?.hint).toContain('how many approvals they need');
+    expect(views.find((v) => v.id === 'ready')?.hint).toContain('what the platform requires of them');
     expect(views.find((v) => v.id === 'unowned')?.count).toBe(0);
   });
 
@@ -298,6 +318,8 @@ function portDeps() {
 
 describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', () => {
   const file = (path: string, over: Record<string, unknown> = {}) => ({ path, status: 'modified' as const, additions: 5, deletions: 1, revisionId: sha('a'), ...over });
+  // The fast path needs green required checks, and which checks are required is known only once the rules for the branch were read (F05).
+  const readDetail = (n: number, over: Partial<PullRequestDetail> = {}): PullRequestDetail => detail(n, { mergeRules: { state: 'read' }, ...over });
   const green = [{ name: 'ci', state: 'success' as const, required: true, revisionId: sha('a') }];
   const fastOf = async (): Promise<{ numbers: number[]; hint: string | undefined }> => {
     const page = await createQueue({ port: port() }).select(who, { view: 'fast', limit: '500' });
@@ -305,7 +327,7 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   };
 
   it('carries what each changed file is, from its path, on the record and never to a client', async () => {
-    await put(detail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
+    await put(readDetail(70, { files: [file('docs/guide.md'), file('src/a.ts'), file('package-lock.json'), file('.github/workflows/ci.yml')] }));
     const r = await row(70);
     expect(r.files).toEqual([
       { path: 'docs/guide.md', kind: 'docs', status: 'modified' }, { path: 'src/a.ts', kind: 'source', status: 'modified' },
@@ -316,28 +338,28 @@ describe('file kinds and the fast path from the cache (F17 T045, AC-F17-1.1)', (
   });
 
   it('puts a docs or tests PR with green checks and no conflict on the fast path, and leaves off the rest, from the cache alone', async () => {
-    await put(detail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
-    await put(detail(72, { files: [file('src/a.ts')], checks: green }));
-    await put(detail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
-    await put(detail(74, { files: [file('docs/guide.md')] }));
-    await put(detail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
-    await put(detail(76, { files: [file('docs/auth/guide.md')], checks: green }));
-    await put(detail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
-    await put(detail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
+    await put(readDetail(71, { files: [file('docs/guide.md'), file('tests/a.test.ts')], checks: green }));
+    await put(readDetail(72, { files: [file('src/a.ts')], checks: green }));
+    await put(readDetail(73, { files: [file('docs/guide.md')], checks: green, mergeable: 'conflicting' }));
+    await put(readDetail(74, { files: [file('docs/guide.md')] }));
+    await put(readDetail(75, { files: [file('docs/guide.md', { additions: 400, deletions: 0 })], checks: green }));
+    await put(readDetail(76, { files: [file('docs/auth/guide.md')], checks: green }));
+    await put(readDetail(77, { files: [file('package.json'), file('package-lock.json')], checks: green }));
+    await put(readDetail(78, { files: [file('docs/guide.md')], checks: green, draft: true }));
     const { numbers } = await fastOf();
     // 72 is source (medium), 73 conflicts, 74 has no checks, 75 is over the line cap, 76 is under a path the high tier names? (auth), 77 edits a manifest, 78 is a draft.
     expect(numbers).toEqual([71]);
   });
 
   it('a PR that edits a manifest is left off the fast path with no blob read: a manifest is not a docs, test or lockfile kind, so it is judged and not "not judged"', async () => {
-    await put(detail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
+    await put(readDetail(80, { files: [file('docs/guide.md'), file('package.json')], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).not.toContain('not judged');
   });
 
   it('a PR whose platform gives no line counts is not judged on the fast path (an Azure DevOps PR)', async () => {
-    await put(detail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
+    await put(readDetail(81, { files: [{ path: 'docs/guide.md', status: 'modified' as const, revisionId: sha('a') }], checks: green }));
     const { numbers, hint } = await fastOf();
     expect(numbers).toEqual([]);
     expect(hint).toContain('1 open PR is not judged');

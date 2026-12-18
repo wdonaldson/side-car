@@ -142,6 +142,20 @@
       "section": "unknown",
       "note": "REST shows no rules (protection hidden, rulesets empty: partial) and GitHub says blocked: the blocker is not known"
     },
+    "contoso/rd-many#1": {
+      "case": "paging",
+      "reviewDecision": null,
+      "mergeStateStatus": "CLEAN",
+      "section": "ready",
+      "note": "120 checks on the head commit: a required one (ci/job-110) is on the second page of the GraphQL rollup; protection is hidden, so only GraphQL names it"
+    },
+    "contoso/rd-many-more#1": {
+      "case": "paging",
+      "reviewDecision": null,
+      "mergeStateStatus": "CLEAN",
+      "section": "unknown",
+      "note": "520 checks: the connector reads five pages (500); ci/job-510 is required and on the sixth, unseen, so GitHub says clean but the app cannot say every required check was seen"
+    },
     "contoso/rd-behind#1": {
       "case": 24,
       "reviewDecision": "APPROVED",

@@ -124,6 +124,7 @@ A line is `met`, `not-met`, `waiting` or `unknown`. The section is `ready` when 
 | 20 | Agent PR with no accountable human | owner not met, `gates` false | unchanged |
 | 21 | Required check skipped or neutral | met | by lines |
 | 22 | A newer run of a check's name supersedes an older run | the newer counts | by lines |
+| 23 | GitHub, more checks on the head commit than the connector reads (it stops after five pages) | checks unknown (`checks-truncated`, "not all checks were read"), the unflagged checks' required status unknown; a failing or running required check it did see still stands | unknown, or not ready |
 | 24 | GitHub, the branch must be up to date (strict required checks) and is behind its base (`mergeStateStatus` BEHIND) | upToDate not met ("the branch must be up to date and is behind its base"); when it is not behind and GitHub says clean, met; when GitHub says BLOCKED for another reason it does not say, unknown. BEHIND also says the branch must be up to date when the protection is hidden. Behind with no such rule: GitHub says clean, no line | not ready |
 
 The table is the test-first suite and also the e2e fixture list (T001).

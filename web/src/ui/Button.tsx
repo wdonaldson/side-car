@@ -17,7 +17,9 @@ const className = (variant: ButtonVariant, extra?: string): string =>
   ['ui-btn', variant === 'default' ? '' : `ui-btn--${variant}`, extra ?? ''].filter(Boolean).join(' ');
 
 /** A button at least 44 px square. A danger button must say what it destroys in its label. */
-export function Button({ variant = 'default', icon, loading = false, children, onClick, className: extra, type = 'button', ...rest }: ButtonProps) {
+export function Button({ variant = 'default', icon, loading = false, children, onClick, className: extra, type = 'button', 'aria-disabled': ariaDisabled, ...rest }: ButtonProps) {
+  // `aria-disabled` (a button that stays focusable so its reason can be read, and does nothing) is kept; `loading` also sets it.
+  const inert = ariaDisabled === true || ariaDisabled === 'true';
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (loading) {
       e.preventDefault();
@@ -26,7 +28,7 @@ export function Button({ variant = 'default', icon, loading = false, children, o
     onClick?.(e);
   };
   return (
-    <button {...rest} type={type} className={className(variant, extra)} aria-busy={loading || undefined} aria-disabled={loading || undefined} onClick={click}>
+    <button {...rest} type={type} className={className(variant, extra)} aria-busy={loading || undefined} aria-disabled={loading || inert || undefined} data-inert={(inert && !loading) || undefined} onClick={click}>
       {loading ? <span className="ui-spin"><Icon name="spinner" /></span> : icon === undefined ? null : <Icon name={icon} />}
       <span className="ui-btn__label">{children}</span>
     </button>

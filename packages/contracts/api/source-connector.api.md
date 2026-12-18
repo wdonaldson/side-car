@@ -127,6 +127,7 @@ export interface MergeRules {
     upToDateRequired?: boolean;
     behind?: boolean;
     threadResolutionRequired?: boolean;
+    checksComplete?: boolean;
 }
 export interface Iteration {
     revisionId: string;

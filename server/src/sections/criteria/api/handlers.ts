@@ -37,8 +37,10 @@ const dto = (c: Criterion): CriterionDto => JSON.parse(JSON.stringify(c)) as Cri
 const fromDto = (c: CriterionDto): Criterion => c as unknown as Criterion;
 const scopeDto = (s: ScopeRef): CriteriaScope => ({ level: s.level, key: s.key });
 
-function item(r: ResolvedCriterion & { locked: boolean }): CriteriaItem {
+function item(r: ResolvedCriterion & { locked: boolean }, quiet: ReadonlyMap<string, number> = new Map()): CriteriaItem {
+  const since = quiet.get(r.criterion.id);
   return {
+    ...(since === undefined ? {} : { matchesNothingSince: since }),
     criterion: dto(r.criterion), locked: r.locked, from: r.from === 'default' ? 'default' : scopeDto(r.from),
     overriddenAt: r.overriddenAt.map(scopeDto), issues: r.issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })),
   };
@@ -59,7 +61,8 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
   return [
     handler(routes.criteria, async ({ query }) => {
       const scope = scopeOf(query.level, query.key);
-      return { scope: scopeDto(scope), criteria: (await list(scope)).map(item) };
+      const quiet = await service.quiet(scope, principal);
+      return { scope: scopeDto(scope), criteria: (await list(scope)).map((r) => item(r, quiet)) };
     }),
 
     handler(routes.criterion, async ({ query }) => {

@@ -65,6 +65,8 @@ export interface ViewSpec extends Pick<QueueViewInfo, 'id' | 'label' | 'group' |
 export interface ViewSet {
   views: readonly ViewSpec[];
   verdicts(record: ViewRecord): ReadonlyMap<string, Tri>;
+  /** Told, on each read, whether each view's criterion matched a PR: only the ones that were judged over every open PR, so "matches nothing" is never said of a criterion that could not be judged. */
+  observe?(results: readonly { criterionId: string; version: number; matched: boolean }[]): void;
 }
 
 /** The queue's id for a view: the short alias of a built-in (`mine`), else the criterion's own id (`view.custom.reviews-for-api`). */
@@ -88,7 +90,7 @@ export const BUILTIN_HINTS: Readonly<Record<string, { hint: string; why?: string
   stale: { hint: "Waiting longer than the team's p75 pickup time." },
   unowned: { hint: 'Agent PRs with no accountable human. Assign one, or they auto-close.', why: 'who directs an agent is not known yet' },
   big: { hint: 'More changed lines than the size budget. Ask for a split before review.', why: 'their size is not known: the platform gives no line counts' },
-  ready: { hint: 'Approvals and required checks complete; a draft is never ready to merge.', why: 'how many approvals they need, or whether they merge, is not known yet' },
+  ready: { hint: 'The platform would let it merge: every requirement it has is met. A draft is never ready to merge.', why: 'what the platform requires of them, or whether they can merge, is not known yet' },
   gh: { hint: 'All open PRs from your GitHub organisations.' },
   ado: { hint: 'All open PRs from your Azure DevOps projects.' },
   agent: { hint: 'PRs opened by coding agents.' },

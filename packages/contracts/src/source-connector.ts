@@ -171,6 +171,11 @@ export interface MergeRules {
   behind?: boolean;
   /** Unresolved threads block the merge. Absent means not known. */
   threadResolutionRequired?: boolean;
+  /**
+   * `false` when the connector stopped reading the checks of the head commit before the end (more than it reads): a required check may be on
+   * a page it did not see. Absent means every check was read, or the platform has no such limit.
+   */
+  checksComplete?: boolean;
 }
 
 /** A revision of the PR's code: a head commit (GitHub) or an iteration (Azure DevOps). */

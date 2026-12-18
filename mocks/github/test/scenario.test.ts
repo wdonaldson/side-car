@@ -33,6 +33,16 @@ describe('scenario validation', () => {
     expect(problems((s) => { s.repos[0].prs[0].titel = 'x'; })).toMatch(/titel/);
   });
 
+  it('repeats a check by number, and needs {n} in its name to do so', () => {
+    const withCheck = (check: Record<string, unknown>) => (s: any) => {
+      s.repos[0].prs[0].checks = [check];
+    };
+    const base = { status: 'completed', conclusion: 'success' };
+    expect(problems(withCheck({ ...base, name: 'ci/job-{n}', repeat: 120 }))).toBe('');
+    expect(problems(withCheck({ ...base, name: 'ci/job', repeat: 120 }))).toContain('repeat needs {n} in the name');
+    expect(problems(withCheck({ ...base, name: 'ci/job-{n}', repeat: 1 }))).not.toBe('');
+  });
+
   it('rejects a token that does not look like a mock token', () => {
     expect(problems((s) => { s.tokens[0].value = 'ghp_' + 'a'.repeat(36); })).toMatch(/token/i);
     expect(problems((s) => { s.tokens[0].value = 'not-a-mock'; })).toMatch(/token/i);

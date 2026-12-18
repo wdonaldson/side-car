@@ -259,9 +259,11 @@ export function mergeRulesOf(req: Requirements, merge: MergeState | undefined, h
   const behind = known?.mergeStateStatus === 'BEHIND';
   const upToDate = behind ? { upToDateRequired: true as const } : {};
   // Every source answered: a setting none of them turned on is off. Otherwise only what a source turned on is known.
-  if (unread === 0) return { state: 'read', ...settings(req, true), ...upToDate, ...behindOf(known, req) };
-  if (clean) return { state: 'read', ...settings(req, false), ...behindOf(known, req) };
-  return { state: unread === 2 ? 'unreadable' : 'partial', cause: req.denied ?? 'not-found', ...settings(req, false), ...upToDate, ...behindOf(known, req) };
+  // The checks beyond the pages read are unseen: a required one may be among them, so the answer says the read was cut.
+  const cut = known !== undefined && !known.complete ? { checksComplete: false as const } : {};
+  if (unread === 0) return { state: 'read', ...settings(req, true), ...upToDate, ...behindOf(known, req), ...cut };
+  if (clean) return { state: 'read', ...settings(req, false), ...behindOf(known, req), ...cut };
+  return { state: unread === 2 ? 'unreadable' : 'partial', cause: req.denied ?? 'not-found', ...settings(req, false), ...upToDate, ...behindOf(known, req), ...cut };
 }
 
 /** Is the head behind its base: GitHub says BEHIND when it is; with the branch required up to date, a clean state says it is not. Otherwise not known. */

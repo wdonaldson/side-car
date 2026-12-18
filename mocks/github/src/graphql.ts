@@ -297,8 +297,11 @@ export function handleGraphql(world: World, body: unknown, login = '', now = wor
     if (asked('mergeable')) out['mergeable'] = pr.mergeable === null ? 'UNKNOWN' : pr.mergeable ? 'MERGEABLE' : 'CONFLICTING';
     if (asked('autoMergeRequest')) out['autoMergeRequest'] = pr.autoMerge ? { enabledAt: pr.updatedAt, mergeMethod: 'SQUASH' } : null;
     if (asked('commits')) {
-      const first = Math.min(Math.max(Number(v['first'] ?? 100) || 100, 1), 100);
-      out['commits'] = { totalCount: pr.commits, pageInfo: { hasNextPage: false, endCursor: encode(0) }, nodes: [{ id: `PRC_${pr.id}`, commit: { id: `C_${pr.headSha}`, oid: pr.headSha, statusCheckRollup: rollupOf(pr, rules, first, v['checksAfter']) } }] };
+      // The page of the rollup is what the query's own `contexts(first:, after:)` asks, literal or by variable, so a client may name its variables as it likes.
+      const args = /\bcontexts\(\s*first:\s*(\$?\w+)\s*(?:,\s*after:\s*(\$?\w+))?/.exec(query);
+      const arg = (token: string | undefined): unknown => (token === undefined ? undefined : token.startsWith('$') ? v[token.slice(1)] : token);
+      const first = Math.min(Math.max(Number(arg(args?.[1]) ?? 100) || 100, 1), 100);
+      out['commits'] = { totalCount: pr.commits, pageInfo: { hasNextPage: false, endCursor: encode(0) }, nodes: [{ id: `PRC_${pr.id}`, commit: { id: `C_${pr.headSha}`, oid: pr.headSha, statusCheckRollup: rollupOf(pr, rules, first, arg(args?.[2])) } }] };
     }
   }
   const data: Record<string, unknown> = { repository: { pullRequest: out } };
