@@ -11,7 +11,7 @@ import type { ServiceContext, ServiceContribution } from './context.js';
 /** What the queue reads: the PR cache through the exclusion filter, as the person signed in on each source. Focus reads the same candidates. */
 export const queuePortOf = (ctx: ServiceContext) =>
   ctx.once('queuePort', () => {
-    const { db, now, sources, settings, prs } = ctx;
+    const { db, now, sources, settings, prs, logs } = ctx;
     const { criteriaMemo, personOf, version } = criteriaOf(ctx);
     const directoryStore = directoryStoreOf(ctx);
     // The queue reads the PR cache the worker keeps, through the exclusion filter, as the person signed in on each source (F02 T020).
@@ -37,6 +37,7 @@ export const queuePortOf = (ctx: ServiceContext) =>
       defaultP75Hours: async (who) => (await readRankingSettings(settings.resolver, who)).defaultP75Hours,
       workingWindow: async (who) => (await createTimeModel(settings).activeWindow(GLOBAL, who)).window,
       now,
+      readinessLog: logs.log('prdash:facts:readiness'),
     });
     return queuePort;
   });

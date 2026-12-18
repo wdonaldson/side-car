@@ -4,8 +4,6 @@
 // tiers; the median of the second minus the median of the first is what the feature adds. `scripts/bench-provenance.ts` prints the
 // report and fails the build above `CEILING_MS`. The medians of several runs, not one, so a busy machine does not fail the build.
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { CachedPullRequest, Criterion, PrKey, Principal, PullRequestDetail, ScopeRef, Ulid } from '@prdash/contracts';
 import { createCriteriaEngine } from '../../criteria/index.js';
 import { createContentFactProvider } from '../app/content-provider.js';
@@ -13,6 +11,7 @@ import { createFileFactProvider } from '../app/file-provider.js';
 import { createPrFactProvider } from '../app/pr-provider.js';
 import { createProvenanceFactProvider } from '../app/provenance-provider.js';
 import { createRiskFactProvider } from '../app/risk-provider.js';
+import { readBuiltinPack } from '../../criteria/index.js';
 
 /** FR-012: the feature may add less than this to the engine's evaluation of 500 PRs. */
 export const BUDGET_MS = 25;
@@ -78,8 +77,7 @@ export function syntheticPrs(n: number): Map<PrKey, CachedPullRequest> {
 }
 
 export function builtinCriteria(): Criterion[] {
-  const file = fileURLToPath(new URL('../../../../../packs/builtin.json', import.meta.url));
-  return (JSON.parse(readFileSync(file, 'utf8')) as { criteria: Criterion[] }).criteria;
+  return readBuiltinPack().criteria;
 }
 
 const median = (xs: readonly number[]): number => {
