@@ -1,0 +1,1 @@
+The built-in criteria (views, urgency rules, risk tiers and the rest) are one file per criterion in `packs/builtin/`, named `<order>-<id>.json` (numbers with gaps, so a new one goes between two without renaming). `packs/builtin.json` is assembled from them, git ignores it, and `npm run build:builtin` writes it; `npm run check:builtin` validates the folder.
