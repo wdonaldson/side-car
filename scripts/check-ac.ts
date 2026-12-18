@@ -45,7 +45,8 @@ export interface DeferredAc {
 /** A success measure (`SC-...`) and the non-Playwright proof it stands on: a test file or an npm script that must exist. */
 export interface DeclaredMeasure {
   id: string;
-  kind: 'unit' | 'integration' | 'check';
+  /** `e2e` names the Playwright spec that checks the measure (an `SC-` id is not an AC tag, so the spec is declared here). */
+  kind: 'unit' | 'integration' | 'check' | 'e2e';
   ref: string;
   file: string;
 }
@@ -128,7 +129,7 @@ export function parseProofDeclarations(json: string, file: string): { proofs: De
         continue;
       }
       for (const entry of list as { kind?: unknown; ref?: unknown }[]) {
-        if (entry.kind !== 'unit' && entry.kind !== 'integration' && entry.kind !== 'check') problems.push(`${file}: measure ${id}: kind "${String(entry.kind)}" is not unit, integration or check.`);
+        if (entry.kind !== 'unit' && entry.kind !== 'integration' && entry.kind !== 'check' && entry.kind !== 'e2e') problems.push(`${file}: measure ${id}: kind "${String(entry.kind)}" is not unit, integration, check or e2e.`);
         else if (typeof entry.ref !== 'string' || entry.ref === '') problems.push(`${file}: measure ${id}: a ${entry.kind} proof has no ref.`);
         else measures.push({ id, kind: entry.kind, ref: entry.ref, file });
       }
@@ -204,6 +205,7 @@ export function checkAc(input: {
     if (m.kind === 'check') {
       if (input.scripts[m.ref] === undefined) problems.push(`${m.file}: measure ${m.id}: check proof "${m.ref}" is not a script in package.json. Fix: add the script, or correct the ref.`);
     } else if (input.read(m.ref) === undefined) problems.push(`${m.file}: measure ${m.id}: ${m.kind} proof "${m.ref}" does not exist. Fix: correct the path.`);
+    else if (m.kind === 'e2e' && !m.ref.startsWith('e2e/')) problems.push(`${m.file}: measure ${m.id}: e2e proof "${m.ref}" is not under e2e/. Fix: name the Playwright spec.`);
   }
 
   const rows = input.acs.map<AcRow>((a) => {
