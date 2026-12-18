@@ -52,8 +52,8 @@ describe('the built-in pack, packs/builtin.json', () => {
     expect(off).toEqual(['urgency.re-requested-or-nudged', 'urgency.last-required-approval', 'urgency.unowned-agent-pr-closing', 'autoreview.everything-in-chosen-repos']);
   });
 
-  it('is pack 2.0.0, and exactly the four platform views are locked', () => {
-    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('2.0.0');
+  it('is pack 2.1.0, and exactly the four platform views are locked', () => {
+    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('2.1.0');
     const locked = builtin.criteria.filter((c) => c.then?.['locked'] === true).map((c) => c.id);
     expect(locked).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
   });
@@ -63,7 +63,17 @@ describe('the built-in pack, packs/builtin.json', () => {
     expect(new Set(ids).size).toBe(ids.length);
     // Pack 2.0.0 changed these (the fast path, the four locked platform views, and the three views corrected to say what the queue says); the rest are at 1.
     const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action']);
-    for (const c of builtin.criteria) expect([c.schemaVersion, c.version], c.id).toEqual(['1.0.0', atTwo.has(c.id) ? 2 : 1]);
+    // Pack 2.1.0 made the fast path's line cap and file kinds parameters (its third version).
+    for (const c of builtin.criteria) expect([c.schemaVersion, c.version], c.id).toEqual(['1.0.0', c.id === 'fastpath.default' ? 3 : atTwo.has(c.id) ? 2 : 1]);
+  });
+
+  it('@AC-F17-1.2 the fast path declares its line cap and file kinds as parameters with the defaults it had, so a scope can override them', () => {
+    const fast = builtin.criteria.find((c) => c.id === 'fastpath.default') as unknown as { params: Record<string, { type: string; default: unknown; min?: number; max?: number }>; when: { all: Record<string, unknown>[] } };
+    expect(fast.params).toEqual({ maxLines: { type: 'integer', default: 300, min: 1, max: 5000 }, kinds: { type: 'string[]', default: ['docs', 'test', 'lockfile'] } });
+    const uses = JSON.stringify(fast.when);
+    expect(uses).toContain('{"param":"maxLines"}');
+    expect(uses).toContain('{"param":"kinds"}');
+    expect(uses).not.toMatch(/"value":300|"docs"/);
   });
 
   it('names no organisation, person or path of the people who wrote it', () => {

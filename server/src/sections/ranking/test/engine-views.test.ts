@@ -77,6 +77,28 @@ describe('the risk tier the risk-tier criteria give (F17 T045)', () => {
     expect(fastOf(pack.criteria)).toBe(true);
   });
 
+  it('@AC-F17-1.2 the fast path\'s line cap and file kinds are parameters: a changed default moves the PR, the shipped ones keep the rule as it was', async () => {
+    const all = await rows();
+    const make = createViewSetFactory({ engine: createCriteriaEngine(), now: () => NOW });
+    const docs = [{ path: 'docs/a.md', kind: 'docs', status: 'modified' as const }];
+    const tests = [{ path: 'test/a.test.ts', kind: 'test', status: 'modified' as const }];
+    const base = all.find((r) => r.draft !== true) as QueueRecord;
+    const pr = (files: typeof docs, lines: number): QueueRecord => ({ ...base, files, checks: 'pass' as const, conflict: false as const, size: { added: lines, deleted: 0, files: 1, budget: 400 } });
+    // Each edit is a new version, as the service makes it (the compile cache is keyed on the version).
+    let edits = 0;
+    const withParam = (name: string, value: unknown): Criterion[] =>
+      pack.criteria.map((c) => (c.id === 'fastpath.default' ? { ...c, version: c.version + ++edits, params: { ...c.params, [name]: { ...(c.params as Record<string, object>)[name], default: value } } as Criterion['params'] } : c));
+    const fast = (criteria: Criterion[], r: QueueRecord): boolean => make(who, criteria).verdicts(r).get('fast') === true;
+    expect(fast(pack.criteria, pr(docs, 299))).toBe(true);
+    expect(fast(pack.criteria, pr(docs, 300))).toBe(false);
+    expect(fast(pack.criteria, pr(tests, 40))).toBe(true);
+    // A repo that sets the cap to 30 takes a 35-line docs PR off it; one that allows only docs takes a test-only PR off it.
+    expect(fast(withParam('maxLines', 30), pr(docs, 35))).toBe(false);
+    expect(fast(withParam('maxLines', 500), pr(docs, 300))).toBe(true);
+    expect(fast(withParam('kinds', ['docs']), pr(tests, 40))).toBe(false);
+    expect(fast(withParam('kinds', ['docs']), pr(docs, 40))).toBe(true);
+  });
+
   it('is unknown, so the fast path is off, when the risk-tier criteria are turned off', async () => {
     const all = await rows();
     const off = pack.criteria.map((c) => (c.kind === 'risk-tier' ? { ...c, enabled: false } : c));
