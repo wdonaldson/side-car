@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { OpenInPlatform } from './OpenInPlatform.js';
+import { OpenInHosts, OpenInPlatform } from './OpenInPlatform.js';
 
 describe('OpenInPlatform', () => {
   it('is a link that opens the platform in a new tab and names the platform', () => {
@@ -47,5 +47,38 @@ describe('OpenInPlatform', () => {
     ok.unmount();
     const other = render(<OpenInPlatform platform="github" href="https://evil.example/contoso/billing/pull/42" host="github.com" />);
     expect(other.container).toBeEmptyDOMElement();
+  });
+
+  it('with the configured sources\' hosts around it, links only to those hosts', () => {
+    const url = (host: string) => `https://${host}/contoso/billing/pull/42`;
+    const ok = render(
+      <OpenInHosts hosts={['github.com', 'ghe.contoso.com']}>
+        <OpenInPlatform platform="github" href={url('ghe.contoso.com')} />
+      </OpenInHosts>,
+    );
+    expect(screen.getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
+    ok.unmount();
+    const other = render(
+      <OpenInHosts hosts={['github.com']}>
+        <OpenInPlatform platform="github" href={url('evil.example')} />
+      </OpenInHosts>,
+    );
+    expect(other.container).toBeEmptyDOMElement();
+    other.unmount();
+    // No list read yet (or none configured): the http(s) check alone applies.
+    const open = render(
+      <OpenInHosts hosts={undefined}>
+        <OpenInPlatform platform="github" href={url('evil.example')} />
+      </OpenInHosts>,
+    );
+    expect(screen.getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
+    open.unmount();
+    // A host prop wins over the list.
+    const own = render(
+      <OpenInHosts hosts={['github.com']}>
+        <OpenInPlatform platform="ado" href={url('dev.azure.com')} host="dev.azure.com" />
+      </OpenInHosts>,
+    );
+    expect(own.container).not.toBeEmptyDOMElement();
   });
 });
