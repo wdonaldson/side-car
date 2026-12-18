@@ -6,7 +6,8 @@ import { createMockGithub, type MockGithub } from '@prdash/mock-github';
 import { loadScenario } from '@prdash/mock-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAdoConnector, createGithubConnector } from '../src/sections/connectors/index.js';
-import { DEFAULT_WEIGHTS, createCacheQueuePort, createQueue, type Queue } from '../src/sections/ranking/index.js';
+import { DEFAULT_WEIGHTS, createCacheQueuePort, type Queue } from '../src/sections/ranking/index.js';
+import { createQueue } from '../src/sections/ranking/test/views-support.js';
 import {
   createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories, type Db,
 } from '../src/sections/storage/index.js';

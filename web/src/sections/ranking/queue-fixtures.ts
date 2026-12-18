@@ -24,11 +24,11 @@ export const ITEMS: QueueItem[] = [
 ];
 
 export const VIEWS: QueueViewInfo[] = [
-  { id: 'mine', label: 'Waiting on me', group: 'My queue', hint: 'PRs that need you right now, best score first.', count: ITEMS.length },
-  { id: 'stale', label: 'Past p75 wait', group: 'Attention', hint: 'PRs waiting longer than their team usually takes.', count: 2 },
-  { id: 'gh', label: 'GitHub', group: 'Sources', hint: 'Every open PR on GitHub.', count: 3 },
-  { id: 'ado', label: 'Azure DevOps', group: 'Sources', hint: 'Every open PR on Azure DevOps.', count: 1 },
-  { id: 'all', label: 'All open', group: 'Sources', hint: 'Every open PR, from every source.', count: ITEMS.length },
+  { id: 'mine', label: 'Waiting on me', group: 'My queue', hint: 'PRs that need you right now, best score first.', count: ITEMS.length, criterionId: 'view.waiting-on-me', version: 2 },
+  { id: 'stale', label: 'Past p75 wait', group: 'Attention', hint: 'PRs waiting longer than their team usually takes.', count: 2, criterionId: 'view.past-p75-wait', version: 1 },
+  { id: 'gh', label: 'GitHub', group: 'Sources', hint: 'Every open PR on GitHub.', count: 3, criterionId: 'view.github', version: 2 },
+  { id: 'ado', label: 'Azure DevOps', group: 'Sources', hint: 'Every open PR on Azure DevOps.', count: 1, criterionId: 'view.azure-devops', version: 2 },
+  { id: 'all', label: 'All open', group: 'Sources', hint: 'Every open PR, from every source.', count: ITEMS.length, criterionId: 'view.all-open', version: 2 },
 ];
 
 export interface FakeQueueOptions {
@@ -44,12 +44,17 @@ export interface FakeQueueOptions {
 }
 
 /** An in-memory stand-in for `GET /queue`: the items of a view are the first ones that fit, in the order written. */
-export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: QueueQuery[] } {
+export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: QueueQuery[]; setViews: (next: QueueViewInfo[]) => void } {
   const items = opts.items ?? ITEMS;
   const asked: QueueQuery[] = [];
+  let views = VIEWS;
   let fail = opts.fail;
   return {
     asked,
+    /** What the service says the views are from now on: a criterion changed. */
+    setViews: (next: QueueViewInfo[]) => {
+      views = next;
+    },
     queue: (query: QueueQuery = {}): Promise<QueueResponse> => {
       asked.push(query);
       if (opts.never === true) return new Promise<QueueResponse>(() => undefined);
@@ -64,9 +69,9 @@ export function fakeQueueApi(opts: FakeQueueOptions = {}): ApiClient & { asked: 
         .filter((i) => query.source === undefined || i.source === query.source)
         .filter((i) => query.risk === undefined || i.risk === query.risk)
         .filter((i) => query.q === undefined || i.title.toLowerCase().includes(query.q.toLowerCase()));
-      return Promise.resolve({ view, items: pick.slice(0, query.limit === undefined ? 50 : Number(query.limit)), total: pick.length, views: VIEWS, all: opts.all ?? items.length, hiddenDrafts: opts.hiddenDrafts ?? 0 });
+      return Promise.resolve({ view, items: pick.slice(0, query.limit === undefined ? 50 : Number(query.limit)), total: pick.length, views, all: opts.all ?? items.length, hiddenDrafts: opts.hiddenDrafts ?? 0 });
     },
-  } as unknown as ApiClient & { asked: QueueQuery[] };
+  } as unknown as ApiClient & { asked: QueueQuery[]; setViews: (next: QueueViewInfo[]) => void };
 }
 
 /** An Azure DevOps PR: the service gives the changed files without line counts, so the size is not known, only the files. */

@@ -144,7 +144,7 @@ function reads(client: AdoClient, key: string, webBase: string, vouchesForEmail:
 
     involvement: (_src, scopes, signal, options) => involvement(deps, scopes, signal, options?.excluded),
 
-    getPrDetail: (prKey) => readPullRequest(client, { prefix, webBase, prKey, log }),
+    getPrDetail: (prKey) => readPullRequest(client, { prefix, webBase, prKey, log, trailerMemory: memory.trailers }),
 
     async getFileContent(repo, sha, path) {
       const [project, name, ...rest] = repo.split('/');

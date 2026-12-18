@@ -1,4 +1,5 @@
 import type { ChangeSource, InvolvementHit, InvolvementReason, PrKey } from '@prdash/contracts';
+import type { TrailerMemory } from '../../domain/trailers.js';
 import { ConnectorFailure } from '../../domain/errors.js';
 import type { AdoClient } from './client.js';
 import { isName } from './names.js';
@@ -65,9 +66,11 @@ export interface PollMemory {
   prs: Map<PrKey, PrFacts>;
   /** The open-PR list of a scope, shared by the two reads of one cycle for a minute. */
   lists: Map<string, { at: number; prs: Pr[] }>;
+  /** The trailer lines of each PR's commits, by the head they were read at (F04). */
+  trailers: TrailerMemory;
 }
 
-export const createPollMemory = (): PollMemory => ({ me: undefined, prs: new Map(), lists: new Map() });
+export const createPollMemory = (): PollMemory => ({ me: undefined, prs: new Map(), lists: new Map(), trailers: new Map() });
 
 const LIST_SHARED_MS = 60_000;
 

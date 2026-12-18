@@ -52,6 +52,8 @@ export interface WorldPr {
   labels: string[];
   reviewers: WorldReviewer[];
   iterations: WorldIteration[];
+  /** One full message per commit, oldest first. */
+  commitMessages: string[];
   threads: WorldThread[];
   statuses: WorldStatus[];
   workItems: number[];
@@ -202,6 +204,7 @@ export function buildWorld(input: unknown, git?: BranchSource): World {
           labels: pr.labels ?? [],
           reviewers,
           iterations,
+          commitMessages: pr.commitMessages ?? iterations.map((_, i) => `Change ${pr.id}, part ${i + 1}`),
           threads: (pr.threads ?? []).map((t) => ({
             id: t.id,
             status: t.status ?? 'active',

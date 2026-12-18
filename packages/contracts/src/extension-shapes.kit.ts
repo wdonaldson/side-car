@@ -130,7 +130,7 @@ export const AI_QUARANTINED: readonly CriterionKind[] = ['risk-tier', 'fast-path
 const MAX_DEPTH = 8;
 const MAX_NODES = 64;
 const WRITE_KEYS = ['post', 'approve', 'merge', 'comment', 'vote', 'setReviewers', 'setAssignee', 'setLabels', 'close', 'rerunChecks'];
-const THEN_KEYS: Partial<Record<CriterionKind, readonly string[]>> = { urgency: ['urgency'], 'auto-review': ['backfill'] };
+const THEN_KEYS: Partial<Record<CriterionKind, readonly string[]>> = { urgency: ['urgency', 'chip'], 'auto-review': ['review', 'backfill'] };
 
 /** Walks a condition, counting nodes and depth and collecting the facts it names. */
 function walk(c: unknown, depth: number, acc: { nodes: number; maxDepth: number; facts: string[]; problems: string[] }, at: string): void {

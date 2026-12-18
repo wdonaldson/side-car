@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal, PrKey, PullRequestDetail, SourceIdentityRow, SourceRow, ScopeNodeRow, Thread, Ulid } from '@prdash/contracts';
+import { runnerSlowness } from '@prdash/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MIGRATIONS, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore, createSqliteSourceStore, createUnitOfWork, openStorage, registerStorageRepositories, type Db } from '../src/sections/storage/index.js';
 import { createIdentityReader, createPrCache, createVisiblePrs, type PrCache } from '../src/sections/sync/index.js';
 import { createCacheQueuePort } from '../src/sections/ranking/adapters/cache-queue.js';
-import { createQueue, type Queue } from '../src/sections/ranking/domain/queue.js';
+import type { Queue } from '../src/sections/ranking/domain/queue.js';
+import { createQueue } from '../src/sections/ranking/test/views-support.js';
 import { DEFAULT_WEIGHTS } from '../src/sections/ranking/domain/weights.js';
 
 // F02 T045 (AC-F02-5.1, #611): the queue's list on the real cache at 500 PRs. 500 open PRs of realistic size (30 files, 3 revisions,
@@ -91,21 +93,6 @@ afterAll(() => {
 });
 
 const SCALE = Number(process.env['PRDASH_TEST_TIME_SCALE']) || 1;
-/**
- * How much slower than a laptop this machine is right now, from a fixed piece of work that is not the code under test (copy and sort
- * 2000 records, as a list read does): the best of 15 runs against the best a quiet laptop gave (17 ms), never below 1 and never above 3.
- * A runner that is twice as slow gets twice the budget; code that got twice as slow on a quiet machine still fails.
- */
-const runnerSlowness = (): number => {
-  const records = Array.from({ length: 2000 }, (_, i) => ({ id: i, title: `Change ${i}: handle the retry`, tags: ['a', 'b', 'c'], score: (i * 7919) % 1000 }));
-  let best = Infinity;
-  for (let run = 0; run < 15; run += 1) {
-    const t = performance.now();
-    for (let k = 0; k < 20; k += 1) (JSON.parse(JSON.stringify(records)) as typeof records).sort((a, b) => b.score - a.score || a.id - b.id);
-    best = Math.min(best, performance.now() - t);
-  }
-  return Math.min(3, Math.max(1, best / 17));
-};
 /** A list request as the route answers it: select the view, then write the body. */
 const request = async (q: Queue): Promise<string> => JSON.stringify(await q.select(who, { view: 'all', limit: '500' }));
 
