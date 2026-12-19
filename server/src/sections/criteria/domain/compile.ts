@@ -135,16 +135,20 @@ export function compile(c: Criterion, scope: ScopeRef, ctx: CompileContext = {})
   return { id: c.id, version: c.version, scope, factsUsed: new Set(factsUsed(c)), root };
 }
 
-/** The compiler with its cache: one compiled criterion per (id, version, scope, resolved references). */
+/** A compiled criterion is kept by what it says as well as by its id and version: a draft the editor previews carries the id and version of the criterion in force, and must never be served as it, or serve it. */
+const MAX_KEPT = 2000;
+
+/** The compiler with its cache: one compiled criterion per (id, version, scope, resolved references, condition). The oldest is dropped past `MAX_KEPT`, so previewing drafts cannot grow it without end. */
 export function createCompiler(): { compile(c: Criterion, scope: ScopeRef, ctx?: CompileContext): Compiled; size(): number; clear(): void } {
   const cache = new Map<string, Compiled>();
   return {
     compile(c, scope, ctx = {}) {
-      const key = `${c.id}@${c.version}@${scope.level}:${scope.key}@${JSON.stringify([ctx.params ?? null, ctx.settings ?? null, ctx.businessDayMs ?? null])}`;
+      const key = `${c.id}@${c.version}@${scope.level}:${scope.key}@${JSON.stringify([ctx.params ?? null, ctx.settings ?? null, ctx.businessDayMs ?? null, c.when, c.params ?? null])}`;
       let hit = cache.get(key);
       if (hit === undefined) {
         hit = compile(c, scope, ctx);
         cache.set(key, hit);
+        if (cache.size > MAX_KEPT) cache.delete(cache.keys().next().value as string);
       }
       return hit;
     },
