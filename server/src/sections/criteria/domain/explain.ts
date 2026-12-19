@@ -113,3 +113,15 @@ function merge(children: readonly Trace[]): Record<string, unknown> {
   for (const c of children) Object.assign(out, c.facts);
   return out;
 }
+
+/** A trace as the lines a client shows: depth first, each node's depth, verdict and text, cut at `max` lines and 400 characters a line. */
+export function traceLines(t: Trace, max = 80): { depth: number; result: 'true' | 'false' | 'unknown'; text: string; floor?: string }[] {
+  const out: { depth: number; result: 'true' | 'false' | 'unknown'; text: string; floor?: string }[] = [];
+  const walk = (n: Trace, depth: number): void => {
+    if (out.length >= max) return;
+    out.push({ depth: Math.min(depth, 12), result: n.result === true ? 'true' : n.result === false ? 'false' : 'unknown', text: n.text.slice(0, 400), ...(n.floor === undefined ? {} : { floor: n.floor.slice(0, 60) }) });
+    for (const c of n.children ?? []) walk(c, depth + 1);
+  };
+  walk(t, 0);
+  return out;
+}

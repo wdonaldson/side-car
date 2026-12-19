@@ -4,18 +4,22 @@
 // behind the launch token like the rest of the API. Nothing here returns a credential, a locator or PR text.
 
 import type { Criterion, Principal, ScopeRef, SettingsResolver } from '@prdash/contracts';
-import { routes, type CriteriaItem, type CriteriaScope, type CriteriaWriteResponse, type CriterionDto } from '@prdash/shared';
+import { CRITERIA_PREVIEW_LIST, routes, type CriteriaItem, type CriteriaScope, type CriteriaWriteResponse, type CriterionDto } from '@prdash/shared';
 import { ApiFailure, handler, type Handler } from '../../../api.js';
 import type { Engine } from '../domain/engine.js';
 import { FACT_CATALOG_VERSION } from '../domain/catalogue.js';
+import { traceLines } from '../domain/explain.js';
 import { floors } from '../domain/floors.js';
+import type { CriteriaMatcher, MatchedPr } from './matcher.js';
 import { OPERATORS } from '../domain/operators.js';
 import type { CriteriaService, Refusal, Saved } from '../app/service.js';
 import { CRITERIA_KEY, type ResolvedCriterion } from '../app/settings.js';
 
 export interface CriteriaHandlerDeps {
   service: CriteriaService;
-  engine: Pick<Engine, 'catalogue' | 'unavailable'>;
+  engine: Pick<Engine, 'catalogue' | 'unavailable' | 'validate' | 'compile'>;
+  /** Judges a compiled criterion over the queue's PRs (built in `ranking`); without it the preview and explain routes say they are not available. */
+  matcher?: CriteriaMatcher;
   resolver: SettingsResolver;
   /** Who is asking: the local principal. */
   principal: Principal;
@@ -32,17 +36,22 @@ function scopeOf(level: string | undefined, key: string | undefined): ScopeRef {
   return { level: level as ScopeRef['level'], key };
 }
 
+const tri = (v: unknown): 'true' | 'false' | 'unknown' => (v === true ? 'true' : v === false ? 'false' : 'unknown');
+
 /** The wire form of a criterion: plain JSON, nothing undefined. */
 const dto = (c: Criterion): CriterionDto => JSON.parse(JSON.stringify(c)) as CriterionDto;
 const fromDto = (c: CriterionDto): Criterion => c as unknown as Criterion;
 const scopeDto = (s: ScopeRef): CriteriaScope => ({ level: s.level, key: s.key });
 
-function item(r: ResolvedCriterion & { locked: boolean }, quiet: ReadonlyMap<string, number> = new Map()): CriteriaItem {
+/** The scopes below Global that store each criterion, by criterion id. */
+type Overrides = ReadonlyMap<string, CriteriaScope[]>;
+
+function item(r: ResolvedCriterion & { locked: boolean }, quiet: ReadonlyMap<string, number> = new Map(), overrides: Overrides = new Map()): CriteriaItem {
   const since = quiet.get(r.criterion.id);
   return {
     ...(since === undefined ? {} : { matchesNothingSince: since }),
     criterion: dto(r.criterion), locked: r.locked, from: r.from === 'default' ? 'default' : scopeDto(r.from),
-    overriddenAt: r.overriddenAt.map(scopeDto), issues: r.issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })),
+    overriddenAt: overrides.get(r.criterion.id) ?? [], issues: r.issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })),
   };
 }
 
@@ -57,12 +66,25 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
   const { service, principal } = deps;
   const sc = (s: CriteriaScope): ScopeRef => scopeOf(s.level, s.key);
   const list = (scope: ScopeRef) => service.list(scope, principal);
+  const overridesOf = async (): Promise<{ by: Overrides; all: { criterionId: string; scope: ScopeRef }[] }> => {
+    const all = await service.overrides(principal);
+    const by = new Map<string, CriteriaScope[]>();
+    for (const o of all) by.set(o.criterionId, [...(by.get(o.criterionId) ?? []), scopeDto(o.scope)]);
+    return { by, all };
+  };
 
   return [
     handler(routes.criteria, async ({ query }) => {
       const scope = scopeOf(query.level, query.key);
       const quiet = await service.quiet(scope, principal);
-      return { scope: scopeDto(scope), criteria: (await list(scope)).map((r) => item(r, quiet)) };
+      const { by, all } = await overridesOf();
+      const counts = new Map<string, { level: ScopeRef['level']; key: string; count: number }>();
+      for (const o of all) {
+        const id = `${o.scope.level}:${o.scope.key}`;
+        counts.set(id, { level: o.scope.level, key: o.scope.key, count: (counts.get(id)?.count ?? 0) + 1 });
+      }
+      const here = counts.get(`${scope.level}:${scope.key}`)?.count ?? 0;
+      return { scope: scopeDto(scope), criteria: (await list(scope)).map((r) => item(r, quiet, by)), overrideCount: here, overrideScopes: [...counts.values()] };
     }),
 
     handler(routes.criterion, async ({ query }) => {
@@ -76,7 +98,7 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
         return mine === undefined ? [] : [{ from: l.from === 'default' ? ('default' as const) : scopeDto(l.from), criterion: dto(mine) }];
       });
       const versions = await service.versions(query.id, scope, principal);
-      return { item: item(found), layers, latestVersion: versions[0]?.version ?? 0 };
+      return { item: item(found, new Map(), (await overridesOf()).by), layers, latestVersion: versions[0]?.version ?? 0 };
     }),
 
     handler(routes.criterionVersions, async ({ query }) => {
@@ -91,6 +113,33 @@ export function criteriaHandlers(deps: CriteriaHandlerDeps): Handler[] {
     handler(routes.deleteCriterion, async ({ body }) => written(await service.delete({ criterionId: body.criterionId, scope: sc(body.scope) }, principal))),
     handler(routes.resetCriterion, async ({ body }) => written(await service.reset({ criterionId: body.criterionId, scope: sc(body.scope) }, principal))),
     handler(routes.restoreCriterion, async ({ body }) => written(await service.restore({ criterionId: body.criterionId, scope: sc(body.scope), toVersion: body.toVersion, fromVersion: body.fromVersion }, principal))),
+
+    handler(routes.criteriaPreview, async ({ body }) => {
+      const matcher = deps.matcher;
+      if (matcher === undefined) throw new ApiFailure(404, 'not-found', 'The preview is not available here.');
+      const scope = body.scope === undefined ? GLOBAL : sc(body.scope);
+      const draft = fromDto(body.criterion);
+      const issues = deps.engine.validate(draft);
+      if (issues.length > 0) return { ok: false as const, reason: 'invalid' as const, issues: issues.map((i) => ({ criterionId: i.criterionId, path: i.path, message: i.message, ...(i.floor === undefined ? {} : { floor: i.floor }) })) };
+      const inForce = (await list(scope)).find((r) => r.criterion.id === draft.id && r.criterion.enabled && r.issues.length === 0);
+      const report = await matcher.preview(principal, deps.engine.compile(draft, scope), inForce === undefined ? undefined : deps.engine.compile(inForce.criterion, scope), CRITERIA_PREVIEW_LIST, scope);
+      const wire = (m: MatchedPr) => ({
+        prKey: m.prKey, repo: m.repo, number: m.number, title: m.title.slice(0, 300), now: tri(m.now), before: m.before === 'none' ? ('none' as const) : tri(m.before), trace: traceLines(m.trace),
+      });
+      return { ok: true as const, considered: report.considered, was: report.was, matching: report.matching, unknown: report.unknown, joined: report.joined, left: report.left, joins: report.joins.map(wire), leaves: report.leaves.map(wire) };
+    }),
+
+    handler(routes.criteriaExplain, async ({ query }) => {
+      const matcher = deps.matcher;
+      if (matcher === undefined) throw new ApiFailure(404, 'not-found', 'The explanation is not available here.');
+      const scope = scopeOf(query.level, query.key);
+      const found = (await list(scope)).find((r) => r.criterion.id === query.id);
+      if (found === undefined) throw new ApiFailure(404, 'not-found', `There is no criterion ${query.id} at this scope.`);
+      if (found.issues.length > 0) throw new ApiFailure(409, 'conflict', `${query.id} does not validate, so it judges nothing: ${found.issues[0]?.message ?? ''}`);
+      const answer = await matcher.explain(principal, deps.engine.compile(found.criterion, scope), query.prKey, scope);
+      if (answer === undefined) throw new ApiFailure(404, 'not-found', 'That PR is not in your queue.');
+      return { criterionId: found.criterion.id, version: found.criterion.version, scope: scopeDto(scope), prKey: query.prKey, result: tri(answer.result), trace: traceLines(answer.trace) };
+    }),
 
     handler(routes.criteriaFacts, () => {
       const unavailable = deps.engine.unavailable();

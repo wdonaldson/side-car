@@ -444,3 +444,75 @@ export function unfilled(c: { when: unknown; params?: Record<string, unknown> | 
     params: Object.entries(paramsOf(c)).filter(([, d]) => isBlank(d.default) || isBlank(d.min) || isBlank(d.max)).map(([n]) => n),
   };
 }
+
+// ---- reading a version in words, and what differs from another (F17 T021) ----
+
+/** One line of a criterion written out: how deep it sits and what it says. */
+export interface Line {
+  depth: number;
+  text: string;
+}
+
+const valueWords = (v: unknown): string => {
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (Array.isArray(v)) return v.map(valueWords).join(', ');
+  if (isRec(v)) {
+    if (typeof v['param'] === 'string') return `parameter ${v['param']}`;
+    if (typeof v['setting'] === 'string') return `setting ${v['setting']}`;
+    if ('duration' in v) {
+      const amount = isRec(v['duration']) && typeof v['duration']['param'] === 'string' ? `parameter ${v['duration']['param']}` : valueWords(v['duration']);
+      return `${amount} ${UNIT_WORDS[String(v['unit'])] ?? String(v['unit'])}`;
+    }
+    if ('min' in v || 'max' in v) return `${valueWords(v['min'])} to ${valueWords(v['max'])}`;
+    return Object.entries(v).map(([k, x]) => `${k} ${valueWords(x)}`).join(', ');
+  }
+  return v === undefined || v === null ? 'nothing' : String(v);
+};
+
+const GROUP_LINES: Readonly<Record<string, string>> = {
+  all: 'All of these',
+  any: 'Any of these',
+  not: 'Not this',
+  anyFile: 'Any changed file where',
+  allFiles: 'Every changed file where',
+  noFile: 'No changed file where',
+};
+
+/**
+ * A criterion in words, one line each: its name, state and conditions (a fact by its label, the operator in plain words, the value as
+ * the form shows it) and its parameters. Used to read an old version beside the current one; the lines are plain text.
+ */
+export function describeCriterion(c: CriterionDto, facts: readonly Fact[]): Line[] {
+  const label = (id: string): string => facts.find((f) => f.id === id)?.label ?? id;
+  const out: Line[] = [{ depth: 0, text: `Name: ${c.label}` }];
+  if (c.description !== undefined && c.description !== '') out.push({ depth: 0, text: `Description: ${c.description}` });
+  out.push({ depth: 0, text: `Status: ${c.enabled ? 'on' : 'off'}` });
+  const walk = (n: unknown, depth: number): void => {
+    const kind = kindOf(n);
+    if (kind === 'test' && isRec(n)) out.push({ depth, text: `${label(String(n['fact']))} ${operatorWord(String(n['op']))} ${valueWords(n['value'])}` });
+    else if (kind === 'other') out.push({ depth, text: `A condition the editor does not show: ${JSON.stringify(n) ?? 'nothing'}` });
+    else {
+      out.push({ depth, text: GROUP_LINES[kind] ?? kind });
+      for (const ch of childrenOf(n)) walk(ch.node, depth + 1);
+    }
+  };
+  walk(c.when, 0);
+  for (const [name, d] of Object.entries(paramsOf(c))) {
+    const limits = [d.min === undefined ? '' : `from ${String(d.min)}`, d.max === undefined ? '' : `up to ${String(d.max)}`].filter(Boolean).join(' ');
+    out.push({ depth: 0, text: `Parameter ${name}: ${PARAM_TYPE_WORDS[d.type] ?? d.type}, default ${valueWords(d.default)}${limits === '' ? '' : `, ${limits}`}` });
+  }
+  return out;
+}
+
+/** For each line of `mine`, whether `other` has no line like it (by depth and words): what is only here. Order does not matter, duplicates are counted. */
+export function onlyHere(mine: readonly Line[], other: readonly Line[]): boolean[] {
+  const left = new Map<string, number>();
+  for (const l of other) left.set(`${String(l.depth)}|${l.text}`, (left.get(`${String(l.depth)}|${l.text}`) ?? 0) + 1);
+  return mine.map((l) => {
+    const k = `${String(l.depth)}|${l.text}`;
+    const n = left.get(k) ?? 0;
+    if (n === 0) return true;
+    left.set(k, n - 1);
+    return false;
+  });
+}

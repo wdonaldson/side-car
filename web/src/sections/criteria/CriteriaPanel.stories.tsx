@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ApiError } from '@prdash/shared';
 import { CriteriaPanel } from './CriteriaPanel.js';
-import { BROKEN, QUIET, fakeCriteriaApi } from './criteria-fixtures.js';
+import { BROKEN, OVERRIDE_SCOPES, QUIET, fakeCriteriaApi } from './criteria-fixtures.js';
 
 const meta = {
   title: 'Criteria/Criteria panel',
@@ -79,5 +79,34 @@ export const EditDisabledOnPlatformViewsAndFloors: Story = {
     const github = within(await within(canvasElement).findByRole('listitem', { name: 'GitHub' }));
     await expect(github.getByRole('button', { name: 'Edit GitHub' })).toHaveAttribute('aria-disabled', 'true');
     await expect(github.getByRole('button', { name: 'View GitHub' })).toBeEnabled();
+  },
+};
+
+export const OverridesListed: Story = {
+  args: { api: fakeCriteriaApi({ overrideScopes: OVERRIDE_SCOPES }) },
+  play: async ({ canvasElement }) => {
+    const urgent = within(await within(canvasElement).findByRole('listitem', { name: 'Review waiting past p75' }));
+    await expect(urgent.getByText('Overridden at 1 scope')).toBeInTheDocument();
+    await expect(urgent.getByRole('button', { name: 'Show Repo gh:github.com/acme/api' })).toBeInTheDocument();
+  },
+};
+
+export const AtARepository: Story = {
+  args: { api: fakeCriteriaApi({ overrideScopes: OVERRIDE_SCOPES, overrideCount: 1 }), scope: { level: 'repo', key: 'gh:github.com/acme/api' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText(/has 1 override of its own/)).toBeInTheDocument();
+    await expect(within(c.getByRole('listitem', { name: 'Review waiting past p75' })).getByText('Overridden here')).toBeInTheDocument();
+    await expect(within(c.getByRole('listitem', { name: 'Waiting on me' })).getByRole('button', { name: 'Override Waiting on me' })).toBeEnabled();
+    await expect(within(c.getByRole('listitem', { name: 'GitHub' })).getByRole('button', { name: 'Override GitHub' })).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+export const ResetAsksFirst: Story = {
+  args: { api: fakeCriteriaApi({ overrideScopes: OVERRIDE_SCOPES }), scope: { level: 'repo', key: 'gh:github.com/acme/api' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole('button', { name: 'Reset Review waiting past p75 here' }));
+    await expect(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Reset the override' })).toBeInTheDocument();
   },
 };
