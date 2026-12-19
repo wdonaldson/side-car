@@ -11,7 +11,9 @@ import {
   type CriteriaListResponse,
   type CriteriaPreviewRequest,
   type CriteriaPreviewResponse,
+  type CriteriaRestoreRequest,
   type CriteriaSaveRequest,
+  type CriteriaVersionsResponse,
   type CriteriaWriteResponse,
   type CriterionDetailResponse,
   type CriterionDto,
@@ -141,6 +143,30 @@ export interface FakeCriteriaOptions {
   preview?: (req: CriteriaPreviewRequest) => CriteriaPreviewResponse | Promise<CriteriaPreviewResponse>;
   /** The preview fails with this. */
   failPreview?: ApiError;
+  /** The versions of each criterion, newest first; by default `latest` versions are made up, each with a different line cap. */
+  history?: Record<string, CriteriaVersionsResponse['versions']>;
+  /** What a restore is refused for (the validator, today); none by default. */
+  refuseRestore?: (criterion: CriterionDto) => CriteriaIssue[];
+  /** The history read fails with this. */
+  failHistory?: ApiError;
+}
+
+type Version = CriteriaVersionsResponse['versions'][number];
+const capped = (node: unknown, cap: number): unknown => {
+  if (Array.isArray(node)) return node.map((n) => capped(n, cap));
+  if (typeof node === 'object' && node !== null) {
+    const r = node as Record<string, unknown>;
+    if (r['fact'] === 'size.linesChanged') return { ...r, value: cap };
+    return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, capped(v, cap)]));
+  }
+  return node;
+};
+/** `latest` made-up versions of a criterion, newest first, the older ones with a lower cap on the changed lines. */
+export function madeUpHistory(c: CriterionDto, latest: number): Version[] {
+  return Array.from({ length: latest }, (_, i) => {
+    const n = latest - i;
+    return { version: n, action: n === 3 && latest > 3 ? 'restore' : 'save', restoredFrom: n === 3 && latest > 3 ? 1 : null, savedAt: NOW - (latest - n) * DAY, criterion: n === latest ? { ...c, version: n } : ({ ...c, version: n, when: capped(c.when, 10 * n) } as CriterionDto) };
+  });
 }
 
 const line = (depth: number, result: 'true' | 'false' | 'unknown', text: string) => ({ depth, result, text });
@@ -177,6 +203,8 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
   let criteria = opts.criteria ?? CRITERIA;
   let fail = opts.fail;
   const latest: Record<string, number> = { ...(opts.latest ?? {}) };
+  const logged: Record<string, Version[]> = { ...(opts.history ?? {}) };
+  const rowsOf = (id: string): Version[] | undefined => logged[id];
   const api = {
     reads: 0,
     saves: [] as CriteriaSaveRequest[],
@@ -206,6 +234,31 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       if (item === undefined) return Promise.reject(new ApiError(404, 'not-found', `There is no criterion ${id} at this scope.`));
       return Promise.resolve({ item, layers: [{ from: item.from, criterion: item.criterion }], latestVersion: latest[id] ?? 0 });
     },
+    restores: [] as CriteriaRestoreRequest[],
+    criterionVersions: ({ id }: { id: string }): Promise<CriteriaVersionsResponse> => {
+      if (opts.failHistory !== undefined) return Promise.reject(opts.failHistory);
+      const item = criteria.find((c) => c.criterion.id === id);
+      const rows = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, latest[id] ?? 0));
+      return Promise.resolve({ versions: rows });
+    },
+    restoreCriterion: (req: CriteriaRestoreRequest): Promise<CriteriaWriteResponse> => {
+      api.restores.push(req);
+      const id = req.criterionId;
+      const item = criteria.find((c) => c.criterion.id === id);
+      if (item?.locked === true) return Promise.resolve({ ok: false, reason: 'locked', message: `${id} is one of the platform views: it cannot be changed.` });
+      if ((latest[id] ?? 0) !== req.fromVersion) return Promise.resolve({ ok: false, reason: 'stale', latest: latest[id] ?? 0 });
+      const rows = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, latest[id] ?? 0));
+      const old = rows.find((r) => r.version === req.toVersion);
+      if (old === undefined) return Promise.resolve({ ok: false, reason: 'not-found', message: `There is no version ${String(req.toVersion)} of ${id}.` });
+      const issues = opts.refuseRestore?.(old.criterion) ?? [];
+      if (issues.length > 0) return Promise.resolve({ ok: false, reason: 'invalid', issues });
+      const version = (latest[id] ?? 0) + 1;
+      latest[id] = version;
+      const restored = { ...old.criterion, version };
+      logged[id] = [{ version, action: 'restore', restoredFrom: req.toVersion, savedAt: NOW + version * 1000, criterion: restored }, ...rows];
+      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: restored, from: { level: 'global' as const, key: 'global' } } : c));
+      return Promise.resolve({ ok: true, criterion: restored, version });
+    },
     previews: [] as CriteriaPreviewRequest[],
     criteriaPreview: (req: CriteriaPreviewRequest): Promise<CriteriaPreviewResponse> => {
       api.previews.push(req);
@@ -223,6 +276,8 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       const version = (latest[id] ?? 0) + 1;
       latest[id] = version;
       const saved = { ...req.criterion, version };
+      const before = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, version - 1));
+      logged[id] = [{ version, action: 'save', restoredFrom: null, savedAt: NOW + version * 1000, criterion: saved }, ...before];
       criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: saved, from: { level: 'global' as const, key: 'global' } } : c));
       return Promise.resolve({ ok: true, criterion: saved, version });
     },
