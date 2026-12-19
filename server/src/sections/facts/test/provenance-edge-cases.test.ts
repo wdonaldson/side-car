@@ -160,3 +160,25 @@ describe('hostile text', () => {
     expect((await factsOf(ADO)).name).toBe('Codex');
   });
 });
+
+describe('dependency updaters (pack 3.0.0, F04 T015)', () => {
+  const DEPENDABOT = { platformUserId: 'U_dep', login: 'dependabot[bot]', kind: 'bot' as const };
+  const RENOVATE = { platformUserId: 'U_ren', login: 'renovate[bot]', kind: 'bot' as const };
+
+  it('@AC-F04-1.1 is a bot PR, still named, for Dependabot and Renovate on GitHub, and no person is named for it (the fact stays unknown: it is set for agent PRs only)', async () => {
+    await ghPr({ author: DEPENDABOT });
+    expect(await factsOf(GH)).toEqual({ type: 'bot', name: 'Dependabot', rule: 'agent.dependabot', human: 'unknown' });
+    await ghPr({ author: RENOVATE });
+    expect(await factsOf(GH)).toEqual({ type: 'bot', name: 'Renovate', rule: 'agent.renovate', human: 'unknown' });
+  });
+
+  it('@AC-F04-1.1 is a bot PR on Azure DevOps too, where the bot is a service account', async () => {
+    await adoPr({ author: { platformUserId: 'U_dep', login: 'dependabot[bot]', kind: 'service' as const } });
+    expect(await factsOf(ADO)).toEqual({ type: 'bot', name: 'Dependabot', rule: 'agent.dependabot', human: 'unknown' });
+  });
+
+  it('keeps a person using an agent an agent PR: only the two updaters are typed bot', async () => {
+    await ghPr({ commitTrailers: ['Co-Authored-By: Claude <noreply@example.com>'] });
+    expect(await factsOf(GH)).toMatchObject({ type: 'agent', name: 'Claude' });
+  });
+});

@@ -53,8 +53,8 @@ describe('the built-in pack, packs/builtin.json', () => {
     expect(off).toEqual(['urgency.re-requested-or-nudged', 'urgency.last-required-approval', 'urgency.unowned-agent-pr-closing', 'autoreview.everything-in-chosen-repos']);
   });
 
-  it('is pack 2.1.0, and exactly the four platform views are locked', () => {
-    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('2.1.0');
+  it('is pack 3.0.0, and exactly the four platform views are locked', () => {
+    expect((builtin as unknown as { packVersion: string }).packVersion).toBe('3.0.0');
     const locked = builtin.criteria.filter((c) => c.then?.['locked'] === true).map((c) => c.id);
     expect(locked).toEqual(['view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open']);
   });
@@ -63,7 +63,9 @@ describe('the built-in pack, packs/builtin.json', () => {
     const ids = builtin.criteria.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     // Pack 2.0.0 changed these (the fast path, the four locked platform views, and the three views corrected to say what the queue says); the rest are at 1.
-    const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action']);
+    const atTwo = new Set(['fastpath.default', 'view.github', 'view.azure-devops', 'view.agent-authored', 'view.all-open', 'view.waiting-on-me', 'view.my-teams', 'view.my-prs-needing-action',
+      // Pack 3.0.0 (F04 T015): the two dependency updaters are bots, not agents.
+      'agent.dependabot', 'agent.renovate']);
     // Pack 2.1.0 made the fast path's line cap and file kinds parameters (its third version).
     for (const c of builtin.criteria) expect([c.schemaVersion, c.version], c.id).toEqual(['1.0.0', c.id === 'fastpath.default' ? 3 : atTwo.has(c.id) ? 2 : 1]);
   });
