@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readExports, readProviders, registrationsIn, renderExports, renderProviders } from '../gen-fact-registry.js';
+import { readExports, readProviders, registrationsIn, renderExports, renderProviders } from '../generators/fact-registry.js';
 
 // F00 T087 (ADR-0025): fact providers register from their own files, and the facts public surface is one file per feature.
 
