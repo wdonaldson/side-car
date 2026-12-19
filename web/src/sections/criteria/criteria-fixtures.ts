@@ -9,7 +9,12 @@ import {
   type CriteriaIssue,
   type CriteriaItem,
   type CriteriaListResponse,
+  type CriteriaPreviewRequest,
+  type CriteriaRemoveRequest,
+  type CriteriaPreviewResponse,
+  type CriteriaRestoreRequest,
   type CriteriaSaveRequest,
+  type CriteriaVersionsResponse,
   type CriteriaWriteResponse,
   type CriterionDetailResponse,
   type CriterionDto,
@@ -59,9 +64,12 @@ export const CRITERIA: CriteriaItem[] = [
       when: { all: [{ fact: 'reviewers.viewerRequested', op: 'eq', value: true }, { fact: 'wait.onViewer', op: 'gte', value: { duration: { param: 'days' }, unit: 'businessDays' } }] },
       then: { urgency: 'soon' },
     },
-    { from: { level: 'repo', key: 'gh:github.com/acme/api' } },
+    { from: { level: 'repo', key: 'gh:github.com/acme/api' }, overriddenAt: [{ level: 'repo', key: 'gh:github.com/acme/api' }] },
   ),
 ];
+
+/** The scopes that hold an override in the fixture set: what the list route says beside the items. */
+export const OVERRIDE_SCOPES: CriteriaListResponse['overrideScopes'] = [{ level: 'repo', key: 'gh:github.com/acme/api', count: 1 }];
 
 /** The custom view the editor tests and stories open. */
 export const SMALL_DOCS: CriterionDto = CRITERIA.find((c) => c.criterion.id === 'view.custom.small-docs')?.criterion as CriterionDto;
@@ -124,6 +132,11 @@ export const FACTS: CriteriaFactsResponse = {
 
 export interface FakeCriteriaOptions {
   criteria?: CriteriaItem[];
+  /** What the list says beside the items: the scopes that hold an override, and how many the asked scope holds. */
+  overrideScopes?: CriteriaListResponse['overrideScopes'];
+  overrideCount?: number;
+  /** A reset the service refuses, with its words. */
+  refuseReset?: string;
   floors?: CriteriaFloorsResponse['floors'];
   /** The first read fails with this. */
   fail?: ApiError;
@@ -135,15 +148,77 @@ export interface FakeCriteriaOptions {
   latest?: Record<string, number>;
   /** The detail read fails with this. */
   failDetail?: ApiError;
+  /** What the preview answers for a draft; the default is `PREVIEW`. */
+  preview?: (req: CriteriaPreviewRequest) => CriteriaPreviewResponse | Promise<CriteriaPreviewResponse>;
+  /** The preview fails with this. */
+  failPreview?: ApiError;
+  /** The versions of each criterion, newest first; by default `latest` versions are made up, each with a different line cap. */
+  history?: Record<string, CriteriaVersionsResponse['versions']>;
+  /** What a restore is refused for (the validator, today); none by default. */
+  refuseRestore?: (criterion: CriterionDto) => CriteriaIssue[];
+  /** The history read fails with this. */
+  failHistory?: ApiError;
 }
+
+type Version = CriteriaVersionsResponse['versions'][number];
+const capped = (node: unknown, cap: number): unknown => {
+  if (Array.isArray(node)) return node.map((n) => capped(n, cap));
+  if (typeof node === 'object' && node !== null) {
+    const r = node as Record<string, unknown>;
+    if (r['fact'] === 'size.linesChanged') return { ...r, value: cap };
+    return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, capped(v, cap)]));
+  }
+  return node;
+};
+/** `latest` made-up versions of a criterion, newest first, the older ones with a lower cap on the changed lines. */
+export function madeUpHistory(c: CriterionDto, latest: number): Version[] {
+  return Array.from({ length: latest }, (_, i) => {
+    const n = latest - i;
+    return { version: n, action: n === 3 && latest > 3 ? 'restore' : 'save', restoredFrom: n === 3 && latest > 3 ? 1 : null, savedAt: NOW - (latest - n) * DAY, criterion: n === latest ? { ...c, version: n } : ({ ...c, version: n, when: capped(c.when, 10 * n) } as CriterionDto) };
+  });
+}
+
+const line = (depth: number, result: 'true' | 'false' | 'unknown', text: string) => ({ depth, result, text });
+/** A preview over 14 PRs of a fictional team: two would join, one would leave, two could not be judged. */
+export const PREVIEW: Extract<CriteriaPreviewResponse, { ok: true }> = {
+  ok: true,
+  considered: 14,
+  was: 5,
+  matching: 6,
+  unknown: 2,
+  joined: 2,
+  left: 1,
+  joins: [
+    {
+      prKey: 'gh:github.com/acme/api#412', repo: 'acme/api', number: 412, title: 'Clarify the retry text in the docs', now: 'true', before: 'false',
+      trace: [line(0, 'true', 'all of these hold'), line(1, 'true', 'Changed lines is at most 80: 34'), line(1, 'true', 'Checks is passing: passing')],
+    },
+    {
+      prKey: 'ado:dev.azure.com/contoso/shop#88', repo: 'contoso/shop', number: 88, title: 'Rename the checkout banner', now: 'true', before: 'false',
+      trace: [line(0, 'true', 'all of these hold'), line(1, 'true', 'Changed lines is at most 80: 12')],
+    },
+  ],
+  leaves: [
+    {
+      prKey: 'gh:github.com/acme/web#97', repo: 'acme/web', number: 97, title: 'Update the sample config', now: 'false', before: 'true',
+      trace: [line(0, 'false', 'all of these hold'), line(1, 'false', 'Changed lines is at most 80: 120')],
+    },
+  ],
+};
+
 
 /** An in-memory stand-in for the criteria routes; `set` is what the service says from now on, after a change; `saves` are the saves it took. */
 export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
   let criteria = opts.criteria ?? CRITERIA;
   let fail = opts.fail;
   const latest: Record<string, number> = { ...(opts.latest ?? {}) };
+  const logged: Record<string, Version[]> = { ...(opts.history ?? {}) };
+  const rowsOf = (id: string): Version[] | undefined => logged[id];
   const api = {
     reads: 0,
+    /** The scope each list read asked for. */
+    asked: [] as ({ level?: string | undefined; key?: string | undefined } | undefined)[],
+    resets: [] as CriteriaRemoveRequest[],
     saves: [] as CriteriaSaveRequest[],
     set: (next: CriteriaItem[]) => {
       criteria = next;
@@ -153,15 +228,21 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       latest[id] = (latest[id] ?? 0) + 1;
       criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: { ...criterion, version: latest[id] ?? 1 } } : c));
     },
-    criteria: (): Promise<CriteriaListResponse> => {
+    criteria: (query?: { level?: string | undefined; key?: string | undefined }): Promise<CriteriaListResponse> => {
       api.reads += 1;
+      api.asked.push(query);
       if (opts.never === true) return new Promise<CriteriaListResponse>(() => undefined);
       if (fail !== undefined) {
         const e = fail;
         fail = undefined;
         return Promise.reject(e);
       }
-      return Promise.resolve({ scope: { level: 'global', key: 'global' }, criteria });
+      return Promise.resolve({
+        scope: query?.level === undefined ? { level: 'global', key: 'global' } : { level: query.level as 'repo', key: query.key ?? '' },
+        criteria,
+        overrideCount: opts.overrideCount ?? 0,
+        overrideScopes: opts.overrideScopes ?? [],
+      });
     },
     criteriaFloors: (): Promise<CriteriaFloorsResponse> => Promise.resolve({ floors: opts.floors ?? FLOORS }),
     criteriaFacts: (): Promise<CriteriaFactsResponse> => Promise.resolve(FACTS),
@@ -170,6 +251,37 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       const item = criteria.find((c) => c.criterion.id === id);
       if (item === undefined) return Promise.reject(new ApiError(404, 'not-found', `There is no criterion ${id} at this scope.`));
       return Promise.resolve({ item, layers: [{ from: item.from, criterion: item.criterion }], latestVersion: latest[id] ?? 0 });
+    },
+    restores: [] as CriteriaRestoreRequest[],
+    criterionVersions: ({ id }: { id: string }): Promise<CriteriaVersionsResponse> => {
+      if (opts.failHistory !== undefined) return Promise.reject(opts.failHistory);
+      const item = criteria.find((c) => c.criterion.id === id);
+      const rows = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, latest[id] ?? 0));
+      return Promise.resolve({ versions: rows });
+    },
+    restoreCriterion: (req: CriteriaRestoreRequest): Promise<CriteriaWriteResponse> => {
+      api.restores.push(req);
+      const id = req.criterionId;
+      const item = criteria.find((c) => c.criterion.id === id);
+      if (item?.locked === true) return Promise.resolve({ ok: false, reason: 'locked', message: `${id} is one of the platform views: it cannot be changed.` });
+      if ((latest[id] ?? 0) !== req.fromVersion) return Promise.resolve({ ok: false, reason: 'stale', latest: latest[id] ?? 0 });
+      const rows = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, latest[id] ?? 0));
+      const old = rows.find((r) => r.version === req.toVersion);
+      if (old === undefined) return Promise.resolve({ ok: false, reason: 'not-found', message: `There is no version ${String(req.toVersion)} of ${id}.` });
+      const issues = opts.refuseRestore?.(old.criterion) ?? [];
+      if (issues.length > 0) return Promise.resolve({ ok: false, reason: 'invalid', issues });
+      const version = (latest[id] ?? 0) + 1;
+      latest[id] = version;
+      const restored = { ...old.criterion, version };
+      logged[id] = [{ version, action: 'restore', restoredFrom: req.toVersion, savedAt: NOW + version * 1000, criterion: restored }, ...rows];
+      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: restored, from: { level: 'global' as const, key: 'global' } } : c));
+      return Promise.resolve({ ok: true, criterion: restored, version });
+    },
+    previews: [] as CriteriaPreviewRequest[],
+    criteriaPreview: (req: CriteriaPreviewRequest): Promise<CriteriaPreviewResponse> => {
+      api.previews.push(req);
+      if (opts.failPreview !== undefined) return Promise.reject(opts.failPreview);
+      return Promise.resolve(opts.preview === undefined ? PREVIEW : opts.preview(req));
     },
     saveCriterion: (req: CriteriaSaveRequest): Promise<CriteriaWriteResponse> => {
       api.saves.push(req);
@@ -182,8 +294,16 @@ export function fakeCriteriaApi(opts: FakeCriteriaOptions = {}) {
       const version = (latest[id] ?? 0) + 1;
       latest[id] = version;
       const saved = { ...req.criterion, version };
-      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: saved, from: { level: 'global' as const, key: 'global' } } : c));
+      const before = rowsOf(id) ?? (item === undefined ? [] : madeUpHistory(item.criterion, version - 1));
+      logged[id] = [{ version, action: 'save', restoredFrom: null, savedAt: NOW + version * 1000, criterion: saved }, ...before];
+      criteria = criteria.map((c) => (c.criterion.id === id ? { ...c, criterion: saved, from: { level: req.scope.level, key: req.scope.key }, overriddenAt: req.scope.level === 'global' ? c.overriddenAt : [{ level: req.scope.level, key: req.scope.key }] } : c));
       return Promise.resolve({ ok: true, criterion: saved, version });
+    },
+    resetCriterion: (req: CriteriaRemoveRequest): Promise<CriteriaWriteResponse> => {
+      api.resets.push(req);
+      if (opts.refuseReset !== undefined) return Promise.resolve({ ok: false, reason: 'nothing-to-do', message: opts.refuseReset });
+      criteria = criteria.map((c) => (c.criterion.id === req.criterionId ? { ...c, from: 'default' as const, overriddenAt: [] } : c));
+      return Promise.resolve({ ok: true });
     },
   };
   return api;

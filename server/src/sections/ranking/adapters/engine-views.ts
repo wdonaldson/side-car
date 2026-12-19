@@ -17,6 +17,12 @@ const LABEL = new Map(FACT_CATALOGUE.map((f) => [f.id, f.label.toLowerCase()]));
 const sectionOf = (c: Criterion): string => (typeof c.then?.['section'] === 'string' ? c.then['section'] : '');
 const orderOf = (c: Criterion): number => (typeof c.then?.['order'] === 'number' ? c.then['order'] : Number.MAX_SAFE_INTEGER);
 
+/** The criteria in force at a repository that has an override of its own (or below which one is stored), by the repository's scope key. A repository not in it reads the criteria in force at Global. */
+export type CriteriaByRepo = ReadonlyMap<string, readonly Criterion[]>;
+
+/** The scope key of a PR's repository: its key without the number (`gh:github.com/acme/api#12` is `gh:github.com/acme/api`). Undefined for a key that is not a PR key. */
+export const repoKeyOf = (prKey: string): string | undefined => /^(.+)[#!]\d+$/.exec(prKey)?.[1];
+
 export interface ViewSetFactoryDeps {
   engine: Pick<Engine, 'compile'>;
   now: () => number;
@@ -26,28 +32,94 @@ export interface ViewSetFactoryDeps {
 }
 
 /**
- * Builds the view set of a reader from the `view` criteria in force for them. What compiling a criterion cost is kept by its id,
- * version and overlay, so a read pays only for a criterion that changed. One that does not compile is left out, not fatal: the
- * criteria editor and its validator say why; the queue keeps showing the views that work.
+ * What the queue's facts and the criteria that define derived facts give a PR: one snapshot per record. The risk-tier criteria define
+ * `risk.tier` (stratum 2) and the fast-path criteria `fastPath.eligible` (stratum 3), which the Low-risk fast path view reads: they are
+ * decided first, the tier before the fast path, and the fact is any of them true, else unknown if any could not judge, else false. A PR is
+ * on the fast path only if a criterion says so. The views and the criteria editor's preview both read through this, so they cannot disagree.
  */
-export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal, criteria: readonly Criterion[]) => ViewSet {
-  const scope = deps.scope ?? GLOBAL_SCOPE;
+export function createSnapshotFactory(deps: ViewSetFactoryDeps): {
+  compileOnce: (c: Criterion, at?: ScopeRef) => CompiledCriterion | undefined;
+  snapshots: (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo, at?: ScopeRef) => (record: ViewRecord) => FactSnapshot;
+} {
+  const globalScope = deps.scope ?? GLOBAL_SCOPE;
   const compiled = new Map<string, CompiledCriterion | null>();
   // The tier of a PR's file list, kept while the list is (the cache queue keeps it between reads) and the tier criteria are as they were.
   const tierKept = new WeakMap<readonly object[], Map<string, string>>();
-  const compileOnce = (c: Criterion): CompiledCriterion | undefined => {
-    const key = `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
+  const compileOnce = (c: Criterion, at: ScopeRef = globalScope): CompiledCriterion | undefined => {
+    const key = `${at.level}:${at.key}:${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}`;
     if (!compiled.has(key)) {
       try {
-        compiled.set(key, deps.engine.compile(c, scope));
+        compiled.set(key, deps.engine.compile(c, at));
       } catch {
         compiled.set(key, null);
       }
     }
     return compiled.get(key) ?? undefined;
   };
+  const build = (who: Principal, criteria: readonly Criterion[], scope: ScopeRef): ((record: ViewRecord) => FactSnapshot) => {
+    const fast = criteria
+      .filter((c) => c.kind === 'fast-path' && c.enabled)
+      .flatMap((c) => {
+        const criterion = compileOnce(c, scope);
+        return criterion === undefined ? [] : [criterion];
+      });
+    const tiers = criteria
+      .filter((c) => c.kind === 'risk-tier' && c.enabled && typeof c.then?.['tier'] === 'string')
+      .flatMap((c) => {
+        const criterion = compileOnce(c, scope);
+        return criterion === undefined ? [] : [{ id: c.id, tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
+      });
+    // Only a tier that reads nothing but the file list and what the paths give can be kept by the list.
+    const keepable = tiers.every((t) => [...t.criterion.factsUsed].every((f) => f === 'files' || f.startsWith('file.') || f.startsWith('content.')));
+    const tierKey = tiers.map((t) => t.key).join('|');
+    return (record) => {
+      const facts = new Map(queueFacts(record));
+      const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
+      // The tier the engine gave the row, at its repository's scope, is the tier the views read (F04 T025). Where there is none
+      // (no engine behind the queue), it is worked out here from the rules in force.
+      const given = record.facts.risk;
+      const list = keepable && given === undefined ? record.files : undefined;
+      let tier: string | undefined = given ?? (list === undefined ? undefined : tierKept.get(list)?.get(tierKey));
+      if (tier === undefined) {
+        // The one rule `facts.risk` uses (D1): the highest tier any matching rule gives, unknown while a higher one could not be judged.
+        tier = resolveRisk(tiers.map((t) => ({ id: t.id, tier: t.tier, result: t.criterion.eval(base) }))).tier;
+        if (list !== undefined) tierKept.set(list, (tierKept.get(list) ?? new Map<string, string>()).set(tierKey, tier));
+      }
+      facts.set('risk.tier', tier);
+      const verdicts = fast.map((f) => f.eval(base));
+      facts.set('fastPath.eligible', verdicts.includes(true) ? true : verdicts.includes('unknown') ? 'unknown' : false);
+      return base;
+    };
+  };
+  /** One snapshot per record. A PR from a repository with its own criteria is judged by them (its repo is the scope), so an override of the fast path's paths moves that repository's PRs only. */
+  const snapshots = (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo, at: ScopeRef = globalScope): ((record: ViewRecord) => FactSnapshot) => {
+    const global = build(who, criteria, at);
+    if (byRepo === undefined || byRepo.size === 0) return global;
+    const kept = new Map<string, (record: ViewRecord) => FactSnapshot>();
+    return (record) => {
+      const key = repoKeyOf(record.prKey);
+      const own = key === undefined ? undefined : byRepo.get(key);
+      if (key === undefined || own === undefined) return global(record);
+      let one = kept.get(key);
+      if (one === undefined) {
+        one = build(who, own, { level: 'repo', key } as ScopeRef);
+        kept.set(key, one);
+      }
+      return one(record);
+    };
+  };
+  return { compileOnce, snapshots };
+}
 
-  return (who, criteria) => {
+/**
+ * Builds the view set of a reader from the `view` criteria in force for them. What compiling a criterion cost is kept by its id,
+ * version and overlay, so a read pays only for a criterion that changed. One that does not compile is left out, not fatal: the
+ * criteria editor and its validator say why; the queue keeps showing the views that work.
+ */
+export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal, criteria: readonly Criterion[], byRepo?: CriteriaByRepo) => ViewSet {
+  const { compileOnce, snapshots } = createSnapshotFactory(deps);
+
+  return (who, criteria, byRepo) => {
     const chosen = criteria
       // The `focus.*` sections are Focus's reasons (F03): view criteria that the Focus screen reads, not views of the Full queue.
       .filter((c) => c.kind === 'view' && c.enabled && !sectionOf(c).startsWith('focus.'))
@@ -60,23 +132,23 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
         const criterion = compileOnce(c);
         return criterion === undefined ? [] : [{ c, criterion }];
       });
-    // The risk-tier criteria define `risk.tier` (stratum 2) and the fast-path criteria `fastPath.eligible` (stratum 3), which the Low-risk fast path view reads: they are decided first, the tier before the fast path, and the
-    // fact is any of them true, else unknown if any could not judge, else false. A PR is on the fast path only if a criterion says so.
-    const fast = criteria
-      .filter((c) => c.kind === 'fast-path' && c.enabled)
-      .flatMap((c) => {
-        const criterion = compileOnce(c);
-        return criterion === undefined ? [] : [criterion];
-      });
-    const tiers = criteria
-      .filter((c) => c.kind === 'risk-tier' && c.enabled && typeof c.then?.['tier'] === 'string')
-      .flatMap((c) => {
-        const criterion = compileOnce(c);
-        return criterion === undefined ? [] : [{ id: c.id, tier: String(c.then?.['tier']), criterion, key: `${c.id}@${String(c.version)}:${JSON.stringify(c.params ?? null)}:${JSON.stringify(c.when)}` }];
-      });
-    // Only a tier that reads nothing but the file list and what the paths give can be kept by the list.
-    const keepable = tiers.every((t) => [...t.criterion.factsUsed].every((f) => f === 'files' || f.startsWith('file.') || f.startsWith('content.')));
-    const tierKey = tiers.map((t) => t.key).join('|');
+    const snapshotOf = snapshots(who, criteria, byRepo);
+    // A view the repository's own criteria change (turned off, or a parameter overridden) is judged as they say, for that repository's PRs.
+    const ownViews = new Map<string, Map<string, CompiledCriterion | 'off'>>();
+    const viewAt = (repo: string, c: Criterion, fallback: CompiledCriterion): CompiledCriterion | 'off' => {
+      let mine = ownViews.get(repo);
+      if (mine === undefined) {
+        mine = new Map();
+        ownViews.set(repo, mine);
+      }
+      let found = mine.get(c.id);
+      if (found === undefined) {
+        const own = byRepo?.get(repo)?.find((x) => x.id === c.id);
+        found = own === undefined || (own.version === c.version && own.enabled === c.enabled) ? fallback : !own.enabled ? 'off' : (compileOnce(own, { level: 'repo', key: repo } as ScopeRef) ?? fallback);
+        mine.set(c.id, found);
+      }
+      return found;
+    };
     const views: ViewSpec[] = chosen.map(({ c, criterion }) => {
       const id = viewIdOf(c.id);
       const words = BUILTIN_HINTS[id];
@@ -97,23 +169,14 @@ export function createViewSetFactory(deps: ViewSetFactoryDeps): (who: Principal,
       views,
       ...(deps.observe === undefined ? {} : { observe: (results: readonly { criterionId: string; version: number; matched: boolean }[]) => deps.observe?.(who, results) }),
       verdicts: (record: ViewRecord): ReadonlyMap<string, Tri> => {
-        const facts = new Map(queueFacts(record));
-        const base: FactSnapshot = { prKey: record.prKey as FactSnapshot['prKey'], principal: who, scope, now: deps.now(), get: (id) => (facts.has(id) ? facts.get(id) : 'unknown') };
-        // The tier the engine gave the row, at its repository's scope, is the tier the views read (F04 T025). Where there is none
-        // (no engine behind the queue), it is worked out here from the rules in force.
-        const given = record.facts.risk;
-        const list = keepable && given === undefined ? record.files : undefined;
-        let tier: string | undefined = given ?? (list === undefined ? undefined : tierKept.get(list)?.get(tierKey));
-        if (tier === undefined) {
-          // The one rule `facts.risk` uses (D1): the highest tier any matching rule gives, unknown while a higher one could not be judged.
-          tier = resolveRisk(tiers.map((t) => ({ id: t.id, tier: t.tier, result: t.criterion.eval(base) }))).tier;
-          if (list !== undefined) tierKept.set(list, (tierKept.get(list) ?? new Map<string, string>()).set(tierKey, tier));
-        }
-        facts.set('risk.tier', tier);
-        const verdicts = fast.map((f) => f.eval(base));
-        facts.set('fastPath.eligible', verdicts.includes(true) ? true : verdicts.includes('unknown') ? 'unknown' : false);
-        const snapshot = base;
-        return new Map(chosen.map(({ c, criterion }) => [viewIdOf(c.id), criterion.eval(snapshot)]));
+        const snapshot = snapshotOf(record);
+        const repo = byRepo === undefined ? undefined : repoKeyOf(record.prKey);
+        return new Map(
+          chosen.map(({ c, criterion }) => {
+            const at = repo === undefined || !byRepo?.has(repo) ? criterion : viewAt(repo, c, criterion);
+            return [viewIdOf(c.id), at === 'off' ? false : at.eval(snapshot)] as const;
+          }),
+        );
       },
     };
   };
