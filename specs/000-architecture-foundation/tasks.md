@@ -356,3 +356,5 @@ description: "Tasks for F00 Architecture foundation"
 - [ ] T102 [US8] `sections.json` is assembled from `sections/<id>.json`; `.dependency-cruiser.cjs` is generated and not committed (#903)
 
 - [ ] T103 [US8] `Shell.tsx` provider and notice extensions are one file each under `web/src/shell/app/ext/`, listed by a generated index (#904)
+
+- [ ] T105 [US9] The foreground test waits for the whole two-line banner before it asserts (`server/src/sections/service/test/foreground.test.ts` raced the second line under load), per spec: edge case "PM2 not installed" (#943)
