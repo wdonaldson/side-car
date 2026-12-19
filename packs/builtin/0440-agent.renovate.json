@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "id": "agent.renovate",
   "kind": "agent-detector",
-  "version": 1,
+  "version": 2,
   "label": "Renovate author",
   "enabled": true,
   "when": {
@@ -14,6 +14,7 @@
   },
   "then": {
     "agent": "Renovate",
+    "type": "bot",
     "confidence": 1.0
   }
 }
