@@ -229,4 +229,38 @@ test.describe('The criteria editor', () => {
     await cap.fill('');
     await expect(preview.getByText('Fill in every value to see the preview.')).toBeVisible();
   });
+
+  test('@AC-F17-1.3 an old version opens beside the current one and Restore makes it the newest, and the queue follows', async ({ page }, testInfo) => {
+    await open(page, 'fastpath.default');
+    // A literal in the rule before pack 2.1.0, the `maxLines` parameter's default from it: either way, one field.
+    const cap = page.getByLabel('Number (lines)').or(page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default'));
+    const save = page.getByRole('button', { name: 'Save as next version' });
+    await cap.fill('40');
+    await save.click();
+    await expect(page.getByText(/Saved as version 1\b/)).toBeVisible();
+    await cap.fill('33');
+    await save.click();
+    await expect(page.getByText(/Saved as version 2\b/)).toBeVisible();
+    await page.getByRole('button', { name: 'Show history' }).click();
+    const list = page.getByRole('list', { name: 'Versions, newest first' });
+    await expect(list.getByRole('group', { name: /^Version [12], saved, you, / })).toHaveCount(2);
+    await page.getByRole('button', { name: 'Open version 1' }).click();
+    const compare = page.getByRole('group', { name: 'Version 1 compared with the current version' });
+    // The cap shows as the rule's own line before pack 2.1.0 and as the parameter's default from it: the number is what differs either way.
+    await expect(compare.getByText(/Only in version 1: .*\b40\b/)).toBeVisible();
+    await expect(compare.getByText(/Only in the current version: .*\b33\b/)).toBeVisible();
+    expect(await axeViolations(page, { within: '.crit-history' }), 'axe (WCAG 2.2 AA)').toEqual([]);
+    await shot(page, testInfo, 'AC-F17-1.3', 'criteria-history-compare');
+    await page.getByRole('button', { name: 'Restore version 1' }).click();
+    await expect(page.getByText(/Restored version 1 as version 3\b/)).toBeVisible();
+    await expect(cap).toHaveValue('40');
+    await expect(list.getByRole('group', { name: /^Version 3, restored from version 1, you, / })).toBeVisible();
+    const versions = (await read(page, '/criteria/versions?id=fastpath.default&level=global&key=global'))['versions'] as { version: number; action: string; restoredFrom: number | null }[];
+    expect(versions.map((v) => [v.version, v.action, v.restoredFrom])).toEqual([[3, 'restore', 1], [2, 'save', null], [1, 'save', null]]);
+    await shot(page, testInfo, 'AC-F17-1.3', 'criteria-history-restored');
+    await noSidewaysScroll(page);
+    // The queue follows the restore: with the cap back at 40 the 35-line docs PR is in the fast path again.
+    await page.goto(`${stack.url}#tab=queue&view=fast`);
+    await expect(page.getByTestId('queue-count')).toHaveText('2 PRs');
+  });
 });
