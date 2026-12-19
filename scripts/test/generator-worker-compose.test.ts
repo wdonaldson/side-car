@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { constantsIn, contributionsIn, readFolder, renderIndex } from '../gen-worker-compose.js';
+import { constantsIn, contributionsIn, readFolder, renderIndex } from '../generators/worker-compose.js';
 
 // F00 T091 (ADR-0025): the worker's composition is the contribution files in server/src/worker-compose, listed by a generated index.
 
