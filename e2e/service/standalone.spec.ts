@@ -50,7 +50,7 @@ test.describe('standalone @AC-F00-6.3', () => {
       if (u.protocol !== 'data:' && u.protocol !== 'blob:' && u.origin !== origin) outside.push(r.url());
     });
     await page.goto(`/?token=${token}`);
-    await expect(page.getByText('Nothing to review yet')).toBeVisible();
+    await expect(page.getByText('Focus arrives soon')).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(outside).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readFolder, registrationsIn, renderIndex } from '../gen-registration.js';
+import { readFolder, registrationsIn, renderIndex } from '../generators/registration.js';
 
 // F00 T092 (ADR-0013, ADR-0025): the built-in extensions register from files in server/src/registration, listed by a generated index.
 

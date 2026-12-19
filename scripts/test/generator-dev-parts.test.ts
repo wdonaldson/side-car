@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readFolder, contributionsIn, renderIndex } from '../gen-dev-parts.js';
+import { readFolder, contributionsIn, renderIndex } from '../generators/dev-parts.js';
 
 // F00 T094 (ADR-0025): the development server is composed from files in server/src/bin/dev-parts, listed by a generated index.
 
