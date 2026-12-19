@@ -87,6 +87,67 @@ export const CriteriaWriteResponse = Type.Union([
 ]);
 export type CriteriaWriteResponse = Static<typeof CriteriaWriteResponse>;
 
+const PrKeyText = Type.String({ minLength: 1, maxLength: 300 });
+/** A verdict as text, so an unknown is its own word and never reads as false. */
+const TriText = Type.Union([Type.Literal('true'), Type.Literal('false'), Type.Literal('unknown')]);
+/** One node of an explanation, flattened: how deep it sits, its verdict and what it says (a fact's label and the PR's value, as text, never markup). */
+export const CriteriaTraceLine = Type.Object(
+  { depth: Type.Integer({ minimum: 0, maximum: 12 }), result: TriText, text: Type.String({ maxLength: 400 }), floor: Type.Optional(Type.String({ maxLength: 60 })) },
+  { additionalProperties: false },
+);
+export type CriteriaTraceLine = Static<typeof CriteriaTraceLine>;
+
+/** A draft criterion judged over the queue's current PRs, before it is saved. Nothing is written. */
+export const CriteriaPreviewRequest = Type.Object({ criterion: CriterionDto, scope: Type.Optional(CriteriaScope) }, { additionalProperties: false });
+export type CriteriaPreviewRequest = Static<typeof CriteriaPreviewRequest>;
+export const CRITERIA_PREVIEW_LIST = 50;
+export const CriteriaPreviewPr = Type.Object(
+  {
+    prKey: PrKeyText,
+    repo: Type.String({ maxLength: 300 }),
+    number: Type.Integer({ minimum: 0 }),
+    title: Type.String({ maxLength: 300 }),
+    /** What the draft says of this PR. */
+    now: TriText,
+    /** What the criterion in force says of it; `none` when there is no such criterion yet (a new one). */
+    before: Type.Union([TriText, Type.Literal('none')]),
+    trace: Type.Array(CriteriaTraceLine, { maxItems: 80 }),
+  },
+  { additionalProperties: false },
+);
+export type CriteriaPreviewPr = Static<typeof CriteriaPreviewPr>;
+export const CriteriaPreviewResponse = Type.Union([
+  Type.Object(
+    {
+      ok: Type.Literal(true),
+      /** How many PRs were judged (the queue's open PRs). */
+      considered: Type.Integer({ minimum: 0 }),
+      /** How many the criterion in force matches, and how many the draft matches. */
+      was: Type.Integer({ minimum: 0 }),
+      matching: Type.Integer({ minimum: 0 }),
+      /** How many the draft could not judge: left out, and said so, never counted as a miss. */
+      unknown: Type.Integer({ minimum: 0 }),
+      joins: Type.Array(CriteriaPreviewPr, { maxItems: CRITERIA_PREVIEW_LIST }),
+      leaves: Type.Array(CriteriaPreviewPr, { maxItems: CRITERIA_PREVIEW_LIST }),
+      /** The lists are cut at `CRITERIA_PREVIEW_LIST`; these say how many there are. */
+      joined: Type.Integer({ minimum: 0 }),
+      left: Type.Integer({ minimum: 0 }),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object({ ok: Type.Literal(false), reason: Type.Literal('invalid'), issues: Type.Array(CriteriaIssue) }, { additionalProperties: false }),
+]);
+export type CriteriaPreviewResponse = Static<typeof CriteriaPreviewResponse>;
+
+/** Why a PR is in a criterion's results or not: the criterion in force at a scope judged over one PR. */
+export const CriteriaExplainQuery = Type.Object({ id: Type.String({ minLength: 1 }), prKey: PrKeyText, level: Type.Optional(Type.String()), key: Type.Optional(Type.String()) }, { additionalProperties: false });
+export type CriteriaExplainQuery = Static<typeof CriteriaExplainQuery>;
+export const CriteriaExplainResponse = Type.Object(
+  { criterionId: Type.String(), version: Type.Integer({ minimum: 0 }), scope: CriteriaScope, prKey: PrKeyText, result: TriText, trace: Type.Array(CriteriaTraceLine, { maxItems: 80 }) },
+  { additionalProperties: false },
+);
+export type CriteriaExplainResponse = Static<typeof CriteriaExplainResponse>;
+
 export const CriteriaVersionsResponse = Type.Object(
   {
     versions: Type.Array(
@@ -139,6 +200,8 @@ export const criteriaRoutes = {
   deleteCriterion: route('POST', `${API_PREFIX}/criteria/delete`, CriteriaRemoveRequest, CriteriaWriteResponse),
   resetCriterion: route('POST', `${API_PREFIX}/criteria/reset`, CriteriaRemoveRequest, CriteriaWriteResponse),
   restoreCriterion: route('POST', `${API_PREFIX}/criteria/restore`, CriteriaRestoreRequest, CriteriaWriteResponse),
+  criteriaPreview: route('POST', `${API_PREFIX}/criteria/preview`, CriteriaPreviewRequest, CriteriaPreviewResponse),
+  criteriaExplain: route('GET', `${API_PREFIX}/criteria/explain`, undefined, CriteriaExplainResponse, CriteriaExplainQuery),
   criteriaFacts: route('GET', `${API_PREFIX}/criteria/facts`, undefined, CriteriaFactsResponse),
   criteriaFloors: route('GET', `${API_PREFIX}/criteria/floors`, undefined, CriteriaFloorsResponse),
   criteriaViews: route('GET', `${API_PREFIX}/criteria/views`, undefined, CriteriaViewsResponse, CriteriaScopeQuery),
