@@ -1,0 +1,1 @@
+Layout: `packages/core`, `packages/contracts` and `packages/shared` are libraries; `server` is the service and worker; `web` is the UI. See [plan.md](specs/000-architecture-foundation/plan.md) for where each section goes.
