@@ -3,6 +3,7 @@ import { ApiError, type ApiClient, type CriteriaIssue, type CriteriaVersionsResp
 import { Button, ConfirmDialog, Tag } from '../../ui/index.js';
 import { IssueList } from './Conditions.js';
 import { ReasonButton } from './ReasonButton.js';
+import { GLOBAL_SCOPE, type Scope } from './scope.js';
 import { describeCriterion, onlyHere, type Fact, type Line } from './editor-model.js';
 
 /** What the history needs of the API client. */
@@ -12,7 +13,6 @@ type Version = CriteriaVersionsResponse['versions'][number];
 type Load = { state: 'idle' } | { state: 'loading' } | { state: 'ready'; versions: Version[] } | { state: 'failed'; message: string };
 type Outcome = { kind: 'restored'; from: number; to: number } | { kind: 'refused'; issues: CriteriaIssue[] } | { kind: 'message'; text: string };
 
-const GLOBAL = { level: 'global', key: 'global' } as const;
 const messageOf = (e: unknown): string => (e instanceof ApiError ? e.message : 'The service did not answer.');
 
 const ACTION_WORDS: Readonly<Record<string, string>> = {
@@ -47,6 +47,7 @@ function Lines({ lines, only, mark }: { lines: readonly Line[]; only: readonly b
 export function History({
   api,
   id,
+  scope = GLOBAL_SCOPE,
   facts,
   current,
   latest,
@@ -56,6 +57,7 @@ export function History({
 }: {
   api: CriteriaHistoryApi;
   id: string;
+  scope?: Scope;
   facts: readonly Fact[];
   /** The criterion as saved now, to read an old version against. */
   current: CriterionDto;
@@ -74,7 +76,7 @@ export function History({
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const read = useCallback(async (): Promise<Version[]> => (await api.criterionVersions({ id, level: GLOBAL.level, key: GLOBAL.key })).versions, [api, id]);
+  const read = useCallback(async (): Promise<Version[]> => (await api.criterionVersions({ id, level: scope.level, key: scope.key })).versions, [api, id, scope.level, scope.key]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -96,7 +98,7 @@ export function History({
     setBusy(true);
     setConfirm(undefined);
     try {
-      const answer = await api.restoreCriterion({ criterionId: id, scope: GLOBAL, toVersion, fromVersion: newest });
+      const answer = await api.restoreCriterion({ criterionId: id, scope, toVersion, fromVersion: newest });
       if (answer.ok) {
         setOutcome({ kind: 'restored', from: toVersion, to: answer.version ?? newest + 1 });
         setViewing(undefined);

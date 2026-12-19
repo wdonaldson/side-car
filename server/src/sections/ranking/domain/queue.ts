@@ -113,11 +113,17 @@ export interface Queue {
  * A PR whose team has no p75 is held to the default as it stands now (AC-F02-2.4). Without it the port's own scores stand
  * (the dev fixture), where `showDrafts` alone says whether drafts are listed.
  */
-export function createQueue(deps: { port: QueueReadPort; settings?: (who: Principal) => Promise<RankingSettings>; showDrafts?: (who: Principal) => Promise<boolean>; views: (who: Principal) => Promise<ViewSet> }): Queue {
+export function createQueue(deps: {
+  port: QueueReadPort;
+  settings?: (who: Principal) => Promise<RankingSettings>;
+  showDrafts?: (who: Principal) => Promise<boolean>;
+  /** The views for a reader. It is handed the records the queue just read, so a view can follow a repository's own criteria. */
+  views: (who: Principal, records: readonly QueueRecord[]) => Promise<ViewSet>;
+}): Queue {
   return {
     select: async (who, q) => {
       const records = await deps.port.list(who);
-      const views = await deps.views(who);
+      const views = await deps.views(who, records);
       if (deps.settings === undefined) return selectQueue(records, q, { showDrafts: deps.showDrafts === undefined ? false : await deps.showDrafts(who), views });
       const { weights, defaultP75Hours, showDrafts } = await deps.settings(who);
       const scored = records.map<QueueRecord>((r) => {
