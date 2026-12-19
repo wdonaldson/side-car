@@ -24,9 +24,15 @@ export interface NoDataFacts {
   /** Team health: the history it has and the history it needs, in days. */
   historyDays?: number;
   neededDays?: number;
+  /** The Full queue: the view that is empty, what it is for, and whether (and how many) all open could be shown instead (`null`: yes, count unknown). */
+  /** What the view lists, singular ("closed PR"); default "pull request". */
+  noun?: string;
+  viewLabel?: string;
+  viewHint?: string;
+  showAll?: number | null;
 }
 
-export type NoDataActionId = 'open-sources' | 'try-sample' | 'open-credentials' | 'sync-now' | 'clear-filters' | 'open-queue' | 'retry';
+export type NoDataActionId = 'show-all' | 'open-sources' | 'try-sample' | 'open-credentials' | 'sync-now' | 'clear-filters' | 'open-queue' | 'retry';
 
 export interface NoDataAction {
   id: NoDataActionId;
@@ -57,6 +63,8 @@ export interface NoDataInput {
 
 const LABEL: Record<NoDataView, string> = { focus: 'Focus', queue: 'Full queue', history: 'History', health: 'Team health', identity: 'Identity', pr: 'Pull request' };
 const OPEN_QUEUE: NoDataAction = { id: 'open-queue', label: 'Open Full queue' };
+
+const plural = (noun: string): string => `${noun}s`;
 
 const names = (list: readonly DataStateSource[]): string => (list.length <= 2 ? list.map((s) => s.displayName).join(' and ') : `${String(list.length)} sources`);
 
@@ -101,11 +109,19 @@ function emptyWords(view: NoDataView, facts: NoDataFacts, known: number | null):
         action: { id: 'open-queue', label: 'Show all open' },
       };
     case 'queue':
+      if (facts.viewLabel !== undefined) {
+        return {
+          kind: 'empty',
+          title: `No pull requests in ${facts.viewLabel}`,
+          ...(facts.viewHint === undefined || facts.viewHint === '' ? {} : { hint: facts.viewHint }),
+          ...(facts.showAll === undefined ? {} : { action: { id: 'show-all' as const, label: facts.showAll === null ? 'Show all open' : `Show all open (${String(facts.showAll)})` } }),
+        };
+      }
       if (open !== null && open > 0) return { kind: 'empty', title: 'Nothing in this view', hint: `${count(open, 'open pull request')} in your sources.` };
       if (open === 0) return { kind: 'empty', title: 'No open pull requests', hint: 'Your sources have none open right now.' };
       return { kind: 'empty', title: 'Nothing to list', hint: 'Pull requests appear here once a sync has read them.' };
     case 'history':
-      return { kind: 'empty', title: 'No history yet', hint: 'Pull requests you reviewed or opened appear here once they close.' };
+      return { kind: 'empty', title: 'No history yet', hint: facts.viewHint ?? 'Pull requests you reviewed or opened appear here once they close.' };
     case 'health':
       return { kind: 'empty', title: 'No team data yet', hint: 'Team health is built from the merged pull requests of your sources.' };
     case 'identity':
@@ -115,7 +131,17 @@ function emptyWords(view: NoDataView, facts: NoDataFacts, known: number | null):
   }
 }
 
-export function noDataWords({ read, view, facts, now, sample = false, canSample = false }: NoDataInput): NoDataWords {
+/** Buttons that go to Settings or to sample data: a panel that is already in Settings does not offer them. */
+const LEAVES_SETTINGS: readonly NoDataActionId[] = ['open-sources', 'open-credentials', 'try-sample'];
+
+export function noDataWords(input: NoDataInput): NoDataWords {
+  const w = wordsFor(input);
+  if (input.view !== 'identity') return w;
+  const { action, secondary, ...rest } = w;
+  return { ...rest, ...(action === undefined || LEAVES_SETTINGS.includes(action.id) ? {} : { action }), ...(secondary === undefined || LEAVES_SETTINGS.includes(secondary.id) ? {} : { secondary }) };
+}
+
+function wordsFor({ read, view, facts, now, sample = false, canSample = false }: NoDataInput): NoDataWords {
   if (facts.planned === true) return { kind: 'planned', title: `${LABEL[view]} arrives soon`, hint: 'It is not built yet. The Full queue lists every pull request meanwhile.', action: OPEN_QUEUE };
 
   const data = !sample && read.state === 'ready' ? read.data : undefined;
@@ -126,7 +152,7 @@ export function noDataWords({ read, view, facts, now, sample = false, canSample 
       return {
         kind: 'no-source',
         title: 'No source yet',
-        hint: 'Connect GitHub or Azure DevOps in Settings, and your pull requests appear here.',
+        hint: view === 'identity' ? 'Connect GitHub or Azure DevOps under Sources, and your accounts appear here after the first sync.' : 'Connect GitHub or Azure DevOps in Settings, and your pull requests appear here.',
         action: { id: 'open-sources', label: 'Open Settings, Sources' },
         ...(canSample ? { secondary: { id: 'try-sample' as const, label: 'Try with sample data' } } : {}),
       };
@@ -139,10 +165,11 @@ export function noDataWords({ read, view, facts, now, sample = false, canSample 
 
   // A filter that hid every row is the true reason, whatever else is going on (the sync notice speaks for the sources).
   if (facts.filteredOut !== undefined && facts.filteredOut > 0) {
+    const noun = facts.noun ?? 'pull request';
     return {
       kind: 'filtered',
-      title: facts.filters === undefined ? 'No pull requests match your filters' : `No pull requests match ${facts.filters}`,
-      hint: `${count(facts.filteredOut, 'pull request')} ${facts.filteredOut === 1 ? 'is' : 'are'} hidden by your filters.`,
+      title: facts.filters === undefined ? `No ${plural(noun)} match your filters` : `No ${plural(noun)} match ${facts.filters}`,
+      hint: `${count(facts.filteredOut, noun)} ${facts.filteredOut === 1 ? 'is' : 'are'} hidden by your filters.`,
       action: { id: 'clear-filters', label: 'Clear filters' },
     };
   }

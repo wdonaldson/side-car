@@ -72,6 +72,31 @@ describe('the state of an empty screen', () => {
     expect(words({ view: 'health', facts: { historyDays: 0, neededDays: 14 } }).hint).toBe('You have no history yet.');
   });
 
+  it('a queue view with nothing in it names the view, says what it is for, and offers Show all open with the count @AC-F18-8.5', () => {
+    const w = words({ view: 'queue', facts: { total: 0, viewLabel: 'Waiting on me', viewHint: 'Pull requests that need your review.', showAll: 7 } });
+    expect(w).toMatchObject({ kind: 'empty', title: 'No pull requests in Waiting on me', hint: 'Pull requests that need your review.', action: { id: 'show-all', label: 'Show all open (7)' } });
+    expect(words({ view: 'queue', facts: { total: 0, viewLabel: 'Waiting on me', showAll: null } }).action).toMatchObject({ label: 'Show all open' });
+    expect(words({ view: 'queue', facts: { total: 0, viewLabel: 'All open' } }).action).toBeUndefined();
+  });
+
+  it('names what the view lists, for a filter and for a history that is empty @AC-F18-8.5', () => {
+    const f = words({ view: 'history', facts: { total: 5, filteredOut: 5, filters: 'Outcome: merged', noun: 'closed PR' } });
+    expect(f).toMatchObject({ kind: 'filtered', title: 'No closed PRs match Outcome: merged', hint: '5 closed PRs are hidden by your filters.' });
+    expect(words({ view: 'history', facts: { viewHint: 'History fills as you work on PRs.' } })).toMatchObject({ kind: 'empty', title: 'No history yet', hint: 'History fills as you work on PRs.' });
+  });
+
+  it('the Identity panel sits in Settings, beside Sources and Credentials, so it offers no way to Settings or to sample data @AC-F18-8.7', () => {
+    const none = { read: { state: 'ready', data: data({ phase: 'no-source', sources: [], openPrs: null }) }, view: 'identity', canSample: true } as const;
+    const w = words(none);
+    expect(w).toMatchObject({ kind: 'no-source', title: 'No source yet' });
+    expect(w.action).toBeUndefined();
+    expect(w.secondary).toBeUndefined();
+    const refused = words({ ...none, read: { state: 'ready', data: data({ phase: 'problem', openPrs: null, sources: [src({ state: 'failed', credential: 'refused' })] }) } });
+    expect(refused.action).toBeUndefined();
+    const other = words({ ...none, read: { state: 'ready', data: data({ phase: 'problem', openPrs: null, sources: [src({ state: 'failed', reason: 'platform unreachable' })] }) } });
+    expect(other.action).toMatchObject({ id: 'sync-now' });
+  });
+
   it('in sample data never says no source, first sync or a problem, and still says what a filter did @AC-F18-8.10', () => {
     const real = data({ phase: 'no-source', sources: [], openPrs: null });
     expect(words({ read: { state: 'ready', data: real }, sample: true })).toMatchObject({ kind: 'empty', title: 'Nothing waiting on you' });

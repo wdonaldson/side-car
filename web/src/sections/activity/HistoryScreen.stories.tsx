@@ -104,7 +104,7 @@ export const NoMatch: Story = {
   parameters: { layoutMode: 'wide' },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(await c.findByText('No closed PRs match these filters')).toBeInTheDocument();
+    await expect(await c.findByText(/^No closed PRs match /)).toBeInTheDocument();
     await expect(c.getAllByRole('button', { name: 'Clear filters' }).length).toBeGreaterThan(0);
   },
 };

@@ -67,7 +67,7 @@ export const Loading: Story = { args: { api: fakeQueueApi({ never: true }) } };
 export const NothingWaiting: Story = {
   args: { api: fakeQueueApi({ items: [] }) },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('The Full queue is empty')).toBeInTheDocument();
+    await expect(await within(canvasElement).findByText('Nothing to list')).toBeInTheDocument();
   },
 };
 
@@ -75,7 +75,7 @@ export const NoMatch: Story = {
   args: { start: { tab: 'queue', params: { risk: 'low', source: 'ado' } } },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(await c.findByText('No pull requests match these filters')).toBeInTheDocument();
+    await expect(await c.findByText('No pull requests match Source: Azure DevOps, Risk: low')).toBeInTheDocument();
     await userEvent.click(c.getAllByRole('button', { name: 'Clear filters' })[0] as HTMLElement);
     await expect(await c.findByRole('listbox', { name: 'Pull requests' })).toBeInTheDocument();
   },
