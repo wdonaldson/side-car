@@ -1,0 +1,3 @@
+### Task lists
+
+A PR does not tick its task in `specs/<NNN>-*/tasks.md`: `npm run tasks:sync` does, from GitHub, after a train (a task is ticked when its issue is closed by a merged PR that names the task; `npm run tasks:sync -- --commit --issue N` puts the ticks on their own branch and PR, never on main). A PR edits a task line only to change its text, never a neighbour's, and a blank line stands between every two task lines so two PRs on neighbouring tasks merge without a conflict. `npm run check:tasks-layout` (part of `npm run ci`) fails when two task lines touch; `npm run check:tasks-layout -- --write` fixes it. The reason, and the same rule for the other files every PR used to edit, is [ADR-0025](docs/adr/0025-hotspot-files-one-file-per-contribution.md).

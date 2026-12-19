@@ -1,0 +1,1 @@
+`packs/sample-pack.json` is generated from the mocks and the storage schema (`npm run build:sample`) and stays committed (ADR-0024): a PR that changes `mocks/`, a scenario or the schema rebuilds it. If it conflicts when you merge main, take either side of the file and run `npm run build:sample`; do not merge its rows by hand.

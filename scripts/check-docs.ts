@@ -64,7 +64,8 @@ function markdownFiles(root: string, dir = ''): string[] {
   const out: string[] = [];
   for (const e of readdirSync(`${root}${dir}`, { withFileTypes: true })) {
     if (e.isDirectory()) {
-      if (!SKIP.has(e.name) && `${dir}${e.name}` !== '.specify/templates') out.push(...markdownFiles(root, `${dir}${e.name}/`));
+      // docs/contributing/ holds the parts of CONTRIBUTING.md, whose links are written for the assembled page (which is checked).
+      if (!SKIP.has(e.name) && `${dir}${e.name}` !== '.specify/templates' && `${dir}${e.name}` !== 'docs/contributing') out.push(...markdownFiles(root, `${dir}${e.name}/`));
     } else if (e.name.endsWith('.md')) out.push(`${dir}${e.name}`);
   }
   return out;

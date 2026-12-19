@@ -1,0 +1,1 @@
+A job of the worker is one file, `server/src/worker-compose/<name>.contribution.ts` (its handlers, its recurring spec and its job kind), and the service's wiring is `server/src/compose/` the same way; run `npm run gen -- worker-compose` after adding one (`npm run checks` fails when the list is stale).
