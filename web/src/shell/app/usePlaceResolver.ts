@@ -30,17 +30,21 @@ export function usePlaceResolver(
       const asked = parsePlace(hash);
       const key = prRefOf(asked);
       if (key === null) return;
-      status(key).then(
-        (found) => {
-          // The user moved on while this was being asked: the answer is for a place they have left.
-          if (!alive || window.location.hash !== hash) return;
-          const resolved = resolvePlace(asked, found);
-          if (resolved.kind === "ok") return;
-          goRef.current(resolved.to, { replace: true });
-          setShown({ note: resolved.note, at: formatPlace(resolved.to) });
-        },
-        () => undefined,
-      );
+      // Asked a tick later, so the router has taken the place the browser moved to before the answer moves the user off it (the resolver may
+      // listen before the router does, since it lives in a shell extension, a child of the frame).
+      Promise.resolve()
+        .then(() => status(key))
+        .then(
+          (found) => {
+            // The user moved on while this was being asked: the answer is for a place they have left.
+            if (!alive || window.location.hash !== hash) return;
+            const resolved = resolvePlace(asked, found);
+            if (resolved.kind === "ok") return;
+            goRef.current(resolved.to, { replace: true });
+            setShown({ note: resolved.note, at: formatPlace(resolved.to) });
+          },
+          () => undefined,
+        );
     };
     check();
     window.addEventListener("popstate", check);

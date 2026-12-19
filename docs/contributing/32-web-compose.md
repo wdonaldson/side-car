@@ -1,0 +1,1 @@
+What a web section gives the app (its screens, its Settings panels, its bar status, its notice) is one file, `web/src/compose/<name>.contribution.tsx`; a Settings panel carries its own `order` (numbers with gaps). Run `npm run gen -- web-compose` after adding one (`npm run checks` fails when the list is stale). `main.tsx` and `Shell.tsx` list no section.

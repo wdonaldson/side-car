@@ -1,0 +1,1 @@
+A fact provider is registered by its own file, `server/src/fact-providers/<name>.provider.ts`, and what `facts` exports is one file per feature in `server/src/sections/facts/exports/`; run `npm run gen -- fact-registry` after adding either (`npm run checks` fails when a list is stale).
