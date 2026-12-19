@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ROUTE_FOLDERS, groupsIn, readFolder, renderIndex } from '../gen-mock-routes.js';
+import { ROUTE_FOLDERS, groupsIn, readFolder, renderIndex } from '../generators/mock-routes.js';
 
 // F00 T096 (ADR-0025): each mocked platform serves its API from one routes file per area, listed by a generated index.
 

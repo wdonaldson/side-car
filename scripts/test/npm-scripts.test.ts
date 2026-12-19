@@ -43,7 +43,7 @@ describe('discoveredChecks and `npm run checks`', () => {
 
   it('runs every check and names the ones that failed', () => {
     const ran: string[] = [];
-    const results = runChecks(['check:a', 'check:b', 'check:c'], (name) => {
+    const results = runChecks(['check:a', 'check:b', 'check:c'].map((label) => ({ label })), ({ label: name }) => {
       ran.push(name);
       return name !== 'check:b';
     });
