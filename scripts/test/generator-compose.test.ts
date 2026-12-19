@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { contributionsIn, readFolder, renderIndex } from '../gen-compose.js';
+import { contributionsIn, readFolder, renderIndex } from '../generators/compose.js';
 
 // F00 T083 (ADR-0025): the service's composition is the contribution files in server/src/compose, listed by a generated index.
 

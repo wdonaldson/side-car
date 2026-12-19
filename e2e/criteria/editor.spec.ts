@@ -80,7 +80,8 @@ test.describe('The criteria editor', () => {
     await page.goto(`${stack.url}#tab=settings&scope=global&stab=criteria`);
     await page.getByRole('button', { name: 'Edit Low-risk fast path', exact: true }).last().click();
     await expect(page.getByRole('heading', { level: 3, name: /^Edit / })).toBeVisible();
-    const cap = page.getByLabel('Number (lines)');
+    // The cap is the fast path's `maxLines` parameter (pack 2.1.0): its default is what the form changes.
+    const cap = page.getByRole('group', { name: 'Parameter maxLines' }).getByLabel('Default');
     await expect(cap).toHaveValue('300');
     await cap.fill('33');
     await shot(page, testInfo, 'AC-F17-1.1', 'criteria-editor-edited');
