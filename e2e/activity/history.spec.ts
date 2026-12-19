@@ -8,6 +8,14 @@ import { modeOf, noSidewaysScroll, token } from '../shell/helpers.js';
 // a tag with no spec behind it). Evidence screenshots are taken with PRDASH_EVIDENCE=1.
 test.use({ reducedMotion: 'reduce' });
 
+// The dev fixture holds history but no connected source, so the data state would say "no source": these tests are about History, so the
+// data state says a source is synced and delivering (a test about the data state routes its own, which wins over this one).
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/data-state', (route) =>
+    route.fulfill({ json: { phase: 'ready', sources: [{ sourceId: 'gh:fixture', displayName: 'Contoso', state: 'synced', credential: 'ok' }], openPrs: 10 } }),
+  );
+});
+
 const SHOWN = 10; // the fixture: ten closed PRs with an interaction inside retention
 
 const open = async (page: Page, hash = '#tab=history') => {
@@ -133,7 +141,7 @@ test.describe('History: the list, filters and search', () => {
     await expect(cards(page).first()).toContainText('Bump the logging library');
     await expect.poll(() => here(page)).toContain('q=logging+library');
     await page.getByRole('searchbox', { name: 'Search titles' }).fill('zzz nothing');
-    await expect(page.getByText('No closed PRs match these filters')).toBeVisible();
+    await expect(page.getByText('No closed PRs match "zzz nothing"')).toBeVisible();
     await expect(page.getByText('History fills as you work on PRs')).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear filters' }).last().click();
     await expect(cards(page)).toHaveCount(SHOWN);
@@ -151,7 +159,7 @@ test.describe('History: the list, filters and search', () => {
   test('an empty History says it fills as I work on PRs', async ({ page }, testInfo) => {
     await page.route('**/api/v1/history?*', (route) => route.fulfill({ json: { entries: [], total: 0, repos: [], all: 0 } }));
     await open(page);
-    await expect(page.getByText('History is empty so far')).toBeVisible();
+    await expect(page.getByText('No history yet')).toBeVisible();
     await expect(page.getByText('History fills as you work on PRs')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
     await shot(page, testInfo, 'history-empty');

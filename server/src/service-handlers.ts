@@ -1,4 +1,7 @@
+import type { LoggerFactory } from '@prdash/core';
 import { CONTRIBUTIONS } from './compose/index.js';
+import { sampleDepsOver } from './compose/sample.contribution.js';
+import type { SampleDeps } from './sections/sample/index.js';
 import { createServiceContext, type ServiceArgs, type ServiceComposed, type ServiceWiring } from './compose/context.js';
 
 export type { ServiceArgs, ServiceComposed, ServiceParts, ServiceWiring } from './compose/context.js';
@@ -14,4 +17,9 @@ export function serviceCompose(wiring: ServiceWiring): (ctx: ServiceArgs) => Ser
     const ctx = createServiceContext(wiring, args, serviceCompose);
     return Object.assign({}, ...CONTRIBUTIONS.map((contribute) => contribute(ctx))) as ServiceComposed;
   };
+}
+
+/** Sample data over the real composition, for the development server (which composes the service by hand) as well as the service. */
+export function sampleDeps(wiring: ServiceWiring, ctx: { hasSources: () => Promise<boolean>; logs: LoggerFactory }): SampleDeps {
+  return sampleDepsOver(serviceCompose, wiring, ctx);
 }

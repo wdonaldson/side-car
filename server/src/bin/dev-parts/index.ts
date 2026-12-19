@@ -5,7 +5,8 @@ import { aboutDev } from './about.dev.js';
 import { focusDev } from './focus.dev.js';
 import { historyDev } from './history.dev.js';
 import { queueDev } from './queue.dev.js';
+import { sampleDev } from './sample.dev.js';
 import { sourcesDev } from './sources.dev.js';
 
 /** Every part, in file order. They are independent: one asks for what another shares through that file's accessor. */
-export const DEV_PARTS: readonly DevContribution[] = [aboutDev, focusDev, historyDev, queueDev, sourcesDev];
+export const DEV_PARTS: readonly DevContribution[] = [aboutDev, focusDev, historyDev, queueDev, sampleDev, sourcesDev];

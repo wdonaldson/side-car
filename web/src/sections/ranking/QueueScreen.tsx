@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, LIVE_KEY_CRITERIA, type QueueItem, type QueueResponse, type QueueViewId, type QueueViewInfo, type ScreenProps } from '@prdash/shared';
-import { Button, CardList, EmptyState, ErrorState, LoadingRows, SplitView, useLayoutMode } from '../../ui/index.js';
+import { Button, CardList, ErrorState, LoadingRows, NoDataFor, SplitView, useLayoutMode, type NoDataFacts } from '../../ui/index.js';
 import { OpenInSource, QueueCard } from './QueueCard.js';
 import { QueueDetail } from './QueueDetail.js';
 import type { LiveSubscribe } from '../sync/index.js';
@@ -11,7 +11,7 @@ import './queue.css';
 
 const NOTHING: QueueResponse = { view: 'mine', items: [], total: 0, views: [], all: 0, hiddenDrafts: 0 };
 
-/** A service with no queue route (nothing is connected yet) is an empty queue, not a failure. */
+/** A service with no queue route yet is an empty queue, not a failure. */
 function whenNotThere(e: unknown): QueueResponse {
   if (e instanceof ApiError && e.status === 404) return NOTHING;
   throw e;
@@ -139,16 +139,24 @@ export function QueueScreen({ api, place, go, replace, backTo, live, actions }: 
 
   const groups = useMemo(() => (['My queue', 'Attention', 'Sources'] as const).map((group) => ({ group, views: views.filter((v) => v.group === group) })).filter((g) => g.views.length > 0), [views]);
 
-  // Nothing waits at all (or nothing is connected): the screen says so and where to go, with no columns to resize.
+  // Nothing waits at all: the screen says why (no source, still reading, a source that is not delivering, or really nothing) through the
+  // one component, with no columns to resize. A draft hidden by the setting is still said.
   if (data !== undefined && data.all === 0) {
     return (
-      <EmptyState title="The Full queue is empty" hint={`No source is connected yet, or nothing is waiting on you. Connect GitHub or Azure DevOps in Settings.${data.hiddenDrafts > 0 ? ` ${hiddenDraftsLine(data.hiddenDrafts)}` : ''}`}>
-        <Button variant="primary" onClick={() => go({ tab: 'settings', params: {} })}>
-          Open Settings
-        </Button>
-      </EmptyState>
+      <>
+        <NoDataFor view="queue" facts={{ total: 0 }} />
+        {data.hiddenDrafts > 0 ? <p className="queue-muted">{hiddenDraftsLine(data.hiddenDrafts)}</p> : null}
+      </>
     );
   }
+
+  // What only this view knows about why it is empty: filters that hid rows of the view, or the view itself having none.
+  const emptyFacts: NoDataFacts = (() => {
+    const hidden = current?.count ?? 0;
+    const filters = [f.q === '' ? '' : `"${f.q}"`, f.source === '' ? '' : `Source: ${f.source === 'github' ? 'GitHub' : 'Azure DevOps'}`, f.risk === '' ? '' : `Risk: ${f.risk}`, f.who === '' ? '' : `Author: ${f.who}`].filter((x) => x !== '').join(', ');
+    if (hasFilters(f) && hidden > 0) return { total: hidden, filteredOut: hidden, filters };
+    return { total: 0, viewLabel: current?.label ?? 'this view', viewHint: current?.hint ?? '', ...(f.view === 'all' ? {} : { showAll: data?.all ?? null }) };
+  })();
 
   const left = (
     <nav className="queue-views" aria-label="Queue views">
@@ -241,19 +249,7 @@ export function QueueScreen({ api, place, go, replace, backTo, live, actions }: 
           renderCard={(i) => <QueueCard item={i} />}
           renderAside={(i) => <OpenInSource item={i} tabbable={false} />}
           globalKeys={mode !== 'narrow'}
-          empty={
-            <EmptyState
-              title={f.q === '' ? (hasFilters(f) ? 'No pull requests match these filters' : `No pull requests in ${current?.label ?? 'this view'}`) : `No pull requests match "${f.q}"`}
-              hint={hasFilters(f) ? 'Clear a filter to see more.' : (current?.hint ?? '')}
-            >
-              {hasFilters(f) ? <Button onClick={clear}>Clear filters</Button> : null}
-              {f.view !== 'all' ? (
-                <Button variant={hasFilters(f) ? 'default' : 'primary'} onClick={() => chooseView('all')}>
-                  Show all open ({data?.all ?? 0})
-                </Button>
-              ) : null}
-            </EmptyState>
-          }
+          empty={<NoDataFor view="queue" facts={emptyFacts} onClearFilters={clear} onShowAll={() => chooseView('all')} />}
         />
       )}
     </div>

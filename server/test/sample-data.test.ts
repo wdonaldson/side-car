@@ -89,6 +89,13 @@ describe('sample data on the real service', () => {
     expect(((await r.call('GET', '/api/v1/queue?view=all')).body as { all: number }).all).toBe(0);
   });
 
+  it('opens on a queue that has something waiting on the user, from each platform, because an empty first screen is a poor first look @AC-F18-8.10', async () => {
+    const r = await rig();
+    const q = (await r.call('GET', '/sample/api/v1/queue?view=mine')).body as { items: { prKey: string }[]; total: number };
+    expect(q.total).toBeGreaterThanOrEqual(2);
+    expect(new Set(q.items.map((i) => i.prKey.split(':')[0]))).toEqual(new Set(['gh', 'ado']));
+  });
+
   it('answers every write, and every route that is not a sampled read, with 409 and changes nothing @AC-F18-8.11', async () => {
     const r = await rig();
     for (const [method, path, body] of [

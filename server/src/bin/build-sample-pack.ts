@@ -19,10 +19,11 @@ import {
   PACK_TABLES, PACK_VERSION, SAMPLE_PRINCIPAL, mapTimes, type Cell, type PackTable, type SamplePack,
 } from '../sections/sample/domain/pack.js';
 import {
-  createSqliteClosedPrStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore,
+  createSqliteClosedPrStore, createSqliteDirectoryStore, createSqliteInteractionStore, createSqliteInvolvementStore, createSqlitePullRequestStore, createSqliteSourceIdentityStore,
   createSqliteSourceStore, createSqliteSyncStateStore, createUnitOfWork, openMemoryStorage, registerStorageRepositories,
 } from '../sections/storage/index.js';
-import { adoPlatform, createCycle, createPrCache, createSourcesService, githubPlatform } from '../sections/sync/index.js';
+import { createIdentityBuilder } from '../sections/directory/index.js';
+import { adoPlatform, createCycle, createIdentityReader, createPrCache, createSourcesService, githubPlatform } from '../sections/sync/index.js';
 
 export const PACK_FILE = fileURLToPath(new URL('../../../packs/sample-pack.json', import.meta.url));
 /** The size cap of the committed pack (D20: under 150 KB). */
@@ -35,6 +36,14 @@ const iso = (t: number): string => new Date(t).toISOString().replace('.000Z', 'Z
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function buildSamplePack(): Promise<SamplePack> {
   const scenario = JSON.parse(JSON.stringify(loadScenario('default'))) as any;
+  // The scenario's only PR waiting on the user closes below, which would leave "Waiting on me" and Focus empty on the first look at the
+  // app. So one open PR on each platform, written by someone else, asks the user for a review (the user is `priya-raman` on GitHub and
+  // `tomas-berg` on Azure DevOps).
+  const ghAsk = scenario.repos?.flatMap((r: any) => r.prs ?? []).find((p: any) => p.number === 57);
+  const adoAsk = scenario.ado?.projects?.flatMap((pr: any) => pr.repos.flatMap((r: any) => r.prs)).find((p: any) => p.id === 2010);
+  if (ghAsk === undefined || adoAsk === undefined) throw new Error('the default scenario no longer has the PRs the sample pack asks the user to review: update server/src/bin/build-sample-pack.ts');
+  ghAsk.requestedReviewers = [...(ghAsk.requestedReviewers ?? []), 'priya-raman'];
+  adoAsk.reviewers = [...(adoAsk.reviewers ?? []), { identity: 'tomas-berg', isRequired: true }];
   const github = await createMockGithub({ scenario, logDestination: memoryDestination() });
   const ado = await createMockAdo({ scenario, flavor: 'services', logDestination: memoryDestination() });
   const db = openMemoryStorage();
@@ -65,6 +74,10 @@ export async function buildSamplePack(): Promise<SamplePack> {
       for (const id of [ghId, adoId]) await cycle.run(id, { trigger: 'scheduled', signal: new AbortController().signal } as any);
     };
     await poll();
+    // Who "me" is on each source, and the teams: the real service has the worker's `directory.refresh` job build them after a sync. Without
+    // them nothing is "waiting on me" and Focus is empty, which is a poor first look at the app.
+    const directoryStore = createSqliteDirectoryStore(db);
+    await createIdentityBuilder({ store: directoryStore, reader: createIdentityReader({ stores: { sources, identities } }), ownerId: SAMPLE_PRINCIPAL, ulid }).refresh();
 
     // Two PRs close, as the platforms would report them: an Azure DevOps PR completes and a GitHub PR merges. Sync writes `closed_pr` from
     // the detail it fetches in that poll. The user's own part in them is recorded through the interaction store, as the app does.
