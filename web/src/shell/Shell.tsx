@@ -1,22 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError, createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
+import { createApiClient, type ApiClient, type ScreenPlace } from '@prdash/shared';
 import { AppFrame } from './AppFrame.js';
-import { NoDataProvider, OpenInHosts, SessionContext, Tag, ToastProvider, browserSession, useDataState, useLayoutMode, useSessionLost, type DataStateLive, type NoDataActionId, type Session } from '../ui/index.js';
+import { Tag, browserSession, useLayoutMode, useSessionLost, type DataStateLive, type Session } from '../ui/index.js';
 import { AboutScreen } from './app/AboutScreen.js';
-import { PlaceNoteContext } from './app/PlaceNote.js';
-import { SampleBanner } from './app/SampleBanner.js';
+import { SHELL_EXTENSIONS } from './app/ext/index.js';
+import type { ShellExtension, ShellState } from './app/ext/types.js';
 import { useSampleMode, type SampleModeOptions } from './app/sample-mode.js';
 import { standInPrStatus, type PrStatusSource } from './app/pr-status.js';
 import { HAS_BACK, titleOf, type Place } from './app/routes.js';
 import { FocusScreen, HealthScreen, QueueScreen, SettingsScreen, type SettingsPlace } from './app/Screens.js';
 import { ScreenHeader } from './app/ScreenHeader.js';
-import { SessionLost } from './app/SessionLost.js';
 import { screenTable, toPlace, type ShellScreen } from './app/screen-table.js';
 import { ShortcutHints, Shortcuts } from './app/Shortcuts.js';
 import { registerShortcuts, useShortcutRows } from './app/shortcut-table.js';
 import { MainNav, TopBar } from './app/TopBar.js';
-import { useConfiguredHosts } from './app/useConfiguredHosts.js';
-import { usePlaceResolver } from './app/usePlaceResolver.js';
 import { useQueueSearch } from './app/useQueueSearch.js';
 import { useSampleLinkBlock } from './app/useSampleLinkBlock.js';
 import { useShellKeys } from './app/useShellKeys.js';
@@ -56,13 +53,33 @@ export interface ShellProps {
  */
 export function Shell(props: ShellProps) {
   const session = props.session ?? browserSession;
-  return (
-    <SessionContext.Provider value={session}>
-      <ToastProvider>
-        <ShellFrame {...props} session={session} />
-      </ToastProvider>
-    </SessionContext.Provider>
-  );
+  return providedBy(session, <ShellFrame {...props} session={session} />);
+}
+
+/** The extensions by `order`: the lowest is outermost for providers and wrappers, and first for notices. */
+const EXTENSIONS: readonly ShellExtension[] = [...SHELL_EXTENSIONS].sort((a, b) => a.order - b.order);
+
+function providedBy(session: Session, frame: ReactNode): ReactNode {
+  return EXTENSIONS.reduceRight<ReactNode>((inner, ext) => {
+    const Provide = ext.provide;
+    return Provide === undefined ? inner : <Provide session={session}>{inner}</Provide>;
+  }, frame);
+}
+
+function wrappedBy(shell: ShellState, frame: ReactNode): ReactNode {
+  return EXTENSIONS.reduceRight<ReactNode>((inner, ext) => {
+    const Wrap = ext.wrap;
+    return Wrap === undefined ? inner : <Wrap shell={shell}>{inner}</Wrap>;
+  }, frame);
+}
+
+/** The notice above every screen: the first extension with one to show, in `order`. */
+function noticeOf(shell: ShellState): ReactNode | undefined {
+  for (const ext of EXTENSIONS) {
+    const notice = ext.notice?.(shell);
+    if (notice !== undefined) return notice;
+  }
+  return undefined;
 }
 
 function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus, live, sample: sampleOptions, session = browserSession }: ShellProps) {
@@ -71,8 +88,6 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const signedOut = useSessionLost();
   // Data screens read from `sample.dataApi` (the sample client while sample data is on); Settings, About and the bar always read from `client`.
   const sample = useSampleMode(client, { ...sampleOptions, onUnauthorized: session.lose });
-  // Why a screen may be empty (F18 story 8): one read of the real data state for the whole shell, never of the sample client.
-  const dataState = useDataState(client, live);
   const mode = useLayoutMode();
   const table = useMemo(() => screenTable(screens), [screens]);
   const main = useRef<HTMLElement>(null);
@@ -80,9 +95,6 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const search = useRef<HTMLInputElement>(null);
   const { place, backTo, moves, go, back } = useRoute(main);
   const status = useMemo(() => prStatus ?? standInPrStatus(sample.dataApi), [prStatus, sample.dataApi]);
-  const placeNote = usePlaceResolver(place, go, status);
-  // Sample data has its own hosts, so the check against the configured sources is off while it is shown.
-  const openInHosts = useConfiguredHosts(client, !sample.on, place.tab);
   const { searchText, setSearchText, searchQueue, typeSearch } = useQueueSearch(place, go);
   const [keysOpen, setKeysOpen] = useState(false);
   // The keys of the registered screen join the table while it is shown.
@@ -113,36 +125,25 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
   const registered = place.tab === 'focus' || place.tab === 'queue' || place.tab === 'history' || place.tab === 'health' ? table.get(place.tab) : undefined;
   const goTo = useCallback((next: Place) => go(next), [go]);
   const screen = { titleRef: title, place, go: goTo, back, backTo };
-  const { retry: rereadDataState } = dataState;
-  // What the buttons of an empty screen do (they are the same on every screen, so they are the shell's).
-  const act = useCallback(
-    (id: NoDataActionId) => {
-      if (id === 'open-sources' || id === 'open-credentials') goTo({ tab: 'settings', params: {} });
-      else if (id === 'open-queue') goTo({ tab: 'queue', params: {} });
-      else if (id === 'try-sample') sample.enter();
-      else if (id === 'retry') rereadDataState();
-      else if (id === 'sync-now') {
-        client.syncNow().then(
-          () => setSaid('Syncing now.'),
-          (e: unknown) => setSaid(e instanceof ApiError ? e.message : 'The service did not answer.'),
-        );
-      }
-    },
-    [goTo, sample, rereadDataState, client],
-  );
-  const noData = useMemo(() => ({ read: dataState.read, sample: sample.on, canSample: !sample.on, act }), [dataState.read, sample.on, act]);
-  return (
-    <PlaceNoteContext.Provider value={placeNote}>
-    <OpenInHosts hosts={openInHosts}>
-    <NoDataProvider value={noData}>
+  const shell: ShellState = {
+    client,
+    place,
+    go,
+    sample,
+    status,
+    signedOut,
+    live,
+    say: setSaid,
+    appNotice: notice === undefined ? undefined : () => notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }),
+    openSettings: () => goTo({ tab: 'settings', params: {} }),
+  };
+  const shownNotice = noticeOf(shell);
+  return wrappedBy(
+    shell,
     <AppFrame
       mainRef={main}
       topBar={<TopBar mode={mode} place={place} go={goTo} searchText={searchText} onSearchText={typeSearch} searchRef={search} theme={theme} onTheme={chooseTheme} status={sample.on ? <Tag tone="warning" icon="info">Sample data</Tag> : barStatus?.(client)} />}
-      {...(signedOut
-        ? { notice: <SessionLost /> }
-        : sample.on
-          ? { notice: <SampleBanner onLeave={sample.leave} onConnect={() => { sample.leave(); goTo({ tab: 'settings', params: {} }); }} /> }
-          : notice === undefined ? {} : { notice: notice(client, { openSettings: () => goTo({ tab: 'settings', params: {} }) }) })}
+      {...(shownNotice === undefined ? {} : { notice: shownNotice })}
       {...(mode === 'narrow' ? { bottomBar: <MainNav place={place} go={goTo} /> } : { footer: <ShortcutHints hints={keys.hints} /> })}
     >
       {registered !== undefined ? (
@@ -165,9 +166,6 @@ function ShellFrame({ api, settingsPanels, barStatus, notice, screens, prStatus,
       <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
         {said}
       </p>
-    </AppFrame>
-    </NoDataProvider>
-    </OpenInHosts>
-    </PlaceNoteContext.Provider>
+    </AppFrame>,
   );
 }
