@@ -50,7 +50,8 @@ function foreground(dataDir: string, args: string[] = ['run'], entry = 'server/s
   const exited = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
   const ready = async (): Promise<void> => {
     const deadline = Date.now() + scaled(60_000);
-    while (!out.includes('running in the foreground')) {
+    // The banner is two writes, and a pipe may deliver them as two chunks: ready means the whole banner is in, so no assertion reads between them (#943).
+    while (!(out.includes('running in the foreground') && out.includes('Press Ctrl-C to stop.'))) {
       if (child.exitCode !== null) throw new Error(`exited ${child.exitCode} before it was ready:\n${out}\n${err}`);
       if (Date.now() > deadline) throw new Error(`not ready in time:\n${out}\n${err}`);
       await new Promise((r) => setTimeout(r, 100));
