@@ -25,3 +25,5 @@ eval-results/
 baseline-results/
 
 __pycache__/
+# generated from sections.json by check:deps (npm run gen:depcruise), never committed
+.dependency-cruiser.cjs

@@ -1,0 +1,1 @@
+A section's settings keys, a connector, the Focus reasons and the mock engine are registered by their own file, `server/src/registration/<name>.registration.ts` (ADR-0013 still holds: built-ins are registered in the repository, never loaded from outside it); run `npm run gen -- registration` after adding one (`npm run checks` fails when the list is stale).

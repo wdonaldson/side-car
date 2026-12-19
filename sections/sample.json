@@ -1,0 +1,23 @@
+{
+  "id": "sample",
+  "tier": 7,
+  "paths": [
+    "server/src/sections/sample",
+    "web/src/sections/sample",
+    "e2e/sample"
+  ],
+  "dependsOn": [
+    "storage"
+  ],
+  "epics": [
+    "F18"
+  ],
+  "namespace": "prdash:sample",
+  "suites": {
+    "unit": "sample",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/sample"
+    }
+  }
+}

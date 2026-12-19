@@ -1,0 +1,1 @@
+A section's fixtures in the development server (`npm run dev`, which the browser tests run against) are one file, `server/src/bin/dev-parts/<name>.dev.ts`; run `npm run gen -- dev-parts` after adding one (`npm run checks` fails when the list is stale).

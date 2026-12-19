@@ -1,0 +1,24 @@
+{
+  "id": "shell",
+  "tier": "web",
+  "paths": [
+    "web/src/shell",
+    "e2e/shell"
+  ],
+  "dependsOn": [
+    "ui",
+    "theming",
+    "shared"
+  ],
+  "epics": [
+    "F18"
+  ],
+  "namespace": "prdash:shell",
+  "suites": {
+    "unit": "shell",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/shell"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ui",
+  "tier": "web",
+  "paths": [
+    "web/src/ui",
+    "e2e/ui"
+  ],
+  "dependsOn": [],
+  "epics": [
+    "F00"
+  ],
+  "namespace": "prdash:ui",
+  "suites": {
+    "unit": "ui",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/ui"
+    }
+  }
+}

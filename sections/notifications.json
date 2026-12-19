@@ -1,0 +1,27 @@
+{
+  "id": "notifications",
+  "tier": 7,
+  "paths": [
+    "server/src/sections/notifications",
+    "web/src/sections/notifications",
+    "e2e/notifications"
+  ],
+  "dependsOn": [
+    "focus",
+    "actions",
+    "settings",
+    "storage",
+    "activity"
+  ],
+  "epics": [
+    "F15"
+  ],
+  "namespace": "prdash:notifications",
+  "suites": {
+    "unit": "notifications",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/notifications"
+    }
+  }
+}

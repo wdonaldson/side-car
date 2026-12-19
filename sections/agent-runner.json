@@ -1,0 +1,30 @@
+{
+  "id": "agent-runner",
+  "tier": 5,
+  "paths": [
+    "server/src/sections/agent-runner",
+    "web/src/sections/agent-runner",
+    "e2e/agent-runner"
+  ],
+  "dependsOn": [
+    "workspace",
+    "facts",
+    "criteria",
+    "settings",
+    "credentials",
+    "activity",
+    "storage"
+  ],
+  "epics": [
+    "F09",
+    "F10"
+  ],
+  "namespace": "prdash:agent-runner",
+  "suites": {
+    "unit": "agent-runner",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/agent-runner"
+    }
+  }
+}

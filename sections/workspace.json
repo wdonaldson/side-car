@@ -1,0 +1,25 @@
+{
+  "id": "workspace",
+  "tier": 2,
+  "paths": [
+    "server/src/sections/workspace",
+    "web/src/sections/workspace"
+  ],
+  "dependsOn": [
+    "credentials",
+    "settings",
+    "storage"
+  ],
+  "epics": [
+    "F06",
+    "F09"
+  ],
+  "namespace": "prdash:workspace",
+  "suites": {
+    "unit": "workspace",
+    "proof": {
+      "kind": "integration",
+      "path": "server/src/sections/workspace/test/integration"
+    }
+  }
+}

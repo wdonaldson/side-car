@@ -1,0 +1,26 @@
+{
+  "id": "metrics",
+  "tier": 4,
+  "paths": [
+    "server/src/sections/metrics",
+    "web/src/sections/metrics",
+    "e2e/metrics"
+  ],
+  "dependsOn": [
+    "sync",
+    "directory",
+    "storage"
+  ],
+  "epics": [
+    "F02",
+    "F14"
+  ],
+  "namespace": "prdash:metrics",
+  "suites": {
+    "unit": "metrics",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/metrics"
+    }
+  }
+}

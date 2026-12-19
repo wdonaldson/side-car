@@ -1,0 +1,43 @@
+{
+  "id": "service",
+  "tier": 7,
+  "paths": [
+    "server/src/sections/service",
+    "server/src/bin",
+    "web/src/sections/service",
+    "e2e/service"
+  ],
+  "dependsOn": [
+    "storage",
+    "credentials",
+    "settings",
+    "criteria",
+    "activity",
+    "connectors",
+    "workspace",
+    "sync",
+    "directory",
+    "facts",
+    "conversations",
+    "metrics",
+    "agent-runner",
+    "review",
+    "ranking",
+    "focus",
+    "actions",
+    "notifications",
+    "sample"
+  ],
+  "epics": [
+    "F00",
+    "F13"
+  ],
+  "namespace": "prdash:service",
+  "suites": {
+    "unit": "service",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/service"
+    }
+  }
+}

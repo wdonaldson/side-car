@@ -1,0 +1,25 @@
+{
+  "id": "criteria",
+  "tier": 1,
+  "paths": [
+    "server/src/sections/criteria",
+    "web/src/sections/criteria",
+    "e2e/criteria"
+  ],
+  "dependsOn": [
+    "settings",
+    "storage",
+    "ui"
+  ],
+  "epics": [
+    "F17"
+  ],
+  "namespace": "prdash:criteria",
+  "suites": {
+    "unit": "criteria",
+    "proof": {
+      "kind": "e2e",
+      "path": "e2e/criteria"
+    }
+  }
+}

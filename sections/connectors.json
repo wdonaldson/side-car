@@ -1,0 +1,22 @@
+{
+  "id": "connectors",
+  "tier": 2,
+  "paths": [
+    "server/src/sections/connectors",
+    "web/src/sections/connectors"
+  ],
+  "dependsOn": [
+    "credentials"
+  ],
+  "epics": [
+    "F01"
+  ],
+  "namespace": "prdash:connectors",
+  "suites": {
+    "unit": "connectors",
+    "proof": {
+      "kind": "integration",
+      "path": "server/src/sections/connectors/test/contract"
+    }
+  }
+}

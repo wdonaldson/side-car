@@ -44,7 +44,7 @@
     "check:tasks-layout": "tsx scripts/check-tasks-layout.ts",
     "check:skills": "tsx scripts/check-skills.ts",
     "check:open-in": "tsx scripts/check-open-in.ts",
-    "check:deps": "tsx scripts/gen-depcruise.ts --check && depcruise server web packages mocks --config .dependency-cruiser.cjs",
+    "check:deps": "tsx scripts/gen-depcruise.ts && depcruise server web packages mocks --config .dependency-cruiser.cjs",
     "gen:depcruise": "tsx scripts/gen-depcruise.ts",
     "gen": "tsx scripts/run-gen.ts",
     "gen:facts": "tsx scripts/gen-facts.ts",
